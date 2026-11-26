@@ -378,6 +378,8 @@ class ChannelPoster:
                 self.telegram.admin_chat_id,
                 f"Движок: {engine.upper()}\n"
                 f"Композиция: {generated.composition + 1}/4 · "
+                f"сетка: {generated.layout.get('align', '?')} · "
+                f"система: {generated.design or 'spatial-editorial-2026'}\n"
                 f"Quality Gate: {'ok' if generated.quality.get('ok') else 'fail'} "
                 f"(sharpness={generated.quality.get('sharpness')})",
             )
@@ -436,6 +438,8 @@ def format_preview_generated(index: int, preview: Dict[str, Any]) -> str:
         f"Угол: {preview['angle'].get('key')} — {preview['angle'].get('ru_headline')}\n"
         f"Текст написан: {source_label}\n"
         f"Композиция: {generation.composition + 1}/4 · фон: {', '.join(generation.scenes[:3])}\n"
+        f"Система: {generation.design or 'spatial-editorial-2026'} · "
+        f"сетка: {generation.layout.get('align', '?')}\n"
         f"Quality Gate: {'ok' if quality.get('ok') else 'fail'} "
         f"(luma={quality.get('luma')}, sharpness={quality.get('sharpness')})\n"
         f"Файлы: {generation.image_path}\n"

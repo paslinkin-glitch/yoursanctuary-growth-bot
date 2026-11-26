@@ -5,7 +5,12 @@
 мобильном контексте iPhone (390x844, DPR 3) после свайпов и сенсорного
 удержания. Фон — одно из шести реальных студийных фото из ``assets/scenes``,
 программно тонированное в #070709 / #D6C7B2. Композицию собирает
-``studio_compositor`` с двукратным суперсэмплингом и Quality Gate.
+``studio_compositor`` с четырёхкратным суперсэмплингом и Quality Gate.
+
+Слайд подчиняется универсальной дизайн-системе Spatial Editorial 2026
+(``DESIGN_SYSTEM``): 4× антиалиасинг, адаптивная сетка 88 px, оптический
+баланс симметричных и асимметричных сцен, ритм 64/1.12/26/56 px,
+моноширинные колонтитулы с трекингом +18% и глубина планов 100% / 82%.
 """
 from __future__ import annotations
 
@@ -19,6 +24,7 @@ from config import BASE_DIR
 from db import GrowthDB
 from studio_compositor import (
     COMPOSITION_COUNT,
+    DESIGN_SYSTEM,
     HEIGHT,
     WIDTH,
     capture_feed_screens,
@@ -48,6 +54,8 @@ class GeneratedMedia:
     screen_en_path: str = ""
     composition: int = 0
     engine: str = "static:photo"
+    design: str = ""
+    layout: Dict[str, Any] = field(default_factory=dict)
     scenes: List[str] = field(default_factory=list)
     quality: Dict[str, Any] = field(default_factory=dict)
     feed_ru_paths: List[str] = field(default_factory=list)
@@ -68,6 +76,12 @@ class MediaGenerator:
         self.media_dir = self.base_dir / "state" / "media"
         self.media_dir.mkdir(parents=True, exist_ok=True)
         self.scenes_dir = self.base_dir / "assets" / "scenes"
+        # Spatial Editorial 2026: one universal system for every composition.
+        self.design = dict(DESIGN_SYSTEM)
+
+    def design_system(self) -> Dict[str, Any]:
+        """The tokens the slide builder hands to the compositor."""
+        return dict(self.design)
 
     def next_kind(self, db: GrowthDB) -> str:
         # The product standard is strictly static studio photography.
@@ -114,6 +128,7 @@ class MediaGenerator:
             headline=str(slide_text.get("ru_headline") or ""),
             subhead=str(slide_text.get("ru_subhead") or ""),
             language="ru",
+            design=self.design,
             return_report=True,
         )
         compose_studio_slide(
@@ -123,10 +138,13 @@ class MediaGenerator:
             headline=str(slide_text.get("en_headline") or ""),
             subhead=str(slide_text.get("en_subhead") or ""),
             language="en",
+            design=self.design,
         )
         log.info(
-            "Zero Reels готов: composition=%s swipes=%s luma=%s sharpness=%s",
+            "Zero Reels готов: design=%s composition=%s align=%s swipes=%s luma=%s sharpness=%s",
+            ru_report.get("design"),
             composition,
+            ru_report.get("layout", {}).get("align"),
             feed["swipes"],
             ru_report.get("luma"),
             ru_report.get("sharpness"),
@@ -145,6 +163,8 @@ class MediaGenerator:
             screen_en_path=feed["en"][0]["path"],
             composition=composition,
             engine="static:4:5",
+            design=str(ru_report.get("design") or self.design["name"]),
+            layout=dict(ru_report.get("layout") or {}),
             scenes=[path.name for path in scene_library()],
             quality=ru_report,
             feed_ru_paths=[frame["path"] for frame in feed["ru"]],
