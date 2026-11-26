@@ -489,7 +489,7 @@ class ChannelPoster:
         reference = self.scout.find_reference()
         kind = kind or self.media_generator.next_kind(self.db)
         kind = "video" if kind == "video" else "photo"
-        generated = self.media_generator.generate(reference, kind)
+        generated = self.media_generator.generate(reference, kind, db=self.db)
         media = self._generated_item(reference, generated)
         theme = self._theme(slot)
         screen = {
@@ -600,7 +600,7 @@ class ChannelPoster:
             raise RuntimeError("Dribbble-пайплайн не настроен")
         reference = self.scout.find_reference()
         kind = self.media_generator.next_kind(self.db)
-        generated = self.media_generator.generate(reference, kind)
+        generated = self.media_generator.generate(reference, kind, db=self.db)
         media = self._generated_item(reference, generated)
         theme = self._theme(slot)
         screen = {
@@ -704,6 +704,52 @@ class ChannelPoster:
             "bilingual": bilingual,
             "bilingual_id": bilingual_id,
             "reddit": reddit_result,
+        }
+
+    def admin_test(self, kind: Optional[str] = None) -> Dict[str, Any]:
+        """Generate one new frame/video and send it only to the admin DM."""
+        if not self.telegram:
+            raise RuntimeError("Telegram не настроен")
+        result = self.preview_generated(kind=kind)
+        generated = result["generation"]
+        caption = result["bilingual"].ru_text
+        if len(caption) <= 1024:
+            media = self.telegram.send_media_to(
+                self.telegram.admin_chat_id,
+                image_path=generated.image_path,
+                video_path=generated.video_path,
+                caption=caption,
+                parse_mode="HTML",
+            )
+            text_id = None
+            media_id = media.get("message_id")
+        else:
+            media = self.telegram.send_media_to(
+                self.telegram.admin_chat_id,
+                image_path=generated.image_path,
+                video_path=generated.video_path,
+            )
+            media_id = media.get("message_id")
+            message = self.telegram.send_message(
+                self.telegram.admin_chat_id,
+                caption,
+                parse_mode="HTML",
+            )
+            text_id = message.get("message_id")
+        log.info(
+            "ADMIN_TEST_SENT media=%s text=%s state=%s composition=%s",
+            media_id,
+            text_id,
+            getattr(generated, "screen_state", ""),
+            getattr(generated, "composition", ""),
+        )
+        return {
+            "reference": result["reference"],
+            "media": result["media"],
+            "generation": generated,
+            "bilingual": result["bilingual"],
+            "media_message_id": media_id,
+            "text_message_id": text_id,
         }
 
     def preview_posts(self, count: int = 2) -> List[Dict[str, Any]]:

@@ -97,6 +97,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="поиск Dribbble-референса и генерация кадра без публикации",
     )
+    mode.add_argument(
+        "--admin-test",
+        action="store_true",
+        help="сгенерировать кадр и отправить его с текстом только в личку админу",
+    )
     parser.add_argument(
         "--force-post",
         action="store_true",
@@ -476,6 +481,59 @@ def run_cloud_preview() -> int:
             f"ref={reference.get('id')} relevance={reference.get('relevance')} "
             f"kind={generated.kind} source={result['source']} cards={len(cards)}"
         )
+    return 0
+
+
+def run_admin_test() -> int:
+    """Generate one studio frame and send it only to the admin DM."""
+    setup_logging()
+    print_header("студийный тест только для админа")
+    missing = validate_live_config()
+    if missing:
+        print("ADMIN_TEST_ERROR missing=" + ",".join(missing))
+        return 2
+    db = GrowthDB(db_path())
+    db.init()
+    telegram = TelegramAPI(
+        env("TG_BOT_TOKEN"),
+        env("TG_CHANNEL_ID", "@yoursanctuary_ru"),
+        env("TG_ADMIN_CHAT_ID"),
+    )
+    try:
+        info = verify_telegram(telegram)
+    except TelegramError as exc:
+        print(f"ADMIN_TEST_ERROR telegram={exc}")
+        return 3
+    deepseek = DeepSeekClient()
+    poster = ChannelPoster(
+        db,
+        telegram=telegram,
+        deepseek=deepseek,
+        catalog=MediaCatalog(),
+        scout=DribbbleScout(db, deepseek),
+        media_generator=MediaGenerator(),
+        content_pipeline=ContentPipeline(deepseek),
+        dry_run=False,
+    )
+    try:
+        result = poster.admin_test()
+    except Exception as exc:
+        log.exception("Admin test failed")
+        print(f"ADMIN_TEST_ERROR {exc}")
+        return 4
+    generated = result["generation"]
+    print(
+        "ADMIN_TEST_OK "
+        f"media_message_id={result.get('media_message_id')} "
+        f"text_message_id={result.get('text_message_id')} "
+        f"kind={generated.kind} "
+        f"composition={getattr(generated, 'composition', '?')} "
+        f"state={getattr(generated, 'screen_state', '?')}"
+    )
+    try:
+        db.checkpoint()
+    except Exception:
+        pass
     return 0
 
 
@@ -885,6 +943,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         and not args.live
         and not args.cloud_tick
         and not args.cloud_preview
+        and not args.admin_test
     ):
         parse_args(["--help"])
         return 2
@@ -893,6 +952,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return run_dry_run()
     if args.cloud_preview:
         return run_cloud_preview()
+    if args.admin_test:
+        return run_admin_test()
     if args.cloud_tick:
         return run_cloud_tick(force_post=args.force_post)
     return run_live()

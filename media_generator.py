@@ -77,6 +77,7 @@ class GeneratedMedia:
     screen_en_path: str = ""
     admin_image_path: str = ""
     admin_video_path: str = ""
+    composition: int = 0
 
     @property
     def bytes(self) -> int:
@@ -342,9 +343,16 @@ class MediaGenerator:
     # ------------------------------------------------------------------
     # Публичный API
     # ------------------------------------------------------------------
-    def generate(self, reference: Dict[str, Any], kind: str) -> GeneratedMedia:
+    def generate(
+        self,
+        reference: Dict[str, Any],
+        kind: str,
+        *,
+        db: Optional[GrowthDB] = None,
+    ) -> GeneratedMedia:
         kind = "video" if kind == "video" else "photo"
         ref_id = str(reference.get("id") or "unknown")
+        composition = db.next_studio_composition(10) if db is not None else 0
         screen_state = env("STUDIO_SCREEN_STATE", "door").strip().lower() or "door"
         prompt = self.build_prompt(reference)
         negative = self.negative_prompt(reference)
@@ -374,11 +382,13 @@ class MediaGenerator:
             background=background,
             screen_path=screens["ru"],
             out_path=ru_path,
+            composition=composition,
         )
         compose_studio_frame(
             background=background,
             screen_path=screens["en"],
             out_path=en_path,
+            composition=composition,
         )
 
         video_path = ""
@@ -421,4 +431,5 @@ class MediaGenerator:
             screen_en_path=screens["en"],
             admin_image_path=str(en_path),
             admin_video_path=admin_video_path,
+            composition=composition,
         )

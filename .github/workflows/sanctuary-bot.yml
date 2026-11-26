@@ -25,6 +25,14 @@ on:
         options:
           - 'false'
           - 'true'
+      admin_test:
+        description: 'Отправить кадр и текст только в личку админу'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: write
@@ -77,7 +85,9 @@ jobs:
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
-          if [ "${{ github.event.inputs.preview_only }}" = "true" ]; then
+          if [ "${{ github.event.inputs.admin_test }}" = "true" ]; then
+            python main.py --admin-test
+          elif [ "${{ github.event.inputs.preview_only }}" = "true" ]; then
             python main.py --cloud-preview
           elif [ "${{ github.event.inputs.force_post }}" = "true" ]; then
             python main.py --cloud-tick --force-post

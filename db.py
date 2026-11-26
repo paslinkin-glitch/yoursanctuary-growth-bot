@@ -563,6 +563,12 @@ class GrowthDB:
             return date_str
         return anchor
 
+    def next_studio_composition(self, total: int = 10) -> int:
+        last = self.get_meta("studio_composition")
+        index = 0 if last is None or not str(last).isdigit() else (int(last) + 1) % total
+        self.set_meta("studio_composition", str(index))
+        return index
+
     def weekly_stats(self, days: int = 7) -> Dict[str, int]:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(
             timespec="seconds"

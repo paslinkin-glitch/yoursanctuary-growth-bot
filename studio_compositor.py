@@ -72,13 +72,17 @@ def _capture_page(page, language: str, state: str, out_path: Path) -> None:
     if state == "door":
         page.evaluate(
             """
-            () => {
+            (language) => {
               const entry = document.querySelector('.entry');
               if (entry) entry.style.display = 'none';
               const finale = document.querySelector('.finale');
               if (finale) finale.classList.add('is-visible');
               const art = document.querySelector('.finale-art-block');
               if (art) art.style.display = 'none';
+              if (language === 'ru') {
+                const reflection = document.querySelector('.finale-reflection');
+                if (reflection) reflection.style.display = 'none';
+              }
               const cd = document.querySelector('#finale-countdown');
               if (cd) {
                 cd.textContent = '02:00:00';
@@ -87,7 +91,8 @@ def _capture_page(page, language: str, state: str, out_path: Path) -> None:
                 }, 80);
               }
             }
-            """
+            """,
+            language,
         )
         page.wait_for_timeout(1500)
     else:
@@ -192,135 +197,149 @@ def _rounded_mask(size: Tuple[int, int], radius: int) -> Image.Image:
     return mask
 
 
-def compose_studio_frame(
-    *,
-    background: Image.Image,
+def _make_card(
     screen_path: str,
-    out_path: Path,
-) -> Path:
-    """Place the real screen into a titanium/glass phone on a Flux scene."""
-    bg = background.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    # Keep the scene tactile and dark; the screen is the only bright object.
-    bg = ImageEnhance.Brightness(bg).enhance(0.88)
-    bg = ImageEnhance.Contrast(bg).enhance(1.06)
-
-    screen_w = 560
-    screen_h = int(round(screen_w * 2532 / 1170))
-    x = (WIDTH - screen_w) // 2
-    y = 360
+    width: int,
+    *,
+    frame: bool = True,
+    glass: bool = False,
+) -> Image.Image:
+    screen_h = int(round(width * 2532 / 1170))
+    pad = 18 if frame else 0
+    layer = Image.new("RGBA", (width + pad * 2, screen_h + pad * 2), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
     radius = 48
-    frame_pad = 18
+    if frame:
+        draw.rounded_rectangle(
+            (0, 0, layer.width - 1, layer.height - 1),
+            radius=radius + pad,
+            fill=(35, 35, 39, 255),
+            outline=(132, 119, 99, 250),
+            width=3,
+        )
+        draw.rounded_rectangle(
+            (2, 2, layer.width - 3, layer.height - 3),
+            radius=radius + pad - 2,
+            outline=(188, 172, 144, 120),
+            width=1,
+        )
+        draw.rounded_rectangle(
+            (pad - 3, pad - 3, pad + width + 3, pad + screen_h + 3),
+            radius=radius + 3,
+            fill=(8, 8, 10, 255),
+            outline=(216, 195, 160, 80),
+            width=1,
+        )
+    elif glass:
+        draw.rounded_rectangle(
+            (0, 0, layer.width - 1, layer.height - 1),
+            radius=radius,
+            fill=(235, 230, 220, 9),
+            outline=(255, 250, 240, 40),
+            width=2,
+        )
 
-    canvas = bg.convert("RGBA")
-
-    # Wide, soft studio shadow.
-    shadow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadow)
-    sd.rounded_rectangle(
-        (x - 46, y - 28, x + screen_w + 46, y + screen_h + 62),
-        radius=radius + 46,
-        fill=(0, 0, 0, 185),
-    )
-    shadow = shadow.filter(ImageFilter.GaussianBlur(54))
-    canvas = Image.alpha_composite(canvas, shadow)
-
-    # Amber ambient bounce behind the glass.
-    glow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse(
-        (x - 150, y - 120, x + screen_w + 150, y + screen_h + 180),
-        fill=(188, 126, 54, 28),
-    )
-    glow = glow.filter(ImageFilter.GaussianBlur(110))
-    canvas = Image.alpha_composite(canvas, glow)
-
-    # A barely visible glass backplate gives the object physical depth.
-    plate = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    pd = ImageDraw.Draw(plate)
-    pd.rounded_rectangle(
-        (x - 30, y - 30, x + screen_w + 30, y + screen_h + 30),
-        radius=radius + 30,
-        fill=(238, 232, 220, 7),
-        outline=(255, 250, 240, 18),
-        width=1,
-    )
-    canvas = Image.alpha_composite(canvas, plate)
-
-    # Titanium frame: several thin layers, never a plastic slab.
-    frame = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    fd = ImageDraw.Draw(frame)
-    fd.rounded_rectangle(
-        (x - frame_pad, y - frame_pad, x + screen_w + frame_pad, y + screen_h + frame_pad),
-        radius=radius + frame_pad,
-        fill=(35, 35, 39, 255),
-        outline=(132, 119, 99, 250),
-        width=3,
-    )
-    fd.rounded_rectangle(
-        (x - frame_pad + 2, y - frame_pad + 2, x + screen_w + frame_pad - 2, y + screen_h + frame_pad - 2),
-        radius=radius + frame_pad - 2,
-        outline=(188, 172, 144, 120),
-        width=1,
-    )
-    fd.rounded_rectangle(
-        (x - 3, y - 3, x + screen_w + 3, y + screen_h + 3),
-        radius=radius + 3,
-        fill=(8, 8, 10, 255),
-        outline=(216, 195, 160, 80),
-        width=1,
-    )
-    canvas = Image.alpha_composite(canvas, frame)
-
-    # Real site screen, scaled with Lanczos and never blurred.
     screen = Image.open(screen_path).convert("RGB")
-    screen = screen.resize((screen_w, screen_h), Image.Resampling.LANCZOS)
+    screen = screen.resize((width, screen_h), Image.Resampling.LANCZOS)
     screen = ImageEnhance.Contrast(screen).enhance(1.03)
-    mask = _rounded_mask((screen_w, screen_h), radius)
-    canvas.paste(screen, (x, y), mask)
+    mask = _rounded_mask((width, screen_h), radius)
+    x = pad
+    y = pad
+    layer.paste(screen, (x, y), mask)
 
-    # Glass reflection across the top-left of the screen.
-    gloss = Image.new("RGBA", (screen_w, screen_h), (0, 0, 0, 0))
+    gloss = Image.new("RGBA", (width, screen_h), (0, 0, 0, 0))
     gd = ImageDraw.Draw(gloss)
     gd.polygon(
-        [(0, 0), (screen_w * 0.72, 0), (0, screen_h * 0.52)],
-        fill=(255, 255, 255, 14),
+        [(0, 0), (width * 0.72, 0), (0, screen_h * 0.52)],
+        fill=(255, 255, 255, 12),
     )
     gd.polygon(
-        [(0, 0), (screen_w, 0), (screen_w, screen_h * 0.12)],
-        fill=(255, 255, 255, 10),
+        [(0, 0), (width, 0), (width, screen_h * 0.10)],
+        fill=(255, 255, 255, 9),
     )
-    gloss = gloss.filter(ImageFilter.GaussianBlur(16))
-    screen_layer = Image.new("RGBA", (screen_w, screen_h), (0, 0, 0, 255))
+    gloss = gloss.filter(ImageFilter.GaussianBlur(14))
+    screen_layer = Image.new("RGBA", (width, screen_h), (0, 0, 0, 255))
     screen_layer.paste(screen, (0, 0))
     screen_layer = Image.alpha_composite(screen_layer, gloss)
-    canvas.paste(screen_layer, (x, y), mask)
+    layer.paste(screen_layer, (x, y), mask)
+    return layer
 
-    # Thin inner light along the titanium edge.
-    edge = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    ed = ImageDraw.Draw(edge)
-    ed.line(
-        [(x + 26, y - frame_pad + 1), (x + screen_w - 26, y - frame_pad + 1)],
-        fill=(232, 211, 174, 125),
-        width=1,
-    )
-    ed.line(
-        [(x + 34, y + screen_h + frame_pad - 1), (x + screen_w - 34, y + screen_h + frame_pad - 1)],
-        fill=(0, 0, 0, 150),
-        width=2,
-    )
-    ed.line(
-        [(x - frame_pad + 1, y + 76), (x - frame_pad + 1, y + screen_h - 76)],
-        fill=(198, 148, 87, 95),
-        width=2,
-    )
-    ed.line(
-        [(x + screen_w + frame_pad - 1, y + 94), (x + screen_w + frame_pad - 1, y + screen_h - 94)],
-        fill=(174, 127, 72, 55),
-        width=1,
-    )
-    canvas = Image.alpha_composite(canvas, edge)
 
-    # Delicate studio signature at 40% opacity.
+def _paste_card(
+    canvas: Image.Image,
+    card: Image.Image,
+    x: int,
+    y: int,
+    *,
+    angle: float = 0,
+    opacity: float = 1.0,
+    shadow: bool = True,
+) -> Image.Image:
+    if angle:
+        card = card.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
+    if opacity < 1.0:
+        alpha = card.getchannel("A").point(lambda v: int(v * opacity))
+        card.putalpha(alpha)
+    if shadow:
+        shadow_layer = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(shadow_layer)
+        sd.rounded_rectangle(
+            (x - 34, y + 18, x + card.width + 34, y + card.height + 46),
+            radius=56,
+            fill=(0, 0, 0, 180),
+        )
+        shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(46))
+        canvas = Image.alpha_composite(canvas, shadow_layer)
+    canvas.alpha_composite(card, (x, y))
+    return canvas
+
+
+def _draw_cup(canvas: Image.Image) -> Image.Image:
+    cup = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(cup)
+    cd.ellipse((80, 1060, 300, 1260), fill=(32, 30, 28, 245))
+    cd.rounded_rectangle((100, 1120, 280, 1300), radius=54, fill=(38, 35, 32, 245))
+    cd.ellipse((100, 1080, 280, 1160), fill=(65, 58, 49, 255))
+    cd.ellipse((120, 1090, 260, 1140), fill=(12, 11, 10, 255))
+    cd.arc((80, 1080, 300, 1260), 200, 340, fill=(194, 160, 112, 80), width=2)
+    cup = cup.filter(ImageFilter.GaussianBlur(5))
+    return Image.alpha_composite(canvas, cup)
+
+
+def _draw_hand(canvas: Image.Image) -> Image.Image:
+    hand = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(hand)
+    hd.polygon(
+        [(640, 1220), (940, 1140), (1080, 1370), (1080, 1920), (420, 1920), (470, 1540)],
+        fill=(13, 11, 10, 245),
+    )
+    for i, (x, y, r) in enumerate([(690, 1180, 54), (825, 1130, 58), (950, 1120, 58), (1050, 1150, 52)]):
+        hd.ellipse((x - r, y - r, x + r, y + r), fill=(13, 11, 10, 245))
+    hand = hand.filter(ImageFilter.GaussianBlur(8))
+    return Image.alpha_composite(canvas, hand)
+
+
+def _draw_laptop(canvas: Image.Image) -> Image.Image:
+    laptop = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(laptop)
+    ld.rounded_rectangle((120, 340, 960, 820), radius=20, fill=(17, 17, 19, 235))
+    ld.rounded_rectangle((145, 365, 935, 770), radius=10, fill=(7, 7, 9, 255))
+    ld.rectangle((120, 810, 960, 830), fill=(22, 21, 20, 255))
+    laptop = laptop.filter(ImageFilter.GaussianBlur(6))
+    return Image.alpha_composite(canvas, laptop)
+
+
+def _draw_water(canvas: Image.Image) -> Image.Image:
+    water = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(water)
+    for i in range(18):
+        yy = 1330 + i * 28
+        wd.line([(0, yy), (WIDTH, yy - 8)], fill=(190, 165, 128, max(4, 16 - i)), width=2)
+    water = water.filter(ImageFilter.GaussianBlur(8))
+    return Image.alpha_composite(canvas, water)
+
+
+def _signature(canvas: Image.Image) -> Image.Image:
     signature = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     sig_draw = ImageDraw.Draw(signature)
     font = _font(22)
@@ -332,17 +351,82 @@ def compose_studio_frame(
         ((WIDTH - total) // 2, HEIGHT - 72),
         text,
         font,
-        (238, 233, 222, 102),
+        (238, 233, 222, 89),
         spacing,
     )
-    canvas = Image.alpha_composite(canvas, signature)
+    return Image.alpha_composite(canvas, signature)
 
-    # Subtle film grain and a restrained vignette.
+
+def compose_studio_frame(
+    *,
+    background: Image.Image,
+    screen_path: str,
+    out_path: Path,
+    composition: int = 0,
+) -> Path:
+    """Ten different studio layouts, all built from the live screen."""
+    composition = int(composition) % 10
+    bg = background.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
+    bg = ImageEnhance.Brightness(bg).enhance(0.87)
+    bg = ImageEnhance.Contrast(bg).enhance(1.06)
+    canvas = bg.convert("RGBA")
+
+    # A small amber/smoke wash differentiates the layouts.
+    wash = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(wash)
+    wd.ellipse((350, -200, 1250, 1050), fill=(172, 112, 48, 20 if composition in (1, 4) else 8))
+    wash = wash.filter(ImageFilter.GaussianBlur(130))
+    canvas = Image.alpha_composite(canvas, wash)
+
+    if composition == 0:  # hand in the dark
+        canvas = _draw_hand(canvas)
+        card = _make_card(screen_path, 500)
+        canvas = _paste_card(canvas, card, 290, 360, angle=-4)
+    elif composition == 1:  # cascade, two screens
+        back = _make_card(screen_path, 430)
+        canvas = _paste_card(canvas, back, 390, 280, angle=8, opacity=0.8)
+        front = _make_card(screen_path, 520)
+        canvas = _paste_card(canvas, front, 230, 470, angle=-3)
+    elif composition == 2:  # floating 30 degrees
+        card = _make_card(screen_path, 500)
+        canvas = _paste_card(canvas, card, 290, 330, angle=-18)
+    elif composition == 3:  # macro, 85% frame
+        card = _make_card(screen_path, 780, frame=False)
+        canvas = _paste_card(canvas, card, 150, 110)
+    elif composition == 4:  # three-screen fan
+        for i, (x, y, a) in enumerate([(120, 480, -12), (380, 420, 0), (640, 480, 12)]):
+            card = _make_card(screen_path, 320)
+            canvas = _paste_card(canvas, card, x, y, angle=a, opacity=0.94)
+    elif composition == 5:  # nightstand + cup
+        canvas = _draw_cup(canvas)
+        card = _make_card(screen_path, 500)
+        canvas = _paste_card(canvas, card, 360, 490, angle=10)
+    elif composition == 6:  # double glass reflection
+        card = _make_card(screen_path, 520)
+        mirror = card.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        alpha = mirror.getchannel("A").point(lambda v: int(v * 0.16))
+        mirror.putalpha(alpha)
+        mirror = mirror.filter(ImageFilter.GaussianBlur(3))
+        canvas = _paste_card(canvas, mirror, 280, 1180, shadow=False)
+        canvas = _paste_card(canvas, card, 280, 300)
+    elif composition == 7:  # desk after monitor off
+        canvas = _draw_laptop(canvas)
+        card = _make_card(screen_path, 520)
+        canvas = _paste_card(canvas, card, 280, 440)
+    elif composition == 8:  # glass monolith, no phone frame
+        canvas = _draw_water(canvas)
+        card = _make_card(screen_path, 620, frame=False, glass=True)
+        canvas = _paste_card(canvas, card, 230, 340)
+    else:  # 9: macro painting / aura close-up
+        card = _make_card(screen_path, 700, frame=False)
+        canvas = _paste_card(canvas, card, 190, 220)
+
+    canvas = _signature(canvas)
     grain = Image.effect_noise((WIDTH, HEIGHT), 7).convert("RGB")
     canvas = Image.blend(canvas.convert("RGB"), grain, 0.010).convert("RGBA")
     vignette = Image.radial_gradient("L").resize((WIDTH, HEIGHT))
     black = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 255))
-    vignette = vignette.point(lambda v: int(v * 0.30))
+    vignette = vignette.point(lambda v: int(v * 0.28))
     canvas = Image.composite(black, canvas, vignette)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

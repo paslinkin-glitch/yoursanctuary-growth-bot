@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import logging
 import re
 from dataclasses import dataclass
@@ -170,32 +171,69 @@ def _telegram_link(text: str) -> str:
     return f"{text}\n{TELEGRAM_LINK}" if text else TELEGRAM_LINK
 
 
+def _paragraphs_from_lines(lines: List[str], minimum: int = 2, maximum: int = 3) -> List[str]:
+    lines = [line.strip() for line in lines if line.strip()]
+    if len(lines) < minimum:
+        joined = " ".join(lines)
+        sentences = [part.strip() for part in re.split(r"(?<=[.!?…])\s+", joined) if part.strip()]
+        if len(sentences) > len(lines):
+            lines = sentences
+    return lines[:maximum]
+
+
 def clean_ru_text(text: str, fallback: str) -> str:
-    lines = _split_short_lines(text, minimum=2, maximum=4)
+    cleaned = _clean_common(text)
+    lines = [line.strip(" -–—•*") for line in cleaned.split("\n") if line.strip()]
     if len(lines) < 2:
-        return fallback
-    body = "\n".join(lines)
-    if len(body) > MAX_RU_BODY:
-        body = body[:MAX_RU_BODY].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"
-    return _telegram_link(body)
+        cleaned = _clean_common(fallback)
+        lines = [line.strip(" -–—•*") for line in cleaned.split("\n") if line.strip()]
+    if len(lines) < 2:
+        return ""
+    headline = re.sub(r"\.+$", "", lines[0].strip()).strip()
+    headline = re.sub(r"\s+", " ", headline)[:82].rstrip(" ,;:—-")
+    paragraphs = _paragraphs_from_lines(lines[1:], minimum=2, maximum=3)
+    if len(paragraphs) < 2:
+        return ""
+    paragraphs = [html.escape(p, quote=False) for p in paragraphs]
+    link = (
+        '<a href="https://yoursanctuary.ru/?utm_source=telegram&utm_medium=channel">'
+        "yoursanctuary.ru</a>"
+    )
+    paragraphs[1] = paragraphs[1].rstrip(" .") + " " + link
+    result = f"<b>{html.escape(headline, quote=False)}</b>\n\n" + "\n\n".join(paragraphs)
+    if len(result) > 1024:
+        room = 1024 - len(result)
+        paragraphs[1] = paragraphs[1][: max(40, len(paragraphs[1]) + room - 1)].rstrip() + "…"
+        result = f"<b>{html.escape(headline, quote=False)}</b>\n\n" + "\n\n".join(paragraphs)
+    return result
 
 
 def clean_en_title(text: str, fallback: str) -> str:
     title = _clean_common(text).replace("\n", " ").strip().strip('"').strip("«»")
     title = re.sub(r"\s+", " ", title)
+    title = re.sub(r"\.+$", "", title).strip()
     if not title or len(title) < 8 or len(re.findall(r"[А-Яа-яЁё]", title)) > 0:
-        return fallback
-    return title[:MAX_EN_TITLE].rstrip(" ,.;:") + ("…" if len(title) > MAX_EN_TITLE else "")
+        title = fallback
+    return title[:MAX_EN_TITLE].rstrip(" ,.;:")
 
 
 def clean_en_text(text: str, fallback: str) -> str:
-    lines = _split_short_lines(text, minimum=3, maximum=4)
-    body = "\n".join(lines)
-    if not body or len(re.findall(r"[А-Яа-яЁё]", body)) > 0:
+    cleaned = _clean_common(text)
+    lines = [line.strip(" -–—•*") for line in cleaned.split("\n") if line.strip()]
+    if len(lines) < 2:
+        cleaned = _clean_common(fallback)
+        lines = [line.strip(" -–—•*") for line in cleaned.split("\n") if line.strip()]
+    paragraphs = _paragraphs_from_lines(lines, minimum=2, maximum=3)
+    if not paragraphs or len(re.findall(r"[А-Яа-яЁё]", " ".join(paragraphs))) > 0:
         return fallback
+    link = "[yoursanctuary.ru](https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post)"
+    if len(paragraphs) == 1:
+        paragraphs.append("")
+    paragraphs[1] = paragraphs[1].rstrip(" .") + " " + link
+    body = "\n\n".join(p for p in paragraphs if p)
     if len(body) > MAX_EN_BODY:
-        body = body[:MAX_EN_BODY].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"
-    return f"{body}\n{REDDIT_LINK}"
+        body = body[:MAX_EN_BODY].rsplit(" ", 1)[0].rstrip() + "…"
+    return body
 
 
 class ContentPipeline:
