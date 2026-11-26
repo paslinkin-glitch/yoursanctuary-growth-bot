@@ -41,6 +41,7 @@ from db import GrowthDB
 from dribbble_scout import DribbbleScout, NoReferenceError, describe_reference
 from media_generator import MediaGenerator
 from radar_worker import RadarWorker, format_console_card
+from studio_compositor import COMPOSITION_COUNT
 from telegram_client import TelegramAPI, TelegramError
 
 log = logging.getLogger("yoursanctuary_growth")
@@ -111,6 +112,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         type=int,
         metavar="N",
         help="опубликовать серию из N постов подряд (по умолчанию 3)",
+    )
+    mode.add_argument(
+        "--admin-slides",
+        metavar="LIST",
+        type=str,
+        help="контрольные слайды с указанными композициями только в личку админу, например 1,2,6",
     )
     parser.add_argument(
         "--force-post",
@@ -544,6 +551,73 @@ def run_admin_test() -> int:
         db.checkpoint()
     except Exception:
         pass
+    return 0
+
+
+def run_admin_slides(spec: str) -> int:
+    """Generate selected compositions and send them only to the admin DM."""
+    setup_logging()
+    try:
+        compositions = [
+            int(part.strip()) % COMPOSITION_COUNT
+            for part in (spec or "").split(",")
+            if part.strip()
+        ]
+    except ValueError:
+        print("ADMIN_SLIDES_ERROR invalid_list")
+        return 2
+    if not compositions:
+        print("ADMIN_SLIDES_ERROR empty_list")
+        return 2
+
+    print_header("контрольные слайды только для админа")
+    missing = validate_live_config()
+    if missing:
+        print("ADMIN_SLIDES_ERROR missing=" + ",".join(missing))
+        return 2
+    db = GrowthDB(db_path())
+    db.init()
+    telegram = TelegramAPI(
+        env("TG_BOT_TOKEN"),
+        env("TG_CHANNEL_ID", "@yoursanctuary_ru"),
+        env("TG_ADMIN_CHAT_ID"),
+    )
+    try:
+        verify_telegram(telegram)
+    except TelegramError as exc:
+        print(f"ADMIN_SLIDES_ERROR telegram={exc}")
+        return 3
+
+    deepseek = DeepSeekClient()
+    poster = ChannelPoster(
+        db,
+        telegram=telegram,
+        deepseek=deepseek,
+        scout=DribbbleScout(db, deepseek),
+        media_generator=MediaGenerator(),
+        content_pipeline=ContentPipeline(deepseek),
+        dry_run=False,
+    )
+    print(f"ADMIN_SLIDES_START compositions={','.join(str(c) for c in compositions)}")
+    sent: List[str] = []
+    for composition in compositions:
+        try:
+            result = poster.admin_test(composition=composition)
+        except Exception as exc:
+            log.exception("Контрольный слайд %s не удался", composition)
+            print(f"ADMIN_SLIDES_POST_ERROR composition={composition} error={str(exc)[:400]}")
+            db.checkpoint()
+            return 4
+        media_id = result.get("media_message_id")
+        sent.append(f"{composition}:{media_id}")
+        print(
+            "ADMIN_SLIDES_POST "
+            f"composition={composition} media_message_id={media_id} "
+            f"text_message_id={result.get('text_message_id')}"
+        )
+        time_module.sleep(2)
+    print("ADMIN_SLIDES_OK " + " ".join(sent))
+    db.checkpoint()
     return 0
 
 
@@ -1042,6 +1116,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         and not args.cloud_tick
         and not args.cloud_preview
         and not args.admin_test
+        and not args.admin_slides
         and args.burst is None
     ):
         parse_args(["--help"])
@@ -1053,6 +1128,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return run_cloud_preview()
     if args.admin_test:
         return run_admin_test()
+    if args.admin_slides:
+        return run_admin_slides(args.admin_slides)
     if args.burst is not None:
         return run_burst(args.burst)
     if args.cloud_tick:

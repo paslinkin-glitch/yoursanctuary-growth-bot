@@ -11,15 +11,17 @@ Two jobs live here:
    the closed door is never captured.
 
 2. ``compose_studio_slide`` builds 1080x1350 (4:5) studio compositions at 4x
-   supersampling on top of six real photographs from ``assets/scenes``. Every
-   photo is programmatically duotoned into #070709 / #D6C7B2, then lit with an
-   amber key light, a vignette and film grain. Four compositions rotate by
-   index: a central monolith, a triptych in depth of field, a shifted cascade
-   and a macro crop. The editorial block is measured by the universal system
+   supersampling in eight distinct light states: evening amber, violet dusk,
+   night sapphire, warm slate, pine fog, terracotta, cold obsidian and midnight
+   indigo. Every state is a deep multi-stop gradient with a symmetric
+   contre-jour glow behind the phone — no photographs, shafts or motes. Eight
+   compositions rotate by index: central monolith, triptych, shifted cascade,
+   macro crop, left-third tilt, diagonal pair, frameless glass screen and lower
+   macro crop. The editorial block is measured by the universal system
    (``DESIGN_SYSTEM``): symmetric scenes centre their text, asymmetric scenes
-   align to the 88 px grid, and the phone top is pushed below the text block
-   with a guaranteed 56 px buffer. Screens stay pure live-feed screenshots — no
-   badges, no fake UI. ``quality_gate`` checks size, screen detail and sharpness
+   align to the 88 px grid, and the phone top is pushed below the text block.
+   Screens stay pure live-feed screenshots — no badges, no fake UI.
+   ``quality_gate`` checks size, screen detail, sharpness and clean corners
    before a slide may be published.
 """
 from __future__ import annotations
@@ -71,6 +73,72 @@ PHONE_BEZEL = 0.034
 HERO_SCREEN_W = 431          # body ≈ 460 px (the 460–480 rule)
 CASCADE_SCREEN_W = 380       # body ≈ 406 px
 TRIPTYCH_SIDE_SCREEN_W = 246
+LEFT_SCREEN_W = 360          # left-third tilt
+DIAGONAL_SCREEN_W = 420      # diagonal pair, front screen
+LOWER_MACRO_SCREEN_W = 540   # lower macro crop, screen width per brief
+
+COMPOSITION_COUNT = 8
+
+# Eight Quiet Luxury light states. Each entry is a multi-stop vertical
+# gradient plus one symmetric contre-jour glow behind the phone.
+ATMOSPHERES: Dict[int, Dict[str, Any]] = {
+    0: {
+        "name": "Вечерний янтарь и медь",
+        "stops": ((0.0, (14, 10, 9)), (0.52, (58, 30, 18)), (1.0, (9, 8, 9))),
+        "glow": (226, 138, 64),
+        "power": 0.68,
+        "center": (0.50, 0.56),
+    },
+    1: {
+        "name": "Фиолетовые сумерки",
+        "stops": ((0.0, (12, 10, 18)), (0.52, (44, 30, 66)), (1.0, (8, 7, 12))),
+        "glow": (142, 108, 184),
+        "power": 0.66,
+        "center": (0.50, 0.58),
+    },
+    2: {
+        "name": "Ночной сапфир",
+        "stops": ((0.0, (9, 13, 24)), (0.52, (24, 38, 62)), (1.0, (7, 9, 14))),
+        "glow": (110, 142, 190),
+        "power": 0.64,
+        "center": (0.55, 0.58),
+    },
+    3: {
+        "name": "Тёплый сланец и шампань",
+        "stops": ((0.0, (18, 16, 14)), (0.52, (52, 45, 38)), (1.0, (10, 9, 9))),
+        "glow": (214, 199, 178),
+        "power": 0.66,
+        "center": (0.78, 0.55),
+    },
+    4: {
+        "name": "Глубокий хвойный туман",
+        "stops": ((0.0, (8, 14, 13)), (0.52, (22, 42, 38)), (1.0, (7, 10, 9))),
+        "glow": (118, 168, 152),
+        "power": 0.62,
+        "center": (0.38, 0.56),
+    },
+    5: {
+        "name": "Тёплая терракота и глина",
+        "stops": ((0.0, (16, 10, 10)), (0.52, (54, 28, 24)), (1.0, (10, 7, 7))),
+        "glow": (210, 118, 96),
+        "power": 0.66,
+        "center": (0.55, 0.58),
+    },
+    6: {
+        "name": "Холодный обсидиан и жемчуг",
+        "stops": ((0.0, (11, 11, 13)), (0.52, (34, 35, 42)), (1.0, (8, 8, 9))),
+        "glow": (196, 200, 214),
+        "power": 0.64,
+        "center": (0.50, 0.56),
+    },
+    7: {
+        "name": "Полуночный индиго и бронза",
+        "stops": ((0.0, (10, 9, 16)), (0.52, (32, 26, 48)), (1.0, (8, 7, 11))),
+        "glow": (198, 156, 108),
+        "power": 0.66,
+        "center": (0.50, 0.66),
+    },
+}
 
 FONT_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
 SERIF_LIGHT = "CormorantGaramond-Light.ttf"
@@ -96,7 +164,6 @@ SCENE_NAMES = (
     "05-dark-marble.jpg",
     "06-still-life-shadows.jpg",
 )
-COMPOSITION_COUNT = 4
 
 # The feed is captured with the quality tier forced high: 1080 sources keep the
 # screen razor sharp when composited into a 1080-wide slide.
@@ -373,76 +440,64 @@ def _gradient_background(composition: int) -> Image.Image:
 
 
 def _symmetric_glow(composition: int) -> Image.Image:
-    """One warm pool of light, horizontally symmetric behind the phone."""
-    centers = {
-        0: (0.50, 0.56),
-        1: (0.50, 0.58),
-        2: (0.57, 0.58),
-        3: (0.78, 0.55),
-    }
-    cx, cy = centers.get(composition, (0.5, 0.56))
+    """Symmetric contre-jour light behind the phone, tinted by the atmosphere."""
+    atmosphere = ATMOSPHERES.get(composition, ATMOSPHERES[0])
+    cx, cy = atmosphere["center"]
+    color = atmosphere["glow"]
+    power = float(atmosphere["power"])
+    highlight = tuple(int(channel + (255 - channel) * 0.35) for channel in color)
     spots = [
-        (cx, cy, 0.46, 0.34, (214, 150, 92), 0.34),
-        (cx, cy, 0.30, 0.23, (214, 199, 178), 0.16),
+        (cx, cy, 0.50, 0.38, color, power),
+        (cx, cy, 0.30, 0.24, highlight, power * 0.55),
+        (cx, max(0.12, cy - 0.24), 0.42, 0.20, color, power * 0.28),
     ]
     return _glow_layer((RENDER_W, RENDER_H), spots, blur_scale=0.20)
 
 
 def _studio_background(composition: int, seed: int) -> Image.Image:
-    """Deep anthracite #070709 with one symmetric warm glow behind the phone.
+    """Multi-stop studio atmosphere plus one symmetric contre-jour glow.
 
-    No photographs, no light shafts, no dust specks, no arcs: the perimeter
-    stays clean and the only light source is the pool behind the device.
+    Eight light states cover the full Quiet Luxury range. No photographs, no
+    light shafts, no dust specks, no arcs: the perimeter stays clean and the
+    only light source is the pool behind the device.
     """
+    atmosphere = ATMOSPHERES.get(composition, ATMOSPHERES[0])
     canvas = _vertical_gradient(
         (RENDER_W, RENDER_H),
-        [(0.0, (7, 7, 9)), (0.48, (9, 8, 10)), (1.0, (7, 7, 9))],
+        list(atmosphere["stops"]),
     ).convert("RGBA")
     return _add_screen(canvas, _symmetric_glow(composition))
 
 
 def _finish_studio(canvas: Image.Image, composition: int, seed: int) -> Image.Image:
-    violet = composition == 2
+    """Return the clean canvas.
 
-    # A soft light shaft coming from the top-left corner.
-    shaft = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shaft)
-    sd.polygon(
-        [(0, 0), (int(RENDER_W * 0.52), 0), (int(RENDER_W * 0.10), RENDER_H), (0, RENDER_H)],
-        fill=(255, 214, 170, 10 if not violet else 6),
-    )
-    shaft = shaft.filter(ImageFilter.GaussianBlur(90))
-    canvas = Image.alpha_composite(canvas, shaft)
-
-    canvas = _add_screen(canvas, _noise_texture((RENDER_W, RENDER_H), 0.10, seed, warm=not violet))
-
-    # Darken the top and bottom so the type breathes and the light stays a pool.
-    shade = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shade)
-    sd.rectangle((0, 0, RENDER_W, int(RENDER_H * 0.26)), fill=(4, 4, 5, 92))
-    sd.rectangle((0, int(RENDER_H * 0.68), RENDER_W, RENDER_H), fill=(4, 4, 5, 118))
-    shade = shade.filter(ImageFilter.GaussianBlur(_ss(70)))
-    canvas = Image.alpha_composite(canvas, shade)
-
-    # Dust motes: a few pin-sharp specks catching the key light.
-    motes = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
-    md = ImageDraw.Draw(motes)
-    rng = random.Random(seed + 7)
-    for _ in range(46):
-        x = rng.uniform(0.04, 0.96) * RENDER_W
-        y = rng.uniform(0.05, 0.95) * RENDER_H
-        r = rng.uniform(0.6, 2.1) * SS
-        alpha = rng.randint(10, 34)
-        md.ellipse((x - r, y - r, x + r, y + r), fill=(255, 226, 190, alpha))
-    motes = motes.filter(ImageFilter.GaussianBlur(1.2))
-    canvas = Image.alpha_composite(canvas, motes)
+    The background is already #070709 with one symmetric glow behind the
+    phone. Light shafts, dust motes and noise textures are forbidden by the
+    typography and composition law, so this stage must not draw anything.
+    """
     return canvas
 
 
-def _vignette(canvas: Image.Image, strength: float = 0.55) -> Image.Image:
+def _vignette(canvas: Image.Image, strength: float = 0.28) -> Image.Image:
     radial = Image.radial_gradient("L").resize((RENDER_W, RENDER_H))
     black = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 255))
     mask = radial.point(lambda v: int(v * strength))
+    return Image.composite(black, canvas, mask)
+
+
+def _corner_shade(canvas: Image.Image) -> Image.Image:
+    """Keep all four corners in deep shadow for the clean-perimeter gate.
+
+    The atmosphere glow is allowed to breathe in the centre, but the corners
+    must stay at or below RGB(20, 20, 20). This mask only touches the extreme
+    corners, so the vignette can remain soft at 0.28.
+    """
+    radial = Image.radial_gradient("L").resize((RENDER_W, RENDER_H))
+    mask = radial.point(
+        lambda value: int(min(210, max(0.0, (value - 135) / 120.0) ** 1.7 * 210))
+    )
+    black = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 255))
     return Image.composite(black, canvas, mask)
 
 
@@ -477,14 +532,16 @@ def _build_phone(
     warm: bool = True,
     brightness: float = 1.0,
     glow_glass: bool = True,
+    thin_frame: bool = False,
 ) -> Image.Image:
-    """Render one titanium iPhone with a pure live-feed screen, at 2x."""
+    """Render one titanium iPhone with a pure live-feed screen, at 4x."""
     screen_w = int(screen_w)
     screen_h = int(round(screen_w * 2532 / 1170))
-    pad = max(7, int(round(screen_w * 0.034)))
+    pad_ratio = 0.010 if thin_frame else 0.034
+    pad = max(2, int(round(screen_w * pad_ratio)))
     outer_w = screen_w + pad * 2
     outer_h = screen_h + pad * 2
-    radius = int(round(screen_w * 0.128))
+    radius = int(round(screen_w * (0.108 if thin_frame else 0.128)))
     outer_radius = radius + pad - 1
 
     phone = Image.new("RGBA", (outer_w, outer_h), (0, 0, 0, 0))
@@ -876,6 +933,104 @@ def _scene_macro(canvas: Image.Image, screens: List[Dict[str, Any]], layout: Sli
     return canvas
 
 
+def _scene_left(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
+    """Composition 4 — phone in the left third, +6° tilt, air on the right."""
+    phone = _build_phone(screens[0]["path"], _ss(LEFT_SCREEN_W), brightness=1.0)
+    phone = phone.rotate(6.0, expand=True, resample=Image.Resampling.BICUBIC)
+    canvas = _with_shadow(
+        canvas, phone, 58, layout.phone_top, blur=34, opacity=226, dx=14, dy=30, edge=(4, 8)
+    )
+    return canvas
+
+
+def _composite_warped(
+    canvas: Image.Image,
+    phone: Image.Image,
+    quad: Sequence[Tuple[float, float]],
+    *,
+    blur: float = 34,
+    opacity: int = 220,
+) -> Image.Image:
+    """Perspective-warp a phone onto the canvas with a soft contact shadow."""
+    warped = _perspective(phone, quad)
+    shadow = warped.getchannel("A").filter(ImageFilter.GaussianBlur(_ss(blur)))
+    layer = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    layer.putalpha(shadow.point(lambda value: int(value * opacity / 255)))
+    canvas = Image.alpha_composite(canvas, layer)
+    return Image.alpha_composite(canvas, warped)
+
+
+def _scene_diagonal(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
+    """Composition 5 — two screens in a soft diagonal perspective."""
+    top = layout.phone_top
+    back = _build_phone(screens[1]["path"], _ss(300), brightness=0.82)
+    back = back.filter(ImageFilter.GaussianBlur(1.0 * SS))
+    canvas = _composite_warped(
+        canvas,
+        back,
+        [
+            (_ss(560), _ss(top)),
+            (_ss(960), _ss(top + 20)),
+            (_ss(1010), _ss(top + 690)),
+            (_ss(600), _ss(top + 740)),
+        ],
+        blur=28,
+        opacity=150,
+    )
+
+    front = _build_phone(screens[0]["path"], _ss(DIAGONAL_SCREEN_W), brightness=1.0)
+    canvas = _composite_warped(
+        canvas,
+        front,
+        [
+            (_ss(80), _ss(top + 20)),
+            (_ss(560), _ss(top + 60)),
+            (_ss(600), _ss(top + 1000)),
+            (_ss(110), _ss(top + 1040)),
+        ],
+        blur=38,
+        opacity=232,
+    )
+    return canvas
+
+
+def _scene_glass(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
+    """Composition 6 — frameless floating glass screen with a soft halo."""
+    atmosphere = ATMOSPHERES.get(6, ATMOSPHERES[0])
+    top = layout.phone_top
+    phone = _build_phone(
+        screens[0]["path"],
+        _ss(HERO_SCREEN_W),
+        brightness=1.0,
+        thin_frame=True,
+    )
+    phone = phone.rotate(0.5, expand=True, resample=Image.Resampling.BICUBIC)
+    body_w = phone.width / SS
+    body_h = phone.height / SS
+    canvas = _glow_behind(
+        canvas,
+        (_ss(540), _ss(top + body_h * 0.5)),
+        _ss(max(body_w, body_h) * 0.55),
+        atmosphere["glow"],
+        0.16,
+    )
+    x = (WIDTH - body_w) / 2
+    canvas = _with_shadow(
+        canvas, phone, x, top, blur=42, opacity=210, dx=4, dy=26, edge=(0, 0)
+    )
+    return canvas
+
+
+def _scene_lower_macro(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
+    """Composition 7 — lower macro crop; the body runs past the bottom edge."""
+    phone = _build_phone(screens[0]["path"], _ss(LOWER_MACRO_SCREEN_W), brightness=1.0)
+    x = (WIDTH - phone.width / SS) / 2
+    canvas = _with_shadow(
+        canvas, phone, x, layout.phone_top, blur=40, opacity=230, dx=0, dy=24, edge=(0, 0)
+    )
+    return canvas
+
+
 # ---------------------------------------------------------------------------
 # Typography layer
 # ---------------------------------------------------------------------------
@@ -960,28 +1115,43 @@ def _norm_word(word: str) -> str:
 
 
 def _balanced_lines(text: str) -> List[str]:
-    """Split a headline into two balanced lines, never orphaning a word.
+    """Split a headline into exactly two balanced lines.
 
-    Candidate breaks are scored by character balance; breaking a semantic pair
-    or leaving a short single word on the second line is heavily penalised.
+    Every possible break is enumerated and scored. A single short word on the
+    lower line is the heaviest penalty (Anti-Orphan Rule), splitting a semantic
+    pair is worse, and the remaining score is the character-length imbalance.
     """
     words = (text or "").split()
     if len(words) < 2:
         return [text.strip()] if text.strip() else []
-    best_penalty: Optional[int] = None
-    best_index = 1
+
+    total = len(" ".join(words))
+    best_score: Optional[int] = None
+    best_index = max(1, len(words) // 2)
     for index in range(1, len(words)):
         left, right = words[:index], words[index:]
-        penalty = abs(len(" ".join(left)) - len(" ".join(right)))
-        if len(right) == 1 and len(right[0]) <= 10:
-            penalty += 400
-        if len(left) == 1 and len(left[0]) <= 10:
-            penalty += 200
+        left_len = len(" ".join(left))
+        right_len = len(" ".join(right))
+
+        score = abs(left_len - right_len) * 10
+
+        # Anti-orphan: the lower line must not be one short hanging word.
+        if len(right) == 1:
+            score += 1000 + max(0, 12 - len(right[0])) * 50
+        # Avoid the mirror problem on the upper line as well.
+        if len(left) == 1:
+            score += 400 + max(0, 12 - len(left[0])) * 20
+        # The lower line should carry a meaningful share of the headline.
+        if right_len < total * 0.35:
+            score += 300
+        # Never split a semantic pair such as «исправлять себя».
         if (_norm_word(left[-1]), _norm_word(right[0])) in _SEMANTIC_PAIRS:
-            penalty += 2000
-        if best_penalty is None or penalty < best_penalty:
-            best_penalty = penalty
+            score += 5000
+
+        if best_score is None or score < best_score:
+            best_score = score
             best_index = index
+
     return [" ".join(words[:best_index]), " ".join(words[best_index:])]
 
 
@@ -992,7 +1162,7 @@ def _measure_layout(
     design: Dict[str, Any],
 ) -> SlideLayout:
     """Optical balance + modular proportions from MARKETING_CONCEPT.md."""
-    align = "center" if composition in (0, 1) else "left"
+    align = "center" if composition in (0, 1, 6, 7) else "left"
     margin = int(design["grid_margin"])
     top = int(design["top_margin"])
     gap = int(design["headline_sub_gap"])
@@ -1004,26 +1174,61 @@ def _measure_layout(
         # Macro crop: narrow left column, phone is cropped by the right edge.
         max_width, sub_max, start, minimum = 326, 326, 48, 30
         phone_top: Optional[int] = None
-    elif composition == 2:
-        # Shifted cascade: left column, the back phone starts after the text.
+    elif composition in (2, 4):
+        # Cascade / left-third tilt: left column above the phone.
         max_width, sub_max, start, minimum = 520, 520, 64, 34
-        phone_top = int(round(1350 - bottom - _rotated_body_height(CASCADE_SCREEN_W, 7.0)))
-    else:
+        screen_w, angle = (
+            (CASCADE_SCREEN_W, 7.0) if composition == 2 else (LEFT_SCREEN_W, 6.0)
+        )
+        phone_top = int(round(1350 - bottom - _rotated_body_height(screen_w, angle)))
+    elif composition == 5:
+        # Diagonal pair: the perspective quads carry the phone below the text.
+        max_width, sub_max, start, minimum = 560, 520, 64, 34
+        phone_top = None
+    elif composition == 7:
+        # Lower macro: the body intentionally runs past the bottom edge.
         max_width = WIDTH - margin * 2
         sub_max = 760
         start, minimum = 48, 30
-        phone_top = int(round(1350 - bottom - _rotated_body_height(HERO_SCREEN_W, 0.8)))
+        phone_top = None
+    else:
+        # 0, 1, 6 — symmetric monolith, triptych and frameless glass.
+        max_width = WIDTH - margin * 2
+        sub_max = 760
+        start, minimum = 48, 30
+        angle = {0: 0.8, 1: 1.2, 6: 0.5}[composition]
+        phone_top = int(round(1350 - bottom - _rotated_body_height(HERO_SCREEN_W, angle)))
 
     lines = _balanced_lines(headline)
     probe = ImageDraw.Draw(Image.new("L", (8, 8)))
 
-    # Subhead: strictly one line; shrink the type until it fits.
+    # Subhead: strictly one line. The type shrinks until the whole string fits;
+    # if even the smallest size is too wide, the string is trimmed at a word
+    # boundary. It must never wrap onto a second line.
     if subhead:
         sub_size = 20
-        while sub_size > 12 and probe.textlength(subhead, font=_sans(sub_size * SS)) > sub_max * SS:
+        sub_text = subhead.strip()
+        while (
+            sub_size > 8
+            and probe.textlength(sub_text, font=_sans(sub_size * SS)) > sub_max * SS
+        ):
             sub_size -= 1
-        sub_size = max(12, sub_size)
-        sub_lines = [subhead]
+        trimmed = False
+        while (
+            " " in sub_text
+            and probe.textlength(sub_text, font=_sans(sub_size * SS)) > sub_max * SS
+        ):
+            sub_text = sub_text.rsplit(" ", 1)[0]
+            trimmed = True
+        while (
+            len(sub_text) > 1
+            and probe.textlength(sub_text + "…", font=_sans(sub_size * SS)) > sub_max * SS
+        ):
+            sub_text = sub_text[:-1].rstrip()
+            trimmed = True
+        if trimmed:
+            sub_text = sub_text.rstrip(" ,;:—-") + "…"
+        sub_lines = [sub_text]
         sub_line_h = int(sub_size * 1.45)
     else:
         sub_size = 0
@@ -1079,7 +1284,7 @@ def _draw_editorial(canvas: Image.Image, layout: SlideLayout) -> Image.Image:
     for line in layout.title_lines:
         width = _text_width(draw, line, title_font)
         x = (RENDER_W - width) // 2 if layout.align == "center" else margin
-        draw.text((x, y), line, font=title_font, fill=(*INK, 250))
+        draw.text((x, y), line, font=title_font, fill=(245, 245, 240))
         y += layout.title_line_h * SS
 
     if layout.sub_lines:
@@ -1088,7 +1293,7 @@ def _draw_editorial(canvas: Image.Image, layout: SlideLayout) -> Image.Image:
         line = layout.sub_lines[0]
         width = _text_width(draw, line, sub_font)
         x = (RENDER_W - width) // 2 if layout.align == "center" else margin
-        draw.text((x, y), line, font=sub_font, fill=(*CHAMPAGNE, 210))
+        draw.text((x, y), line, font=sub_font, fill=(214, 199, 178))
     return Image.alpha_composite(canvas, layer)
 
 
@@ -1125,6 +1330,25 @@ def quality_gate(path: str | Path) -> Dict[str, Any]:
     )
     sharpness = float(ImageStat.Stat(laplacian).var[0])
 
+    # Clean perimeter check: 40x40 crops in all four corners. Any corner
+    # lighter than RGB(20, 20, 20) means text, a logo or stray light leaked in.
+    corner_size = 40
+    corner_boxes = {
+        "top_left": (0, 0, corner_size, corner_size),
+        "top_right": (width - corner_size, 0, width, corner_size),
+        "bottom_left": (0, height - corner_size, corner_size, height),
+        "bottom_right": (width - corner_size, height - corner_size, width, height),
+    }
+    corners: Dict[str, List[float]] = {}
+    for name, box in corner_boxes.items():
+        mean = ImageStat.Stat(image.crop(box)).mean
+        corners[name] = [round(float(channel), 1) for channel in mean]
+        if all(channel > 20.0 for channel in mean):
+            raise QualityGateError(
+                f"Quality Gate: corner {name} is lighter than RGB(20, 20, 20) "
+                f"— {corners[name]}"
+            )
+
     problems: List[str] = []
     if (width, height) != (WIDTH, HEIGHT):
         problems.append(f"size={width}x{height}")
@@ -1145,6 +1369,7 @@ def quality_gate(path: str | Path) -> Dict[str, Any]:
         "screen_luma": round(screen_luma, 2),
         "screen_std": round(screen_std, 2),
         "sharpness": round(sharpness, 2),
+        "corners": corners,
         "problems": problems,
     }
 
@@ -1181,9 +1406,9 @@ def compose_studio_slide(
     while len(pool) < 3:
         pool.extend(screens)
 
-    # Triptych and cascade put the most atmospheric (brightest) frame behind,
-    # so a near-black frame never turns into a dead grey slab.
-    if composition in (1, 2) and len(pool) >= 3:
+    # Compositions with depth put the most atmospheric (brightest) frame
+    # behind, so a near-black frame never turns into a dead grey slab.
+    if composition in (1, 2, 5) and len(pool) >= 3:
         rest = sorted(pool[1:], key=_luma, reverse=True)
         pool = [pool[0], *rest]
 
@@ -1193,10 +1418,21 @@ def compose_studio_slide(
         canvas = _scene_triptych(canvas, pool, layout)
     elif composition == 2:
         canvas = _scene_cascade(canvas, pool, layout)
-    else:
+    elif composition == 3:
         canvas = _scene_macro(canvas, pool, layout)
+    elif composition == 4:
+        canvas = _scene_left(canvas, pool, layout)
+    elif composition == 5:
+        canvas = _scene_diagonal(canvas, pool, layout)
+    elif composition == 6:
+        canvas = _scene_glass(canvas, pool, layout)
+    else:
+        canvas = _scene_lower_macro(canvas, pool, layout)
 
-    canvas = _vignette(canvas, 0.55 if composition != 3 else 0.60)
+    # The studio light must breathe: a light vignette only.
+    canvas = _vignette(canvas, 0.28)
+    # Corners stay in deep shadow for the clean-perimeter gate.
+    canvas = _corner_shade(canvas)
     canvas = _draw_editorial(canvas, layout)
     canvas = _grain(canvas, 0.05)
     final = canvas.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)

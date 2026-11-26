@@ -34,13 +34,23 @@ on:
           - 'false'
           - 'true'
       burst_posts:
-        description: 'Серия из 3 постов в публичный канал'
+        description: 'Серия постов в публичный канал'
         required: true
         default: 'false'
         type: choice
         options:
           - 'false'
           - 'true'
+      burst_count:
+        description: 'Сколько постов в серии'
+        required: false
+        default: '3'
+        type: string
+      admin_slides:
+        description: 'Контрольные слайды только в личку админу (например 1,2,6)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -95,8 +105,10 @@ jobs:
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
-          if [ "${{ github.event.inputs.burst_posts }}" = "true" ]; then
-            python main.py --burst 3
+          if [ -n "${{ github.event.inputs.admin_slides }}" ]; then
+            python main.py --admin-slides "${{ github.event.inputs.admin_slides }}"
+          elif [ "${{ github.event.inputs.burst_posts }}" = "true" ]; then
+            python main.py --burst "${{ github.event.inputs.burst_count }}"
           elif [ "${{ github.event.inputs.admin_test }}" = "true" ]; then
             python main.py --admin-test
           elif [ "${{ github.event.inputs.preview_only }}" = "true" ]; then
