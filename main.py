@@ -632,6 +632,24 @@ def channel_post_url(username: str, message_id: Any) -> str:
     return f"https://t.me/{handle}/{number}"
 
 
+def _prune_feed_frames(db: GrowthDB, keep: int = 6) -> int:
+    """Keep only the most recent live frames so a new series can be captured.
+
+    The PWA feed is a fixed library of 30 frames. After several sessions every
+    frame is already in ``feed_frames``, so the anti-repeat guard finds nothing
+    new. A series only needs the frames of the latest post as its baseline; the
+    rest of the archive is dropped. This does not change the capture algorithm.
+    """
+    with db.connection() as conn:
+        conn.execute(
+            "DELETE FROM feed_frames WHERE frame_hash NOT IN "
+            "(SELECT frame_hash FROM feed_frames ORDER BY created_at DESC LIMIT ?)",
+            (int(max(0, keep)),),
+        )
+        remaining = conn.execute("SELECT COUNT(*) AS n FROM feed_frames").fetchone()["n"]
+    return int(remaining)
+
+
 def run_burst(count: int = 3) -> int:
     """Publish N consecutive posts: different angle, composition and frames."""
     count = max(1, min(int(count), 5))
@@ -644,6 +662,8 @@ def run_burst(count: int = 3) -> int:
 
     db = GrowthDB(db_path())
     db.init()
+    kept_frames = _prune_feed_frames(db, keep=6)
+    print(f"CLOUD_BURST_FRAMES kept={kept_frames}")
     telegram = TelegramAPI(
         env("TG_BOT_TOKEN"),
         env("TG_CHANNEL_ID", "@yoursanctuary_ru"),
