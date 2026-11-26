@@ -81,7 +81,10 @@ def _capture_page(page, language: str, state: str, out_path: Path) -> None:
               if (art) art.style.display = 'none';
               if (language === 'ru') {
                 const reflection = document.querySelector('.finale-reflection');
-                if (reflection) reflection.style.display = 'none';
+                if (reflection) {
+                  reflection.style.setProperty('display', 'none', 'important');
+                  reflection.style.setProperty('visibility', 'hidden', 'important');
+                }
               }
               const cd = document.querySelector('#finale-countdown');
               if (cd) {
@@ -157,6 +160,10 @@ def capture_site_screens(
                     locale=locale,
                 )
                 page = context.new_page()
+                if language == "ru":
+                    page.add_style_tag(
+                        content=".finale-reflection{display:none !important;visibility:hidden !important;}"
+                    )
                 page.goto(SITE_URL, wait_until="domcontentloaded", timeout=90000)
                 page.wait_for_timeout(2600)
                 try:
