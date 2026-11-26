@@ -665,15 +665,19 @@ def run_burst(count: int = 3) -> int:
         content_pipeline=ContentPipeline(deepseek),
         dry_run=False,
     )
-    today = datetime.now(vladivostok_tz()).date().isoformat()
+    burst_started = datetime.now(vladivostok_tz())
+    today = burst_started.date().isoformat()
+    # A per-burst stamp keeps slot names unique even if a series is retried on
+    # the same day; posts.slot has a UNIQUE constraint.
+    burst_stamp = burst_started.strftime("%H%M%S")
     channel_handle = info.get("channel_username") or env("TG_CHANNEL_ID", "")
-    print(f"CLOUD_BURST_START count={count} channel={channel_handle}")
+    print(f"CLOUD_BURST_START count={count} channel={channel_handle} stamp={burst_stamp}")
 
     published: List[str] = []
     seen_angles: List[str] = []
     seen_compositions: List[int] = []
     for index in range(1, count + 1):
-        slot = f"{today} burst-{index}"
+        slot = f"{today} burst-{burst_stamp}-{index}"
         try:
             result = poster.publish(slot=slot, force=True, deliver_reddit_kit=False)
         except Exception as exc:
