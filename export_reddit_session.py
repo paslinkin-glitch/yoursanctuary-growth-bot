@@ -172,6 +172,12 @@ def main() -> int:
         context.add_init_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
         )
+        # Google OAuth отклоняет Chrome for Testing. Закрываем этот путь,
+        # чтобы вход шёл через пароль Reddit или one-time email link.
+        context.route(
+            "https://accounts.google.com/**",
+            lambda route: route.abort(),
+        )
         context.add_init_script(
             """
             (() => {
@@ -204,6 +210,7 @@ def main() -> int:
         )
 
         page = context.new_page()
+        page.on("popup", lambda popup: popup.close())
         try:
             page.goto(
                 "https://www.reddit.com/login",
