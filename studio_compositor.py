@@ -68,7 +68,7 @@ DESIGN_SYSTEM = {
 # iPhone 15 Pro proportions: the body is the screen plus a 3.4% bezel per side.
 PHONE_ASPECT = 2532 / 1170
 PHONE_BEZEL = 0.034
-HERO_SCREEN_W = 429          # body ≈ 458 px
+HERO_SCREEN_W = 431          # body ≈ 460 px (the 460–480 rule)
 CASCADE_SCREEN_W = 380       # body ≈ 406 px
 TRIPTYCH_SIDE_SCREEN_W = 246
 
