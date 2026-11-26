@@ -133,9 +133,6 @@ def main() -> int:
     username = ""
     state: Dict[str, Any] = {}
     target = args.subreddit.strip()
-    if not target:
-        print("Укажите сабреддит для публикации в открывшемся окне.")
-        target = ask_target()
     if target.lower().startswith("r/"):
         target = target[2:]
     target = target.strip().strip("/")
@@ -184,12 +181,12 @@ def main() -> int:
                 )
             print(f"Вход выполнен: u/{username}")
             if not target:
-                target = f"u_{username}"
+                target = ask_target() or f"u_{username}"
             if target.lower().startswith("r/"):
                 target = target[2:]
             target = target.strip().strip("/")
             if not target:
-                raise RuntimeError("Пустой сабреддит")
+                target = f"u_{username}"
             print(f"Целевой сабреддит: {target}")
             state = context.storage_state()
             cookie_count = len(state.get("cookies", []))
