@@ -2,17 +2,17 @@ name: sanctuary-bot
 
 on:
   schedule:
-    # Каждые 2 часа UTC: днём это радар 10:15–20:15 VL,
-    # плюс 22:15 (retry Telegram) и 06:15 (retry Reddit).
+    # РљР°Р¶РґС‹Рµ 2 С‡Р°СЃР° UTC: РґРЅС‘Рј СЌС‚Рѕ СЂР°РґР°СЂ 10:15вЂ“20:15 VL,
+    # РїР»СЋСЃ 22:15 (retry Telegram) Рё 06:15 (retry Reddit).
     - cron: '15 */2 * * *'
-    # 11:15 UTC = 21:15 VL: вечерний Telegram-пост активного дня.
+    # 11:15 UTC = 21:15 VL: РІРµС‡РµСЂРЅРёР№ Telegram-РїРѕСЃС‚ Р°РєС‚РёРІРЅРѕРіРѕ РґРЅСЏ.
     - cron: '15 11 * * *'
-    # 19:15 UTC = 05:15 VL: утренняя публикация Reddit-очереди.
+    # 19:15 UTC = 05:15 VL: СѓС‚СЂРµРЅРЅСЏСЏ РїСѓР±Р»РёРєР°С†РёСЏ Reddit-РѕС‡РµСЂРµРґРё.
     - cron: '15 19 * * *'
   workflow_dispatch:
     inputs:
       force_post:
-        description: 'Опубликовать пост немедленно'
+        description: 'РћРїСѓР±Р»РёРєРѕРІР°С‚СЊ РїРѕСЃС‚ РЅРµРјРµРґР»РµРЅРЅРѕ'
         required: true
         default: 'false'
         type: choice
@@ -20,7 +20,7 @@ on:
           - 'false'
           - 'true'
       preview_only:
-        description: 'Только предпросмотр, без публикации'
+        description: 'РўРѕР»СЊРєРѕ РїСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ, Р±РµР· РїСѓР±Р»РёРєР°С†РёРё'
         required: true
         default: 'false'
         type: choice
@@ -75,6 +75,10 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y xvfb
           fi
+
+      - name: Verify Playwright headed browser
+        run: |
+          xvfb-run -a python -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=False, args=['--no-sandbox']); pg=b.new_page(); pg.goto('about:blank'); print('PLAYWRIGHT_HEADED_OK'); b.close(); p.stop()"
 
       - name: Run cloud task
         env:
