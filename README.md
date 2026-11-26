@@ -54,7 +54,7 @@ https://yoursanctuary.ru. Проект полностью изолирован �
       .env                 секреты, исключён из git
       .env.example         шаблон без секретов
       .gitignore
-      requirements.txt     requests, python-dotenv, schedule, Pillow, imageio-ffmpeg, praw
+      requirements.txt     requests, python-dotenv, schedule, Pillow, imageio-ffmpeg, Playwright
       db.py                SQLite: посты, медиа, обсуждения
       config.py            чтение .env, общие настройки
       ai_client.py         DeepSeek API
@@ -63,7 +63,8 @@ https://yoursanctuary.ru. Проект полностью изолирован �
       dribbble_scout.py    поиск и жёсткий отбор Dribbble-референсов
       media_generator.py   Pollinations/процедурный кадр и видео-петля
       content_pipeline.py  русский + английский текст под один кадр
-      reddit_poster.py     публикация в личный сабреддит через PRAW
+      reddit_poster.py     публикация в Reddit через cookies и Playwright
+      export_reddit_session.py  локальный вход и загрузка cookies в Secret
       radar_worker.py      Reddit/RSS, оценка и карточки
       WELCOME_PINNED_POSTS.md  приветственные закреп-посты RU/EN
       main.py              запуск, расписание, команды /post и /radar
@@ -314,36 +315,44 @@ Dribbble + Dark Luxury.
   для личного сабреддита.
 
 Русский текст публикуется в Telegram как подпись к медиа. Английский
-заголовок и медиа публикуются в Reddit через официальный API PRAW.
-Reddit API не принимает отдельное поле body для image/video-поста,
-поэтому английский текст публикуется первым комментарием автора под
-постом. Заголовок и ссылка при этом остаются в самом посте.
+заголовок и медиа публикуются в Reddit через браузерную сессию обычного
+браузера: Playwright подставляет cookies из REDDIT_SESSION_JSON. Ключи
+REDDIT_CLIENT_ID и REDDIT_CLIENT_SECRET больше не нужны.
 
-Если Reddit-секреты не заданы, бот не падает: русский пост выходит в
-Telegram, а в лог пишется ровно:
+Так как Reddit не принимает отдельное поле body для image/video-поста,
+английский текст публикуется первым комментарием автора под постом.
+Заголовок, кадр и ссылка остаются в самом посте.
+
+Если сессия не задана или устарела, бот не падает: русский пост выходит
+в Telegram, а в лог пишется:
 
     CLOUD_REDDIT_SKIPPED reason=missing_secrets
 
-### Секреты Reddit
+При истёкшей сессии в личку админу приходит: «Пора обновить сессию Reddit».
 
-Создайте приложение на https://www.reddit.com/prefs/apps (тип script,
-redirect URI можно указать http://localhost:8080). Затем добавьте в
-GitHub → Settings → Secrets and variables → Actions:
+### Вход в Reddit и секреты
 
-- REDDIT_CLIENT_ID — id приложения под его названием;
-- REDDIT_CLIENT_SECRET — secret приложения;
-- REDDIT_USERNAME — ваш Reddit username без u/;
-- REDDIT_PASSWORD — пароль аккаунта (для аккаунта с 2FA нужен
-  отдельный подход, PRAW с обычным паролем может не войти);
-- REDDIT_TARGET_SUBREDDIT — имя личного сабреддита без r/;
-- PROXY_URL — необязательно, если GitHub Actions IP заблокирован
-  Reddit.
+Запустите на своём компьютере:
 
-Те же имена можно загрузить из локального .env:
+    .venv\Scripts\python.exe export_reddit_session.py
 
-    gh secret set -f .env -R paslinkin-glitch/yoursanctuary-growth-bot
+Откроется обычное окно браузера. Войдите в Reddit руками. После входа
+вернитесь в консоль и укажите сабреддит (Enter — личный профиль
+u_ваш_ник). Скрипт сохранит cookies в GitHub Secret REDDIT_SESSION_JSON
+и имя в REDDIT_TARGET_SUBREDDIT. Значения cookies не печатаются.
 
-Не коммитьте .env. Проверить имена секретов:
+Если Reddit блокирует прямой IP («You've been blocked by network
+security»), включите системный VPN или запустите:
+
+    .venv\Scripts\python.exe export_reddit_session.py --proxy http://host:port
+
+В GitHub Secrets должны быть:
+
+- REDDIT_SESSION_JSON — JSON browser storage_state;
+- REDDIT_TARGET_SUBREDDIT — имя сабреддита без r/;
+- PROXY_URL — необязательно, если Reddit блокирует GitHub Actions IP.
+
+Проверить имена секретов:
 
     gh secret list -R paslinkin-glitch/yoursanctuary-growth-bot
 
@@ -361,10 +370,9 @@ GitHub → Settings → Secrets and variables → Actions:
    и близкие варианты.
 2. Русские площадки: r/rusAskReddit, r/Pikabu, r/askKafka, r/ru_Anime
    и публичные RSS Habr Health, Psychologies, vc.ru, Habr News.
-3. Если заданы REDDIT_CLIENT_ID и REDDIT_CLIENT_SECRET, чтение идёт
-   через PRAW в read-only. Если секретов нет, используются публичные
-   Arctic Shift JSON, Reddit JSON и RSS. PROXY_URL применяется ко всем
-   этим источникам.
+3. Чтение идёт через публичные Arctic Shift JSON, Reddit JSON и RSS.
+   PROXY_URL применяется ко всем этим источникам. PRAW и клиентские
+   ключи Reddit больше не используются.
 4. Пост должен быть свежим (RADAR_MAX_AGE_HOURS, по умолчанию 96 ч),
    с личным опытом и совпадением по ключевым словам. Новости и общие
    статьи без личного опыта DeepSeek отклоняет.
@@ -386,7 +394,7 @@ GitHub → Settings → Secrets and variables → Actions:
 
 ### Если Reddit отвечает 403
 
-Reddit часто блокирует облачные IP. Скаут последовательно пробует PRAW,
+Reddit часто блокирует облачные IP. Скаут последовательно пробует
 Arctic Shift, публичный Reddit JSON и RSS; при необходимости задайте
 PROXY_URL в GitHub Secrets. Ошибка одного источника не роняет весь
 проход. В логе будет строка вида r/rusAskReddit: 403 Client Error.

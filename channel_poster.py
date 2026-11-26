@@ -24,7 +24,7 @@ from content_pipeline import BilingualPost, ContentPipeline
 from db import GrowthDB
 from dribbble_scout import DribbbleScout
 from media_generator import GeneratedMedia, MediaGenerator
-from reddit_poster import RedditError, RedditPoster
+from reddit_poster import RedditError, RedditPoster, RedditSessionExpired
 from telegram_client import TelegramAPI
 
 log = logging.getLogger(__name__)
@@ -666,6 +666,15 @@ class ChannelPoster:
                         "post_id": "",
                     }
                     log.error("CLOUD_REDDIT_ERROR %s", reddit_result["reason"])
+                    if isinstance(exc, RedditSessionExpired) and self.telegram:
+                        try:
+                            self.telegram.send_message(
+                                self.telegram.admin_chat_id,
+                                "Пора обновить сессию Reddit. "
+                                "Запустите export_reddit_session.py на компьютере.",
+                            )
+                        except Exception as alert_exc:
+                            log.warning("Не удалось отправить alert о сессии Reddit: %s", alert_exc)
                 except Exception as exc:
                     reddit_result = {
                         "status": "error",

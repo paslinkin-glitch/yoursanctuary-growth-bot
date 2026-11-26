@@ -39,7 +39,7 @@ from db import GrowthDB
 from dribbble_scout import DribbbleScout, NoReferenceError, describe_reference
 from media_generator import MediaGenerator
 from radar_worker import RadarWorker, format_console_card
-from reddit_poster import RedditPoster
+from reddit_poster import RedditError, RedditPoster, RedditSessionExpired
 from telegram_client import TelegramAPI, TelegramError
 
 log = logging.getLogger("yoursanctuary_growth")
@@ -384,8 +384,11 @@ def process_reddit_queue(
         return {"status": "posted", "url": str(result.get("url", ""))}
     except Exception as exc:
         error = str(exc)[:600]
+        session_expired = isinstance(exc, RedditSessionExpired) or (
+            "сессию Reddit" in error
+        )
         attempts = int(item.get("attempts") or 0) + 1
-        final = attempts >= 2 or now.hour >= 6
+        final = session_expired or attempts >= 2 or now.hour >= 6
         db.fail_reddit_queue(queue_id, error, final=final)
         db.mark_reddit_result(
             int(item.get("bilingual_id") or 0),
@@ -397,7 +400,13 @@ def process_reddit_queue(
             f"queue_id={queue_id} attempts={attempts} final={str(final).lower()} "
             f"reason={error[:200]}"
         )
-        if final:
+        if session_expired:
+            notify_critical(
+                telegram,
+                "Пора обновить сессию Reddit. Запустите export_reddit_session.py "
+                "на компьютере и войдите заново.",
+            )
+        elif final:
             notify_critical(
                 telegram,
                 "Не удалось опубликовать английский пост в Reddit. "
