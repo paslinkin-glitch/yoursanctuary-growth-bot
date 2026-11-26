@@ -2,11 +2,13 @@ name: sanctuary-bot
 
 on:
   schedule:
-    # Каждые 2 часа (UTC). Этот cron сам по себе даёт 20:15/22:15
-    # по Владивостоку, поэтому ниже добавлен точный вечерний cron.
+    # Каждые 2 часа UTC: днём это радар 10:15–20:15 VL,
+    # плюс 22:15 (retry Telegram) и 06:15 (retry Reddit).
     - cron: '15 */2 * * *'
-    # 11:15 и 13:15 UTC = 21:15 и 23:15 Asia/Vladivostok.
-    - cron: '15 11,13 * * *'
+    # 11:15 UTC = 21:15 VL: вечерний Telegram-пост активного дня.
+    - cron: '15 11 * * *'
+    # 19:15 UTC = 05:15 VL: утренняя публикация Reddit-очереди.
+    - cron: '15 19 * * *'
   workflow_dispatch:
     inputs:
       force_post:
@@ -18,7 +20,7 @@ on:
           - 'false'
           - 'true'
       preview_only:
-        description: 'Только Dribbble + генерация, без публикации'
+        description: 'Только предпросмотр, без публикации'
         required: true
         default: 'false'
         type: choice

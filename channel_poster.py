@@ -11,7 +11,10 @@ import random
 import re
 import threading
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 
@@ -404,6 +407,7 @@ class ChannelPoster:
         self.media_generator = media_generator
         self.content_pipeline = content_pipeline or ContentPipeline(self.deepseek)
         self.reddit_poster = reddit_poster
+        self.last_ai_error = ""
         self.dry_run = dry_run
         self.allow_fallback = env_bool("ALLOW_LOCAL_FALLBACK", True)
         self._lock = threading.Lock()
@@ -507,7 +511,70 @@ class ChannelPoster:
             "reddit_missing": list(self.reddit_poster.missing) if self.reddit_poster else [],
         }
 
-    def _publish_generated(self, slot: Optional[str]) -> Dict[str, Any]:
+    @staticmethod
+    def _vladivostok_tz():
+        try:
+            return ZoneInfo("Asia/Vladivostok")
+        except ZoneInfoNotFoundError:
+            return timezone(timedelta(hours=10), name="Asia/Vladivostok")
+
+    def _queue_for_reddit(
+        self,
+        generated: GeneratedMedia,
+        bilingual: BilingualPost,
+        post_id: int,
+        bilingual_id: int,
+    ) -> Dict[str, Any]:
+        now = datetime.now(self._vladivostok_tz())
+        prepared_date = now.date().isoformat()
+        scheduled_date = (now.date() + timedelta(days=1)).isoformat()
+        media_path = Path(generated.video_path or generated.image_path)
+        if not media_path.exists():
+            raise RuntimeError("медиафайл для Reddit-очереди не найден")
+        media_bytes = media_path.read_bytes()
+        if generated.kind == "video":
+            media_mime = "video/mp4"
+            thumb_path = Path(generated.image_path)
+            thumb_bytes = thumb_path.read_bytes() if thumb_path.exists() else b""
+            thumb_name = thumb_path.name if thumb_bytes else ""
+            thumb_mime = "image/jpeg" if thumb_bytes else ""
+        else:
+            media_mime = "image/jpeg"
+            thumb_bytes = b""
+            thumb_name = ""
+            thumb_mime = ""
+        queue_id = self.db.enqueue_reddit_post(
+            post_id=post_id,
+            bilingual_id=bilingual_id,
+            prepared_date=prepared_date,
+            scheduled_date=scheduled_date,
+            en_title=bilingual.en_title,
+            en_text=bilingual.en_text,
+            kind=generated.kind,
+            media_name=media_path.name,
+            media_mime=media_mime,
+            media_bytes=media_bytes,
+            thumb_name=thumb_name,
+            thumb_mime=thumb_mime,
+            thumb_bytes=thumb_bytes,
+        )
+        self.db.mark_reddit_result(bilingual_id, status="queued")
+        log.info(
+            "CLOUD_REDDIT_QUEUED queue_id=%s scheduled=%s kind=%s bytes=%s",
+            queue_id,
+            scheduled_date,
+            generated.kind,
+            len(media_bytes),
+        )
+        return {
+            "status": "queued",
+            "queue_id": queue_id,
+            "scheduled_date": scheduled_date,
+            "url": "",
+            "post_id": "",
+        }
+
+    def _publish_generated(self, slot: Optional[str], defer_reddit: bool = False) -> Dict[str, Any]:
         if not self.scout or not self.media_generator:
             raise RuntimeError("Dribbble-пайплайн не настроен")
         reference = self.scout.find_reference()
@@ -516,6 +583,23 @@ class ChannelPoster:
         media = self._generated_item(reference, generated)
         theme = self._theme(slot)
         bilingual = self.content_pipeline.generate(reference, generated, theme)
+        self.last_ai_error = getattr(self.content_pipeline, "last_error", "")
+        if (
+            self.last_ai_error
+            and self.telegram
+            and any(
+                token in self.last_ai_error.lower()
+                for token in ("401", "402", "баланс", "balance", "insufficient")
+            )
+        ):
+            try:
+                self.telegram.send_message(
+                    self.telegram.admin_chat_id,
+                    "⚠️ DeepSeek: критическая ошибка ключа или баланса. "
+                    f"Последний пост собран локальным резервом. {self.last_ai_error[:300]}",
+                )
+            except Exception as exc:
+                log.warning("Не удалось отправить critical-alert: %s", exc)
         caption = bilingual.ru_text
         generated_id = self.db.save_generated_media(
             reference_id=str(reference["id"]),
@@ -550,48 +634,56 @@ class ChannelPoster:
             content_source=bilingual.source,
             ru_message_id=result.get("message_id"),
         )
-        reddit_result: Dict[str, Any] = {
-            "status": "skipped",
-            "reason": "missing_secrets",
-            "url": "",
-            "post_id": "",
-        }
-        if self.reddit_poster and self.reddit_poster.available:
-            try:
-                reddit_result = self.reddit_poster.publish(
-                    title=bilingual.en_title,
-                    body=bilingual.en_text,
-                    image_path=generated.image_path,
-                    video_path=generated.video_path,
-                )
-                reddit_result["status"] = "posted"
-                log.info("CLOUD_REDDIT_POSTED url=%s", reddit_result.get("url", ""))
-            except RedditError as exc:
-                reddit_result = {
-                    "status": "error",
-                    "reason": str(exc)[:400],
-                    "url": "",
-                    "post_id": "",
-                }
-                log.error("CLOUD_REDDIT_ERROR %s", reddit_result["reason"])
-            except Exception as exc:
-                reddit_result = {
-                    "status": "error",
-                    "reason": str(exc)[:400],
-                    "url": "",
-                    "post_id": "",
-                }
-                log.error("CLOUD_REDDIT_ERROR %s", reddit_result["reason"])
+        if defer_reddit:
+            reddit_result = self._queue_for_reddit(
+                generated,
+                bilingual,
+                post_id,
+                bilingual_id,
+            )
         else:
-            log.info("CLOUD_REDDIT_SKIPPED reason=missing_secrets")
-        self.db.mark_reddit_result(
-            bilingual_id,
-            status=str(reddit_result.get("status", "skipped")),
-            reddit_post_id=str(reddit_result.get("post_id", "")),
-            reddit_url=str(reddit_result.get("url", "")),
-            reddit_comment_id=str(reddit_result.get("comment_id", "")),
-            error=str(reddit_result.get("reason", "")),
-        )
+            reddit_result = {
+                "status": "skipped",
+                "reason": "missing_secrets",
+                "url": "",
+                "post_id": "",
+            }
+            if self.reddit_poster and self.reddit_poster.available:
+                try:
+                    reddit_result = self.reddit_poster.publish(
+                        title=bilingual.en_title,
+                        body=bilingual.en_text,
+                        image_path=generated.image_path,
+                        video_path=generated.video_path,
+                    )
+                    reddit_result["status"] = "posted"
+                    log.info("CLOUD_REDDIT_POSTED url=%s", reddit_result.get("url", ""))
+                except RedditError as exc:
+                    reddit_result = {
+                        "status": "error",
+                        "reason": str(exc)[:400],
+                        "url": "",
+                        "post_id": "",
+                    }
+                    log.error("CLOUD_REDDIT_ERROR %s", reddit_result["reason"])
+                except Exception as exc:
+                    reddit_result = {
+                        "status": "error",
+                        "reason": str(exc)[:400],
+                        "url": "",
+                        "post_id": "",
+                    }
+                    log.error("CLOUD_REDDIT_ERROR %s", reddit_result["reason"])
+            else:
+                log.info("CLOUD_REDDIT_SKIPPED reason=missing_secrets")
+            self.db.mark_reddit_result(
+                bilingual_id,
+                status=str(reddit_result.get("status", "skipped")),
+                reddit_post_id=str(reddit_result.get("post_id", "")),
+                reddit_url=str(reddit_result.get("url", "")),
+                reddit_comment_id=str(reddit_result.get("comment_id", "")),
+                error=str(reddit_result.get("reason", "")),
+            )
         self.db.mark_generated_media_posted(
             generated_id,
             post_id=post_id,
@@ -644,6 +736,7 @@ class ChannelPoster:
         *,
         slot: Optional[str] = None,
         force: bool = False,
+        defer_reddit: bool = False,
     ) -> Dict[str, Any]:
         if self.dry_run:
             raise RuntimeError("publish() недоступен в режиме предпросмотра")
@@ -654,7 +747,7 @@ class ChannelPoster:
 
         with self._lock:
             if self.scout and self.media_generator:
-                return self._publish_generated(slot)
+                return self._publish_generated(slot, defer_reddit=defer_reddit)
             used = self.db.used_media_urls()
             media = self.catalog.choose_unused(used)
             theme = self._theme(slot)

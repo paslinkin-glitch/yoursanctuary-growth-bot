@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional
 
@@ -119,7 +119,32 @@ CREATE TABLE IF NOT EXISTS bilingual_posts (
 
 CREATE INDEX IF NOT EXISTS idx_refs_status ON dribbble_references(status, used_at, relevance DESC);
 CREATE INDEX IF NOT EXISTS idx_generated_created ON generated_media(created_at DESC);
+CREATE TABLE IF NOT EXISTS reddit_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER,
+    bilingual_id INTEGER,
+    prepared_date TEXT NOT NULL,
+    scheduled_date TEXT NOT NULL,
+    en_title TEXT NOT NULL,
+    en_text TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    media_name TEXT,
+    media_mime TEXT,
+    media_blob BLOB,
+    thumb_name TEXT,
+    thumb_mime TEXT,
+    thumb_blob BLOB,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    reddit_post_id TEXT,
+    reddit_url TEXT,
+    error TEXT,
+    created_at TEXT NOT NULL,
+    posted_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_bilingual_post ON bilingual_posts(post_id);
+CREATE INDEX IF NOT EXISTS idx_reddit_queue_due ON reddit_queue(status, scheduled_date);
 
 CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
@@ -551,6 +576,175 @@ class GrowthDB:
                     bilingual_id,
                 ),
             )
+
+    def ensure_rhythm_anchor(self, date_str: str) -> str:
+        anchor = self.get_meta("rhythm_anchor_date")
+        if not anchor:
+            self.set_meta("rhythm_anchor_date", date_str)
+            return date_str
+        return anchor
+
+    def enqueue_reddit_post(
+        self,
+        *,
+        post_id: int,
+        bilingual_id: int,
+        prepared_date: str,
+        scheduled_date: str,
+        en_title: str,
+        en_text: str,
+        kind: str,
+        media_name: str,
+        media_mime: str,
+        media_bytes: bytes,
+        thumb_name: str = "",
+        thumb_mime: str = "",
+        thumb_bytes: bytes = b"",
+    ) -> int:
+        with self.connection() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO reddit_queue(
+                    post_id, bilingual_id, prepared_date, scheduled_date,
+                    en_title, en_text, kind, media_name, media_mime, media_blob,
+                    thumb_name, thumb_mime, thumb_blob, status, attempts, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?)
+                """,
+                (
+                    post_id,
+                    bilingual_id,
+                    prepared_date,
+                    scheduled_date,
+                    en_title,
+                    en_text,
+                    kind,
+                    media_name,
+                    media_mime,
+                    media_bytes,
+                    thumb_name,
+                    thumb_mime,
+                    thumb_bytes or None,
+                    utcnow_iso(),
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def next_due_reddit_post(self, scheduled_date: str) -> Optional[Dict[str, Any]]:
+        with self.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM reddit_queue
+                 WHERE status = 'pending' AND scheduled_date = ?
+                 ORDER BY id ASC LIMIT 1
+                """,
+                (scheduled_date,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def mark_reddit_queue_posted(
+        self,
+        queue_id: int,
+        *,
+        reddit_post_id: str,
+        reddit_url: str,
+    ) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """
+                UPDATE reddit_queue
+                   SET status = 'posted', posted_at = ?, reddit_post_id = ?,
+                       reddit_url = ?, error = '', media_blob = NULL, thumb_blob = NULL
+                 WHERE id = ?
+                """,
+                (utcnow_iso(), reddit_post_id, reddit_url, queue_id),
+            )
+
+    def skip_reddit_queue_missing_secrets(self, queue_id: int, reason: str) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """
+                UPDATE reddit_queue
+                   SET status = 'skipped', error = ?, media_blob = NULL, thumb_blob = NULL
+                 WHERE id = ?
+                """,
+                (reason[:500], queue_id),
+            )
+
+    def fail_reddit_queue(self, queue_id: int, error: str, *, final: bool) -> int:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT attempts FROM reddit_queue WHERE id = ?", (queue_id,)
+            ).fetchone()
+            attempts = int(row["attempts"]) + 1 if row else 1
+            conn.execute(
+                """
+                UPDATE reddit_queue
+                   SET attempts = ?, status = ?, error = ?,
+                       media_blob = CASE WHEN ? THEN NULL ELSE media_blob END,
+                       thumb_blob = CASE WHEN ? THEN NULL ELSE thumb_blob END
+                 WHERE id = ?
+                """,
+                (
+                    attempts,
+                    "failed" if final else "pending",
+                    error[:800],
+                    1 if final else 0,
+                    1 if final else 0,
+                    queue_id,
+                ),
+            )
+            return attempts
+
+    def expire_stale_reddit_queue(self, today: str) -> int:
+        with self.connection() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE reddit_queue
+                   SET status = 'expired',
+                       error = 'missed morning window',
+                       media_blob = NULL, thumb_blob = NULL
+                 WHERE status = 'pending' AND scheduled_date < ?
+                """,
+                (today,),
+            )
+            return int(cursor.rowcount or 0)
+
+    def weekly_stats(self, days: int = 7) -> Dict[str, int]:
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(
+            timespec="seconds"
+        )
+        with self.connection() as conn:
+            tg_posts = conn.execute(
+                "SELECT COUNT(*) AS n FROM posts WHERE created_at >= ?", (cutoff,)
+            ).fetchone()["n"]
+            reddit_posts = conn.execute(
+                """
+                SELECT COUNT(*) AS n FROM reddit_queue
+                 WHERE status = 'posted' AND posted_at >= ?
+                """,
+                (cutoff,),
+            ).fetchone()["n"]
+            references = conn.execute(
+                """
+                SELECT COUNT(*) AS n FROM dribbble_references
+                 WHERE status = 'accepted' AND discovered_at >= ?
+                """,
+                (cutoff,),
+            ).fetchone()["n"]
+            discussions = conn.execute(
+                "SELECT COUNT(*) AS n FROM discussions WHERE found_at >= ?", (cutoff,)
+            ).fetchone()["n"]
+        return {
+            "tg_posts": int(tg_posts),
+            "reddit_posts": int(reddit_posts),
+            "references": int(references),
+            "discussions": int(discussions),
+        }
+
+    def vacuum(self) -> None:
+        """Сжимает state/growth.db после удаления медиа-BLOB из очереди."""
+        with self.connection() as conn:
+            conn.execute("VACUUM")
 
     def checkpoint(self) -> None:
         """Сливает WAL в основной файл перед коммитом state/growth.db в git."""

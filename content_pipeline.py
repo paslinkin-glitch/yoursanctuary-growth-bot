@@ -198,6 +198,7 @@ def clean_en_text(text: str, fallback: str) -> str:
 class ContentPipeline:
     def __init__(self, deepseek: DeepSeekClient):
         self.deepseek = deepseek
+        self.last_error = ""
 
     def _fallback(self, reference: Dict[str, Any], generated: Any) -> BilingualPost:
         seed = (
@@ -224,6 +225,7 @@ class ContentPipeline:
         theme: str,
     ) -> BilingualPost:
         fallback = self._fallback(reference, generated)
+        self.last_error = ""
         if not self.deepseek.available:
             return fallback
         user_prompt = (
@@ -256,5 +258,6 @@ class ContentPipeline:
                 source="deepseek",
             )
         except (DeepSeekError, ValueError, TypeError, KeyError) as exc:
+            self.last_error = str(exc)
             log.warning("Двуязычный DeepSeek-текст не сработал: %s", exc)
             return fallback

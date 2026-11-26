@@ -13,7 +13,7 @@ import logging
 import sys
 import tempfile
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -267,11 +267,180 @@ def vladivostok_tz():
         return timezone(timedelta(hours=10), name="Asia/Vladivostok")
 
 
-def cloud_slot_for(now: datetime, force_post: bool = False) -> Optional[str]:
-    """Слот поста для облачного запуска: 21:00, 23:00 или текущий час при force."""
-    if not force_post and now.hour not in {21, 23}:
-        return None
-    return f"{now.date().isoformat()} {now.hour:02d}:00"
+def rhythm_day(day, anchor_date: str) -> str:
+    anchor = date.fromisoformat(anchor_date)
+    offset = (day - anchor).days
+    return "active" if offset % 2 == 0 else "quiet"
+
+
+def next_automatic_post(now: datetime, anchor_date: str) -> str:
+    for offset in range(0, 9):
+        candidate_day = now.date() + timedelta(days=offset)
+        if rhythm_day(candidate_day, anchor_date) != "active":
+            continue
+        candidate = datetime.combine(
+            candidate_day,
+            dtime(21, 15),
+            tzinfo=now.tzinfo,
+        )
+        if candidate > now:
+            return candidate.isoformat(timespec="minutes")
+    return "не найден"
+
+
+def cloud_slot_for(now: datetime, day_type: str, force_post: bool = False) -> Optional[str]:
+    """Один TG-слот на активный день: 21:00–22:59, либо текущий час при force."""
+    if force_post:
+        return f"{now.date().isoformat()} {now.hour:02d}:00"
+    if day_type == "active" and 21 <= now.hour <= 22:
+        return f"{now.date().isoformat()} 21:00"
+    return None
+
+
+def notify_critical(telegram: Optional[TelegramAPI], text: str) -> None:
+    if telegram is None:
+        log.error("CRITICAL %s", text)
+        return
+    try:
+        telegram.send_message(
+            telegram.admin_chat_id,
+            "⚠️ Yoursanctuary Growth\n" + text[:3500],
+        )
+    except Exception as exc:
+        log.error("Не удалось отправить critical-alert: %s", exc)
+
+
+def process_reddit_queue(
+    db: GrowthDB,
+    reddit: RedditPoster,
+    telegram: Optional[TelegramAPI],
+    now: datetime,
+) -> Dict[str, Any]:
+    if not (5 <= now.hour <= 6):
+        return {"status": "outside_window"}
+    today = now.date().isoformat()
+    item = db.next_due_reddit_post(today)
+    if not item:
+        print("CLOUD_REDDIT_QUEUE empty")
+        return {"status": "empty"}
+
+    queue_id = int(item["id"])
+    if not reddit.available:
+        log.info("CLOUD_REDDIT_SKIPPED reason=missing_secrets")
+        db.skip_reddit_queue_missing_secrets(queue_id, "missing_secrets")
+        db.mark_reddit_result(
+            int(item.get("bilingual_id") or 0),
+            status="skipped",
+            error="missing_secrets",
+        )
+        print("CLOUD_REDDIT_SKIPPED reason=missing_secrets queue_id=%s" % queue_id)
+        try:
+            db.vacuum()
+        except Exception as exc:
+            log.warning("VACUUM после пропуска Reddit: %s", exc)
+        return {"status": "skipped", "reason": "missing_secrets"}
+
+    media_dir = BASE_DIR / "state" / "media"
+    media_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(str(item.get("media_name") or "")).suffix
+    if not suffix:
+        suffix = ".mp4" if item.get("kind") == "video" else ".jpg"
+    media_path = media_dir / f"reddit-queue-{queue_id}{suffix}"
+    thumb_path: Optional[Path] = None
+    try:
+        media_path.write_bytes(bytes(item.get("media_blob") or b""))
+        if item.get("thumb_blob"):
+            thumb_suffix = Path(str(item.get("thumb_name") or "thumb.jpg")).suffix or ".jpg"
+            thumb_path = media_dir / f"reddit-queue-{queue_id}-thumb{thumb_suffix}"
+            thumb_path.write_bytes(bytes(item["thumb_blob"]))
+        image_for_reddit = str(thumb_path or media_path)
+        video_for_reddit = str(media_path) if item.get("kind") == "video" else ""
+        result = reddit.publish(
+            title=str(item["en_title"]),
+            body=str(item["en_text"]),
+            image_path=image_for_reddit,
+            video_path=video_for_reddit,
+        )
+        db.mark_reddit_queue_posted(
+            queue_id,
+            reddit_post_id=str(result.get("post_id", "")),
+            reddit_url=str(result.get("url", "")),
+        )
+        db.mark_reddit_result(
+            int(item.get("bilingual_id") or 0),
+            status="posted",
+            reddit_post_id=str(result.get("post_id", "")),
+            reddit_url=str(result.get("url", "")),
+            reddit_comment_id=str(result.get("comment_id", "")),
+        )
+        print(
+            "CLOUD_REDDIT_QUEUE posted=true "
+            f"queue_id={queue_id} url={result.get('url', '')}"
+        )
+        try:
+            db.vacuum()
+        except Exception as exc:
+            log.warning("VACUUM после Reddit: %s", exc)
+        return {"status": "posted", "url": str(result.get("url", ""))}
+    except Exception as exc:
+        error = str(exc)[:600]
+        attempts = int(item.get("attempts") or 0) + 1
+        final = attempts >= 2 or now.hour >= 6
+        db.fail_reddit_queue(queue_id, error, final=final)
+        db.mark_reddit_result(
+            int(item.get("bilingual_id") or 0),
+            status="failed" if final else "queued",
+            error=error,
+        )
+        print(
+            "CLOUD_REDDIT_QUEUE error=true "
+            f"queue_id={queue_id} attempts={attempts} final={str(final).lower()} "
+            f"reason={error[:200]}"
+        )
+        if final:
+            notify_critical(
+                telegram,
+                "Не удалось опубликовать английский пост в Reddit. "
+                f"Очередь #{queue_id}: {error[:400]}",
+            )
+        return {"status": "failed" if final else "retry", "reason": error}
+    finally:
+        for path in (media_path, thumb_path):
+            try:
+                if path and path.exists():
+                    path.unlink()
+            except OSError:
+                pass
+
+
+def send_weekly_report(
+    db: GrowthDB,
+    telegram: Optional[TelegramAPI],
+    now: datetime,
+) -> bool:
+    if telegram is None or now.weekday() != 6 or not (12 <= now.hour < 14):
+        return False
+    week_key = now.strftime("%G-W%V")
+    if db.get_meta("weekly_report_week") == week_key:
+        return False
+    stats = db.weekly_stats(days=7)
+    text = (
+        "Yoursanctuary Growth · спокойный отчёт за неделю\n"
+        f"Постов в Telegram: {stats['tg_posts']}\n"
+        f"Постов в Reddit: {stats['reddit_posts']}\n"
+        f"Dribbble-референсов отобрано: {stats['references']}\n"
+        f"Обсуждений найдено: {stats['discussions']}\n\n"
+        "Бот работает в облаке. Всё идёт своим ритмом."
+    )
+    try:
+        telegram.send_message(telegram.admin_chat_id, text)
+        db.set_meta("weekly_report_week", week_key)
+        print(f"CLOUD_WEEKLY_REPORT sent=true week={week_key}")
+        return True
+    except Exception as exc:
+        log.error("Не удалось отправить воскресный отчёт: %s", exc)
+        print(f"CLOUD_WEEKLY_REPORT sent=false error={str(exc)[:160]}")
+        return False
 
 
 def format_cloud_post_report(result: Dict[str, Any], slot: str) -> str:
@@ -326,6 +495,21 @@ def run_cloud_preview() -> int:
     if not env("DEEPSEEK_API_KEY"):
         print("CLOUD_PREVIEW_ERROR DEEPSEEK_API_KEY не задан")
         return 2
+    preview_now = datetime.now(vladivostok_tz())
+    preview_anchor = preview_now.date().isoformat()
+    try:
+        production_db = GrowthDB(db_path())
+        stored_anchor = production_db.get_meta("rhythm_anchor_date")
+        if stored_anchor:
+            preview_anchor = stored_anchor
+    except Exception:
+        pass
+    preview_day = rhythm_day(preview_now.date(), preview_anchor)
+    preview_next = next_automatic_post(preview_now, preview_anchor)
+    print(
+        f"PREVIEW_RHYTHM day={preview_day} anchor={preview_anchor} "
+        f"next_post={preview_next} now={preview_now.isoformat(timespec='minutes')}"
+    )
     with tempfile.TemporaryDirectory(prefix="ys-dark-preview-") as temp_dir:
         db = GrowthDB(Path(temp_dir) / "preview.db")
         db.init()
@@ -406,7 +590,7 @@ def run_cloud_preview() -> int:
 
 
 def run_cloud_tick(force_post: bool = False) -> int:
-    """Один короткий проход для GitHub Actions. Без бесконечного цикла."""
+    """Один облачный проход: ритм дня, окна, очередь Reddit и радар."""
     setup_logging()
     print_header("облачный тик GitHub Actions")
     missing = validate_live_config()
@@ -431,6 +615,18 @@ def run_cloud_tick(force_post: bool = False) -> int:
         f"Бот: @{info['bot']} · канал: {info['channel']} · "
         f"админ: {mask_secret(telegram.admin_chat_id)}"
     )
+    now = datetime.now(vladivostok_tz())
+    today = now.date().isoformat()
+    anchor = db.ensure_rhythm_anchor(today)
+    day_type = rhythm_day(now.date(), anchor)
+    next_post = next_automatic_post(now, anchor)
+    print(
+        f"CLOUD_RHYTHM day={day_type} anchor={anchor} "
+        f"next_post={next_post} now={now.isoformat(timespec='minutes')} "
+        f"force={str(force_post).lower()}"
+    )
+
+    reddit = RedditPoster()
     deepseek = DeepSeekClient()
     poster = ChannelPoster(
         db,
@@ -440,64 +636,86 @@ def run_cloud_tick(force_post: bool = False) -> int:
         scout=DribbbleScout(db, deepseek),
         media_generator=MediaGenerator(),
         content_pipeline=ContentPipeline(deepseek),
-        reddit_poster=RedditPoster(),
+        reddit_poster=reddit,
         dry_run=False,
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
 
-    now = datetime.now(vladivostok_tz())
-    slot = cloud_slot_for(now, force_post=force_post)
-    posted = False
-    post_result: Optional[Dict[str, Any]] = None
-    print(f"CLOUD_NOW {now.isoformat(timespec='seconds')} slot={slot or 'none'} force={str(force_post).lower()}")
+    expired = db.expire_stale_reddit_queue(today)
+    if expired:
+        log.warning("Устаревших Reddit-очередей очищено: %s", expired)
+        print(f"CLOUD_REDDIT_QUEUE expired={expired}")
+        try:
+            db.vacuum()
+        except Exception as exc:
+            log.warning("VACUUM после очистки очереди: %s", exc)
 
-    if slot is None:
-        print("CLOUD_POST skipped=outside_window")
-    elif db.slot_exists(slot):
-        print(f"CLOUD_POST skipped=slot_exists slot={slot}")
+    # 05:00–06:59: публикуем английский пост, подготовленный вчера.
+    if 5 <= now.hour <= 6:
+        reddit_result = process_reddit_queue(db, reddit, telegram, now)
+        print(f"CLOUD_REDDIT_QUEUE status={reddit_result.get('status', 'unknown')}")
     else:
+        print("CLOUD_REDDIT_QUEUE skipped=outside_window")
+
+    slot = cloud_slot_for(now, day_type, force_post=force_post)
+    tg_due = force_post or (day_type == "active" and 21 <= now.hour <= 22)
+    posted = False
+    if tg_due and slot:
+        if db.slot_exists(slot):
+            print(f"CLOUD_POST skipped=slot_exists slot={slot}")
+        else:
+            try:
+                post_result = poster.publish(
+                    slot=slot,
+                    force=True,
+                    defer_reddit=True,
+                )
+                posted = True
+                delivery = post_result.get("delivery") or {}
+                reddit_status = (post_result.get("reddit") or {}).get("status", "unknown")
+                print(
+                    "CLOUD_POST published=true "
+                    f"post_id={post_result.get('post_id')} "
+                    f"slot={slot} media={post_result['media'].id} "
+                    f"delivery={delivery.get('kind')} "
+                    f"source={post_result.get('source')} "
+                    f"reddit={reddit_status}"
+                )
+            except Exception as exc:
+                log.exception("Облачная публикация не удалась")
+                print(f"CLOUD_POST_ERROR {exc}")
+                notify_critical(
+                    telegram,
+                    f"Не удалось опубликовать пост в Telegram: {str(exc)[:500]}",
+                )
+                db.checkpoint()
+                return 4
+    else:
+        reason = "quiet_day" if day_type == "quiet" else "outside_window"
+        print(f"CLOUD_POST skipped={reason}")
+
+    radar_due = day_type == "active" and 10 <= now.hour < 22
+    if radar_due:
         try:
-            post_result = poster.publish(slot=slot, force=True)
-            posted = True
-            delivery = post_result.get("delivery") or {}
+            stats = radar.scan()
             print(
-                "CLOUD_POST published=true "
-                f"post_id={post_result.get('post_id')} "
-                f"slot={slot} media={post_result['media'].id} "
-                f"delivery={delivery.get('kind')} source={post_result.get('source')} "
-                f"reddit={(post_result.get('reddit') or {}).get('status', 'unknown')}"
+                "CLOUD_RADAR "
+                f"found={stats.get('found', 0)} "
+                f"sent={stats.get('sent', 0)} "
+                f"en={stats.get('sent_en', 0)} "
+                f"ru={stats.get('sent_ru', 0)} "
+                f"skipped={stats.get('skipped', 0)}"
             )
         except Exception as exc:
-            log.exception("Облачная публикация не удалась")
-            print(f"CLOUD_POST_ERROR {exc}")
-            db.checkpoint()
-            return 4
+            log.exception("Облачный радар завершился ошибкой")
+            print(f"CLOUD_RADAR_ERROR {exc}")
+    else:
+        reason = "quiet_day" if day_type == "quiet" else "outside_window"
+        print(f"CLOUD_RADAR skipped={reason}")
 
-        try:
-            telegram.send_message(
-                telegram.admin_chat_id,
-                format_cloud_post_report(post_result, slot),
-            )
-            print("CLOUD_ADMIN_COPY sent=true")
-        except Exception as exc:
-            log.warning("Не удалось отправить копию отчёта админу: %s", exc)
-            print("CLOUD_ADMIN_COPY sent=false")
-
-    radar_ok = True
-    try:
-        stats = radar.scan()
-        print(
-            "CLOUD_RADAR "
-            f"found={stats.get('found', 0)} "
-            f"sent={stats.get('sent', 0)} "
-            f"en={stats.get('sent_en', 0)} "
-            f"ru={stats.get('sent_ru', 0)} "
-            f"skipped={stats.get('skipped', 0)}"
-        )
-    except Exception as exc:
-        radar_ok = False
-        log.exception("Облачный радар завершился ошибкой")
-        print(f"CLOUD_RADAR_ERROR {exc}")
+    report_sent = send_weekly_report(db, telegram, now)
+    if now.weekday() == 6 and 12 <= now.hour < 14:
+        print(f"CLOUD_WEEKLY_REPORT checked=true sent={str(report_sent).lower()}")
 
     try:
         db.checkpoint()
@@ -506,8 +724,9 @@ def run_cloud_tick(force_post: bool = False) -> int:
 
     print(
         "CLOUD_TICK_OK "
-        f"posted={str(posted).lower()} "
-        f"radar_ok={str(radar_ok).lower()} "
+        f"day={day_type} posted={str(posted).lower()} "
+        f"radar_due={str(radar_due).lower()} "
+        f"report_sent={str(report_sent).lower()} "
         f"db={db.path}"
     )
     return 0
