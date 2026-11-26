@@ -1,16 +1,28 @@
-"""Studio compositor: real Yoursanctuary screen + dark-luxury background.
+"""Studio compositor v111 — Dribbble-grade slides with the live Zero Reels feed.
 
-The screenshot is taken from the live production site with Playwright at
-device_scale_factor=3. The phone/card, titanium edge, shadow, glass reflection,
-film grain and signature are drawn with Pillow at 1080x1350 (4:5).
+Two jobs live here:
+
+1. ``capture_feed_screens`` drives the real production PWA in a mobile iPhone
+   context (Playwright, 390x844, DPR 3), clears the two-hour door lock, switches
+   the app language with a native touch tap, walks the live feed with touch
+   swipes, performs a 1200 ms finger hold (the app's own aura + 2-4 word
+   whisper) and saves untouched Retina frames. Every used frame is remembered in
+   ``state/growth.db`` so the bot never repeats a frame.
+
+2. ``compose_studio_slide`` builds 1080x1350 (4:5) studio compositions at 2x
+   supersampling: deep amber-graphite / smoky-violet light, titanium iPhones,
+   perspective, film grain and editorial typography. Four reference scenes
+   rotate by index: cascade of two screens, three screens in depth, a macro
+   angled close-up and a floating phone inside a warm aura. The screens stay
+   pure live-feed screenshots — no badges, no grey boxes, no fake UI.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
-import math
-import textwrap
+import random
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
@@ -19,590 +31,1149 @@ log = logging.getLogger(__name__)
 SITE_URL = "https://yoursanctuary.ru"
 WIDTH = 1080
 HEIGHT = 1350
-SCREEN_STATES = ("door", "stages")
+SS = 2
+RENDER_W = WIDTH * SS
+RENDER_H = HEIGHT * SS
 
-SCREEN_DESCRIPTIONS = {
-    "door": (
-        "The real app screen is the closed door: the line "
-        "\"The door closes for two hours so the silence can settle\", "
-        "a 02:00:00 countdown and the action \"Notify me in 2 hours\". "
-        "The screen is about a deliberate two-hour pause, not a feed."
-    ),
-    "stages": (
-        "The real app screen shows the quiet descent through the stages "
-        "01 / BEGINNING, 02 / DEPTH, 03 / SILENCE and 04 / EXIT, "
-        "with no feed, no likes and no counters."
-    ),
-}
+FONT_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
+SERIF_LIGHT = "CormorantGaramond-Light.ttf"
+SERIF_REGULAR = "CormorantGaramond-Regular.ttf"
+SANS_LIGHT = "Inter-Light.ttf"
+SANS_REGULAR = "Inter-Regular.ttf"
+
+INK = (245, 245, 240)
+CHAMPAGNE = (214, 199, 178)
+MIST = (161, 161, 170)
+SIGNATURE = (214, 199, 178)
+
+# The feed is captured with the quality tier forced high: 1080 sources keep the
+# screen razor sharp when composited into a 1080-wide slide.
+CAPTURE_INIT_SCRIPT = """
+Object.defineProperty(navigator, 'connection', {
+  value: {type: 'wifi', effectiveType: '4g', downlink: 48, rtt: 32, saveData: false},
+  configurable: true
+});
+Object.defineProperty(navigator, 'hardwareConcurrency', {value: 8, configurable: true});
+Object.defineProperty(navigator, 'deviceMemory', {value: 8, configurable: true});
+"""
 
 
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    candidates = [
-        r"C:\Windows\Fonts\segoeuil.ttf",
-        r"C:\Windows\Fonts\segoeuisl.ttf",
-        r"C:\Windows\Fonts\arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-ExtraLight.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    ]
-    for candidate in candidates:
+# ---------------------------------------------------------------------------
+# Typography
+# ---------------------------------------------------------------------------
+def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
+    candidate = FONT_DIR / name
+    if candidate.exists():
         try:
-            if Path(candidate).exists():
-                return ImageFont.truetype(candidate, size)
-        except Exception:
-            continue
+            return ImageFont.truetype(str(candidate), size)
+        except Exception:  # pragma: no cover - broken font file
+            pass
+    for fallback in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+        r"C:\Windows\Fonts\georgia.ttf",
+    ):
+        if Path(fallback).exists():
+            try:
+                return ImageFont.truetype(fallback, size)
+            except Exception:
+                continue
     return ImageFont.load_default()
 
 
-def _serif_font(size: int) -> ImageFont.FreeTypeFont:
-    candidates = [
-        r"C:\Windows\Fonts\georgia.ttf",
-        r"C:\Windows\Fonts	imes.ttf",
-        r"C:\Windows\Fonts\constan.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
-    ]
-    for candidate in candidates:
-        try:
-            if Path(candidate).exists():
-                return ImageFont.truetype(candidate, size)
-        except Exception:
-            continue
-    return _font(size)
+def _serif(size: int) -> ImageFont.FreeTypeFont:
+    return _font(SERIF_LIGHT, size)
 
 
-def _draw_editorial(
-    canvas: Image.Image,
-    headline: str,
-    subhead: str,
-    language: str,
-) -> Image.Image:
-    layer = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    small = _font(14)
-    d.text((44, 26), "DIGITAL SANCTUARY", font=small, fill=(214, 199, 178, 150))
-    d.text((WIDTH - 44 - int(d.textlength("TELEGRAM", font=small)), 26), "TELEGRAM", font=small, fill=(214, 199, 178, 120))
-
-    headline = (headline or "").strip()
-    subhead = (subhead or "").strip()
-    if headline:
-        font = _serif_font(52 if len(headline) <= 34 else 46)
-        lines = textwrap.wrap(headline, width=28)[:2]
-        line_h = int(font.size * 1.18)
-        total_h = len(lines) * line_h
-        y = 68
-        for line in lines:
-            w = int(d.textlength(line, font=font))
-            d.text(((WIDTH - w) // 2, y), line, font=font, fill=(245, 242, 235, 242))
-            y += line_h
-        sub_y = 68 + total_h + 12
-    else:
-        sub_y = 78
-    if subhead:
-        sfont = _font(23)
-        slines = textwrap.wrap(subhead, width=54)[:2]
-        for line in slines:
-            w = int(d.textlength(line, font=sfont))
-            d.text(((WIDTH - w) // 2, sub_y), line, font=sfont, fill=(214, 199, 178, 190))
-            sub_y += 30
-    return Image.alpha_composite(canvas, layer)
+def _sans(size: int) -> ImageFont.FreeTypeFont:
+    return _font(SANS_LIGHT, size)
 
 
-def _letter_spaced_text(
+def _text_width(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont) -> int:
+    return int(draw.textlength(text, font=font))
+
+
+def _tracked(
     draw: ImageDraw.ImageDraw,
     xy: Tuple[int, int],
     text: str,
     font: ImageFont.FreeTypeFont,
-    fill: Tuple[int, int, int, int],
-    spacing: int = 2,
-) -> None:
-    x, y = xy
-    for char in text:
-        draw.text((x, y), char, font=font, fill=fill)
-        x += int(draw.textlength(char, font=font)) + spacing
-
-
-def _capture_page(page, language: str, state: str, out_path: Path) -> None:
-    page.wait_for_timeout(1200)
-    # The app's own state: the locked door / finale, or a stage slide.
-    if state == "door":
-        page.evaluate(
-            """
-            (language) => {
-              const entry = document.querySelector('.entry');
-              if (entry) entry.style.display = 'none';
-              const finale = document.querySelector('.finale');
-              if (finale) finale.classList.add('is-visible');
-              const art = document.querySelector('.finale-art-block');
-              if (art) art.style.display = 'none';
-              if (language === 'ru') {
-                const reflection = document.querySelector('.finale-reflection');
-                if (reflection) {
-                  reflection.style.setProperty('display', 'none', 'important');
-                  reflection.style.setProperty('visibility', 'hidden', 'important');
-                }
-              }
-              const cd = document.querySelector('#finale-countdown');
-              if (cd) {
-                cd.textContent = '02:00:00';
-                setInterval(() => {
-                  if (cd.textContent !== '02:00:00') cd.textContent = '02:00:00';
-                }, 80);
-              }
-            }
-            """,
-            language,
-        )
-        page.wait_for_timeout(1500)
-    else:
-        page.evaluate(
-            """
-            () => {
-              const entry = document.querySelector('.entry');
-              if (entry) entry.style.display = 'none';
-              const slides = document.querySelectorAll('section.slide');
-              slides.forEach((s) => s.classList.remove('is-active'));
-              if (slides[0]) slides[0].classList.add('is-active');
-            }
-            """
-        )
-        page.wait_for_timeout(1800)
-
-    if state == "door":
-        page.evaluate(
-            """
-            (language) => {
-              const latin = /[A-Za-z]{2,}/;
-              const cyrillic = /[А-Яа-яЁё]/;
-              document.querySelectorAll('.finale *').forEach((el) => {
-                if (el.children.length) return;
-                const text = (el.textContent || '').trim();
-                if (!text) return;
-                if (language === 'ru' && latin.test(text) && !/yoursanctuary/i.test(text)) {
-                  el.style.setProperty('display', 'none', 'important');
-                }
-                if (language === 'en' && cyrillic.test(text)) {
-                  el.style.setProperty('display', 'none', 'important');
-                }
-              });
-              const cd = document.querySelector('#finale-countdown');
-              if (cd) cd.textContent = '02:00:00';
-            }
-            """,
-            language,
-        )
-        page.wait_for_timeout(120)
-    page.screenshot(path=str(out_path), full_page=False)
-    image = Image.open(out_path)
-    stat = ImageStat.Stat(image.convert("L"))
-    if image.width < 300 or image.height < 600 or stat.stddev[0] < 1.0:
-        raise RuntimeError("скриншот сайта получился пустым")
-
-
-def capture_site_screens(
+    fill: Tuple[int, ...],
+    tracking: float,
     *,
-    state: str,
-    reference_id: str,
-    media_dir: Path,
-) -> Dict[str, Any]:
-    """Capture RU and EN real screens from the live site."""
-    if state not in SCREEN_STATES:
-        state = "door"
-    try:
-        from playwright.sync_api import sync_playwright
-    except ImportError as exc:
-        raise RuntimeError("Playwright не установлен для студийного скриншота") from exc
+    align: str = "left",
+) -> int:
+    """Draw letter-spaced text and return its total width."""
+    widths = [draw.textlength(ch, font=font) for ch in text]
+    total = int(sum(widths) + tracking * max(0, len(text) - 1))
+    x, y = xy
+    if align == "center":
+        x -= total // 2
+    elif align == "right":
+        x -= total
+    for ch, width in zip(text, widths):
+        draw.text((x, y), ch, font=font, fill=fill)
+        x += width + tracking
+    return total
 
-    media_dir.mkdir(parents=True, exist_ok=True)
-    paths: Dict[str, str] = {}
-    with sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage"],
+
+def _wrap(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_width: int) -> List[str]:
+    words = (text or "").split()
+    if not words:
+        return []
+    lines: List[str] = []
+    current = words[0]
+    for word in words[1:]:
+        probe = f"{current} {word}"
+        if draw.textlength(probe, font=font) <= max_width:
+            current = probe
+        else:
+            lines.append(current)
+            current = word
+    lines.append(current)
+    return lines
+
+
+# ---------------------------------------------------------------------------
+# Light and background
+# ---------------------------------------------------------------------------
+def _lerp(a: float, b: float, t: float) -> float:
+    return a + (b - a) * t
+
+
+def _interp(stops: Sequence[Tuple[float, Tuple[int, int, int]]], t: float) -> Tuple[int, int, int]:
+    t = max(0.0, min(1.0, t))
+    for i in range(len(stops) - 1):
+        p0, c0 = stops[i]
+        p1, c1 = stops[i + 1]
+        if p0 <= t <= p1:
+            k = 0.0 if p1 == p0 else (t - p0) / (p1 - p0)
+            return (
+                int(_lerp(c0[0], c1[0], k)),
+                int(_lerp(c0[1], c1[1], k)),
+                int(_lerp(c0[2], c1[2], k)),
+            )
+    return stops[-1][1]
+
+
+def _vertical_gradient(size: Tuple[int, int], stops: Sequence[Tuple[float, Tuple[int, int, int]]]) -> Image.Image:
+    width, height = size
+    column = Image.new("RGB", (1, height))
+    pixels = column.load()
+    for y in range(height):
+        pixels[0, y] = _interp(stops, y / max(1, height - 1))
+    return column.resize((width, height), Image.Resampling.BILINEAR)
+
+
+def _glow_layer(
+    size: Tuple[int, int],
+    spots: Sequence[Tuple[float, float, float, float, Tuple[int, int, int], float]],
+    *,
+    blur_scale: float = 0.16,
+) -> Image.Image:
+    """Warm studio light built from soft ellipses on a downscaled canvas."""
+    width, height = size
+    scale = 6
+    small = (max(8, width // scale), max(8, height // scale))
+    layer = Image.new("RGB", small, (0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    for cx, cy, rx, ry, color, power in spots:
+        box = (
+            int((cx - rx) * small[0]),
+            int((cy - ry) * small[1]),
+            int((cx + rx) * small[0]),
+            int((cy + ry) * small[1]),
         )
-        try:
-            for language, locale in (("ru", "ru-RU"), ("en", "en-US")):
-                context = browser.new_context(
-                    viewport={"width": 390, "height": 844},
-                    device_scale_factor=3,
-                    is_mobile=True,
-                    has_touch=True,
-                    locale=locale,
-                )
-                page = context.new_page()
-                if language == "ru":
-                    page.add_style_tag(
-                        content=".finale-reflection{display:none !important;visibility:hidden !important;}"
-                    )
-                page.goto(SITE_URL, wait_until="domcontentloaded", timeout=90000)
-                page.wait_for_timeout(2600)
-                try:
-                    page.wait_for_function("document.fonts.status === 'loaded'", timeout=8000)
-                except Exception:
-                    pass
-                # If the site is in maintenance, do not fake a product screen.
-                body_text = page.locator("body").inner_text(timeout=5000).lower()
-                if "технические работы" in body_text or "maintenance" in body_text:
-                    raise RuntimeError("сайт сейчас в режиме технических работ")
-                try:
-                    page.locator(f"button[data-lang='{language}']").first.click(timeout=4000)
-                    page.wait_for_timeout(500)
-                except Exception:
-                    log.warning("Не переключился язык %s на сайте", language)
-                out_path = media_dir / f"screen-{state}-{language}-{reference_id}.png"
-                _capture_page(page, language, state, out_path)
-                paths[language] = str(out_path)
-                context.close()
-        finally:
-            browser.close()
-
-    return {
-        "state": state,
-        "ru": paths["ru"],
-        "en": paths["en"],
-        "description": SCREEN_DESCRIPTIONS[state],
-    }
+        tint = tuple(int(max(0, min(255, channel * power))) for channel in color)
+        draw.ellipse(box, fill=tint)
+    layer = layer.filter(ImageFilter.GaussianBlur(max(3, int(small[0] * blur_scale))))
+    return layer.resize((width, height), Image.Resampling.BICUBIC)
 
 
+def _add_screen(canvas: Image.Image, layer: Image.Image) -> Image.Image:
+    return ImageChops.screen(canvas.convert("RGB"), layer).convert("RGBA")
+
+
+def _noise_texture(size: Tuple[int, int], strength: float, seed: int, *, warm: bool = True) -> Image.Image:
+    rng = random.Random(seed)
+    small = (max(16, size[0] // 4), max(16, size[1] // 4))
+    noise = Image.effect_noise(small, 46).convert("L")
+    noise = noise.filter(ImageFilter.GaussianBlur(6))
+    noise = noise.resize(size, Image.Resampling.BICUBIC)
+    tint = (255, 214, 176) if warm else (196, 198, 220)
+    colored = Image.new("RGB", size, tint)
+    return Image.composite(colored, Image.new("RGB", size, (0, 0, 0)), noise.point(lambda v: int(v * strength)))
+
+
+def _studio_background(composition: int, seed: int) -> Image.Image:
+    """Deep studio gradient with a warm key light and a cool counter light."""
+    violet = composition == 1
+    if violet:
+        stops = [
+            (0.0, (9, 9, 11)),
+            (0.42, (19, 15, 26)),
+            (0.74, (36, 27, 53)),
+            (1.0, (11, 9, 15)),
+        ]
+        key = (196, 138, 78)
+        accent = (86, 68, 118)
+    else:
+        stops = [
+            (0.0, (9, 9, 11)),
+            (0.40, (26, 16, 12)),
+            (0.72, (61, 34, 22)),
+            (1.0, (14, 9, 8)),
+        ]
+        key = (214, 126, 56)
+        accent = (58, 42, 34)
+
+    canvas = _vertical_gradient((RENDER_W, RENDER_H), stops).convert("RGBA")
+
+    if violet:
+        spots = [
+            (0.78, 0.24, 0.62, 0.42, (120, 92, 152), 0.38),
+            (0.18, 0.80, 0.52, 0.36, (150, 96, 54), 0.26),
+            (0.50, 0.55, 0.40, 0.30, (58, 46, 74), 0.42),
+        ]
+    else:
+        spots = [
+            (0.72, 0.26, 0.66, 0.46, (226, 132, 58), 0.44),
+            (0.20, 0.76, 0.56, 0.40, (150, 74, 38), 0.30),
+            (0.90, 0.88, 0.40, 0.30, (58, 48, 62), 0.30),
+            (0.10, 0.12, 0.34, 0.24, (46, 58, 88), 0.24),
+        ]
+    glow = _glow_layer((RENDER_W, RENDER_H), spots)
+    canvas = _add_screen(canvas, glow)
+
+    # A soft light shaft coming from the top-left corner.
+    shaft = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shaft)
+    sd.polygon(
+        [(0, 0), (int(RENDER_W * 0.52), 0), (int(RENDER_W * 0.10), RENDER_H), (0, RENDER_H)],
+        fill=(255, 214, 170, 10 if not violet else 6),
+    )
+    shaft = shaft.filter(ImageFilter.GaussianBlur(90))
+    canvas = Image.alpha_composite(canvas, shaft)
+
+    canvas = _add_screen(canvas, _noise_texture((RENDER_W, RENDER_H), 0.10, seed, warm=not violet))
+
+    # Darken the top and bottom so the type breathes and the light stays a pool.
+    shade = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shade)
+    sd.rectangle((0, 0, RENDER_W, int(RENDER_H * 0.26)), fill=(4, 4, 5, 92))
+    sd.rectangle((0, int(RENDER_H * 0.68), RENDER_W, RENDER_H), fill=(4, 4, 5, 118))
+    shade = shade.filter(ImageFilter.GaussianBlur(_ss(70)))
+    canvas = Image.alpha_composite(canvas, shade)
+
+    # Dust motes: a few pin-sharp specks catching the key light.
+    motes = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    md = ImageDraw.Draw(motes)
+    rng = random.Random(seed + 7)
+    for _ in range(46):
+        x = rng.uniform(0.04, 0.96) * RENDER_W
+        y = rng.uniform(0.05, 0.95) * RENDER_H
+        r = rng.uniform(0.6, 2.1) * SS
+        alpha = rng.randint(10, 34)
+        md.ellipse((x - r, y - r, x + r, y + r), fill=(255, 226, 190, alpha))
+    motes = motes.filter(ImageFilter.GaussianBlur(1.2))
+    canvas = Image.alpha_composite(canvas, motes)
+    return canvas
+
+
+def _vignette(canvas: Image.Image, strength: float = 0.55) -> Image.Image:
+    radial = Image.radial_gradient("L").resize((RENDER_W, RENDER_H))
+    black = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 255))
+    mask = radial.point(lambda v: int(v * strength))
+    return Image.composite(black, canvas, mask)
+
+
+def _grain(canvas: Image.Image, strength: float = 0.045) -> Image.Image:
+    noise = Image.effect_noise((RENDER_W, RENDER_H), 22).convert("L")
+    noise_rgb = Image.merge("RGB", (noise, noise, noise))
+    base = canvas.convert("RGB")
+    return Image.blend(base, ImageChops.blend(base, noise_rgb, 0.5), strength).convert("RGBA")
+
+
+# ---------------------------------------------------------------------------
+# iPhone rendering
+# ---------------------------------------------------------------------------
 def _rounded_mask(size: Tuple[int, int], radius: int) -> Image.Image:
     mask = Image.new("L", size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (0, 0, size[0] - 1, size[1] - 1),
-        radius=radius,
-        fill=255,
-    )
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius=radius, fill=255)
     return mask
 
 
-def _make_card(
-    screen_path: str,
-    width: int,
+def _frame_gradient(size: Tuple[int, int], warm: bool = True) -> Image.Image:
+    if warm:
+        stops = [(0.0, (88, 78, 64)), (0.22, (50, 44, 37)), (0.60, (32, 29, 26)), (1.0, (13, 12, 11))]
+    else:
+        stops = [(0.0, (76, 76, 84)), (0.22, (46, 46, 52)), (0.60, (30, 30, 34)), (1.0, (12, 12, 14))]
+    return _vertical_gradient(size, stops)
+
+
+def _build_phone(
+    screen_path: str | Path,
+    screen_w: int,
     *,
-    frame: bool = True,
-    glass: bool = False,
+    warm: bool = True,
+    brightness: float = 1.0,
+    glow_glass: bool = True,
 ) -> Image.Image:
-    screen_h = int(round(width * 2532 / 1170))
-    pad = 18 if frame else 0
-    layer = Image.new("RGBA", (width + pad * 2, screen_h + pad * 2), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
-    radius = 48
-    if frame:
-        draw.rounded_rectangle(
-            (0, 0, layer.width - 1, layer.height - 1),
-            radius=radius + pad,
-            fill=(35, 35, 39, 255),
-            outline=(132, 119, 99, 250),
-            width=3,
-        )
-        draw.rounded_rectangle(
-            (2, 2, layer.width - 3, layer.height - 3),
-            radius=radius + pad - 2,
-            outline=(188, 172, 144, 120),
-            width=1,
-        )
-        draw.rounded_rectangle(
-            (pad - 3, pad - 3, pad + width + 3, pad + screen_h + 3),
-            radius=radius + 3,
-            fill=(8, 8, 10, 255),
-            outline=(216, 195, 160, 80),
-            width=1,
-        )
-    elif glass:
-        draw.rounded_rectangle(
-            (0, 0, layer.width - 1, layer.height - 1),
-            radius=radius,
-            fill=(235, 230, 220, 9),
-            outline=(255, 250, 240, 40),
-            width=2,
-        )
+    """Render one titanium iPhone with a pure live-feed screen, at 2x."""
+    screen_w = int(screen_w)
+    screen_h = int(round(screen_w * 2532 / 1170))
+    pad = max(7, int(round(screen_w * 0.034)))
+    outer_w = screen_w + pad * 2
+    outer_h = screen_h + pad * 2
+    radius = int(round(screen_w * 0.128))
+    outer_radius = radius + pad - 1
 
-    screen = Image.open(screen_path).convert("RGB")
-    screen = screen.resize((width, screen_h), Image.Resampling.LANCZOS)
-    screen = ImageEnhance.Contrast(screen).enhance(1.03)
-    mask = _rounded_mask((width, screen_h), radius)
-    x = pad
-    y = pad
-    layer.paste(screen, (x, y), mask)
+    phone = Image.new("RGBA", (outer_w, outer_h), (0, 0, 0, 0))
 
-    gloss = Image.new("RGBA", (width, screen_h), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(gloss)
-    gd.polygon(
-        [(0, 0), (width * 0.72, 0), (0, screen_h * 0.52)],
-        fill=(255, 255, 255, 12),
+    # Side buttons sit under the frame so they only peek out by a couple of px.
+    buttons = Image.new("RGBA", (outer_w, outer_h), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(buttons)
+    btn_fill = (74, 66, 56, 255) if warm else (70, 70, 78, 255)
+    edge = (150, 134, 112, 255) if warm else (140, 140, 150, 255)
+    bd.rounded_rectangle((-2, int(outer_h * 0.20), 2, int(outer_h * 0.28)), radius=2, fill=btn_fill)
+    bd.rounded_rectangle((-2, int(outer_h * 0.35), 2, int(outer_h * 0.44)), radius=2, fill=btn_fill)
+    bd.rounded_rectangle((-2, int(outer_h * 0.46), 2, int(outer_h * 0.55)), radius=2, fill=btn_fill)
+    bd.rounded_rectangle((outer_w - 3, int(outer_h * 0.29), outer_w + 1, int(outer_h * 0.40)), radius=2, fill=btn_fill)
+    bd.line((-2, int(outer_h * 0.20), 2, int(outer_h * 0.20)), fill=edge, width=1)
+    phone = Image.alpha_composite(phone, buttons)
+
+    # Titanium band.
+    band = _frame_gradient((outer_w, outer_h), warm=warm).convert("RGBA")
+    band_mask = Image.new("L", (outer_w, outer_h), 0)
+    bmd = ImageDraw.Draw(band_mask)
+    bmd.rounded_rectangle((0, 0, outer_w - 1, outer_h - 1), radius=outer_radius, fill=255)
+    bmd.rounded_rectangle(
+        (pad - 1, pad - 1, outer_w - pad, outer_h - pad),
+        radius=radius,
+        fill=0,
     )
-    gd.polygon(
-        [(0, 0), (width, 0), (width, screen_h * 0.10)],
-        fill=(255, 255, 255, 9),
+    phone.paste(band, (0, 0), band_mask)
+
+    # Specular bevel: light from the top-left, shadow bottom-right. The
+    # highlight follows the actual rounded-rect silhouette, never an ellipse.
+    bevel = Image.new("RGBA", (outer_w, outer_h), (0, 0, 0, 0))
+    ImageDraw.Draw(bevel).rounded_rectangle(
+        (0, 0, outer_w - 1, outer_h - 1),
+        radius=outer_radius,
+        outline=(255, 236, 205, 190) if warm else (212, 214, 226, 180),
+        width=max(1, SS),
     )
-    gloss = gloss.filter(ImageFilter.GaussianBlur(14))
-    screen_layer = Image.new("RGBA", (width, screen_h), (0, 0, 0, 255))
-    screen_layer.paste(screen, (0, 0))
-    screen_layer = Image.alpha_composite(screen_layer, gloss)
-    layer.paste(screen_layer, (x, y), mask)
-    return layer
+    fade = Image.new("L", (2, 2))
+    fade.putpixel((0, 0), 255)
+    fade.putpixel((1, 0), 168)
+    fade.putpixel((0, 1), 96)
+    fade.putpixel((1, 1), 0)
+    fade = fade.resize((outer_w, outer_h), Image.Resampling.BICUBIC)
+    bevel.putalpha(ImageChops.multiply(bevel.getchannel("A"), fade))
+    phone = Image.alpha_composite(phone, bevel)
 
-
-def _paste_card(
-    canvas: Image.Image,
-    card: Image.Image,
-    x: int,
-    y: int,
-    *,
-    angle: float = 0,
-    opacity: float = 1.0,
-    shadow: bool = True,
-) -> Image.Image:
-    if angle:
-        card = card.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
-    if opacity < 1.0:
-        alpha = card.getchannel("A").point(lambda v: int(v * opacity))
-        card.putalpha(alpha)
-    if shadow:
-        shadow_layer = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(shadow_layer)
-        sd.rounded_rectangle(
-            (x - 34, y + 18, x + card.width + 34, y + card.height + 46),
-            radius=56,
-            fill=(0, 0, 0, 180),
-        )
-        shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(46))
-        canvas = Image.alpha_composite(canvas, shadow_layer)
-    canvas.alpha_composite(card, (x, y))
-    return canvas
-
-
-def _draw_cup(canvas: Image.Image) -> Image.Image:
-    cup = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    cd = ImageDraw.Draw(cup)
-    cd.ellipse((80, 1060, 300, 1260), fill=(32, 30, 28, 245))
-    cd.rounded_rectangle((100, 1120, 280, 1300), radius=54, fill=(38, 35, 32, 245))
-    cd.ellipse((100, 1080, 280, 1160), fill=(65, 58, 49, 255))
-    cd.ellipse((120, 1090, 260, 1140), fill=(12, 11, 10, 255))
-    cd.arc((80, 1080, 300, 1260), 200, 340, fill=(194, 160, 112, 80), width=2)
-    cup = cup.filter(ImageFilter.GaussianBlur(5))
-    return Image.alpha_composite(canvas, cup)
-
-
-def _draw_hand(canvas: Image.Image) -> Image.Image:
-    hand = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    hd = ImageDraw.Draw(hand)
-    hd.polygon(
-        [(640, 1220), (940, 1140), (1080, 1370), (1080, 1920), (420, 1920), (470, 1540)],
-        fill=(13, 11, 10, 245),
-    )
-    for i, (x, y, r) in enumerate([(690, 1180, 54), (825, 1130, 58), (950, 1120, 58), (1050, 1150, 52)]):
-        hd.ellipse((x - r, y - r, x + r, y + r), fill=(13, 11, 10, 245))
-    hand = hand.filter(ImageFilter.GaussianBlur(8))
-    return Image.alpha_composite(canvas, hand)
-
-
-def _draw_laptop(canvas: Image.Image) -> Image.Image:
-    laptop = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    ld = ImageDraw.Draw(laptop)
-    ld.rounded_rectangle((120, 340, 960, 820), radius=20, fill=(17, 17, 19, 235))
-    ld.rounded_rectangle((145, 365, 935, 770), radius=10, fill=(7, 7, 9, 255))
-    ld.rectangle((120, 810, 960, 830), fill=(22, 21, 20, 255))
-    laptop = laptop.filter(ImageFilter.GaussianBlur(6))
-    return Image.alpha_composite(canvas, laptop)
-
-
-def _draw_water(canvas: Image.Image) -> Image.Image:
-    water = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    wd = ImageDraw.Draw(water)
-    for i in range(18):
-        yy = 1330 + i * 28
-        wd.line([(0, yy), (WIDTH, yy - 8)], fill=(190, 165, 128, max(4, 16 - i)), width=2)
-    water = water.filter(ImageFilter.GaussianBlur(8))
-    return Image.alpha_composite(canvas, water)
-
-
-def _signature(canvas: Image.Image) -> Image.Image:
-    signature = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    sig_draw = ImageDraw.Draw(signature)
-    font = _font(22)
-    text = "yoursanctuary.ru"
-    spacing = 2
-    total = sum(int(sig_draw.textlength(ch, font=font)) + spacing for ch in text)
-    _letter_spaced_text(
-        sig_draw,
-        ((WIDTH - total) // 2, HEIGHT - 72),
-        text,
-        font,
-        (238, 233, 222, 89),
-        spacing,
-    )
-    return Image.alpha_composite(canvas, signature)
-
-
-def _studio_background() -> Image.Image:
-    img = Image.new("RGB", (WIDTH, HEIGHT), (5, 5, 7))
-    d = ImageDraw.Draw(img)
-    d.ellipse((-380, -300, 760, 880), fill=(58, 36, 24))
-    d.ellipse((520, -320, 1480, 760), fill=(32, 30, 62))
-    d.ellipse((160, 880, 1100, 1760), fill=(22, 20, 28))
-    img = img.filter(ImageFilter.GaussianBlur(150))
-    img = ImageEnhance.Contrast(img).enhance(1.08)
-    return img
-
-
-def _iphone(
-    art: Image.Image,
-    screen_path: str,
-    width: int,
-) -> Image.Image:
-    screen_h = int(round(width * 2532 / 1170))
-    pad = 17
-    radius = 58
-    layer = Image.new("RGBA", (width + pad * 2, screen_h + pad * 2), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    d.rounded_rectangle(
-        (0, 0, layer.width - 1, layer.height - 1),
-        radius=radius + pad,
-        fill=(34, 34, 38, 255),
-        outline=(128, 114, 94, 250),
-        width=3,
-    )
-    d.rounded_rectangle(
-        (2, 2, layer.width - 3, layer.height - 3),
-        radius=radius + pad - 2,
-        outline=(186, 168, 138, 95),
+    # Inner black bezel.
+    bezel = Image.new("RGBA", (outer_w, outer_h), (0, 0, 0, 0))
+    zd = ImageDraw.Draw(bezel)
+    zd.rounded_rectangle(
+        (pad - 1, pad - 1, outer_w - pad, outer_h - pad),
+        radius=radius,
+        fill=(6, 6, 7, 255),
+        outline=(2, 2, 3, 255),
         width=1,
     )
-    d.rounded_rectangle(
-        (pad - 3, pad - 3, pad + width + 3, pad + screen_h + 3),
-        radius=radius + 3,
-        fill=(6, 6, 8, 255),
-        outline=(216, 194, 158, 74),
-        width=1,
-    )
+    phone = Image.alpha_composite(phone, bezel)
 
-    screen = ImageOps.fit(
-        art.convert("RGB"),
-        (width, screen_h),
+    # The pure live screenshot.
+    shot = Image.open(screen_path).convert("RGB")
+    shot = ImageOps.fit(
+        shot,
+        (screen_w, screen_h),
         method=Image.Resampling.LANCZOS,
-        centering=(0.5, 0.42),
+        centering=(0.5, 0.5),
     )
-    screen = ImageEnhance.Color(screen).enhance(1.08)
-    screen = ImageEnhance.Contrast(screen).enhance(1.04)
+    shot = ImageEnhance.Brightness(shot).enhance(brightness)
+    shot = shot.filter(ImageFilter.UnsharpMask(radius=1.2, percent=52, threshold=3))
+    mask = _rounded_mask((screen_w, screen_h), radius)
+    phone.paste(shot, (pad, pad), mask)
 
-    # Real app UI floats over the dream art in two glass zones.
-    gd = ImageDraw.Draw(screen, "RGBA")
-    for box in [
-        (int(width * 0.045), int(screen_h * 0.08), int(width * 0.955), int(screen_h * 0.60)),
-        (int(width * 0.10), int(screen_h * 0.66), int(width * 0.90), int(screen_h * 0.80)),
-    ]:
-        gd.rounded_rectangle(box, radius=30, fill=(4, 4, 8, 105), outline=(255, 255, 255, 32), width=1)
-
-    site = Image.open(screen_path).convert("RGB").resize(
-        (width, screen_h), Image.Resampling.LANCZOS
+    # A soft inner shadow where the glass meets the bezel: the screen sits
+    # inside the body instead of floating on it.
+    inner = Image.new("RGBA", (screen_w, screen_h), (0, 0, 0, 0))
+    ImageDraw.Draw(inner).rounded_rectangle(
+        (0, 0, screen_w - 1, screen_h - 1),
+        radius=radius,
+        outline=(0, 0, 0, 165),
+        width=max(2, _ss(2.4)),
     )
-    screen = Image.blend(screen, ImageChops.screen(screen, site), 0.95)
+    inner = inner.filter(ImageFilter.GaussianBlur(_ss(3.2)))
+    phone.alpha_composite(inner, (pad, pad))
 
-    # iPhone status bar and Dynamic Island.
-    sd = ImageDraw.Draw(screen)
-    font = _font(max(16, int(width * 0.030)))
-    sd.text((int(width * 0.075), int(width * 0.025)), "9:41", font=font, fill=(245, 242, 235))
-    pill_w = int(width * 0.30)
-    pill_h = max(18, int(width * 0.055))
-    px = (width - pill_w) // 2
-    py = int(width * 0.018)
-    sd.rounded_rectangle((px, py, px + pill_w, py + pill_h), radius=pill_h // 2, fill=(2, 2, 3))
-    sd.ellipse((px + pill_w - pill_h + 6, py + 5, px + pill_w - 7, py + pill_h - 5), fill=(22, 30, 36))
-    # Battery / signal marks on the right.
-    sd.line([(width - 88, 34), (width - 88, 44)], fill=(240, 238, 232), width=2)
-    sd.line([(width - 81, 28), (width - 81, 44)], fill=(240, 238, 232), width=2)
-    sd.line([(width - 74, 22), (width - 74, 44)], fill=(240, 238, 232), width=2)
-    sd.rounded_rectangle((width - 58, 24, width - 30, 42), radius=4, outline=(240, 238, 232), width=1)
-    sd.rectangle((width - 56, 27, width - 34, 39), fill=(240, 238, 232))
+    # Glass reflection: a diagonal sheen and a top corner bloom, clipped to the
+    # screen. It is light, not an overlay of content.
+    if glow_glass:
+        glass = Image.new("RGBA", (screen_w, screen_h), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glass)
+        # A narrow diagonal sheen, not a milky veil: the screenshot must stay
+        # crisp and contrasty inside the phone.
+        gd.polygon(
+            [
+                (int(screen_w * 0.02), 0),
+                (int(screen_w * 0.20), 0),
+                (0, int(screen_h * 0.21)),
+                (0, int(screen_h * 0.10)),
+            ],
+            fill=(255, 248, 238, 24),
+        )
+        gd.polygon(
+            [
+                (int(screen_w * 0.24), 0),
+                (int(screen_w * 0.29), 0),
+                (0, int(screen_h * 0.30)),
+                (0, int(screen_h * 0.24)),
+            ],
+            fill=(255, 250, 244, 12),
+        )
+        glass = glass.filter(ImageFilter.GaussianBlur(18))
+        phone.alpha_composite(glass, (pad, pad))
 
-    mask = _rounded_mask((width, screen_h), radius)
-    layer.paste(screen, (pad, pad), mask)
-
-    # Home indicator.
-    hd = ImageDraw.Draw(layer)
-    hd.rounded_rectangle(
+    # Dynamic Island and home indicator (hardware only, no UI overlays).
+    id_w = int(screen_w * 0.30)
+    id_h = max(6, int(screen_w * 0.062))
+    id_x = pad + (screen_w - id_w) // 2
+    id_y = pad + max(4, int(screen_h * 0.014))
+    draw = ImageDraw.Draw(phone)
+    draw.rounded_rectangle((id_x, id_y, id_x + id_w, id_y + id_h), radius=id_h // 2, fill=(2, 2, 3, 255))
+    lens_r = max(2, id_h // 3)
+    lens_cx = id_x + id_w - id_h // 2 - 2
+    lens_cy = id_y + id_h // 2
+    draw.ellipse(
+        (lens_cx - lens_r, lens_cy - lens_r, lens_cx + lens_r, lens_cy + lens_r),
+        fill=(16, 24, 30, 255),
+        outline=(52, 64, 74, 255),
+        width=1,
+    )
+    draw.ellipse(
+        (lens_cx - lens_r + 1, lens_cy - lens_r + 1, lens_cx - lens_r + 3, lens_cy - lens_r + 3),
+        fill=(120, 142, 156, 220),
+    )
+    hb_w = int(screen_w * 0.30)
+    draw.rounded_rectangle(
         (
-            pad + int(width * 0.36),
-            pad + screen_h - 16,
-            pad + int(width * 0.64),
-            pad + screen_h - 11,
+            pad + (screen_w - hb_w) // 2,
+            pad + screen_h - max(4, int(screen_h * 0.010)),
+            pad + (screen_w + hb_w) // 2,
+            pad + screen_h - max(1, int(screen_h * 0.005)),
         ),
         radius=3,
-        fill=(238, 234, 226, 130),
+        fill=(238, 234, 226, 120),
     )
-    return layer
+    return phone
 
 
-def _paste_phone(
+def _perspective(
+    image: Image.Image,
+    quad: Sequence[Tuple[float, float]],
+) -> Image.Image:
+    """Warp the image so its corners land on ``quad`` inside the canvas."""
+    src = [(0, 0), (image.width, 0), (image.width, image.height), (0, image.height)]
+    coeffs = _perspective_coeffs(quad, src)
+    return image.transform((RENDER_W, RENDER_H), Image.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
+
+
+def _perspective_coeffs(
+    dst: Sequence[Tuple[float, float]],
+    src: Sequence[Tuple[float, float]],
+) -> Tuple[float, ...]:
+    matrix = []
+    for (dx, dy), (sx, sy) in zip(dst, src):
+        matrix.append([dx, dy, 1, 0, 0, 0, -sx * dx, -sx * dy, sx])
+        matrix.append([0, 0, 0, dx, dy, 1, -sy * dx, -sy * dy, sy])
+    for col in range(8):
+        pivot = max(range(col, 8), key=lambda r: abs(matrix[r][col]))
+        matrix[col], matrix[pivot] = matrix[pivot], matrix[col]
+        if abs(matrix[col][col]) < 1e-9:
+            return (1, 0, 0, 0, 1, 0, 0, 0)
+        divisor = matrix[col][col]
+        for k in range(col, 9):
+            matrix[col][k] /= divisor
+        for r in range(8):
+            if r == col:
+                continue
+            factor = matrix[r][col]
+            if factor:
+                for k in range(col, 9):
+                    matrix[r][k] -= factor * matrix[col][k]
+    return tuple(matrix[r][8] for r in range(8))
+
+
+def _glow_behind(
+    canvas: Image.Image,
+    center: Tuple[float, float],
+    radius: float,
+    color: Tuple[int, int, int],
+    strength: float,
+) -> Image.Image:
+    layer = Image.new("RGB", (RENDER_W, RENDER_H), (0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    draw.ellipse(
+        (center[0] - radius, center[1] - radius * 1.15, center[0] + radius, center[1] + radius * 1.15),
+        fill=tuple(int(c * strength) for c in color),
+    )
+    layer = layer.filter(ImageFilter.GaussianBlur(int(radius * 0.42)))
+    return ImageChops.screen(canvas.convert("RGB"), layer).convert("RGBA")
+
+
+# ---------------------------------------------------------------------------
+# Scenes
+# ---------------------------------------------------------------------------
+def _luma(frame: Dict[str, Any]) -> float:
+    """Approximate visual interest: brightness plus some contrast."""
+    try:
+        image = Image.open(frame["path"]).convert("L").resize((32, 32), Image.Resampling.BILINEAR)
+        stat = ImageStat.Stat(image)
+        return stat.mean[0] + stat.stddev[0] * 0.35
+    except Exception:
+        return 0.0
+
+
+def _frame_acceptable(path: str | Path) -> bool:
+    """Reject mid-fade black frames and blurred chroma-glitch frames.
+
+    A live PWA feed occasionally shows a decode glitch or a flat gradient; those
+    screens would look like broken grey/rainbow panels inside a premium slide.
+    Real atmospheric frames are dark but keep edge detail, so luminous noise
+    passes while low-detail saturated frames do not.
+    """
+    try:
+        image = Image.open(path).convert("RGB").resize((160, 346), Image.Resampling.BILINEAR)
+        gray = image.convert("L")
+        energy = ImageStat.Stat(gray.filter(ImageFilter.FIND_EDGES)).mean[0]
+        saturation = ImageStat.Stat(image.convert("HSV").getchannel("S")).mean[0]
+        luminance = ImageStat.Stat(gray).mean[0]
+    except Exception:
+        return False
+    if luminance < 6.0:
+        return False
+    if energy < 2.0:
+        return False
+    if energy < 6.0 and saturation > 80:
+        return False
+    return True
+
+
+def _ss(value: float) -> int:
+    return int(round(value * SS))
+
+
+def _extruded(phone: Image.Image, dx: int, dy: int) -> Tuple[Image.Image, int, int]:
+    """Return a phone with a visible titanium side, plus its face offset."""
+    pad_x = max(0, -dx)
+    pad_y = max(0, -dy)
+    width = phone.width + abs(dx)
+    height = phone.height + abs(dy)
+    out = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    alpha = phone.getchannel("A")
+    # Dark side wall, then a half-offset warm catchlight, then the face.
+    out.paste(Image.new("RGBA", phone.size, (11, 10, 9, 255)), (pad_x + dx, pad_y + dy), alpha)
+    out.paste(
+        Image.new("RGBA", phone.size, (168, 148, 118, 66)),
+        (pad_x + int(dx * 0.45), pad_y + int(dy * 0.45)),
+        alpha,
+    )
+    out.alpha_composite(phone, (pad_x, pad_y))
+    return out, pad_x, pad_y
+
+
+def _offset_layer(layer: Image.Image, dx: int, dy: int) -> Image.Image:
+    """Shift a full-canvas RGBA layer without wrapping."""
+    out = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+    out.paste(layer, (dx, dy))
+    return out
+
+
+def _with_shadow(
     canvas: Image.Image,
     phone: Image.Image,
-    x: int,
-    y: int,
+    x: float,
+    y: float,
     *,
-    shadow: bool = True,
+    blur: float = 26,
+    opacity: int = 210,
+    dx: float = 10,
+    dy: float = 22,
+    edge: Tuple[int, int] = (0, 0),
 ) -> Image.Image:
-    if shadow:
-        sh = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(sh)
-        sd.rounded_rectangle(
-            (x - 34, y + 30, x + phone.width + 34, y + phone.height + 58),
-            radius=70,
-            fill=(0, 0, 0, 195),
-        )
-        sh = sh.filter(ImageFilter.GaussianBlur(55))
-        canvas = Image.alpha_composite(canvas, sh)
-    canvas.alpha_composite(phone, (x, y))
+    """Grounded, warm-black shadow around a phone, then the phone itself."""
+    if edge != (0, 0):
+        phone, pad_x, pad_y = _extruded(phone, int(edge[0]), int(edge[1]))
+        x -= pad_x / SS
+        y -= pad_y / SS
+    blur_px = _ss(blur)
+    pad = blur_px * 3
+    buffer = Image.new(
+        "RGBA",
+        (phone.width + pad * 2, phone.height + pad * 2),
+        (0, 0, 0, 0),
+    )
+    body = Image.new("RGBA", phone.size, (0, 0, 0, opacity))
+    buffer.paste(body, (pad + _ss(dx), pad + _ss(dy)), phone.getchannel("A"))
+    buffer = buffer.filter(ImageFilter.GaussianBlur(blur_px))
+    canvas.alpha_composite(buffer, (_ss(x) - pad, _ss(y) - pad))
+    canvas.alpha_composite(phone, (_ss(x), _ss(y)))
     return canvas
 
 
-def _studio_signature(canvas: Image.Image) -> Image.Image:
-    sig = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    d = ImageDraw.Draw(sig)
-    font = _font(21)
-    text = "yoursanctuary.ru"
-    total = sum(int(d.textlength(ch, font=font)) + 2 for ch in text)
-    _letter_spaced_text(
-        d,
-        ((WIDTH - total) // 2, HEIGHT - 58),
-        text,
-        font,
-        (238, 233, 222, 89),
-        2,
+def _scene_cascade(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) -> Image.Image:
+    """Composition 1 — Nixtio-style cascade of two different live frames."""
+    canvas = _glow_behind(canvas, (_ss(820), _ss(650)), _ss(330), (255, 176, 104), 0.20)
+    canvas = _glow_behind(canvas, (_ss(390), _ss(820)), _ss(300), (255, 158, 92), 0.12)
+    back = _build_phone(screens[1]["path"], _ss(306), brightness=0.82)
+    back = back.filter(ImageFilter.GaussianBlur(1.1 * SS))
+    back = back.rotate(6.0, expand=True, resample=Image.Resampling.BICUBIC)
+    canvas = _with_shadow(canvas, back, 628, 300, blur=24, opacity=175, dx=18, dy=32, edge=(4, 7))
+
+    front = _build_phone(screens[0]["path"], _ss(366), brightness=1.0)
+    front = front.rotate(-7.0, expand=True, resample=Image.Resampling.BICUBIC)
+    canvas = _with_shadow(canvas, front, 104, 396, blur=36, opacity=232, dx=20, dy=42, edge=(5, 9))
+
+    return canvas
+
+
+def _scene_three(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) -> Image.Image:
+    """Composition 2 — three screens in volumetric depth."""
+    canvas = _glow_behind(canvas, (_ss(540), _ss(720)), _ss(340), (255, 168, 96), 0.16)
+    left = _build_phone(screens[1]["path"], _ss(248), brightness=0.78)
+    left = left.filter(ImageFilter.GaussianBlur(1.6 * SS))
+    left = left.rotate(-7.0, expand=True, resample=Image.Resampling.BICUBIC)
+    canvas = _with_shadow(canvas, left, 34, 548, blur=22, opacity=150, dx=8, dy=18, edge=(3, 6))
+
+    right = _build_phone(screens[2]["path"], _ss(240), brightness=0.82)
+    right = right.filter(ImageFilter.GaussianBlur(1.6 * SS))
+    right = right.rotate(7.0, expand=True, resample=Image.Resampling.BICUBIC)
+    canvas = _with_shadow(canvas, right, 792, 540, blur=22, opacity=150, dx=-8, dy=18, edge=(-3, 6))
+
+    hero = _build_phone(screens[0]["path"], _ss(356), brightness=1.0)
+    hero = hero.rotate(1.2, expand=True, resample=Image.Resampling.BICUBIC)
+    canvas = _with_shadow(canvas, hero, 360, 380, blur=38, opacity=230, dx=6, dy=34, edge=(4, 8))
+
+    return canvas
+
+
+def _scene_macro(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) -> Image.Image:
+    """Composition 3 — RonDesignLab macro angle, cropped by the slide edge."""
+    canvas = _glow_behind(canvas, (_ss(90), _ss(940)), _ss(480), (255, 158, 88), 0.22)
+    phone = _build_phone(screens[0]["path"], _ss(660), brightness=1.0)
+    phone = phone.rotate(-16.0, expand=True, resample=Image.Resampling.BICUBIC)
+
+    # Sink the left, raise the right: a dynamic three-quarter view that runs
+    # past the right and bottom edges of the slide.
+    quad = [
+        (_ss(470), _ss(56)),
+        (_ss(1230), _ss(178)),
+        (_ss(1330), _ss(1520)),
+        (_ss(330), _ss(1560)),
+    ]
+    warped = _perspective(phone, quad)
+    shadow = warped.getchannel("A").filter(ImageFilter.GaussianBlur(_ss(45)))
+    shadow_layer = Image.new("RGBA", (RENDER_W, RENDER_H), (8, 5, 4, 0))
+    shadow_layer.putalpha(shadow.point(lambda v: int(v * 0.66)))
+    canvas = Image.alpha_composite(canvas, shadow_layer)
+    side = Image.new("RGBA", (RENDER_W, RENDER_H), (11, 10, 9, 255))
+    side.putalpha(warped.getchannel("A"))
+    canvas = Image.alpha_composite(canvas, _offset_layer(side, -_ss(9), _ss(15)))
+    canvas = Image.alpha_composite(canvas, warped)
+
+    # A real glass reflection across the macro display.
+    sheen = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    ImageDraw.Draw(sheen).polygon(
+        [(_ss(620), 0), (_ss(820), 0), (_ss(470), RENDER_H), (_ss(270), RENDER_H)],
+        fill=(255, 246, 232, 20),
     )
-    return Image.alpha_composite(canvas, sig)
+    sheen = sheen.filter(ImageFilter.GaussianBlur(_ss(26)))
+    sheen.putalpha(ImageChops.multiply(sheen.getchannel("A"), warped.getchannel("A")))
+    canvas = Image.alpha_composite(canvas, sheen)
+
+    # A thin titanium catchlight along the visible left edge.
+    edge = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    ed = ImageDraw.Draw(edge)
+    ed.line([(_ss(468), _ss(66)), (_ss(336), _ss(1550))], fill=(255, 226, 186, 55), width=_ss(2))
+    edge = edge.filter(ImageFilter.GaussianBlur(_ss(2)))
+    canvas = Image.alpha_composite(canvas, edge)
+    return canvas
 
 
-def compose_studio_frame(
+def _scene_float(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) -> Image.Image:
+    """Composition 4 — floating phone inside a warm amber aura."""
+    canvas = _glow_behind(canvas, (_ss(540), _ss(780)), _ss(440), (255, 170, 98), 0.32)
+    canvas = _glow_behind(canvas, (_ss(540), _ss(760)), _ss(250), (255, 198, 132), 0.24)
+    # A visible aura ring around the body.
+    ring = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse(
+        (_ss(290), _ss(392), _ss(792), _ss(1258)),
+        outline=(255, 190, 122, 46),
+        width=_ss(26),
+    )
+    ring = ring.filter(ImageFilter.GaussianBlur(_ss(42)))
+    canvas = _add_screen(canvas, ring.convert("RGB"))
+
+    phone = _build_phone(screens[0]["path"], _ss(360), brightness=1.02)
+    phone = phone.rotate(1.6, expand=True, resample=Image.Resampling.BICUBIC)
+    # A gentle perspective: the phone floats a hand away from the camera.
+    warped = _perspective(
+        phone,
+        [
+            (_ss(360), _ss(430)),
+            (_ss(736), _ss(414)),
+            (_ss(766), _ss(1212)),
+            (_ss(330), _ss(1230)),
+        ],
+    )
+    shadow = warped.getchannel("A").filter(ImageFilter.GaussianBlur(_ss(60)))
+    shadow_layer = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    shadow_layer.putalpha(shadow.point(lambda v: int(v * 0.58)))
+    canvas = Image.alpha_composite(canvas, shadow_layer)
+    side = Image.new("RGBA", (RENDER_W, RENDER_H), (11, 10, 9, 255))
+    side.putalpha(warped.getchannel("A"))
+    canvas = Image.alpha_composite(canvas, _offset_layer(side, -_ss(6), _ss(11)))
+    canvas = Image.alpha_composite(canvas, warped)
+    canvas = _glow_behind(canvas, (_ss(540), _ss(780)), _ss(320), (255, 206, 150), 0.10)
+    return canvas
+
+
+# ---------------------------------------------------------------------------
+# Typography layer
+# ---------------------------------------------------------------------------
+def _fit_serif(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    max_width: int,
+    max_lines: int,
+    start: int,
+    minimum: int = 32,
+) -> Tuple[ImageFont.FreeTypeFont, List[str]]:
+    """Largest Cormorant size that keeps the headline inside max_lines."""
+    size = start
+    lines: List[str] = []
+    while size >= minimum:
+        font = _serif(size * SS)
+        lines = _wrap(draw, text, font, max_width * SS)
+        if len(lines) <= max_lines:
+            return font, lines
+        size -= 2
+    font = _serif(minimum * SS)
+    return font, _wrap(draw, text, font, max_width * SS)[:max_lines]
+
+
+def _draw_editorial(
+    canvas: Image.Image,
     *,
-    background: Image.Image,
-    screen_path: str,
+    composition: int,
+    headline: str,
+    subhead: str,
+    language: str,
+) -> Image.Image:
+    layer = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    headline = (headline or "").strip()
+    subhead = (subhead or "").strip()
+
+    micro = _sans(int(10.5 * SS))
+    _tracked(draw, (72 * SS, 56 * SS), "YOURSANCTUARY", micro, (*CHAMPAGNE, 165), 3.4 * SS)
+    _tracked(
+        draw,
+        (1008 * SS, 56 * SS),
+        "ZERO REELS",
+        micro,
+        (*CHAMPAGNE, 140),
+        3.4 * SS,
+        align="right",
+    )
+
+    sub_font = _sans((18 if composition != 2 else 17) * SS)
+
+    if composition == 2:
+        # Macro: bottom-left editorial block, the phone owns the right side.
+        x = 74
+        max_w = 352
+        font, lines = _fit_serif(draw, headline, max_w, 3, 46)
+        sub_lines = _wrap(draw, subhead, sub_font, max_w * SS)[:3]
+        line_h = int(font.size * 1.12)
+        sub_h = int(sub_font.size * 1.55) * len(sub_lines)
+        total = len(lines) * line_h + _ss(10) + sub_h
+        y = _ss(1238) - total
+        for line in lines:
+            draw.text((x * SS, y), line, font=font, fill=(*INK, 248))
+            y += line_h
+        y += _ss(10)
+        for line in sub_lines:
+            draw.text((x * SS, y), line, font=sub_font, fill=(*CHAMPAGNE, 205))
+            y += int(sub_font.size * 1.55)
+    elif composition == 1:
+        # Three screens: editorial headline upper-left.
+        x = 76
+        max_w = 620
+        font, lines = _fit_serif(draw, headline, max_w, 2, 56)
+        y = 116 * SS
+        for line in lines:
+            draw.text((x * SS, y), line, font=font, fill=(*INK, 248))
+            y += int(font.size * 1.06)
+        y += _ss(10)
+        for line in _wrap(draw, subhead, sub_font, 520 * SS)[:2]:
+            draw.text((x * SS, y), line, font=sub_font, fill=(*CHAMPAGNE, 200))
+            y += int(sub_font.size * 1.55)
+    elif composition == 3:
+        # Floating phone: centred title above the aura.
+        font, lines = _fit_serif(draw, headline, 840, 2, 58)
+        y = 104 * SS
+        for line in lines:
+            width = _text_width(draw, line, font)
+            draw.text(((RENDER_W - width) // 2, y), line, font=font, fill=(*INK, 248))
+            y += int(font.size * 1.08)
+        y += _ss(10)
+        for line in _wrap(draw, subhead, sub_font, 760 * SS)[:2]:
+            width = _text_width(draw, line, sub_font)
+            draw.text(((RENDER_W - width) // 2, y), line, font=sub_font, fill=(*CHAMPAGNE, 198))
+            y += int(sub_font.size * 1.55)
+    else:
+        # Cascade: centred title, phones below.
+        font, lines = _fit_serif(draw, headline, 900, 2, 60)
+        y = 104 * SS
+        for line in lines:
+            width = _text_width(draw, line, font)
+            draw.text(((RENDER_W - width) // 2, y), line, font=font, fill=(*INK, 250))
+            y += int(font.size * 1.06)
+        y += _ss(11)
+        for line in _wrap(draw, subhead, _sans(19 * SS), 760 * SS)[:2]:
+            width = _text_width(draw, line, _sans(19 * SS))
+            draw.text(((RENDER_W - width) // 2, y), line, font=_sans(19 * SS), fill=(*CHAMPAGNE, 200))
+            y += int(19 * SS * 1.55)
+
+    # Signature: quiet, always at the bottom.
+    sig_font = _sans(11 * SS)
+    sig_y = 1302 * SS
+    if composition == 2:
+        _tracked(draw, (74 * SS, sig_y), "yoursanctuary.ru", sig_font, (*SIGNATURE, 150), 1.6 * SS)
+    else:
+        _tracked(
+            draw,
+            (RENDER_W // 2, sig_y),
+            "yoursanctuary.ru",
+            sig_font,
+            (*SIGNATURE, 150),
+            1.6 * SS,
+            align="center",
+        )
+    return Image.alpha_composite(canvas, layer)
+
+
+# ---------------------------------------------------------------------------
+# Public composition API
+# ---------------------------------------------------------------------------
+def compose_studio_slide(
+    *,
+    screens: List[Dict[str, Any]],
     out_path: Path,
     composition: int = 0,
-    art_engine: str = "",
     headline: str = "",
     subhead: str = "",
     language: str = "ru",
 ) -> Path:
-    """Two 1080x1350 editorial layouts: central iPhone or three-screen cascade."""
-    composition = int(composition) % 2
-    canvas = _studio_background().convert("RGBA")
-    art = background.convert("RGB")
-    canvas = _draw_editorial(canvas, headline, subhead, language)
+    """Build one 1080x1350 studio slide from 1-3 live feed frames."""
+    if not screens:
+        raise RuntimeError("Нет живых кадров ленты для слайда")
+    composition = int(composition) % 4
+    seed = int(hashlib.sha1(f"{screens[0]['path']}|{composition}".encode("utf-8")).hexdigest()[:8], 16)
+    canvas = _studio_background(composition, seed)
+    pool = list(screens)
+    while len(pool) < 3:
+        pool.extend(screens)
+
+    # Secondary screens: put the most atmospheric (brightest) frame behind, so
+    # a near-black frame never turns into a dead grey slab.
+    if composition in (0, 1) and len(pool) >= 3:
+        rest = sorted(pool[1:], key=_luma, reverse=True)
+        pool = [pool[0], *rest]
 
     if composition == 0:
-        phone = _iphone(art, screen_path, 430)
-        canvas = _paste_phone(canvas, phone, 325, 300)
+        canvas = _scene_cascade(canvas, pool, seed)
+    elif composition == 1:
+        canvas = _scene_three(canvas, pool, seed)
+    elif composition == 2:
+        canvas = _scene_macro(canvas, pool, seed)
     else:
-        for i, (w, x, y) in enumerate([(300, 100, 540), (300, 390, 500), (300, 680, 540)]):
-            phone = _iphone(art, screen_path, w)
-            canvas = _paste_phone(canvas, phone, x, y, shadow=True)
+        canvas = _scene_float(canvas, pool, seed)
 
-    canvas = _studio_signature(canvas)
-    grain = Image.effect_noise((WIDTH, HEIGHT), 6).convert("RGB")
-    canvas = Image.blend(canvas.convert("RGB"), grain, 0.008).convert("RGBA")
-    vignette = Image.radial_gradient("L").resize((WIDTH, HEIGHT))
-    black = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 255))
-    vignette = vignette.point(lambda v: int(v * 0.26))
-    canvas = Image.composite(black, canvas, vignette)
-
+    canvas = _vignette(canvas, 0.66 if composition != 3 else 0.70)
+    canvas = _draw_editorial(
+        canvas,
+        composition=composition,
+        headline=headline,
+        subhead=subhead,
+        language=language,
+    )
+    canvas = _grain(canvas, 0.05)
+    final = canvas.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
+    final = ImageEnhance.Sharpness(final).enhance(1.06)
+    final = ImageEnhance.Contrast(final).enhance(1.02)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    canvas.convert("RGB").save(out_path, format="JPEG", quality=95, optimize=True)
+    final.save(out_path, format="JPEG", quality=96, subsampling=0, optimize=True)
     return out_path
+
+
+# ---------------------------------------------------------------------------
+# Live PWA capture
+# ---------------------------------------------------------------------------
+def _touch_swipe(client, page, y1: int = 720, y2: int = 240, steps: int = 11, settle: int = 900) -> None:
+    client.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 195, "y": y1}]})
+    for i in range(1, steps + 1):
+        y = y1 + (y2 - y1) * i // steps
+        client.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": 195, "y": y}]})
+        page.wait_for_timeout(16)
+    client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(settle)
+
+
+def _average_hash(path: str | Path) -> int:
+    image = Image.open(path).convert("L").resize((8, 8), Image.Resampling.BILINEAR)
+    pixels = list(image.getdata())
+    mean = sum(pixels) / len(pixels)
+    value = 0
+    for pixel in pixels:
+        value = (value << 1) | (1 if pixel > mean else 0)
+    return value
+
+
+def _hash_to_int(value: str) -> int:
+    try:
+        return int(value, 16)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _feed_frame_is_new(path: str | Path, known: Sequence[int], threshold: int = 6) -> bool:
+    digest = _average_hash(path)
+    for other in known:
+        if bin(digest ^ other).count("1") <= threshold:
+            return False
+    return True
+
+
+def capture_feed_screens(
+    *,
+    reference_id: str,
+    media_dir: Path,
+    db: Any,
+    frames_per_language: int = 3,
+    swipes: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Capture untouched live Zero Reels frames in RU and EN.
+
+    The flow is deliberately the human one: clear the door lock, tap the
+    language, swipe up into the feed, keep swiping, hold a finger for the native
+    aura and whisper, and screenshot. Frames are deduplicated against
+    ``state/growth.db`` so the bot never repeats a composition screen.
+    """
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:  # pragma: no cover - environment guard
+        raise RuntimeError("Playwright не установлен") from exc
+
+    media_dir.mkdir(parents=True, exist_ok=True)
+    base_known = {_hash_to_int(h) for h in db.recent_feed_hashes(240)} if db else set()
+    swipes = swipes if swipes is not None else (db.next_feed_swipes(2, 12) if db else 5)
+
+    result: Dict[str, Any] = {"ru": [], "en": [], "swipes": swipes}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            headless=True,
+            args=[
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--autoplay-policy=no-user-gesture-required",
+                "--disable-features=CalculateNativeWinOcclusion",
+            ],
+        )
+        try:
+            for language in ("ru", "en"):
+                # RU and EN walk the same feed, so deduplication is per
+                # language: identical frames in different languages are valid.
+                language_known = set(base_known)
+                captured = _capture_language(
+                    browser,
+                    language=language,
+                    reference_id=reference_id,
+                    media_dir=media_dir,
+                    db=db,
+                    known=language_known,
+                    swipes=swipes,
+                    frames=frames_per_language,
+                )
+                result[language] = captured["frames"]
+                result[f"whispers_{language}"] = [frame["caption"] for frame in captured["frames"]]
+                for frame in captured["frames"]:
+                    if db is not None:
+                        db.remember_feed_frame(
+                            frame_hash=frame["hash"],
+                            language=language,
+                            path=frame["path"],
+                            caption=frame["caption"],
+                            source=frame["source"],
+                        )
+        finally:
+            browser.close()
+
+    result["captions"] = [
+        {
+            "language": language,
+            "caption": frame["caption"],
+            "held": frame["held"],
+        }
+        for language in ("ru", "en")
+        for frame in result[language]
+    ]
+    result["description"] = (
+        "A real live Zero Reels frame from the Yoursanctuary feed, reached after "
+        f"{swipes} upward swipes and a native 1200 ms touch hold that reveals the "
+        "app's own aura circle and a 2-4 word whisper. The screen is the untouched "
+        "production UI."
+    )
+    return result
+
+
+def _capture_language(
+    browser: Any,
+    *,
+    language: str,
+    reference_id: str,
+    media_dir: Path,
+    db: Any,
+    known: set[int],
+    swipes: int,
+    frames: int,
+) -> Dict[str, Any]:
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        device_scale_factor=3,
+        is_mobile=True,
+        has_touch=True,
+        locale="ru-RU" if language == "ru" else "en-US",
+        color_scheme="dark",
+    )
+    context.add_init_script(CAPTURE_INIT_SCRIPT)
+    page = context.new_page()
+    out: List[Dict[str, Any]] = []
+    try:
+        page.goto(SITE_URL, wait_until="domcontentloaded", timeout=90000)
+        page.wait_for_timeout(2600)
+
+        body_text = page.locator("body").inner_text(timeout=6000).lower()
+        if "технические работы" in body_text or "technical maintenance" in body_text:
+            raise RuntimeError("Сайт в режиме технических работ — живой кадр недоступен")
+
+        # The two-hour closed door: clear the local lock and reload.
+        if page.locator("#entry-lock").is_visible():
+            log.info("Дверь закрыта — очищаю localStorage и перезагружаю")
+            page.evaluate("localStorage.clear()")
+            page.wait_for_timeout(400)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_timeout(2400)
+
+        # Language: a real touchscreen tap on the app's own switch.
+        button = page.locator(f"button[data-lang='{language}']").first
+        try:
+            box = button.bounding_box(timeout=5000)
+            if box:
+                page.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                page.wait_for_timeout(700)
+        except Exception as exc:
+            log.warning("Не удалось переключить язык %s тапом: %s", language, exc)
+            page.evaluate("(lang) => localStorage.setItem('sanctuary-lang', lang)", language)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_timeout(2200)
+
+        client = context.new_cdp_session(page)
+        _touch_swipe(client, page, 720, 240, settle=2600)
+        try:
+            page.wait_for_function(
+                "() => [...document.querySelectorAll('video.is-current')].some(v => v.readyState >= 2)",
+                timeout=25000,
+            )
+        except Exception as exc:
+            log.warning("Первое видео не готово: %s", str(exc)[:160])
+
+        for _ in range(max(1, swipes)):
+            _touch_swipe(client, page, 690, 250, settle=1000)
+
+        attempts = 0
+        while len(out) < frames and attempts < frames + 14:
+            attempts += 1
+            try:
+                page.wait_for_function(
+                    "() => { const v = document.querySelector('section.slide.is-active video.is-current');"
+                    " return v && v.readyState >= 2 && parseFloat(getComputedStyle(v).opacity) > 0.55; }",
+                    timeout=12000,
+                )
+            except Exception:
+                page.wait_for_function(
+                    "() => [...document.querySelectorAll('video.is-current')].some(v => v.readyState >= 2)",
+                    timeout=12000,
+                )
+            page.wait_for_timeout(1200)
+            held = len(out) == 0
+            if held:
+                # Finger hold at a point above the caption panel: the app draws
+                # its touch circle, aura and whisper itself.
+                client.send(
+                    "Input.dispatchTouchEvent",
+                    {"type": "touchStart", "touchPoints": [{"x": 196, "y": 286}]},
+                )
+                page.wait_for_timeout(1250)
+            shot_path = media_dir / f"feed-{language}-{reference_id}-{len(out) + 1}.png"
+            page.screenshot(path=str(shot_path), full_page=False)
+            caption = ""
+            if held:
+                try:
+                    caption = page.locator("#caption").inner_text(timeout=1500).replace("\n", " ").strip()
+                except Exception:
+                    caption = ""
+                client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                page.wait_for_timeout(400)
+            else:
+                try:
+                    caption = page.locator("#caption").inner_text(timeout=800).replace("\n", " ").strip()
+                except Exception:
+                    caption = ""
+            source = page.evaluate(
+                "() => { const v = document.querySelector('section.slide.is-active video');"
+                " return v ? v.currentSrc : ''; }"
+            )
+            digest = _average_hash(shot_path)
+            if not _frame_acceptable(shot_path):
+                log.info("Слабый кадр (%s): листаю дальше", language)
+                shot_path.unlink(missing_ok=True)
+                _touch_swipe(client, page, 690, 250, settle=1300)
+                continue
+            if digest in known or not _feed_frame_is_new(shot_path, known):
+                log.info("Повтор кадра (%s) — продолжаю листать", language)
+                shot_path.unlink(missing_ok=True)
+                _touch_swipe(client, page, 690, 250, settle=1300)
+                continue
+            known.add(digest)
+            out.append(
+                {
+                    "path": str(shot_path),
+                    "caption": caption,
+                    "source": source,
+                    "held": held,
+                    "hash": f"{digest:016x}",
+                }
+            )
+            if len(out) < frames:
+                _touch_swipe(client, page, 690, 250, settle=1400)
+
+        if len(out) < frames:
+            raise RuntimeError(f"Не удалось снять {frames} разных живых кадров ({language})")
+    finally:
+        context.close()
+    return {"frames": out}

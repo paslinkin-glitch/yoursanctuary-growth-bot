@@ -1,8 +1,10 @@
-"""Двуязычный контент под один сгенерированный кадр.
+"""Двуязычный контент под живой кадр Zero Reels.
 
-Русский текст — для Telegram @yoursanctuary_ru (до 800 символов).
-Английский заголовок и текст — для личного сабреддита Reddit.
-Оба текста пишутся под один и тот же визуальный образ и рецепт референса.
+Русский текст — Telegram @yoursanctuary_ru (HTML, до 1024 символов).
+Английский заголовок и тело — готовый комплект для Reddit в личку админу.
+Семь маркетинговых углов концепции v110 задают смысл, а не призыв: тон
+тихой роскоши, без советов, оценок и восклицательных знаков. Полная база
+знаний о продукте, аудитории, стоп-листе и визуале — MARKETING_CONCEPT.md.
 """
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ import html
 import logging
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from ai_client import DeepSeekClient, DeepSeekError, extract_json_object
 
@@ -19,91 +21,165 @@ log = logging.getLogger(__name__)
 
 TELEGRAM_LINK = "https://yoursanctuary.ru/?utm_source=telegram&utm_medium=channel"
 REDDIT_LINK = "https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post"
-MAX_RU = 800
+TELEGRAM_LIMIT = 1024
+MAX_RU = 900
 MAX_EN_TITLE = 280
 MAX_EN_BODY = 1600
-MAX_RU_BODY = 800 - len(TELEGRAM_LINK) - 1
 
+# Семь маркетинговых углов v110: контраст с Reels, удержание пальца, протест
+# против «починки» человека, интерактивный сон, закрытая дверь на два часа,
+# подарок трёх минут тишины и слепок сессии.
 MARKETING_ANGLES = [
     {
         "key": "zero_reels",
         "ru": "Контраст «обычные Reels vs Zero Reels»: анти-лента из 30 кадров без алгоритмов удержания, лайков и выбора.",
         "en": "The contrast between ordinary Reels and Zero Reels: an anti-feed of 30 frames with no retention algorithms, likes or choices.",
-        "ru_headline": "Анти-лента, которая закроется сама",
-        "ru_subhead": "30 кадров тишины и эмбиента. Без лайков, слов и выбора.",
-        "en_headline": "The anti-feed that closes itself",
-        "en_subhead": "30 frames of silence and ambience. No likes, words or choices.",
+        "ru_headline": "Лента, которая закрывается сама",
+        "ru_subhead": "30 кадров тишины. Без лайков, алгоритмов и выбора.",
+        "ru_body": [
+            "Обычная лента держит внимание счётом и рекомендациями. Здесь тридцать кадров идут один за другим и заканчиваются сами.",
+            "Ни лайков, ни комментариев, ни счётчиков. Только свет, звук и медленный ритм вечера.",
+        ],
+        "en_headline": "The feed that closes itself",
+        "en_subhead": "30 frames of quiet. No likes, algorithms or choices.",
+        "en_body": [
+            "An ordinary feed holds attention with numbers and recommendations. Here thirty frames simply arrive, one after another, and end on their own.",
+            "No likes, no comments, no counters. Only light, sound and the slow rhythm of an evening.",
+        ],
     },
     {
         "key": "hold",
         "ru": "Механика удержания пальца: зажатие экрана замедляет время, приглушает звук и вызывает ауру со шёпотом.",
         "en": "The finger-hold mechanic: holding the screen slows time, softens the sound and awakens a whispering aura.",
-        "ru_headline": "Зажми палец, чтобы замедлить время",
-        "ru_subhead": "Пространство без единой кнопки подстраивается под твой темп.",
-        "en_headline": "Hold a finger to slow time",
-        "en_subhead": "A space with no buttons adjusts to the pace you bring.",
+        "ru_headline": "Палец задерживает время",
+        "ru_subhead": "Кадр замедляется, звук уходит глубже, рядом проступает тёплый круг.",
+        "ru_body": [
+            "Прикосновение на секунду меняет ход кадра: движение становится тягучим, звук оседает. Вокруг пальца проступает тёплый круг света.",
+            "В этот момент не нужно ничего решать. Пространство само подстраивается под темп руки.",
+        ],
+        "en_headline": "A finger holds the hour still",
+        "en_subhead": "The frame slows, the sound sinks deeper, a warm circle surfaces.",
+        "en_body": [
+            "A touch changes the pace of the frame: movement becomes slow and heavy, the sound settles. A warm circle of light appears around the finger.",
+            "Nothing has to be decided here. The space adjusts itself to the pace of a hand.",
+        ],
     },
     {
         "key": "anti_fix",
         "ru": "Протест против индустрии «починки себя»: место, где не дают советов, не оценивают и не учат жить.",
         "en": "A protest against the self-fixing industry: a place that gives no advice, no scores and no lessons on how to live.",
-        "ru_headline": "Здесь не учат жить",
-        "ru_subhead": "Никаких советов, оценок и попыток починить тебя.",
-        "en_headline": "No one teaches you how to live here",
-        "en_subhead": "No advice, no scores, no attempts to fix you.",
+        "ru_headline": "Здесь не чинят человека",
+        "ru_subhead": "Ни советов, ни оценок, ни плана на себя.",
+        "ru_body": [
+            "Индустрия привыкла предлагать исправления: режим, привычку, ещё один способ стать лучше. Здесь этого нет.",
+            "Тебя не оценивают и не ведут к результату. Остаётся тихое место, где можно побыть без задачи.",
+        ],
+        "en_headline": "No one repairs you here",
+        "en_subhead": "No advice, no scores, no plan for yourself.",
+        "en_body": [
+            "The industry likes to offer corrections: a routine, a habit, one more way to become better. None of that is here.",
+            "No one scores you and no one leads you to a result. What remains is a quiet place to stay without a task.",
+        ],
     },
     {
         "key": "interactive_dream",
         "ru": "Эффект интерактивного сна: сюрреалистичные сдвиги реальности, зеркальные отражения и свет в тумане.",
         "en": "The interactive-dream effect: surreal shifts of reality, mirrored reflections and light inside fog.",
-        "ru_headline": "Сон, который слышит тебя",
-        "ru_subhead": "Зеркала, туман и свет, которые меняются от твоего взгляда.",
-        "en_headline": "A dream that hears you",
-        "en_subhead": "Mirrors, fog and light that change with your gaze.",
+        "ru_headline": "Сон, который слышит взгляд",
+        "ru_subhead": "Свет и звук меняются там, где взгляд задержался дольше.",
+        "ru_body": [
+            "Пространство замечает, где взгляд остался дольше, и отвечает. Свет становится мягче, звук ближе, кадр будто продолжает мысль.",
+            "Ничего не нужно объяснять. Достаточно смотреть, как смотрят на воду или на огонь.",
+        ],
+        "en_headline": "A dream that hears your gaze",
+        "en_subhead": "Light and sound shift where the gaze lingers.",
+        "en_body": [
+            "The space notices where the gaze has stayed, and answers. Light softens, sound moves closer, the frame seems to continue a thought.",
+            "Nothing needs explaining. It is enough to watch the way one watches water or fire.",
+        ],
     },
     {
         "key": "closed_door",
         "ru": "Ритуал закрытой двери на два часа: приложение само закрывает вход после сессии, чтобы тишина успела осесть.",
         "en": "The two-hour closed-door ritual: the app closes its own entrance after a session so the silence can settle.",
-        "ru_headline": "Через 3 минуты дверь закроется на 2 часа",
-        "ru_subhead": "Чтобы ты выдохнул, отложил телефон и спокойно уснул.",
-        "en_headline": "In 3 minutes the door closes for 2 hours",
-        "en_subhead": "So you can exhale, put the phone down and sleep.",
+        "ru_headline": "Дверь закрывается на два часа",
+        "ru_subhead": "Чтобы тишина успела осесть после сессии.",
+        "ru_body": [
+            "Когда сессия заканчивается, вход закрывается сам. Два часа пространство остаётся недоступным — и для тебя, и для шума.",
+            "Это не наказание и не ограничение. Просто пауза, которая держит тишину, пока вечер идёт дальше.",
+        ],
+        "en_headline": "The door closes for two hours",
+        "en_subhead": "So the silence can settle after a session.",
+        "en_body": [
+            "When a session ends, the entrance closes itself. For two hours the space stays out of reach, from you and from the noise.",
+            "It is not a punishment and not a restriction. Only a pause that keeps the quiet while the evening keeps going.",
+        ],
     },
     {
         "key": "gift",
         "ru": "Жест «подарить 3 минуты тишины другу»: передать покой близкому человеку без лишних слов и вопросов.",
         "en": "The gesture of gifting three minutes of silence: passing calm to someone close without extra words or questions.",
-        "ru_headline": "Подари 3 минуты тишины",
-        "ru_subhead": "Иногда близкому человеку нужен не совет, а немного покоя.",
-        "en_headline": "Gift three minutes of silence",
-        "en_subhead": "Sometimes someone close needs quiet, not advice.",
+        "ru_headline": "Три минуты тишины в подарок",
+        "ru_subhead": "Близкому человеку — без слов и вопросов.",
+        "ru_body": [
+            "Иногда человеку рядом нужен не совет, а немного покоя. Тихий жест передаёт три минуты пространства, без объяснений и обязательств.",
+            "Подарок остаётся у него. Ты просто открываешь дверь и отходишь в сторону.",
+        ],
+        "en_headline": "Three minutes of silence, gifted",
+        "en_subhead": "To someone close, without words or questions.",
+        "en_body": [
+            "Sometimes a person nearby needs quiet rather than advice. A small gesture passes on three minutes of space, without explanations or obligations.",
+            "The gift stays with them. You only open the door and step aside.",
+        ],
     },
     {
         "key": "presence",
         "ru": "Тихое присутствие и слепок сессии: пространство чувствует, где задержался взгляд, и оставляет картину-якорь без соцсетей и счётчиков.",
         "en": "Quiet presence and a session imprint: the space notices where the gaze lingered and leaves an anchor painting, without social feeds or counters.",
-        "ru_headline": "Пространство запомнит твой взгляд",
-        "ru_subhead": "Без профилей, лайков и счётчиков. Только картина этой сессии.",
-        "en_headline": "The space remembers your gaze",
-        "en_subhead": "No profiles, likes or counters. Only a painting from this session.",
+        "ru_headline": "Слепок тихой сессии",
+        "ru_subhead": "Картина момента, без профилей и счётчиков.",
+        "ru_body": [
+            "Пространство запоминает, где задержался взгляд, и оставляет после сессии картину. Не отчёт и не статистику — тихий след вечера.",
+            "Её можно сохранить. Больше она нигде не появится и никому не покажет твой вечер.",
+        ],
+        "en_headline": "An imprint of a quiet session",
+        "en_subhead": "A painting of the moment, without profiles or counters.",
+        "en_body": [
+            "The space remembers where the gaze lingered and leaves a painting after the session. Not a report, not a statistic, only a quiet trace of the evening.",
+            "It can be kept. It will not appear anywhere else and will not show your evening to anyone.",
+        ],
     },
 ]
 
+ANGLE_COUNT = len(MARKETING_ANGLES)
+
+
+def angle_at(index: int) -> Dict[str, Any]:
+    """Вернуть угол ротации по индексу; индекс зацикливается по семи углам."""
+    return MARKETING_ANGLES[int(index) % ANGLE_COUNT]
+
+
 SYSTEM_PROMPT = (
-    "Ты — редактор тихого пространства Yoursanctuary. Под один сгенерированный "
-    "кадр нужно написать два самостоятельных текста, не переводы друг друга. "
+    "Ты — редактор тихого пространства Yoursanctuary. Под один живой кадр "
+    "приложения нужно написать два самостоятельных текста, не переводы друг "
+    "друга. "
     "ПАСПОРТ ПРОДУКТА: Yoursanctuary — цифровое интерактивное убежище, "
-    "https://yoursanctuary.ru. Это не соцсеть, не трекер сна, не медитация "
-    "с голосом и не курс саморазвития. Это закрытая лента коротких "
-    "атмосферных и сюрреалистичных видео без слов, лайков, комментариев, "
-    "счётчиков и рекламы; она работает как интерактивный сон. Пространство "
-    "чувствует, где человек задержал взгляд, без оценки, и отвечает мягким "
-    "изменением света, звука и ритма. Дверь закрывается на два часа, чтобы "
-    "тишина успела осесть, а после сессии остаётся уникальная генеративная "
-    "картина момента. Для эмоционально истощённых людей на грани перегруза, "
-    "уставших от шума, новостей и попыток их починить. Главная эмоция — "
-    "гипнотическое погружение, абсолютное принятие и тихое желание вернуться. "
+    "https://yoursanctuary.ru. Это не соцсеть, не трекер сна, не медитация с "
+    "голосом и не курс саморазвития. Это закрытая лента коротких атмосферных "
+    "и сюрреалистичных видео без слов, лайков, комментариев, счётчиков и "
+    "рекламы; она работает как интерактивный сон. Пространство чувствует, где "
+    "человек задержал взгляд, без оценки, и отвечает мягким изменением света, "
+    "звука и ритма. Дверь закрывается на два часа, чтобы тишина успела осесть, "
+    "а после сессии остаётся уникальная генеративная картина момента. Для "
+    "эмоционально истощённых людей на грани перегруза, уставших от шума, "
+    "новостей и попыток их починить. Главная эмоция — гипнотическое "
+    "погружение, абсолютное принятие и тихое желание вернуться. "
+    "КАДР НА СЛАЙДЕ: это настоящий живой экран ленты Yoursanctuary, снятый на "
+    "телефоне после нескольких свайпов и сенсорного удержания пальцем. На нём "
+    "видно атмосферный кадр видео, собственный шёпот приложения из 2–4 слов и "
+    "мягкую ауру вокруг места касания. Никаких бейджей и заглушек на экране "
+    "нет. Текст должен говорить о том же состоянии, которое показывает кадр, и "
+    "не описывать интерфейс как кнопки или меню. "
     "Эстетика: Dark Luxury & Quiet Space, тишина, перегруз, бессонница, "
     "остановка мыслей, бережность к себе, два тихих часа перед сном. "
     "Запрещено: советы и нравоучения («попробуй», «сделай», «надо», "
@@ -111,80 +187,97 @@ SYSTEM_PROMPT = (
     "эмодзи, хэштеги, markdown, рекламные призывы, слова «продуктивность», "
     "«эффективность», «осознанность», «курс», «лайфхак», «уникальный», "
     "«идеальный», «подпишитесь», «переходите», обещания лечения, диагнозы, "
-    "канцелярит. "
-    "Русский текст: 3–5 коротких строк, строго на русском, не более 800 "
-    "символов вместе со ссылкой, ссылка ровно "
-    "https://yoursanctuary.ru/?utm_source=telegram&utm_medium=channel "
-    "отдельной последней строкой. Не упоминай Reddit и английский. "
-    "Английский текст: литературный, естественный английский в духе "
-    "When thoughts won't stop / A quiet space before sleep. Заголовок до "
-    "280 символов, тело 3–5 коротких абзацев, ссылка ровно "
-    "https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post "
-    "отдельной последней строкой. Не упоминай Telegram и русский. "
-    "Оба текста должны напрямую раскрывать реальный экран приложения на "
-    "кадре: если это закрытая дверь — говори о двух часах; если этапы — "
-    "о четырёх шагах тишины и пространстве без ленты и счётчиков. "
-    "Верни только JSON-объект с ключами ru_text, en_title, en_text. Без markdown."
+    "канцелярит. Тон — тихая роскошь и спокойное утверждение. "
+    "Русский текст: заголовок без точки, затем пустая строка, затем два "
+    "коротких абзаца с воздухом между ними. Английский текст: литературный, "
+    "естественный английский, заголовок до 280 символов и тело из двух-трёх "
+    "коротких абзацев. Оба текста должны раскрывать маркетинговый угол и "
+    "состояние кадра, а не продавать функции. "
+    "Верни только JSON-объект с ключами ru_text, en_title, en_text, "
+    "ru_headline, ru_subhead, en_headline, en_subhead. Без markdown."
 )
 
+# Запасные тексты на случай недоступности DeepSeek — по каждому углу.
 RU_FALLBACKS = [
     (
-        "Вечер не требует отчёта за день.\n"
-        "Всё, что не сделано, может подождать до утра, а мысли — просто побыть рядом.\n"
-        "Иногда тишина начинается с одного медленного выдоха."
+        "Обычная лента держит внимание счётом и рекомендациями.\n"
+        "Здесь тридцать кадров идут один за другим и заканчиваются сами.\n"
+        "Ни лайков, ни комментариев. Только свет, звук и медленный вечер."
     ),
     (
-        "Если сегодня было слишком громко, можно закончить день здесь.\n"
-        "Не нужно решать всё сразу, чинить себя или заполнять каждую паузу.\n"
-        "Свет становится мягче, и этого уже достаточно."
+        "Прикосновение на секунду меняет ход кадра.\n"
+        "Движение становится тягучим, звук оседает, вокруг пальца проступает тёплый круг.\n"
+        "В этот момент не нужно ничего решать."
     ),
     (
-        "Бессонница часто приходит вместе с разговорами, которые мы не закончили днём.\n"
-        "Не обязательно останавливать их силой — дайте им место и немного тишины.\n"
-        "Три минуты без экрана иногда честнее, чем час попыток уснуть."
+        "Индустрия привыкла предлагать исправления.\n"
+        "Здесь не оценивают и не ведут к результату.\n"
+        "Остаётся тихое место, где можно побыть без задачи."
     ),
     (
-        "Мысли не обязаны складываться в план до полуночи.\n"
-        "Иногда достаточно признать: я устал, мне тревожно, я хочу покоя.\n"
-        "С этого начинается не решение, а разрешение себе выдохнуть."
+        "Пространство замечает, где взгляд остался дольше.\n"
+        "Свет становится мягче, звук ближе, кадр будто продолжает мысль.\n"
+        "Ничего не нужно объяснять."
     ),
     (
-        "Тишина — это не пустота и не наказание.\n"
-        "Это место, где снова становится слышно собственное дыхание.\n"
-        "Побудьте в ней немного, ничего не заполняя."
+        "Когда сессия заканчивается, вход закрывается сам.\n"
+        "Два часа пространство остаётся недоступным — и для тебя, и для шума.\n"
+        "Это не наказание, а пауза, которая держит тишину."
+    ),
+    (
+        "Иногда человеку рядом нужен не совет, а немного покоя.\n"
+        "Тихий жест передаёт три минуты пространства, без объяснений.\n"
+        "Подарок остаётся у него."
+    ),
+    (
+        "Пространство запоминает, где задержался взгляд.\n"
+        "После сессии остаётся картина — тихий след вечера, а не отчёт.\n"
+        "Её можно сохранить."
     ),
 ]
 
 EN_FALLBACKS = [
     (
-        "A quiet place for the hours when the mind will not slow down",
-        "There is a stretch of evening when the day is over, but the mind has not agreed to stop.\n"
-        "You do not have to fix it, explain it, or turn it into a plan.\n"
-        "Sometimes a few quiet minutes are enough to let the noise settle.",
+        "The feed that closes itself",
+        "An ordinary feed holds attention with numbers and recommendations.\n"
+        "Here thirty frames simply arrive and end on their own.\n"
+        "No likes, no comments, only light and sound.",
     ),
     (
-        "Before sleep, you are allowed to stop",
-        "The night does not need a summary of everything you failed to finish.\n"
-        "Let the unfinished things wait until morning. Let your shoulders remember their own weight.\n"
-        "A quiet space is not an escape. It is a place to breathe before the next day begins.",
+        "A finger holds the hour still",
+        "A touch changes the pace of the frame.\n"
+        "Movement becomes slow, the sound settles, a warm circle appears around the finger.\n"
+        "Nothing has to be decided here.",
     ),
     (
-        "When thoughts keep circling, give them less room",
-        "You cannot force a busy mind into silence, and you do not have to try.\n"
-        "Write one thought down. Dim one light. Leave one screen in another room.\n"
-        "The rest can wait. Tonight, your only task is to let the day end.",
+        "No one repairs you here",
+        "The industry likes to offer corrections.\n"
+        "No one scores you here and no one leads you to a result.\n"
+        "What remains is a quiet place to stay without a task.",
     ),
     (
-        "Two quiet hours before sleep",
-        "The last hours of the evening are not a performance and not a countdown.\n"
-        "They can be slow, warm, and almost empty, and that is enough.\n"
-        "Stay with the quiet until it starts to feel like yours.",
+        "A dream that hears your gaze",
+        "The space notices where the gaze has stayed.\n"
+        "Light softens, sound moves closer, the frame continues a thought.\n"
+        "Nothing needs explaining.",
     ),
     (
-        "Nothing to solve tonight",
-        "Some evenings ask for rest, not answers.\n"
-        "Let the thoughts pass without following every one of them.\n"
-        "The dark can be soft. You can simply be here.",
+        "The door closes for two hours",
+        "When a session ends, the entrance closes itself.\n"
+        "For two hours the space stays out of reach, from you and from the noise.\n"
+        "Not a punishment, only a pause.",
+    ),
+    (
+        "Three minutes of silence, gifted",
+        "Sometimes a person nearby needs quiet rather than advice.\n"
+        "A small gesture passes on three minutes of space, without explanations.\n"
+        "The gift stays with them.",
+    ),
+    (
+        "An imprint of a quiet session",
+        "The space remembers where the gaze lingered.\n"
+        "A painting remains after the session, a quiet trace rather than a report.\n"
+        "It can be kept.",
     ),
 ]
 
@@ -203,6 +296,35 @@ EMOJI_RE = re.compile(
     "\uFE0F"
     "\u200D"
     "]"
+)
+
+TONE_BANNED_RU = (
+    "попробуй",
+    "попробуйте",
+    "сделай",
+    "сделайте",
+    "просто расслабься",
+    "подпишись",
+    "подпишитесь",
+    "переходи",
+    "переходите",
+    "лайфхак",
+    "продуктивность",
+    "эффективность",
+    "осознанность",
+    "уникальный",
+    "идеальный",
+)
+TONE_BANNED_EN = (
+    "try this",
+    "try now",
+    "you should",
+    "you must",
+    "just relax",
+    "sign up",
+    "click here",
+    "game changer",
+    "hack",
 )
 
 
@@ -238,57 +360,73 @@ def _clean_common(value: str) -> str:
     return text.strip()
 
 
-def _split_short_lines(text: str, minimum: int = 3, maximum: int = 5) -> List[str]:
-    text = _clean_common(text)
+def _tone_problem(text: str, language: str) -> str:
+    lowered = text.lower()
+    banned = TONE_BANNED_RU if language == "ru" else TONE_BANNED_EN
+    for term in banned:
+        if term in lowered:
+            return term
+    if "!" in text:
+        return "!"
+    return ""
+
+
+def _paragraphs(text: str, minimum: int = 2, maximum: int = 2) -> List[str]:
     lines = [line.strip(" -–—•*") for line in text.split("\n") if line.strip()]
     if len(lines) < minimum:
         joined = " ".join(lines)
-        sentences = [part.strip() for part in re.split(r"(?<=[.!?…])\s+", joined) if part.strip()]
-        if len(sentences) > len(lines):
-            lines = sentences
-    if len(lines) > maximum:
-        lines = lines[: maximum - 1]
-    return [line for line in lines if line]
+        lines = [part.strip() for part in re.split(r"(?<=[.!?…])\s+", joined) if part.strip()]
+    return [line for line in lines if line][:maximum]
 
 
-def _telegram_link(text: str) -> str:
-    return f"{text}\n{TELEGRAM_LINK}" if text else TELEGRAM_LINK
+def _telegram_html(headline: str, paragraphs: List[str], link: str) -> str:
+    head = f"<b>{html.escape(headline, quote=False)}</b>"
+    body = "\n\n".join(html.escape(p, quote=False) for p in paragraphs)
+    return f"{head}\n\n{body}\n\n{link}"
 
 
-def _paragraphs_from_lines(lines: List[str], minimum: int = 2, maximum: int = 3) -> List[str]:
-    lines = [line.strip() for line in lines if line.strip()]
-    if len(lines) < minimum:
-        joined = " ".join(lines)
-        sentences = [part.strip() for part in re.split(r"(?<=[.!?…])\s+", joined) if part.strip()]
-        if len(sentences) > len(lines):
-            lines = sentences
-    return lines[:maximum]
+def _fit_telegram(headline: str, paragraphs: List[str], link: str, limit: int) -> str:
+    """Подрезать абзацы под лимит, сохранив заголовок и воздух.
+
+    Сначала уходит хвост второго абзаца, затем первого; заголовок и ссылка
+    остаются нетронутыми.
+    """
+    body = list(paragraphs)
+    result = _telegram_html(headline, body, link)
+    if len(result) <= limit:
+        return result
+    for index in range(len(body) - 1, -1, -1):
+        overflow = len(_telegram_html(headline, body, link)) - limit
+        if overflow <= 0:
+            break
+        keep = max(24, len(body[index]) - overflow - 2)
+        body[index] = body[index][:keep].rstrip(" ,;:—-") + "…"
+    return _telegram_html(headline, body, link)
 
 
 def clean_ru_text(text: str, fallback: str) -> str:
+    """Build the Telegram HTML: bold headline, two airy paragraphs, link."""
     cleaned = _clean_common(text)
     lines = [line.strip(" -–—•*") for line in cleaned.split("\n") if line.strip()]
-    if len(lines) < 2:
+    if not lines:
         cleaned = _clean_common(fallback)
         lines = [line.strip(" -–—•*") for line in cleaned.split("\n") if line.strip()]
-    if len(lines) < 2:
+    if not lines:
         return ""
     headline = re.sub(r"\.+$", "", lines[0].strip()).strip()
     headline = re.sub(r"\s+", " ", headline)[:82].rstrip(" ,;:—-")
-    paragraphs = _paragraphs_from_lines(lines[1:], minimum=2, maximum=3)
+    paragraphs = _paragraphs("\n".join(lines[1:]), minimum=2, maximum=2)
     if len(paragraphs) < 2:
         return ""
-    paragraphs = [html.escape(p, quote=False) for p in paragraphs]
+    if _tone_problem(headline, "ru") or _tone_problem(" ".join(paragraphs), "ru"):
+        return ""
     link = (
         '<a href="https://yoursanctuary.ru/?utm_source=telegram&utm_medium=channel">'
         "yoursanctuary.ru</a>"
     )
-    paragraphs[1] = paragraphs[1].rstrip(" .") + " " + link
-    result = f"<b>{html.escape(headline, quote=False)}</b>\n\n" + "\n\n".join(paragraphs)
-    if len(result) > 1024:
-        room = 1024 - len(result)
-        paragraphs[1] = paragraphs[1][: max(40, len(paragraphs[1]) + room - 1)].rstrip() + "…"
-        result = f"<b>{html.escape(headline, quote=False)}</b>\n\n" + "\n\n".join(paragraphs)
+    result = _fit_telegram(headline, paragraphs, link, MAX_RU)
+    if len(result) > TELEGRAM_LIMIT:
+        result = _fit_telegram(headline, paragraphs, link, TELEGRAM_LIMIT)
     return result
 
 
@@ -297,6 +435,8 @@ def clean_en_title(text: str, fallback: str) -> str:
     title = re.sub(r"\s+", " ", title)
     title = re.sub(r"\.+$", "", title).strip()
     if not title or len(title) < 8 or len(re.findall(r"[А-Яа-яЁё]", title)) > 0:
+        title = fallback
+    if _tone_problem(title, "en"):
         title = fallback
     return title[:MAX_EN_TITLE].rstrip(" ,.;:")
 
@@ -307,14 +447,15 @@ def clean_en_text(text: str, fallback: str) -> str:
     if len(lines) < 2:
         cleaned = _clean_common(fallback)
         lines = [line.strip(" -–—•*") for line in cleaned.split("\n") if line.strip()]
-    paragraphs = _paragraphs_from_lines(lines, minimum=2, maximum=3)
+    paragraphs = _paragraphs("\n".join(lines), minimum=2, maximum=3)
     if not paragraphs or len(re.findall(r"[А-Яа-яЁё]", " ".join(paragraphs))) > 0:
         return fallback
+    if _tone_problem(" ".join(paragraphs), "en"):
+        fallback_paragraphs = _paragraphs(fallback, minimum=2, maximum=3)
+        paragraphs = fallback_paragraphs or paragraphs
     link = "[yoursanctuary.ru](https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post)"
-    if len(paragraphs) == 1:
-        paragraphs.append("")
-    paragraphs[1] = paragraphs[1].rstrip(" .") + " " + link
-    body = "\n\n".join(p for p in paragraphs if p)
+    body = "\n\n".join(paragraphs)
+    body = f"{body}\n\n{link}"
     if len(body) > MAX_EN_BODY:
         body = body[:MAX_EN_BODY].rsplit(" ", 1)[0].rstrip() + "…"
     return body
@@ -331,6 +472,8 @@ def _clean_slide(value: str, fallback: str, *, max_len: int, cyrillic: bool) -> 
             text = fallback
     elif re.search(r"[А-Яа-яЁё]", text):
         text = fallback
+    if _tone_problem(text, "ru" if cyrillic else "en"):
+        text = fallback
     return text[:max_len].rstrip(" ,.;:—-")
 
 
@@ -338,6 +481,11 @@ class ContentPipeline:
     def __init__(self, deepseek: DeepSeekClient):
         self.deepseek = deepseek
         self.last_error = ""
+
+    def _angle_bodies(self, angle: Dict[str, Any]) -> tuple[List[str], List[str]]:
+        ru = angle.get("ru_body") or []
+        en = angle.get("en_body") or []
+        return list(ru), list(en)
 
     def _fallback(
         self,
@@ -352,14 +500,23 @@ class ContentPipeline:
             + str(getattr(generated, "prompt", "") or "")[:200]
             + "|"
             + str(reference.get("recipe") or "")
+            + "|"
+            + str(angle.get("key") or "")
         )
         index = int(hashlib.sha1(seed.encode("utf-8")).hexdigest()[:8], 16) % len(RU_FALLBACKS)
-        ru = _telegram_link(RU_FALLBACKS[index])
-        en_title, en_body = EN_FALLBACKS[index]
+        ru_body, en_body = self._angle_bodies(angle)
+        ru_text = (
+            f"{angle['ru_headline']}\n" + "\n".join(ru_body) if ru_body else RU_FALLBACKS[index]
+        )
+        en_title = angle["en_headline"]
+        en_text = "\n".join(en_body) if en_body else EN_FALLBACKS[index][1]
+        ru_clean = clean_ru_text(ru_text, RU_FALLBACKS[index])
+        if not ru_clean:
+            ru_clean = clean_ru_text(RU_FALLBACKS[index], RU_FALLBACKS[index])
         return BilingualPost(
-            ru_text=clean_ru_text(ru, ru),
+            ru_text=ru_clean,
             en_title=clean_en_title(en_title, en_title),
-            en_text=clean_en_text(en_body, f"{en_body}\n{REDDIT_LINK}"),
+            en_text=clean_en_text(en_text, EN_FALLBACKS[index][1]),
             source="local",
             slide_headline_ru=angle["ru_headline"],
             slide_subhead_ru=angle["ru_subhead"],
@@ -383,7 +540,7 @@ class ContentPipeline:
         screen_description = str(
             (screen or {}).get("description")
             or getattr(generated, "screen_description", "")
-            or "A real screen from the quiet Yoursanctuary app."
+            or "A real live frame from the quiet Yoursanctuary feed."
         )
         user_prompt = (
             f"Тема вечера: {theme}\n"
@@ -391,10 +548,12 @@ class ContentPipeline:
             f"Английское описание угла: {angle['en']}\n"
             f"Dribbble-референс: {reference.get('url', '')}\n"
             f"Рецепт света и материалов: {reference.get('recipe', '')}\n"
-            f"Реальный экран приложения на кадре: {screen_description}\n\n"
+            f"Живой кадр приложения на слайде: {screen_description}\n\n"
             "Напиши русский текст для Telegram и английский заголовок с текстом "
             "для Reddit строго в этом маркетинговом угле. Два текста должны быть "
-            "самостоятельными, но об одном и том же экране и одной философии. "
+            "самостоятельными, но об одном и том же кадре и одной философии. "
+            "Русский текст: заголовок без точки, пустая строка, два коротких "
+            "абзаца с воздухом. Без ссылки — её добавит вёрстка. "
             "Отдельно дай короткий редакционный заголовок и подзаголовок для "
             "слайда 1080x1350 на русском и английском. "
             "Верни JSON с ключами ru_text, en_title, en_text, ru_headline, "
@@ -409,6 +568,8 @@ class ContentPipeline:
             )
             data = extract_json_object(raw)
             ru = clean_ru_text(str(data.get("ru_text") or ""), fallback.ru_text)
+            if not ru:
+                ru = fallback.ru_text
             en_title = clean_en_title(str(data.get("en_title") or ""), fallback.en_title)
             en_text = clean_en_text(str(data.get("en_text") or ""), fallback.en_text)
             slide_headline_ru = _clean_slide(

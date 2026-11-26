@@ -9,6 +9,8 @@ from __future__ import annotations
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+import json
+import random
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional
 
@@ -96,6 +98,15 @@ CREATE TABLE IF NOT EXISTS generated_media (
     post_id INTEGER,
     telegram_message_id INTEGER,
     status TEXT NOT NULL DEFAULT 'generated'
+);
+
+CREATE TABLE IF NOT EXISTS feed_frames (
+    frame_hash TEXT PRIMARY KEY,
+    language TEXT NOT NULL,
+    path TEXT NOT NULL,
+    caption TEXT,
+    source TEXT,
+    created_at TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts(created_at DESC);
@@ -562,6 +573,54 @@ class GrowthDB:
             self.set_meta("rhythm_anchor_date", date_str)
             return date_str
         return anchor
+
+    def next_feed_swipes(self, minimum: int = 2, maximum: int = 12) -> int:
+        """Random swipe count with no repeat until the 2..12 pool is exhausted."""
+        raw = self.get_meta("feed_swipe_history") or "[]"
+        try:
+            history = [int(x) for x in json.loads(raw)]
+        except Exception:
+            history = []
+        available = [n for n in range(minimum, maximum + 1) if n not in history]
+        if not available:
+            history = []
+            available = list(range(minimum, maximum + 1))
+        choice = random.choice(available)
+        history.append(choice)
+        self.set_meta("feed_swipe_history", json.dumps(history[-11:]))
+        return choice
+
+    def recent_feed_hashes(self, limit: int = 240) -> List[str]:
+        """Average hashes of the live frames already used in compositions."""
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT frame_hash FROM feed_frames ORDER BY created_at DESC LIMIT ?",
+                (int(limit),),
+            ).fetchall()
+        return [str(row["frame_hash"]) for row in rows]
+
+    def remember_feed_frame(
+        self,
+        *,
+        frame_hash: str,
+        language: str,
+        path: str,
+        caption: str = "",
+        source: str = "",
+    ) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO feed_frames(frame_hash, language, path, caption, source, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(frame_hash) DO UPDATE SET
+                    language = excluded.language,
+                    path = excluded.path,
+                    caption = excluded.caption,
+                    source = excluded.source
+                """,
+                (frame_hash, language, path, caption, source, utcnow_iso()),
+            )
 
     def next_marketing_angle(self, total: int = 7) -> int:
         last = self.get_meta("marketing_angle")

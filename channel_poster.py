@@ -22,7 +22,6 @@ from content_pipeline import ContentPipeline, MARKETING_ANGLES
 from db import GrowthDB
 from dribbble_scout import DribbbleScout
 from media_generator import GeneratedMedia, MediaGenerator
-from studio_compositor import SCREEN_DESCRIPTIONS
 from telegram_client import TelegramAPI, TelegramError
 
 log = logging.getLogger(__name__)
@@ -497,8 +496,12 @@ class ChannelPoster:
         theme = self._theme(slot)
         angle = self._next_angle()
         screen = {
-            "state": "door",
-            "description": SCREEN_DESCRIPTIONS["door"],
+            "state": "feed",
+            "description": (
+                "A real live Zero Reels frame from the Yoursanctuary feed, after "
+                "several upward swipes and a native touch hold, with the app's own "
+                "aura and a short whisper. No external art or overlays."
+            ),
         }
         bilingual = self.content_pipeline.generate(
             reference,
@@ -620,8 +623,12 @@ class ChannelPoster:
         theme = self._theme(slot)
         angle = self._next_angle()
         screen = {
-            "state": "door",
-            "description": SCREEN_DESCRIPTIONS["door"],
+            "state": "feed",
+            "description": (
+                "A real live Zero Reels frame from the Yoursanctuary feed, after "
+                "several upward swipes and a native touch hold, with the app's own "
+                "aura and a short whisper. No external art or overlays."
+            ),
         }
         bilingual = self.content_pipeline.generate(
             reference,
