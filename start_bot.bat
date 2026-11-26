@@ -56,8 +56,6 @@ if errorlevel 1 (
     )
 )
 
-".venv\Scripts\python.exe" -m playwright install chromium >nul 2>nul
-
 echo Starting Yoursanctuary Growth in live mode...
 ".venv\Scripts\python.exe" main.py --live
 set "EXIT_CODE=%ERRORLEVEL%"

@@ -187,33 +187,50 @@ class TelegramAPI:
             timeout=90,
         )
 
-    def _send_photo_file(self, image_path: str, caption: str) -> Dict[str, Any]:
+    def _send_photo_file(
+        self,
+        image_path: str,
+        caption: str,
+        *,
+        chat_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
         path = Path(image_path)
         if not path.exists() or path.stat().st_size < 1:
             raise TelegramError("файл изображения не найден")
         files = {"photo": (path.name, path.read_bytes(), "image/jpeg")}
+        payload: Dict[str, Any] = {"chat_id": chat_id or self.channel_id}
+        if caption:
+            payload["caption"] = caption[:1024]
         return self.api_call(
             "sendPhoto",
-            {"chat_id": self.channel_id, "caption": caption[:1024]},
+            payload,
             files=files,
             timeout=90,
         )
 
-    def _send_video_file(self, video_path: str, caption: str) -> Dict[str, Any]:
+    def _send_video_file(
+        self,
+        video_path: str,
+        caption: str,
+        *,
+        chat_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
         path = Path(video_path)
         if not path.exists() or path.stat().st_size < 1:
             raise TelegramError("файл видео не найден")
         files = {"video": (path.name, path.read_bytes(), "video/mp4")}
+        payload: Dict[str, Any] = {
+            "chat_id": chat_id or self.channel_id,
+            "supports_streaming": "true",
+            "width": "1080",
+            "height": "1920",
+            "duration": "6",
+        }
+        if caption:
+            payload["caption"] = caption[:1024]
         return self.api_call(
             "sendVideo",
-            {
-                "chat_id": self.channel_id,
-                "caption": caption[:1024],
-                "supports_streaming": "true",
-                "width": "1080",
-                "height": "1920",
-                "duration": "6",
-            },
+            payload,
             files=files,
             timeout=180,
         )
@@ -251,6 +268,44 @@ class TelegramAPI:
             "message_id": message.get("message_id"),
             "note": video_error,
         }
+
+    def send_media_to(
+        self,
+        chat_id: str,
+        image_path: str,
+        video_path: str = "",
+        caption: str = "",
+    ) -> Dict[str, Any]:
+        """Отправляет готовый кадр или видео в личку без текста поста."""
+        video_error = ""
+        if video_path:
+            try:
+                message = self._send_video_file(
+                    video_path,
+                    caption,
+                    chat_id=chat_id,
+                )
+                return {"kind": "video_file", "message_id": message.get("message_id")}
+            except TelegramError as exc:
+                video_error = str(exc)
+                log.warning("sendVideo для админа не сработал: %s", video_error)
+
+        if image_path:
+            try:
+                message = self._send_photo_file(
+                    image_path,
+                    caption,
+                    chat_id=chat_id,
+                )
+                return {
+                    "kind": "photo_file",
+                    "message_id": message.get("message_id"),
+                    "note": video_error,
+                }
+            except TelegramError as exc:
+                log.warning("sendPhoto для админа не сработал: %s", exc)
+
+        raise TelegramError("не удалось отправить медиа в личку админа")
 
     def publish_channel_post(
         self,

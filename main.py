@@ -39,7 +39,6 @@ from db import GrowthDB
 from dribbble_scout import DribbbleScout, NoReferenceError, describe_reference
 from media_generator import MediaGenerator
 from radar_worker import RadarWorker, format_console_card
-from reddit_poster import RedditError, RedditPoster, RedditSessionExpired
 from telegram_client import TelegramAPI, TelegramError
 
 log = logging.getLogger("yoursanctuary_growth")
@@ -132,14 +131,7 @@ def print_header(mode: str) -> None:
         )
     )
     print(f"Канал: {env('TG_CHANNEL_ID', '@yoursanctuary_ru')}")
-    print(
-        "Reddit: "
-        + (
-            "настроен"
-            if RedditPoster().available
-            else "не настроен (публикация будет пропущена)"
-        )
-    )
+    print("Reddit: готовые комплекты уходят в личку админу")
     print(f"База: {db_path()}")
     print("=" * 68)
 
@@ -310,118 +302,6 @@ def notify_critical(telegram: Optional[TelegramAPI], text: str) -> None:
         log.error("Не удалось отправить critical-alert: %s", exc)
 
 
-def process_reddit_queue(
-    db: GrowthDB,
-    reddit: RedditPoster,
-    telegram: Optional[TelegramAPI],
-    now: datetime,
-) -> Dict[str, Any]:
-    if not (5 <= now.hour <= 6):
-        return {"status": "outside_window"}
-    today = now.date().isoformat()
-    item = db.next_due_reddit_post(today)
-    if not item:
-        print("CLOUD_REDDIT_QUEUE empty")
-        return {"status": "empty"}
-
-    queue_id = int(item["id"])
-    if not reddit.available:
-        log.info("CLOUD_REDDIT_SKIPPED reason=missing_secrets")
-        db.skip_reddit_queue_missing_secrets(queue_id, "missing_secrets")
-        db.mark_reddit_result(
-            int(item.get("bilingual_id") or 0),
-            status="skipped",
-            error="missing_secrets",
-        )
-        print("CLOUD_REDDIT_SKIPPED reason=missing_secrets queue_id=%s" % queue_id)
-        try:
-            db.vacuum()
-        except Exception as exc:
-            log.warning("VACUUM после пропуска Reddit: %s", exc)
-        return {"status": "skipped", "reason": "missing_secrets"}
-
-    media_dir = BASE_DIR / "state" / "media"
-    media_dir.mkdir(parents=True, exist_ok=True)
-    suffix = Path(str(item.get("media_name") or "")).suffix
-    if not suffix:
-        suffix = ".mp4" if item.get("kind") == "video" else ".jpg"
-    media_path = media_dir / f"reddit-queue-{queue_id}{suffix}"
-    thumb_path: Optional[Path] = None
-    try:
-        media_path.write_bytes(bytes(item.get("media_blob") or b""))
-        if item.get("thumb_blob"):
-            thumb_suffix = Path(str(item.get("thumb_name") or "thumb.jpg")).suffix or ".jpg"
-            thumb_path = media_dir / f"reddit-queue-{queue_id}-thumb{thumb_suffix}"
-            thumb_path.write_bytes(bytes(item["thumb_blob"]))
-        image_for_reddit = str(thumb_path or media_path)
-        video_for_reddit = str(media_path) if item.get("kind") == "video" else ""
-        result = reddit.publish(
-            title=str(item["en_title"]),
-            body=str(item["en_text"]),
-            image_path=image_for_reddit,
-            video_path=video_for_reddit,
-        )
-        db.mark_reddit_queue_posted(
-            queue_id,
-            reddit_post_id=str(result.get("post_id", "")),
-            reddit_url=str(result.get("url", "")),
-        )
-        db.mark_reddit_result(
-            int(item.get("bilingual_id") or 0),
-            status="posted",
-            reddit_post_id=str(result.get("post_id", "")),
-            reddit_url=str(result.get("url", "")),
-            reddit_comment_id=str(result.get("comment_id", "")),
-        )
-        print(
-            "CLOUD_REDDIT_QUEUE posted=true "
-            f"queue_id={queue_id} url={result.get('url', '')}"
-        )
-        try:
-            db.vacuum()
-        except Exception as exc:
-            log.warning("VACUUM после Reddit: %s", exc)
-        return {"status": "posted", "url": str(result.get("url", ""))}
-    except Exception as exc:
-        error = str(exc)[:600]
-        session_expired = isinstance(exc, RedditSessionExpired) or (
-            "сессию Reddit" in error
-        )
-        attempts = int(item.get("attempts") or 0) + 1
-        final = session_expired or attempts >= 2 or now.hour >= 6
-        db.fail_reddit_queue(queue_id, error, final=final)
-        db.mark_reddit_result(
-            int(item.get("bilingual_id") or 0),
-            status="failed" if final else "queued",
-            error=error,
-        )
-        print(
-            "CLOUD_REDDIT_QUEUE error=true "
-            f"queue_id={queue_id} attempts={attempts} final={str(final).lower()} "
-            f"reason={error[:200]}"
-        )
-        if session_expired:
-            notify_critical(
-                telegram,
-                "Пора обновить сессию Reddit. Запустите export_reddit_session.py "
-                "на компьютере и войдите заново.",
-            )
-        elif final:
-            notify_critical(
-                telegram,
-                "Не удалось опубликовать английский пост в Reddit. "
-                f"Очередь #{queue_id}: {error[:400]}",
-            )
-        return {"status": "failed" if final else "retry", "reason": error}
-    finally:
-        for path in (media_path, thumb_path):
-            try:
-                if path and path.exists():
-                    path.unlink()
-            except OSError:
-                pass
-
-
 def send_weekly_report(
     db: GrowthDB,
     telegram: Optional[TelegramAPI],
@@ -436,7 +316,7 @@ def send_weekly_report(
     text = (
         "Yoursanctuary Growth · спокойный отчёт за неделю\n"
         f"Постов в Telegram: {stats['tg_posts']}\n"
-        f"Постов в Reddit: {stats['reddit_posts']}\n"
+        f"Reddit-комплектов отправлено: {stats['reddit_kits']}\n"
         f"Dribbble-референсов отобрано: {stats['references']}\n"
         f"Обсуждений найдено: {stats['discussions']}\n\n"
         "Бот работает в облаке. Всё идёт своим ритмом."
@@ -488,10 +368,13 @@ def format_cloud_post_report(result: Dict[str, Any], slot: str) -> str:
             ]
         )
     lines.append("")
-    if reddit.get("status") == "posted":
-        lines.append(f"REDDIT: {reddit.get('url', '')}")
+    if reddit.get("status") == "delivered_to_admin":
+        lines.append(
+            "REDDIT: готовый комплект отправлен в личку "
+            f"(media={reddit.get('media_message_id')}, text={reddit.get('text_message_id')})"
+        )
     elif reddit.get("status") == "skipped":
-        lines.append("REDDIT: skipped (missing_secrets)")
+        lines.append(f"REDDIT: skipped ({reddit.get('reason', 'disabled')})")
     else:
         lines.append(f"REDDIT: error ({reddit.get('reason', 'unknown')})")
     return "\n".join(lines)[:4096]
@@ -524,7 +407,6 @@ def run_cloud_preview() -> int:
         db.init()
         deepseek = DeepSeekClient()
         generator = MediaGenerator()
-        reddit = RedditPoster()
         poster = ChannelPoster(
             db,
             deepseek=deepseek,
@@ -532,7 +414,6 @@ def run_cloud_preview() -> int:
             scout=DribbbleScout(db, deepseek),
             media_generator=generator,
             content_pipeline=ContentPipeline(deepseek),
-            reddit_poster=reddit,
             dry_run=True,
         )
         try:
@@ -575,8 +456,8 @@ def run_cloud_preview() -> int:
         print("PREVIEW_EN_BODY_END")
         print(
             "PREVIEW_REDDIT "
-            f"configured={str(result.get('reddit_configured', False)).lower()} "
-            f"missing={','.join(result.get('reddit_missing', [])) or 'none'}"
+            "mode=telegram_dm "
+            f"admin={'set' if env('TG_ADMIN_CHAT_ID') else 'missing'}"
         )
         radar = RadarWorker(db, deepseek=deepseek, dry_run=True)
         try:
@@ -599,7 +480,7 @@ def run_cloud_preview() -> int:
 
 
 def run_cloud_tick(force_post: bool = False) -> int:
-    """Один облачный проход: ритм дня, окна, очередь Reddit и радар."""
+    """Один облачный проход: ритм дня, окна, Reddit-комплект и радар."""
     setup_logging()
     print_header("облачный тик GitHub Actions")
     missing = validate_live_config()
@@ -635,7 +516,6 @@ def run_cloud_tick(force_post: bool = False) -> int:
         f"force={str(force_post).lower()}"
     )
 
-    reddit = RedditPoster()
     deepseek = DeepSeekClient()
     poster = ChannelPoster(
         db,
@@ -645,26 +525,9 @@ def run_cloud_tick(force_post: bool = False) -> int:
         scout=DribbbleScout(db, deepseek),
         media_generator=MediaGenerator(),
         content_pipeline=ContentPipeline(deepseek),
-        reddit_poster=reddit,
         dry_run=False,
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
-
-    expired = db.expire_stale_reddit_queue(today)
-    if expired:
-        log.warning("Устаревших Reddit-очередей очищено: %s", expired)
-        print(f"CLOUD_REDDIT_QUEUE expired={expired}")
-        try:
-            db.vacuum()
-        except Exception as exc:
-            log.warning("VACUUM после очистки очереди: %s", exc)
-
-    # 05:00–06:59: публикуем английский пост, подготовленный вчера.
-    if 5 <= now.hour <= 6:
-        reddit_result = process_reddit_queue(db, reddit, telegram, now)
-        print(f"CLOUD_REDDIT_QUEUE status={reddit_result.get('status', 'unknown')}")
-    else:
-        print("CLOUD_REDDIT_QUEUE skipped=outside_window")
 
     slot = cloud_slot_for(now, day_type, force_post=force_post)
     tg_due = force_post or (day_type == "active" and 21 <= now.hour <= 22)
@@ -677,18 +540,18 @@ def run_cloud_tick(force_post: bool = False) -> int:
                 post_result = poster.publish(
                     slot=slot,
                     force=True,
-                    defer_reddit=True,
+                    deliver_reddit_kit=True,
                 )
                 posted = True
                 delivery = post_result.get("delivery") or {}
-                reddit_status = (post_result.get("reddit") or {}).get("status", "unknown")
+                reddit_kit = (post_result.get("reddit") or {}).get("status", "unknown")
                 print(
                     "CLOUD_POST published=true "
                     f"post_id={post_result.get('post_id')} "
                     f"slot={slot} media={post_result['media'].id} "
                     f"delivery={delivery.get('kind')} "
                     f"source={post_result.get('source')} "
-                    f"reddit={reddit_status}"
+                    f"reddit_kit={reddit_kit}"
                 )
             except Exception as exc:
                 log.exception("Облачная публикация не удалась")
@@ -853,7 +716,6 @@ def run_live() -> int:
         scout=DribbbleScout(db, deepseek),
         media_generator=MediaGenerator(),
         content_pipeline=ContentPipeline(deepseek),
-        reddit_poster=RedditPoster(),
         dry_run=False,
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)

@@ -2,17 +2,15 @@ name: sanctuary-bot
 
 on:
   schedule:
-    # РљР°Р¶РґС‹Рµ 2 С‡Р°СЃР° UTC: РґРЅС‘Рј СЌС‚Рѕ СЂР°РґР°СЂ 10:15вЂ“20:15 VL,
-    # РїР»СЋСЃ 22:15 (retry Telegram) Рё 06:15 (retry Reddit).
+    # Каждые 2 часа UTC: днём это радар 10:15–20:15 VL,
+    # плюс 22:15 (retry Telegram).
     - cron: '15 */2 * * *'
-    # 11:15 UTC = 21:15 VL: РІРµС‡РµСЂРЅРёР№ Telegram-РїРѕСЃС‚ Р°РєС‚РёРІРЅРѕРіРѕ РґРЅСЏ.
+    # 11:15 UTC = 21:15 VL: вечерний Telegram-пост и Reddit-комплект в личку.
     - cron: '15 11 * * *'
-    # 19:15 UTC = 05:15 VL: СѓС‚СЂРµРЅРЅСЏСЏ РїСѓР±Р»РёРєР°С†РёСЏ Reddit-РѕС‡РµСЂРµРґРё.
-    - cron: '15 19 * * *'
   workflow_dispatch:
     inputs:
       force_post:
-        description: 'РћРїСѓР±Р»РёРєРѕРІР°С‚СЊ РїРѕСЃС‚ РЅРµРјРµРґР»РµРЅРЅРѕ'
+        description: 'Опубликовать пост немедленно'
         required: true
         default: 'false'
         type: choice
@@ -20,7 +18,7 @@ on:
           - 'false'
           - 'true'
       preview_only:
-        description: 'РўРѕР»СЊРєРѕ РїСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ, Р±РµР· РїСѓР±Р»РёРєР°С†РёРё'
+        description: 'Только предпросмотр, без публикации'
         required: true
         default: 'false'
         type: choice
@@ -60,44 +58,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Cache Playwright Chromium
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ hashFiles('requirements.txt') }}
-
-      - name: Install Playwright Chromium
-        run: python -m playwright install chromium
-
-      - name: Ensure Xvfb
-        run: |
-          if ! command -v xvfb-run >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y xvfb
-          fi
-
-      - name: Verify Playwright headed browser
-        run: |
-          xvfb-run -a python -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=False, args=['--no-sandbox']); pg=b.new_page(); pg.goto('about:blank'); print('PLAYWRIGHT_HEADED_OK'); b.close(); p.stop()"
-
       - name: Run cloud task
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
           TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
-          REDDIT_SESSION_JSON: ${{ secrets.REDDIT_SESSION_JSON }}
-          REDDIT_TARGET_SUBREDDIT: ${{ secrets.REDDIT_TARGET_SUBREDDIT }}
           PROXY_URL: ${{ secrets.PROXY_URL }}
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
           if [ "${{ github.event.inputs.preview_only }}" = "true" ]; then
-            xvfb-run -a python main.py --cloud-preview
+            python main.py --cloud-preview
           elif [ "${{ github.event.inputs.force_post }}" = "true" ]; then
-            xvfb-run -a python main.py --cloud-tick --force-post
+            python main.py --cloud-tick --force-post
           else
-            xvfb-run -a python main.py --cloud-tick
+            python main.py --cloud-tick
           fi
 
       - name: Upload bot log and preview media

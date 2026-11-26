@@ -24,8 +24,8 @@ https://yoursanctuary.ru. Проект полностью изолирован �
      Quiet Space: 3–5 строк, без восклицательных знаков, эмодзи и
      агрессивной рекламы;
    - публикует кадр с подписью через Telegram Bot API;
-   - английский пост и медиафайл ставит в очередь state/growth.db
-     и публикует в Reddit на следующее утро 05:00–06:59;
+   - сразу отправляет готовый английский комплект с медиафайлом
+     в личку TG_ADMIN_CHAT_ID для ручной публикации с телефона;
    - запоминает референс в SQLite, поэтому он больше не повторится.
 
 2. **Двуязычный радар обсуждений**
@@ -54,7 +54,7 @@ https://yoursanctuary.ru. Проект полностью изолирован �
       .env                 секреты, исключён из git
       .env.example         шаблон без секретов
       .gitignore
-      requirements.txt     requests, python-dotenv, schedule, Pillow, imageio-ffmpeg, Playwright
+      requirements.txt     requests, python-dotenv, schedule, Pillow, imageio-ffmpeg
       db.py                SQLite: посты, медиа, обсуждения
       config.py            чтение .env, общие настройки
       ai_client.py         DeepSeek API
@@ -63,8 +63,6 @@ https://yoursanctuary.ru. Проект полностью изолирован �
       dribbble_scout.py    поиск и жёсткий отбор Dribbble-референсов
       media_generator.py   Pollinations/процедурный кадр и видео-петля
       content_pipeline.py  русский + английский текст под один кадр
-      reddit_poster.py     публикация в Reddit через cookies и Playwright
-      export_reddit_session.py  локальный вход и загрузка cookies в Secret
       radar_worker.py      Reddit/RSS, оценка и карточки
       WELCOME_PINNED_POSTS.md  приветственные закреп-посты RU/EN
       main.py              запуск, расписание, команды /post и /radar
@@ -222,7 +220,7 @@ Bot API-прокси в TG_API_BASE_URL. Сам бот использует ст
 - активный день / день тишины раз в два дня по Владивостоку;
 - радар в активный день каждые 2 часа с 10:00 до 22:00;
 - Telegram-пост в активный день в 21:15 с retry в 22:15;
-- Reddit-пост на следующее утро в 05:15 с retry в 06:15;
+- Reddit-комплект уходит в личку админа сразу после вечернего поста;
 - ручной запуск через <code>workflow_dispatch</code> с параметрами
   <code>force_post</code> и <code>preview_only</code>;
 - база <code>state/growth.db</code> коммитится обратно в приватный
@@ -239,28 +237,27 @@ Bot API-прокси в TG_API_BASE_URL. Сам бот использует ст
 
 Cron в workflow:
 
-- <code>15 */2 * * *</code> — дневной радар, Reddit-retry в 06:15,
-  воскресный отчёт в 12:15;
-- <code>15 11 * * *</code> — Telegram в 21:15;
-- <code>15 19 * * *</code> — Reddit в 05:15.
+- <code>15 */2 * * *</code> — дневной радар и воскресный отчёт в 12:15;
+- <code>15 11 * * *</code> — Telegram-пост и Reddit-комплект в 21:15.
 
 Повторные проходы безопасны: SQLite не даст опубликовать один и тот же
-слот дважды, а Reddit-очередь имеет статус и очищается после отправки.
+слот дважды.
 
 ### Ритм и отчёты
 
 - Опорная дата хранится в meta как rhythm_anchor_date. Чётный день от
   неё — активный, нечётный — день тишины.
 - В активный день: радар 10:00–22:00, Telegram 21:00–22:59.
-- На следующее утро 05:00–06:59: публикация английского поста из очереди.
-- После утреннего Reddit-поста начинается день тишины: радар и новые
-  посты не запускаются. force_post работает всегда.
+- Сразу после вечернего Telegram-поста: английский комплект уходит
+  в личку админу. Автоматической публикации в Reddit нет.
+- Следующий день — день тишины: радар и новые посты не запускаются.
+  force_post работает всегда.
 - Воскресенье 12:00–13:59: короткий отчёт в личку админу.
 - Админу приходят только critical-alerts, воскресный отчёт и карточки
   радара. Рутинных отчётов о каждом посте нет.
-- Медиа очереди хранится BLOB в state/growth.db только до утренней
-  публикации, затем очищается и база сжимается VACUUM. В репозиторий
-  не коммитятся тяжёлые медиафайлы.
+- Медиафайлы для админа отправляются напрямую из state/media.
+  В state/growth.db хранятся только тексты и статусы доставки.
+  В репозиторий не коммитятся тяжёлые медиафайлы.
 
 ## Как работает Dribbble → Dark Luxury кадр
 
@@ -303,7 +300,7 @@ Dribbble + Dark Luxury.
 
 В GitHub Actions для этого есть input <code>preview_only=true</code>.
 
-## Двуязычный пост: Telegram + Reddit
+## Двуязычный пост: Telegram + комплект для Reddit
 
 Под каждый кадр DeepSeek пишет два самостоятельных текста, не переводы:
 
@@ -312,54 +309,33 @@ Dribbble + Dark Luxury.
   для @yoursanctuary_ru;
 - английский заголовок и 3–5 коротких абзацев, ссылка
   https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post —
-  для личного сабреддита.
+  для ручной публикации в личный сабреддит.
 
-Русский текст публикуется в Telegram как подпись к медиа. Английский
-заголовок и медиа публикуются в Reddit через браузерную сессию обычного
-браузера: Playwright подставляет cookies из REDDIT_SESSION_JSON. Ключи
-REDDIT_CLIENT_ID и REDDIT_CLIENT_SECRET больше не нужны.
+Русский текст публикуется в Telegram как подпись к медиа. Сразу после
+этого в личку TG_ADMIN_CHAT_ID приходят два сообщения:
 
-Так как Reddit не принимает отдельное поле body для image/video-поста,
-английский текст публикуется первым комментарием автора под постом.
-Заголовок, кадр и ссылка остаются в самом посте.
+1. Сам сгенерированный медиафайл — фото или видео-петля. Его можно
+   сохранить на телефон одним нажатием.
+2. Текстовая карточка:
 
-Если сессия не задана или устарела, бот не падает: русский пост выходит
-в Telegram, а в лог пишется:
+       🇬🇧 Готовый пост для Reddit (скопируйте и вставьте в приложение)
 
-    CLOUD_REDDIT_SKIPPED reason=missing_secrets
+       Заголовок (Title)
+       <pre>английский заголовок</pre>
 
-При истёкшей сессии в личку админу приходит: «Пора обновить сессию Reddit».
+       Текст поста (Body)
+       <pre>английский текст со ссылкой</pre>
 
-### Вход в Reddit и секреты
+Заголовок и текст лежат в отдельных блоках <code>&lt;pre&gt;</code>,
+поэтому копируются с телефона без потери переносов и ссылки.
 
-Запустите на своём компьютере:
+Автоматической публикации в Reddit больше нет: ни Playwright, ни cookies,
+ни очереди на утро, ни слотов 05:15. Админ публикует комплект вручную
+через приложение Reddit.
 
-    .venv\Scripts\python.exe export_reddit_session.py
-
-Откроется обычное окно браузера. Войдите в Reddit руками. После входа
-вернитесь в консоль и укажите сабреддит (Enter — личный профиль
-u_ваш_ник). Скрипт сохранит cookies в GitHub Secret REDDIT_SESSION_JSON
-и имя в REDDIT_TARGET_SUBREDDIT. Значения cookies не печатаются.
-
-В тестовом браузере Google-вход Reddit может быть отклонён
-(«This browser or app may not be secure»). Используйте пароль Reddit или
-«Email me a one-time link». Reddit также может показать проверку
-«Prove your humanity» — её нужно пройти руками.
-
-Если Reddit блокирует прямой IP («You've been blocked by network
-security»), включите системный VPN или запустите:
-
-    .venv\Scripts\python.exe export_reddit_session.py --proxy http://host:port
-
-В GitHub Secrets должны быть:
-
-- REDDIT_SESSION_JSON — JSON browser storage_state;
-- REDDIT_TARGET_SUBREDDIT — имя сабреддита без r/;
-- PROXY_URL — необязательно, если Reddit блокирует GitHub Actions IP.
-
-Проверить имена секретов:
-
-    gh secret list -R paslinkin-glitch/yoursanctuary-growth-bot
+Для доставки нужен только <code>TG_ADMIN_CHAT_ID</code>. Если админ
+не настроен или Telegram не принял медиа, бот пишет ошибку в лог
+<code>CLOUD_REDDIT_KIT_ERROR</code>, но русский пост в канале остаётся.
 
 ### Приветственные закреп-посты
 
@@ -415,8 +391,8 @@ state/growth.db создаётся автоматически. Таблицы:
 - media_usage — каждая использованная обложка/референс;
 - dribbble_references — ID, ссылки, палитра, оценки и промты Dribbble;
 - generated_media — фото/видео, провайдер, промт и привязка к посту;
-- bilingual_posts — RU/EN-тексты, Telegram message id и Reddit URL;
-- reddit_queue — английский пост + временный медиа-BLOB до утра;
+- bilingual_posts — RU/EN-тексты, Telegram message id и статус
+  доставки Reddit-комплекта админу;
 - discussions — найденные ветки, оценки, статусы, готовые ответы;
 - meta — служебные данные, включая offset Telegram.
 
