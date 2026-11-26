@@ -25,5 +25,8 @@ logs/
 .tmp/
 *.log
 .preview/
+.preview-artifact/
+.preview-run.log
+.preview-artifact.log
 .DS_Store
 Thumbs.db
