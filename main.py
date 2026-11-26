@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import random
 import sys
@@ -118,6 +119,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         metavar="LIST",
         type=str,
         help="контрольные слайды с указанными композициями только в личку админу, например 1,2,6",
+    )
+    mode.add_argument(
+        "--channel-audit",
+        action="store_true",
+        help="показать последние channel_post из getUpdates (диагностика)",
     )
     parser.add_argument(
         "--force-post",
@@ -618,6 +624,39 @@ def run_admin_slides(spec: str) -> int:
         time_module.sleep(2)
     print("ADMIN_SLIDES_OK " + " ".join(sent))
     db.checkpoint()
+    return 0
+
+
+def run_channel_audit() -> int:
+    """Print recent channel posts from getUpdates (read-only diagnostics)."""
+    setup_logging()
+    missing = validate_live_config()
+    if missing:
+        print("CHANNEL_AUDIT_ERROR missing=" + ",".join(missing))
+        return 2
+    telegram = TelegramAPI(
+        env("TG_BOT_TOKEN"),
+        env("TG_CHANNEL_ID", "@yoursanctuary_ru"),
+        env("TG_ADMIN_CHAT_ID"),
+    )
+    try:
+        telegram.delete_webhook()
+    except Exception as exc:
+        log.warning("deleteWebhook: %s", exc)
+    try:
+        updates = telegram.api_call(
+            "getUpdates",
+            {"limit": 100, "allowed_updates": json.dumps(["channel_post"])},
+            timeout=30,
+        )
+    except TelegramError as exc:
+        print(f"CHANNEL_AUDIT_ERROR telegram={exc}")
+        return 3
+    posts = [item["channel_post"] for item in updates if item.get("channel_post")]
+    print(f"CHANNEL_AUDIT count={len(posts)}")
+    for post in posts:
+        text = str(post.get("caption") or post.get("text") or "").replace("\n", " ")[:90]
+        print(f"CHANNEL_POST id={post.get('message_id')} date={post.get('date')} text={text}")
     return 0
 
 
@@ -1141,6 +1180,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         and not args.cloud_preview
         and not args.admin_test
         and not args.admin_slides
+        and not args.channel_audit
         and args.burst is None
     ):
         parse_args(["--help"])
@@ -1154,6 +1194,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return run_admin_test()
     if args.admin_slides:
         return run_admin_slides(args.admin_slides)
+    if args.channel_audit:
+        return run_channel_audit()
     if args.burst is not None:
         return run_burst(args.burst)
     if args.cloud_tick:

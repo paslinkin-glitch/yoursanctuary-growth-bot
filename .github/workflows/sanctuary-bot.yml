@@ -51,6 +51,14 @@ on:
         required: false
         default: ''
         type: string
+      channel_audit:
+        description: 'Показать последние channel_post (диагностика)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: write
@@ -105,7 +113,9 @@ jobs:
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
-          if [ -n "${{ github.event.inputs.admin_slides }}" ]; then
+          if [ "${{ github.event.inputs.channel_audit }}" = "true" ]; then
+            python main.py --channel-audit
+          elif [ -n "${{ github.event.inputs.admin_slides }}" ]; then
             python main.py --admin-slides "${{ github.event.inputs.admin_slides }}"
           elif [ "${{ github.event.inputs.burst_posts }}" = "true" ]; then
             python main.py --burst "${{ github.event.inputs.burst_count }}"
