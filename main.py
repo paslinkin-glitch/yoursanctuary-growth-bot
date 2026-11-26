@@ -385,10 +385,22 @@ def run_cloud_preview() -> int:
             f"configured={str(result.get('reddit_configured', False)).lower()} "
             f"missing={','.join(result.get('reddit_missing', [])) or 'none'}"
         )
+        radar = RadarWorker(db, deepseek=deepseek, dry_run=True)
+        try:
+            cards = radar.preview_discussions(2, prefer_english=True)
+        except Exception as exc:
+            log.exception("Предпросмотр радара не удался")
+            cards = []
+            print(f"PREVIEW_CARDS_ERROR {exc}")
+        print(f"PREVIEW_CARDS count={len(cards)}")
+        for card in cards:
+            print("PREVIEW_CARD_BEGIN")
+            print(format_console_card(card))
+            print("PREVIEW_CARD_END")
         print(
             "CLOUD_PREVIEW_OK "
             f"ref={reference.get('id')} relevance={reference.get('relevance')} "
-            f"kind={generated.kind} source={result['source']}"
+            f"kind={generated.kind} source={result['source']} cards={len(cards)}"
         )
     return 0
 
@@ -478,6 +490,8 @@ def run_cloud_tick(force_post: bool = False) -> int:
             "CLOUD_RADAR "
             f"found={stats.get('found', 0)} "
             f"sent={stats.get('sent', 0)} "
+            f"en={stats.get('sent_en', 0)} "
+            f"ru={stats.get('sent_ru', 0)} "
             f"skipped={stats.get('skipped', 0)}"
         )
     except Exception as exc:
