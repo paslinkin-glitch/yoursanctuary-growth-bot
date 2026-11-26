@@ -1,0 +1,660 @@
+"""Yoursanctuary Growth — автономный маркетинговый бот.
+
+Запуск:
+    python main.py --dry-run                  # предпросмотр, без отправки
+    python main.py --live                     # постоянная работа локально
+    python main.py --cloud-tick               # один облачный проход
+    python main.py --cloud-tick --force-post  # облачный проход с постом сейчас
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import tempfile
+import threading
+from datetime import datetime, timedelta, timezone
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import schedule
+
+from ai_client import DeepSeekClient
+from channel_poster import ChannelPoster, MediaCatalog, NoUnusedMedia, format_preview_post
+from config import (
+    BASE_DIR,
+    ENV_PATH,
+    db_path,
+    ensure_runtime_dirs,
+    env,
+    env_bool,
+    env_int,
+    load_env,
+    mask_secret,
+)
+from db import GrowthDB
+from radar_worker import RadarWorker, format_console_card
+from telegram_client import TelegramAPI, TelegramError
+
+log = logging.getLogger("yoursanctuary_growth")
+
+
+def setup_logging() -> None:
+    ensure_runtime_dirs()
+    level = getattr(logging, env("LOG_LEVEL", "INFO").upper(), logging.INFO)
+    root = logging.getLogger()
+    root.setLevel(level)
+    for handler in list(root.handlers):
+        root.removeHandler(handler)
+
+    formatter = logging.Formatter(
+        "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    console = logging.StreamHandler(sys.stdout)
+    console.setFormatter(formatter)
+    console.setLevel(level)
+    root.addHandler(console)
+
+    file_handler = RotatingFileHandler(
+        BASE_DIR / "logs" / "bot.log",
+        maxBytes=2_500_000,
+        backupCount=3,
+        encoding="utf-8",
+    )
+    file_handler.setFormatter(formatter)
+    file_handler.setLevel(level)
+    root.addHandler(file_handler)
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Yoursanctuary Growth: вечерние посты и радар русскоязычных обсуждений.",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="показать два поста и две карточки, ничего не отправляя",
+    )
+    mode.add_argument(
+        "--live",
+        action="store_true",
+        help="работать постоянно: посты в 21:30 и 23:30, радар каждые 2 часа",
+    )
+    mode.add_argument(
+        "--cloud-tick",
+        action="store_true",
+        help="один проход для GitHub Actions: пост по окну 21/23 и один запуск радара",
+    )
+    parser.add_argument(
+        "--force-post",
+        action="store_true",
+        help="в облачном режиме опубликовать пост сейчас, не дожидаясь окна 21/23",
+    )
+    return parser.parse_args(argv)
+
+
+def _yes_no(value: bool) -> str:
+    return "настроен" if value else "не настроен"
+
+
+def print_header(mode: str) -> None:
+    print()
+    print("=" * 68)
+    print("YOURSANCTUARY GROWTH")
+    print("Тихое пространство · русскоязычный контент и радар обсуждений")
+    print("=" * 68)
+    print(f"Режим: {mode}")
+    print(f"Папка: {BASE_DIR}")
+    print(f".env: {'найден' if ENV_PATH.exists() else 'НЕ найден'}")
+    print(
+        "DeepSeek API: "
+        + ("ключ найден" if env("DEEPSEEK_API_KEY") else "ключ не задан")
+    )
+    print(
+        "Telegram: "
+        + (
+            "токен и админ найдены"
+            if env("TG_BOT_TOKEN") and env("TG_ADMIN_CHAT_ID")
+            else "токен или админ не заданы"
+        )
+    )
+    print(f"Канал: {env('TG_CHANNEL_ID', '@yoursanctuary_ru')}")
+    print(f"База: {db_path()}")
+    print("=" * 68)
+
+
+def run_dry_run() -> int:
+    print_header("предпросмотр (ничего не отправляется)")
+    print("Сейчас бот соберёт публичный каталог, напишет два поста")
+    print("и подготовит две карточки обсуждений. Это может занять до минуты.")
+    print()
+
+    with tempfile.TemporaryDirectory(prefix="ys-growth-preview-") as temp_dir:
+        db = GrowthDB(Path(temp_dir) / "preview.db")
+        db.init()
+        deepseek = DeepSeekClient()
+        catalog = MediaCatalog()
+        poster = ChannelPoster(db, deepseek=deepseek, catalog=catalog, dry_run=True)
+        radar = RadarWorker(db, deepseek=deepseek, dry_run=True)
+
+        exit_code = 0
+        try:
+            posts = poster.preview_posts(2)
+        except Exception as exc:
+            print(f"Не удалось подготовить посты: {exc}")
+            posts = []
+            exit_code = 1
+
+        if catalog.warning:
+            print(f"Внимание: {catalog.warning}")
+        if poster.catalog.used_fallback:
+            print("Внимание: каталог сайта был недоступен, показаны резервные кадры.")
+        if not deepseek.available:
+            print(
+                "DeepSeek не настроен: тексты для предпросмотра собраны локальным "
+                "редактором. После вставки ключа здесь будут живые ответы модели."
+            )
+        print()
+
+        for index, preview in enumerate(posts, start=1):
+            print(format_preview_post(index, preview))
+
+        try:
+            discussions = radar.preview_discussions(2)
+        except Exception as exc:
+            print(f"Не удалось подготовить обсуждения: {exc}")
+            discussions = []
+            exit_code = 1
+
+        if radar.last_errors:
+            short_errors = "; ".join(radar.last_errors[:4])
+            print(f"Источники, которые не ответили: {short_errors}")
+        print()
+        print("=" * 68)
+        print("НАЙДЕННЫЕ ОБСУЖДЕНИЯ И ГОТОВЫЕ ОТВЕТЫ")
+        print("=" * 68)
+        for result in discussions:
+            print(format_console_card(result))
+        if len(discussions) < 2:
+            print("Не удалось собрать две карточки. Проверьте интернет и повторите запуск.")
+            exit_code = 1
+
+        print()
+        print("=" * 68)
+        print("ПРОВЕРКА ЗАВЕРШЕНА")
+        print("=" * 68)
+        print("В Telegram ничего не отправлено, growth.db не изменена.")
+        print("Теперь вставьте три ключа в .env:")
+        print("  DEEPSEEK_API_KEY=...")
+        print("  TG_BOT_TOKEN=...")
+        print("  TG_ADMIN_CHAT_ID=...")
+        print("Затем запустите start_bot.bat или python main.py --live.")
+        print()
+        return exit_code
+
+
+def validate_live_config() -> List[str]:
+    missing = []
+    if not env("DEEPSEEK_API_KEY"):
+        missing.append("DEEPSEEK_API_KEY")
+    if not env("TG_BOT_TOKEN"):
+        missing.append("TG_BOT_TOKEN")
+    if not env("TG_ADMIN_CHAT_ID"):
+        missing.append("TG_ADMIN_CHAT_ID")
+    if not env("TG_CHANNEL_ID", "@yoursanctuary_ru"):
+        missing.append("TG_CHANNEL_ID")
+    return missing
+
+
+def verify_telegram(telegram: TelegramAPI) -> Dict[str, Any]:
+    me = telegram.get_me()
+    channel_id = telegram.channel_id
+    channel = telegram.get_chat(channel_id)
+    try:
+        member = telegram.api_call(
+            "getChatMember",
+            {"chat_id": channel_id, "user_id": me.get("id")},
+            timeout=20,
+        )
+        status = str(member.get("status") or "")
+        if status not in {"administrator", "creator"}:
+            raise TelegramError(
+                "бот не является администратором канала. Добавьте его администратором "
+                "с правом публикации сообщений."
+            )
+    except TelegramError:
+        raise
+    try:
+        telegram.get_chat(telegram.admin_chat_id)
+    except TelegramError:
+        raise TelegramError(
+            "Не удалось открыть личный чат с админом. Напишите боту /start и проверьте "
+            "TG_ADMIN_CHAT_ID."
+        ) from None
+    return {
+        "bot": me.get("username") or me.get("first_name") or "bot",
+        "channel": channel.get("title") or channel_id,
+        "channel_username": channel.get("username") or "",
+    }
+
+
+def vladivostok_tz():
+    """UTC+10; tzdata на Windows может отсутствовать, на Ubuntu есть."""
+    try:
+        return ZoneInfo("Asia/Vladivostok")
+    except ZoneInfoNotFoundError:
+        return timezone(timedelta(hours=10), name="Asia/Vladivostok")
+
+
+def cloud_slot_for(now: datetime, force_post: bool = False) -> Optional[str]:
+    """Слот поста для облачного запуска: 21:00, 23:00 или текущий час при force."""
+    if not force_post and now.hour not in {21, 23}:
+        return None
+    return f"{now.date().isoformat()} {now.hour:02d}:00"
+
+
+def format_cloud_post_report(result: Dict[str, Any], slot: str) -> str:
+    media = result["media"]
+    delivery = result.get("delivery") or {}
+    return (
+        "Yoursanctuary Growth · облачный отчёт\n"
+        f"Пост опубликован в @yoursanctuary_ru\n"
+        f"Слот: {slot}\n"
+        f"Кадр: {media.title} · {media.stage}\n"
+        f"Медиа: {media.poster_url}\n"
+        f"Доставка: {delivery.get('kind', 'unknown')}\n"
+        f"Текст написан: {result.get('source', 'unknown')}\n\n"
+        f"{result['text']}"
+    )
+
+
+def run_cloud_tick(force_post: bool = False) -> int:
+    """Один короткий проход для GitHub Actions. Без бесконечного цикла."""
+    setup_logging()
+    print_header("облачный тик GitHub Actions")
+    missing = validate_live_config()
+    if missing:
+        print("CLOUD_CONFIG_ERROR missing=" + ",".join(missing))
+        return 2
+
+    db = GrowthDB(db_path())
+    db.init()
+    telegram = TelegramAPI(
+        env("TG_BOT_TOKEN"),
+        env("TG_CHANNEL_ID", "@yoursanctuary_ru"),
+        env("TG_ADMIN_CHAT_ID"),
+    )
+    try:
+        info = verify_telegram(telegram)
+    except TelegramError as exc:
+        print(f"CLOUD_TELEGRAM_ERROR {exc}")
+        return 3
+
+    print(
+        f"Бот: @{info['bot']} · канал: {info['channel']} · "
+        f"админ: {mask_secret(telegram.admin_chat_id)}"
+    )
+    deepseek = DeepSeekClient()
+    poster = ChannelPoster(
+        db,
+        telegram=telegram,
+        deepseek=deepseek,
+        catalog=MediaCatalog(),
+        dry_run=False,
+    )
+    radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
+
+    now = datetime.now(vladivostok_tz())
+    slot = cloud_slot_for(now, force_post=force_post)
+    posted = False
+    post_result: Optional[Dict[str, Any]] = None
+    print(f"CLOUD_NOW {now.isoformat(timespec='seconds')} slot={slot or 'none'} force={str(force_post).lower()}")
+
+    if slot is None:
+        print("CLOUD_POST skipped=outside_window")
+    elif db.slot_exists(slot):
+        print(f"CLOUD_POST skipped=slot_exists slot={slot}")
+    else:
+        try:
+            post_result = poster.publish(slot=slot, force=True)
+            posted = True
+            delivery = post_result.get("delivery") or {}
+            print(
+                "CLOUD_POST published=true "
+                f"post_id={post_result.get('post_id')} "
+                f"slot={slot} media={post_result['media'].id} "
+                f"delivery={delivery.get('kind')} source={post_result.get('source')}"
+            )
+        except Exception as exc:
+            log.exception("Облачная публикация не удалась")
+            print(f"CLOUD_POST_ERROR {exc}")
+            db.checkpoint()
+            return 4
+
+        try:
+            telegram.send_message(
+                telegram.admin_chat_id,
+                format_cloud_post_report(post_result, slot),
+            )
+            print("CLOUD_ADMIN_COPY sent=true")
+        except Exception as exc:
+            log.warning("Не удалось отправить копию отчёта админу: %s", exc)
+            print("CLOUD_ADMIN_COPY sent=false")
+
+    radar_ok = True
+    try:
+        stats = radar.scan()
+        print(
+            "CLOUD_RADAR "
+            f"found={stats.get('found', 0)} "
+            f"sent={stats.get('sent', 0)} "
+            f"skipped={stats.get('skipped', 0)}"
+        )
+    except Exception as exc:
+        radar_ok = False
+        log.exception("Облачный радар завершился ошибкой")
+        print(f"CLOUD_RADAR_ERROR {exc}")
+
+    try:
+        db.checkpoint()
+    except Exception as exc:
+        log.warning("Не удалось выполнить checkpoint SQLite: %s", exc)
+
+    print(
+        "CLOUD_TICK_OK "
+        f"posted={str(posted).lower()} "
+        f"radar_ok={str(radar_ok).lower()} "
+        f"db={db.path}"
+    )
+    return 0
+
+
+class EveningSchedule:
+    """Точные вечерние слоты с защитой от повторов после перезапуска."""
+
+    def __init__(self, poster: ChannelPoster, notify):
+        self.poster = poster
+        self.notify = notify
+        self.post_times = self._parse_times(env("POST_TIMES", "21:30,23:30"))
+        self.tz = self._resolve_timezone()
+        self.done: set[str] = set()
+
+    @staticmethod
+    def _parse_times(raw: str) -> List[tuple[int, int]]:
+        result: List[tuple[int, int]] = []
+        for chunk in raw.split(","):
+            value = chunk.strip()
+            if not value:
+                continue
+            try:
+                hour_text, minute_text = value.split(":", 1)
+                hour, minute = int(hour_text), int(minute_text)
+            except (ValueError, AttributeError):
+                log.warning("Некорректное время в POST_TIMES: %s", value)
+                continue
+            if 0 <= hour <= 23 and 0 <= minute <= 59:
+                result.append((hour, minute))
+        return result or [(21, 30), (23, 30)]
+
+    @staticmethod
+    def _resolve_timezone():
+        name = env("TIMEZONE", "Asia/Vladivostok")
+        try:
+            return ZoneInfo(name)
+        except ZoneInfoNotFoundError:
+            log.warning(
+                "Часовой пояс %s недоступен в системе, использую локальный.", name
+            )
+            return datetime.now().astimezone().tzinfo
+
+    def tick(self) -> None:
+        now = datetime.now(self.tz)
+        for hour, minute in self.post_times:
+            target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if not (target <= now < target + timedelta(minutes=10)):
+                continue
+            slot = f"{now.date().isoformat()} {hour:02d}:{minute:02d}"
+            if slot in self.done:
+                continue
+            if self.poster.db.slot_exists(slot):
+                self.done.add(slot)
+                continue
+            self.done.add(slot)
+            log.info("Наступает вечерний слот %s", slot)
+            try:
+                result = self.poster.publish(slot=slot)
+                self.notify(
+                    "Вечерний пост опубликован в канале.\n"
+                    f"Кадр: {result['media'].title}\n"
+                    f"Текст: {result['source']}"
+                )
+            except NoUnusedMedia as exc:
+                log.error("Нет свободных кадров: %s", exc)
+                self.notify(f"Не удалось опубликовать пост: {exc}")
+            except Exception as exc:
+                log.exception("Ошибка вечерней публикации")
+                self.notify(f"Ошибка вечерней публикации: {exc}")
+
+
+def run_live() -> int:
+    setup_logging()
+    missing = validate_live_config()
+    if missing:
+        print_header("живой запуск")
+        print("Не хватает настроек: " + ", ".join(missing))
+        print()
+        print(f"Откройте {ENV_PATH} и заполните три ключа:")
+        print("  DEEPSEEK_API_KEY=sk-...")
+        print("  TG_BOT_TOKEN=123456:ABC...")
+        print("  TG_ADMIN_CHAT_ID=123456789")
+        print("  TG_CHANNEL_ID=@yoursanctuary_ru")
+        print()
+        print("Подробная инструкция — в README.md, раздел «Ключи».")
+        return 2
+
+    print_header("живая работа")
+    db = GrowthDB(db_path())
+    db.init()
+    telegram = TelegramAPI(
+        env("TG_BOT_TOKEN"),
+        env("TG_CHANNEL_ID", "@yoursanctuary_ru"),
+        env("TG_ADMIN_CHAT_ID"),
+    )
+    try:
+        info = verify_telegram(telegram)
+    except TelegramError as exc:
+        print(f"Telegram не готов: {exc}")
+        print("Проверьте, что бот добавлен в канал администратором и вы написали ему /start.")
+        return 3
+
+    print(f"Бот: @{info['bot']}")
+    print(f"Канал: {info['channel']} (@{info['channel_username']})")
+    print(f"Админ: {mask_secret(telegram.admin_chat_id)}")
+    print()
+
+    deepseek = DeepSeekClient()
+    poster = ChannelPoster(
+        db,
+        telegram=telegram,
+        deepseek=deepseek,
+        catalog=MediaCatalog(),
+        dry_run=False,
+    )
+    radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
+    stop_event = threading.Event()
+
+    def notify(text: str) -> None:
+        try:
+            telegram.send_message(telegram.admin_chat_id, text)
+        except Exception as exc:
+            log.warning("Не удалось уведомить админа: %s", exc)
+
+    try:
+        telegram.delete_webhook()
+    except Exception as exc:
+        log.warning("deleteWebhook: %s", exc)
+
+    notify(
+        "Yoursanctuary Growth запущен.\n"
+        f"Канал: @{info['channel_username'] or env('TG_CHANNEL_ID')}\n"
+        f"Посты: {env('POST_TIMES', '21:30,23:30')} ({env('TIMEZONE', 'Asia/Vladivostok')})\n"
+        f"Радар: каждые {max(1, env_int('RADAR_INTERVAL_HOURS', 2))} ч.\n"
+        "Команды в личке: /post, /radar, /status, /help"
+    )
+
+    def radar_job() -> None:
+        try:
+            stats = radar.scan()
+            log.info(
+                "Радар завершён: найдено %s, отправлено %s, пропущено %s",
+                stats["found"],
+                stats["sent"],
+                stats["skipped"],
+            )
+        except Exception:
+            log.exception("Ошибка радара")
+
+    def command_loop() -> None:
+        offset: Optional[int] = None
+        stored = db.get_meta("tg_update_offset")
+        if stored and stored.isdigit():
+            offset = int(stored)
+        else:
+            try:
+                latest = telegram.get_updates(offset=-1, timeout=0)
+                if latest:
+                    offset = int(latest[-1]["update_id"]) + 1
+                    db.set_meta("tg_update_offset", str(offset))
+            except Exception as exc:
+                log.warning("Не удалось инициализировать offset Telegram: %s", exc)
+
+        while not stop_event.is_set():
+            try:
+                updates = telegram.get_updates(offset=offset, timeout=25)
+            except TelegramError as exc:
+                log.error("Long polling Telegram: %s", exc)
+                stop_event.wait(10)
+                continue
+            except Exception as exc:
+                log.error("Неожиданная ошибка long polling: %s", exc)
+                stop_event.wait(10)
+                continue
+
+            for update in updates:
+                update_id = int(update.get("update_id", 0))
+                offset = update_id + 1
+                db.set_meta("tg_update_offset", str(offset))
+                message = update.get("message") or {}
+                text = str(message.get("text") or "").strip()
+                chat = message.get("chat") or {}
+                from_user = message.get("from") or {}
+                chat_id = str(chat.get("id") or "")
+                from_id = str(from_user.get("id") or "")
+                if not text or from_id != telegram.admin_chat_id:
+                    continue
+                command = text.split()[0].split("@")[0].lower()
+                if command == "/post":
+                    notify("Генерирую и публикую пост в канал…")
+                    try:
+                        result = poster.publish(force=True)
+                        notify(
+                            "Пост опубликован в канале.\n"
+                            f"Кадр: {result['media'].title}\n"
+                            f"Тип доставки: {result['delivery'].get('kind')}\n"
+                            f"Текст: {result['source']}"
+                        )
+                    except Exception as exc:
+                        log.exception("Ручная публикация /post не удалась")
+                        notify(f"Не удалось опубликовать пост: {exc}")
+                elif command == "/radar":
+                    notify("Запускаю радар. Это может занять до минуты…")
+                    try:
+                        stats = radar.scan()
+                        notify(
+                            "Радар завершён.\n"
+                            f"Кандидатов: {stats['found']}\n"
+                            f"Отправлено карточек: {stats['sent']}\n"
+                            f"Пропущено: {stats['skipped']}"
+                        )
+                    except Exception as exc:
+                        notify(f"Ошибка радара: {exc}")
+                elif command == "/status":
+                    stats = db.stats()
+                    notify(
+                        "Статус Yoursanctuary Growth\n"
+                        f"Постов: {stats['posts']}\n"
+                        f"Использовано кадров: {stats['media_used']}\n"
+                        f"Найдено обсуждений: {stats['discussions_found']}\n"
+                        f"Отправлено карточек: {stats['discussions_sent']}\n"
+                        f"Свободных кадров в каталоге: "
+                        f"{max(0, len(poster.catalog.load()) - stats['media_used'])}"
+                    )
+                elif command in {"/start", "/help"}:
+                    notify(
+                        "Yoursanctuary Growth\n\n"
+                        "/post — сразу опубликовать вечерний пост в канал\n"
+                        "/radar — проверить обсуждения сейчас\n"
+                        "/status — статистика\n"
+                        "/help — эта справка\n\n"
+                        "Автоматически: посты в 21:30 и 23:30, радар каждые 2 часа."
+                    )
+
+    poller = threading.Thread(target=command_loop, name="telegram-commands", daemon=True)
+    poller.start()
+
+    interval = max(1, env_int("RADAR_INTERVAL_HOURS", 2))
+    schedule.every(interval).hours.do(radar_job)
+
+    evening = EveningSchedule(poster, notify)
+    log.info(
+        "Планировщик запущен: посты %s, радар каждые %s ч., таймзона %s",
+        ", ".join(f"{h:02d}:{m:02d}" for h, m in evening.post_times),
+        interval,
+        evening.tz,
+    )
+
+    if env_bool("RADAR_SCAN_ON_START", False):
+        threading.Timer(20, radar_job).start()
+
+    try:
+        while not stop_event.is_set():
+            try:
+                schedule.run_pending()
+            except Exception:
+                log.exception("Ошибка планировщика")
+            evening.tick()
+            stop_event.wait(10)
+    except KeyboardInterrupt:
+        print("\nОстанавливаю бота…")
+    finally:
+        stop_event.set()
+        notify("Yoursanctuary Growth остановлен.")
+        log.info("Бот остановлен")
+    return 0
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    load_env()
+    args = parse_args(argv)
+    if args.force_post and not args.cloud_tick:
+        print("Флаг --force-post используется только вместе с --cloud-tick.")
+        return 2
+    if not args.dry_run and not args.live and not args.cloud_tick:
+        parse_args(["--help"])
+        return 2
+    if args.dry_run:
+        setup_logging()
+        return run_dry_run()
+    if args.cloud_tick:
+        return run_cloud_tick(force_post=args.force_post)
+    return run_live()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
