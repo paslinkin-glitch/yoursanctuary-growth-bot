@@ -341,6 +341,11 @@ REDDIT_CLIENT_ID и REDDIT_CLIENT_SECRET больше не нужны.
 u_ваш_ник). Скрипт сохранит cookies в GitHub Secret REDDIT_SESSION_JSON
 и имя в REDDIT_TARGET_SUBREDDIT. Значения cookies не печатаются.
 
+В тестовом браузере Google-вход Reddit может быть отклонён
+(«This browser or app may not be secure»). Используйте пароль Reddit или
+«Email me a one-time link». Reddit также может показать проверку
+«Prove your humanity» — её нужно пройти руками.
+
 Если Reddit блокирует прямой IP («You've been blocked by network
 security»), включите системный VPN или запустите:
 
