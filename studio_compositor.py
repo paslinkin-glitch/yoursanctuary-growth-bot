@@ -2,7 +2,7 @@
 
 The screenshot is taken from the live production site with Playwright at
 device_scale_factor=3. The phone/card, titanium edge, shadow, glass reflection,
-film grain and signature are drawn with Pillow at 1080x1920.
+film grain and signature are drawn with Pillow at 1080x1350 (4:5).
 """
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ import math
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
 log = logging.getLogger(__name__)
 
 SITE_URL = "https://yoursanctuary.ru"
 WIDTH = 1080
-HEIGHT = 1920
+HEIGHT = 1350
 SCREEN_STATES = ("door", "stages")
 
 SCREEN_DESCRIPTIONS = {
@@ -378,67 +378,173 @@ def _signature(canvas: Image.Image) -> Image.Image:
     return Image.alpha_composite(canvas, signature)
 
 
+def _studio_background() -> Image.Image:
+    img = Image.new("RGB", (WIDTH, HEIGHT), (5, 5, 7))
+    d = ImageDraw.Draw(img)
+    d.ellipse((-380, -300, 760, 880), fill=(58, 36, 24))
+    d.ellipse((520, -320, 1480, 760), fill=(32, 30, 62))
+    d.ellipse((160, 880, 1100, 1760), fill=(22, 20, 28))
+    img = img.filter(ImageFilter.GaussianBlur(150))
+    img = ImageEnhance.Contrast(img).enhance(1.08)
+    return img
+
+
+def _iphone(
+    art: Image.Image,
+    screen_path: str,
+    width: int,
+) -> Image.Image:
+    screen_h = int(round(width * 2532 / 1170))
+    pad = 17
+    radius = 58
+    layer = Image.new("RGBA", (width + pad * 2, screen_h + pad * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    d.rounded_rectangle(
+        (0, 0, layer.width - 1, layer.height - 1),
+        radius=radius + pad,
+        fill=(34, 34, 38, 255),
+        outline=(128, 114, 94, 250),
+        width=3,
+    )
+    d.rounded_rectangle(
+        (2, 2, layer.width - 3, layer.height - 3),
+        radius=radius + pad - 2,
+        outline=(186, 168, 138, 95),
+        width=1,
+    )
+    d.rounded_rectangle(
+        (pad - 3, pad - 3, pad + width + 3, pad + screen_h + 3),
+        radius=radius + 3,
+        fill=(6, 6, 8, 255),
+        outline=(216, 194, 158, 74),
+        width=1,
+    )
+
+    screen = ImageOps.fit(
+        art.convert("RGB"),
+        (width, screen_h),
+        method=Image.Resampling.LANCZOS,
+        centering=(0.5, 0.42),
+    )
+    screen = ImageEnhance.Color(screen).enhance(1.08)
+    screen = ImageEnhance.Contrast(screen).enhance(1.04)
+
+    # Real app UI floats over the dream art in two glass zones.
+    gd = ImageDraw.Draw(screen, "RGBA")
+    for box in [
+        (int(width * 0.045), int(screen_h * 0.08), int(width * 0.955), int(screen_h * 0.60)),
+        (int(width * 0.10), int(screen_h * 0.66), int(width * 0.90), int(screen_h * 0.80)),
+    ]:
+        gd.rounded_rectangle(box, radius=30, fill=(4, 4, 8, 105), outline=(255, 255, 255, 32), width=1)
+
+    site = Image.open(screen_path).convert("RGB").resize(
+        (width, screen_h), Image.Resampling.LANCZOS
+    )
+    screen = Image.blend(screen, ImageChops.screen(screen, site), 0.95)
+
+    # iPhone status bar and Dynamic Island.
+    sd = ImageDraw.Draw(screen)
+    font = _font(max(16, int(width * 0.030)))
+    sd.text((int(width * 0.075), int(width * 0.025)), "9:41", font=font, fill=(245, 242, 235))
+    pill_w = int(width * 0.30)
+    pill_h = max(18, int(width * 0.055))
+    px = (width - pill_w) // 2
+    py = int(width * 0.018)
+    sd.rounded_rectangle((px, py, px + pill_w, py + pill_h), radius=pill_h // 2, fill=(2, 2, 3))
+    sd.ellipse((px + pill_w - pill_h + 6, py + 5, px + pill_w - 7, py + pill_h - 5), fill=(22, 30, 36))
+    # Battery / signal marks on the right.
+    sd.line([(width - 88, 34), (width - 88, 44)], fill=(240, 238, 232), width=2)
+    sd.line([(width - 81, 28), (width - 81, 44)], fill=(240, 238, 232), width=2)
+    sd.line([(width - 74, 22), (width - 74, 44)], fill=(240, 238, 232), width=2)
+    sd.rounded_rectangle((width - 58, 24, width - 30, 42), radius=4, outline=(240, 238, 232), width=1)
+    sd.rectangle((width - 56, 27, width - 34, 39), fill=(240, 238, 232))
+
+    mask = _rounded_mask((width, screen_h), radius)
+    layer.paste(screen, (pad, pad), mask)
+
+    # Home indicator.
+    hd = ImageDraw.Draw(layer)
+    hd.rounded_rectangle(
+        (
+            pad + int(width * 0.36),
+            pad + screen_h - 16,
+            pad + int(width * 0.64),
+            pad + screen_h - 11,
+        ),
+        radius=3,
+        fill=(238, 234, 226, 130),
+    )
+    return layer
+
+
+def _paste_phone(
+    canvas: Image.Image,
+    phone: Image.Image,
+    x: int,
+    y: int,
+    *,
+    shadow: bool = True,
+) -> Image.Image:
+    if shadow:
+        sh = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(sh)
+        sd.rounded_rectangle(
+            (x - 34, y + 30, x + phone.width + 34, y + phone.height + 58),
+            radius=70,
+            fill=(0, 0, 0, 195),
+        )
+        sh = sh.filter(ImageFilter.GaussianBlur(55))
+        canvas = Image.alpha_composite(canvas, sh)
+    canvas.alpha_composite(phone, (x, y))
+    return canvas
+
+
+def _studio_signature(canvas: Image.Image) -> Image.Image:
+    sig = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    d = ImageDraw.Draw(sig)
+    font = _font(21)
+    text = "yoursanctuary.ru"
+    total = sum(int(d.textlength(ch, font=font)) + 2 for ch in text)
+    _letter_spaced_text(
+        d,
+        ((WIDTH - total) // 2, HEIGHT - 58),
+        text,
+        font,
+        (238, 233, 222, 89),
+        2,
+    )
+    return Image.alpha_composite(canvas, sig)
+
+
 def compose_studio_frame(
     *,
     background: Image.Image,
     screen_path: str,
     out_path: Path,
     composition: int = 0,
+    art_engine: str = "",
 ) -> Path:
-    """Ten different studio layouts, all built from the live screen."""
-    composition = int(composition) % 4
-    bg = background.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    bg = ImageEnhance.Brightness(bg).enhance(0.87)
-    bg = ImageEnhance.Contrast(bg).enhance(1.06)
-    canvas = bg.convert("RGBA")
-
-    # A small amber/smoke wash differentiates the layouts.
-    wash = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    wd = ImageDraw.Draw(wash)
-    wd.ellipse((350, -200, 1250, 1050), fill=(172, 112, 48, 18 if composition in (1, 3) else 8))
-    wash = wash.filter(ImageFilter.GaussianBlur(130))
-    canvas = Image.alpha_composite(canvas, wash)
+    """Two 1080x1350 layouts: central iPhone or three-screen cascade."""
+    composition = int(composition) % 2
+    canvas = _studio_background().convert("RGBA")
+    art = background.convert("RGB")
 
     if composition == 0:
-        # 1. Macro: one straight phone, 80% of the frame, thin titanium.
-        card = _make_card(screen_path, 780)
-        canvas = _paste_card(canvas, card, 150, 70)
-    elif composition == 1:
-        # 2. One phone on slate/leather, warm amber side light.
-        card = _make_card(screen_path, 560)
-        canvas = _paste_card(canvas, card, 260, 360)
-        light = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-        ld = ImageDraw.Draw(light)
-        ld.ellipse((-180, 500, 460, 1500), fill=(208, 142, 64, 30))
-        light = light.filter(ImageFilter.GaussianBlur(120))
-        canvas = Image.alpha_composite(canvas, light)
-    elif composition == 2:
-        # 3. Glass monolith, no phone frame, floating over velvet.
-        card = _make_card(screen_path, 620, frame=False, glass=True)
-        canvas = _paste_card(canvas, card, 230, 340)
-        glow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        gd.ellipse((250, 1380, 830, 1780), fill=(188, 132, 68, 24))
-        glow = glow.filter(ImageFilter.GaussianBlur(90))
-        canvas = Image.alpha_composite(canvas, glow)
+        phone = _iphone(art, screen_path, 540)
+        canvas = _paste_phone(canvas, phone, 270, 50)
     else:
-        # 4. Close-up aura in a dark frame.
-        card = _make_card(screen_path, 740)
-        canvas = _paste_card(canvas, card, 170, 120)
-        aura = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-        ad = ImageDraw.Draw(aura)
-        ad.ellipse((0, 900, 1080, 1920), fill=(196, 132, 60, 26))
-        aura = aura.filter(ImageFilter.GaussianBlur(150))
-        canvas = Image.alpha_composite(canvas, aura)
+        for i, (w, x, y) in enumerate([(360, 70, 430), (360, 360, 350), (360, 650, 430)]):
+            phone = _iphone(art, screen_path, w)
+            canvas = _paste_phone(canvas, phone, x, y, shadow=True)
 
-    canvas = _signature(canvas)
-    grain = Image.effect_noise((WIDTH, HEIGHT), 7).convert("RGB")
-    canvas = Image.blend(canvas.convert("RGB"), grain, 0.010).convert("RGBA")
+    canvas = _studio_signature(canvas)
+    grain = Image.effect_noise((WIDTH, HEIGHT), 6).convert("RGB")
+    canvas = Image.blend(canvas.convert("RGB"), grain, 0.008).convert("RGBA")
     vignette = Image.radial_gradient("L").resize((WIDTH, HEIGHT))
     black = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 255))
-    vignette = vignette.point(lambda v: int(v * 0.28))
+    vignette = vignette.point(lambda v: int(v * 0.26))
     canvas = Image.composite(black, canvas, vignette)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    canvas.convert("RGB").save(out_path, format="JPEG", quality=94, optimize=True)
+    canvas.convert("RGB").save(out_path, format="JPEG", quality=95, optimize=True)
     return out_path

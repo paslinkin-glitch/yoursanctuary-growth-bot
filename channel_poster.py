@@ -744,12 +744,21 @@ class ChannelPoster:
                 parse_mode="HTML",
             )
             text_id = message.get("message_id")
+        engine = str(getattr(generated, "engine", "") or "pollinations")
+        try:
+            self.telegram.send_message(
+                self.telegram.admin_chat_id,
+                f"Движок: {engine.upper()}",
+            )
+        except Exception as exc:
+            log.warning("Не удалось отправить engine-пометку: %s", exc)
         log.info(
-            "ADMIN_TEST_SENT media=%s text=%s state=%s composition=%s",
+            "ADMIN_TEST_SENT media=%s text=%s state=%s composition=%s engine=%s",
             media_id,
             text_id,
             getattr(generated, "screen_state", ""),
             getattr(generated, "composition", ""),
+            engine,
         )
         return {
             "reference": result["reference"],

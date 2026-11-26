@@ -32,9 +32,9 @@ POLLINATIONS_BASE = "https://image.pollinations.ai/prompt/"
 # Pollinations отдаёт бесплатно один кадр в 45 секунд на IP; 1024x1792
 # даёт максимальную детализацию сцены, финальный кадр — 1080x1920.
 POLLINATIONS_WIDTH = 1024
-POLLINATIONS_HEIGHT = 1792
+POLLINATIONS_HEIGHT = 1280
 WIDTH = 1080
-HEIGHT = 1920
+HEIGHT = 1350
 
 NEGATIVE_SUFFIX = (
     "no text, no letters, no numbers, no typography, no UI, no buttons, no phone "
@@ -45,14 +45,12 @@ NEGATIVE_SUFFIX = (
 )
 
 STYLE_SUFFIX = (
-    "Vertical 9:16 photorealistic architectural interior for a premium dark "
-    "wellness brand: matte charcoal slate, smoked frosted glass, brushed "
-    "titanium, deep velvet shadows, a soft amber side light and a pale moon "
-    "glow, shallow depth of field, fine analog grain, Architectural Digest "
-    "and Apple dark product photography, quiet and spacious, sophisticated "
-    "editorial composition, no text, no letters, no numbers, no UI, no "
-    "buttons, no phone, no screens, no devices, no logo, no watermark, no "
-    "people, no hands. " + NEGATIVE_SUFFIX
+    "Vertical 4:5 surreal cinematic dream for a premium interactive sanctuary: "
+    "slow liquid light waves, soft luminous auras, smoke and silk, deep night "
+    "sapphire with smoky violet and warm amber, tactile grain, hypnotic and "
+    "quiet, editorial art direction, high detail, no text, no letters, no "
+    "numbers, no UI, no buttons, no phone, no screens, no devices, no logo, "
+    "no watermark, no people, no hands. " + NEGATIVE_SUFFIX
 )
 
 
@@ -75,6 +73,7 @@ class GeneratedMedia:
     admin_image_path: str = ""
     admin_video_path: str = ""
     composition: int = 0
+    engine: str = ""
 
     @property
     def bytes(self) -> int:
@@ -106,13 +105,11 @@ class MediaGenerator:
         # generated mockup, so no screen or device may appear in the Flux scene.
         palette = str(reference.get("palette") or "").strip()
         seed_prompt = (
-            "Extreme close-up still life for a dark luxury sleep brand: a thick "
-            "slab of honed charcoal slate on a black plinth, a leaning pane of "
-            "smoked frosted glass, a brushed titanium edge, one warm amber light "
-            "from the left and a faint pale moon glow. Abstract material study, "
-            "shallow depth of field, background dissolved into black velvet, "
-            "tactile stone grain, no room, no hallway, no ceiling, no lamp, no "
-            "window, no door, no architecture. "
+            "A surreal cinematic dream of an interactive sanctuary: liquid "
+            "light waves folding into soft auroras, smoky violet and night "
+            "sapphire, a warm amber core, silk and smoke, gentle grain, "
+            "hypnotic depth. Abstract immersive art, no room, no objects, "
+            "no architecture, no text. "
             f"Palette: {palette}."
         ).strip()
         prompt = f"{seed_prompt} {STYLE_SUFFIX}"
@@ -131,6 +128,83 @@ class MediaGenerator:
     # ------------------------------------------------------------------
     # Pollinations и локальный резерв
     # ------------------------------------------------------------------
+    def _fetch_together(self, prompt: str, seed: int) -> Tuple[Image.Image, str]:
+        import base64
+        import io
+
+        key = env("TOGETHER_API_KEY").strip()
+        if not key:
+            raise RuntimeError("TOGETHER_API_KEY не задан")
+        response = self.session.post(
+            "https://api.together.xyz/v1/images/generations",
+            headers={"Authorization": f"Bearer {key}"},
+            json={
+                "model": "black-forest-labs/FLUX.1-schnell-Free",
+                "prompt": prompt,
+                "width": POLLINATIONS_WIDTH,
+                "height": POLLINATIONS_HEIGHT,
+                "steps": 4,
+                "n": 1,
+                "response_format": "b64_json",
+            },
+            timeout=(20, self.pollinations_timeout),
+        )
+        if response.status_code != 200:
+            raise RuntimeError(f"together HTTP {response.status_code}: {response.text[:300]}")
+        payload = response.json()
+        item = (payload.get("data") or [{}])[0]
+        if item.get("b64_json"):
+            image = Image.open(io.BytesIO(base64.b64decode(item["b64_json"]))).convert("RGB")
+        elif item.get("url"):
+            image_response = self.session.get(item["url"], timeout=(10, 60))
+            image_response.raise_for_status()
+            image = Image.open(io.BytesIO(image_response.content)).convert("RGB")
+        else:
+            raise RuntimeError("together: пустой ответ")
+        return image, "together:FLUX.1-schnell-Free"
+
+    def _fetch_huggingface(self, prompt: str, seed: int) -> Tuple[Image.Image, str]:
+        import io
+
+        key = env("HF_TOKEN").strip()
+        if not key:
+            raise RuntimeError("HF_TOKEN не задан")
+        response = self.session.post(
+            "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-dev",
+            headers={"Authorization": f"Bearer {key}", "Accept": "image/png"},
+            json={
+                "inputs": prompt,
+                "parameters": {
+                    "width": POLLINATIONS_WIDTH,
+                    "height": POLLINATIONS_HEIGHT,
+                    "num_inference_steps": 4,
+                },
+            },
+            timeout=(20, self.pollinations_timeout),
+        )
+        content_type = (response.headers.get("Content-Type") or "").lower()
+        if response.status_code != 200 or "image" not in content_type:
+            raise RuntimeError(
+                f"huggingface HTTP {response.status_code}: {response.text[:300]}"
+            )
+        return Image.open(io.BytesIO(response.content)).convert("RGB"), "huggingface:FLUX.1-dev"
+
+    def _fetch_art(self, prompt: str, seed: int) -> Tuple[Image.Image, str, str]:
+        errors = []
+        for name, fetcher in (
+            ("together", self._fetch_together),
+            ("huggingface", self._fetch_huggingface),
+            ("pollinations", self._fetch_pollinations),
+        ):
+            try:
+                image, label = fetcher(prompt, seed)
+                log.info("Art OK: engine=%s size=%sx%s", label, image.width, image.height)
+                return image, label, name
+            except Exception as exc:
+                errors.append(f"{name}: {str(exc)[:220]}")
+                log.warning("Art engine %s не сработал: %s", name, str(exc)[:220])
+        raise RuntimeError("; ".join(errors[-3:]))
+
     def _fetch_pollinations(self, prompt: str, seed: int) -> Tuple[Image.Image, str]:
         import io
 
@@ -297,20 +371,22 @@ class MediaGenerator:
             if db is not None:
                 db.set_meta("studio_composition", str(composition))
         else:
-            composition = db.next_studio_composition(4) if db is not None else 0
+            composition = db.next_studio_composition(2) if db is not None else 0
         screen_state = env("STUDIO_SCREEN_STATE", "door").strip().lower() or "door"
         prompt = self.build_prompt(reference)
         negative = self.negative_prompt(reference)
         seed = self._seed_for(ref_id, kind)
 
         provider = "unknown"
+        engine = ""
         try:
-            background, provider = self._fetch_pollinations(prompt, seed)
+            background, provider, engine = self._fetch_art(prompt, seed)
         except Exception as exc:
             log.warning("Все бесплатные генераторы фона недоступны: %s", exc)
             if not self.allow_procedural:
                 raise
             background, provider = self._procedural_dark_image(seed)
+            engine = "procedural"
         background = self._postprocess(background)
 
         # The product screen is always the real production site, captured at
@@ -328,12 +404,14 @@ class MediaGenerator:
             screen_path=screens["ru"],
             out_path=ru_path,
             composition=composition,
+            art_engine=engine,
         )
         compose_studio_frame(
             background=background,
             screen_path=screens["en"],
             out_path=en_path,
             composition=composition,
+            art_engine=engine,
         )
 
         video_path = ""
@@ -366,4 +444,5 @@ class MediaGenerator:
             admin_image_path=str(en_path),
             admin_video_path=admin_video_path,
             composition=composition,
+            engine=engine,
         )
