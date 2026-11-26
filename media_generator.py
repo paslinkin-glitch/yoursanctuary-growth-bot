@@ -1,9 +1,9 @@
-"""Бесплатная генерация Dark Luxury Quiet Space кадров и видео-петель.
+"""Студийные статичные кадры Dark Luxury для Yoursanctuary.
 
-Основной источник — Pollinations.ai (без ключа и карты). Если он временно
-недоступен, используется локальная процедурная тёмная композиция. Видео
-делается бесплатной плавной анимацией уже сгенерированного кадра через
-ffmpeg из пакета imageio-ffmpeg; никакого платного API не требуется.
+Фон сцены генерируется через Pollinations.ai (Flux, без ключа). Настоящий
+экран https://yoursanctuary.ru снимается Playwright в Retina 3x, после чего
+studio_compositor собирает ровную титановую карточку. Только PNG/JPG,
+никакого MP4.
 """
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ import json
 import logging
 import random
 import re
-import subprocess
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -36,8 +35,6 @@ POLLINATIONS_WIDTH = 1024
 POLLINATIONS_HEIGHT = 1792
 WIDTH = 1080
 HEIGHT = 1920
-VIDEO_SECONDS = 6
-VIDEO_FPS = 24
 
 NEGATIVE_SUFFIX = (
     "no text, no letters, no numbers, no typography, no UI, no buttons, no phone "
@@ -99,8 +96,8 @@ class MediaGenerator:
     # Формат и промт
     # ------------------------------------------------------------------
     def next_kind(self, db: GrowthDB) -> str:
-        last = db.last_generated_kind()
-        return "video" if last == "photo" else "photo"
+        # The product standard is strictly static studio photography.
+        return "photo"
 
     @staticmethod
     def build_prompt(reference: Dict[str, Any]) -> str:
@@ -282,64 +279,6 @@ class MediaGenerator:
         image.save(path, format="JPEG", quality=92, optimize=True)
         return path
 
-    def _make_video(self, image_path: Path, reference_id: str, suffix: str = "ru") -> Optional[Path]:
-        try:
-            import imageio_ffmpeg
-
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        except Exception as exc:
-            log.warning("ffmpeg недоступен, оставляю фото: %s", exc)
-            return None
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        path = self.media_dir / f"{stamp}-{reference_id}-{suffix}-loop.mp4"
-        frames = VIDEO_SECONDS * VIDEO_FPS
-        vf = (
-            "scale=1350:2400,"
-            "zoompan=z='min(zoom+0.00035,1.06)':"
-            "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-            f"d={frames}:s={WIDTH}x{HEIGHT}:fps={VIDEO_FPS},"
-            "format=yuv420p"
-        )
-        cmd = [
-            ffmpeg,
-            "-y",
-            "-loop",
-            "1",
-            "-i",
-            str(image_path),
-            "-vf",
-            vf,
-            "-t",
-            str(VIDEO_SECONDS),
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "21",
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            "-an",
-            str(path),
-        ]
-        try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=240,
-            )
-        except Exception as exc:
-            log.warning("Видео-анимация не удалась: %s", exc)
-            return None
-        if result.returncode != 0 or not path.exists() or path.stat().st_size < 10_000:
-            log.warning("ffmpeg вернул ошибку: %s", (result.stderr or "")[-500:])
-            return None
-        log.info("Видео-петля готова: %s байт", path.stat().st_size)
-        return path
-
     # ------------------------------------------------------------------
     # Публичный API
     # ------------------------------------------------------------------
@@ -349,10 +288,16 @@ class MediaGenerator:
         kind: str,
         *,
         db: Optional[GrowthDB] = None,
+        composition_override: Optional[int] = None,
     ) -> GeneratedMedia:
-        kind = "video" if kind == "video" else "photo"
+        kind = "photo"
         ref_id = str(reference.get("id") or "unknown")
-        composition = db.next_studio_composition(10) if db is not None else 0
+        if composition_override is not None:
+            composition = int(composition_override) % 4
+            if db is not None:
+                db.set_meta("studio_composition", str(composition))
+        else:
+            composition = db.next_studio_composition(4) if db is not None else 0
         screen_state = env("STUDIO_SCREEN_STATE", "door").strip().lower() or "door"
         prompt = self.build_prompt(reference)
         negative = self.negative_prompt(reference)
@@ -394,17 +339,6 @@ class MediaGenerator:
         video_path = ""
         admin_video_path = ""
         actual_kind = "photo"
-        if kind == "video":
-            ru_video = self._make_video(ru_path, ref_id, "ru")
-            en_video = self._make_video(en_path, ref_id, "en")
-            if ru_video:
-                video_path = str(ru_video)
-                actual_kind = "video"
-            if en_video:
-                admin_video_path = str(en_video)
-            if not ru_video:
-                provider += "+photo-fallback"
-
         provider = provider + "+playwright-studio"
         log.info(
             "Studio frame готов: state=%s provider=%s ru=%s en=%s video=%s",

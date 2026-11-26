@@ -482,14 +482,20 @@ class ChannelPoster:
         self,
         slot: Optional[str] = None,
         kind: Optional[str] = None,
+        composition: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Поиск референса, генерация и двуязычный текст без публикации."""
         if not self.scout or not self.media_generator:
             raise RuntimeError("Dribbble-пайплайн не настроен")
         reference = self.scout.find_reference()
         kind = kind or self.media_generator.next_kind(self.db)
-        kind = "video" if kind == "video" else "photo"
-        generated = self.media_generator.generate(reference, kind, db=self.db)
+        kind = "photo"
+        generated = self.media_generator.generate(
+            reference,
+            kind,
+            db=self.db,
+            composition_override=composition,
+        )
         media = self._generated_item(reference, generated)
         theme = self._theme(slot)
         screen = {
@@ -525,12 +531,10 @@ class ChannelPoster:
         media_error = ""
         text_error = ""
         admin_image = generated.admin_image_path or generated.image_path
-        admin_video = generated.admin_video_path or generated.video_path
         try:
             media_result = self.telegram.send_media_to(
                 self.telegram.admin_chat_id,
                 image_path=admin_image,
-                video_path=admin_video,
             )
             media_message_id = media_result.get("message_id")
         except TelegramError as exc:
@@ -645,7 +649,6 @@ class ChannelPoster:
         result = self.telegram.publish_generated_post(
             caption=caption,
             image_path=generated.image_path,
-            video_path=generated.video_path,
         )
         post_id = self.db.record_post(
             media_url=media.poster_url,
@@ -706,18 +709,24 @@ class ChannelPoster:
             "reddit": reddit_result,
         }
 
-    def admin_test(self, kind: Optional[str] = None) -> Dict[str, Any]:
-        """Generate one new frame/video and send it only to the admin DM."""
+    def admin_test(
+        self,
+        kind: Optional[str] = None,
+        composition: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Generate one new static frame and send it only to the admin DM."""
         if not self.telegram:
             raise RuntimeError("Telegram не настроен")
-        result = self.preview_generated(kind=kind)
+        result = self.preview_generated(
+            kind="photo" if not kind else kind,
+            composition=composition,
+        )
         generated = result["generation"]
         caption = result["bilingual"].ru_text
         if len(caption) <= 1024:
             media = self.telegram.send_media_to(
                 self.telegram.admin_chat_id,
                 image_path=generated.image_path,
-                video_path=generated.video_path,
                 caption=caption,
                 parse_mode="HTML",
             )
@@ -727,7 +736,6 @@ class ChannelPoster:
             media = self.telegram.send_media_to(
                 self.telegram.admin_chat_id,
                 image_path=generated.image_path,
-                video_path=generated.video_path,
             )
             media_id = media.get("message_id")
             message = self.telegram.send_message(
@@ -798,7 +806,6 @@ class ChannelPoster:
             result = self.telegram.publish_channel_post(
                 caption=caption,
                 photo_url=media.poster_url,
-                video_url=media.video_url,
             )
             post_id = self.db.record_post(
                 media_url=media.poster_url,

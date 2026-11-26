@@ -175,109 +175,26 @@ class TelegramAPI:
             timeout=90,
         )
 
-    def _send_video_url(self, video_url: str, caption: str) -> Dict[str, Any]:
-        return self.api_call(
-            "sendVideo",
-            {
-                "chat_id": self.channel_id,
-                "video": video_url,
-                "caption": caption[:1024],
-                "supports_streaming": "true",
-            },
-            timeout=90,
-        )
-
-    def _send_photo_file(
-        self,
-        image_path: str,
-        caption: str,
-        *,
-        chat_id: Optional[str] = None,
-        parse_mode: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        path = Path(image_path)
-        if not path.exists() or path.stat().st_size < 1:
-            raise TelegramError("файл изображения не найден")
-        files = {"photo": (path.name, path.read_bytes(), "image/jpeg")}
-        payload: Dict[str, Any] = {"chat_id": chat_id or self.channel_id}
-        if caption:
-            payload["caption"] = caption[:1024]
-            if parse_mode:
-                payload["parse_mode"] = parse_mode
-        return self.api_call(
-            "sendPhoto",
-            payload,
-            files=files,
-            timeout=90,
-        )
-
-    def _send_video_file(
-        self,
-        video_path: str,
-        caption: str,
-        *,
-        chat_id: Optional[str] = None,
-        parse_mode: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        path = Path(video_path)
-        if not path.exists() or path.stat().st_size < 1:
-            raise TelegramError("файл видео не найден")
-        files = {"video": (path.name, path.read_bytes(), "video/mp4")}
-        payload: Dict[str, Any] = {
-            "chat_id": chat_id or self.channel_id,
-            "supports_streaming": "true",
-            "width": "1080",
-            "height": "1920",
-            "duration": "6",
-        }
-        if caption:
-            payload["caption"] = caption[:1024]
-            if parse_mode:
-                payload["parse_mode"] = parse_mode
-        return self.api_call(
-            "sendVideo",
-            payload,
-            files=files,
-            timeout=180,
-        )
-
     def publish_generated_post(
         self,
         caption: str,
         image_path: str,
-        video_path: str = "",
         *,
         parse_mode: Optional[str] = "HTML",
     ) -> Dict[str, Any]:
-        """Публикует локально сгенерированный кадр или видео-петлю."""
-        video_error = ""
-        if video_path:
-            try:
-                message = self._send_video_file(
-                    video_path,
-                    caption,
-                    parse_mode=parse_mode,
-                )
-                return {"kind": "video_file", "message_id": message.get("message_id")}
-            except TelegramError as exc:
-                video_error = str(exc)
-                log.warning("sendVideo файлом не сработал: %s", video_error)
-
-        if image_path:
-            try:
-                message = self._send_photo_file(
-                    image_path,
-                    caption,
-                    parse_mode=parse_mode,
-                )
-                return {
-                    "kind": "photo_file",
-                    "message_id": message.get("message_id"),
-                    "note": video_error,
-                }
-            except TelegramError as exc:
-                log.warning("sendPhoto файлом не сработал: %s", exc)
-
+        """Публикует только статичный локально сгенерированный кадр."""
+        try:
+            message = self._send_photo_file(
+                image_path,
+                caption,
+                parse_mode=parse_mode,
+            )
+            return {
+                "kind": "photo_file",
+                "message_id": message.get("message_id"),
+            }
+        except TelegramError as exc:
+            log.warning("sendPhoto файлом не сработал: %s", exc)
         message = self.send_message(
             self.channel_id,
             caption,
@@ -286,58 +203,31 @@ class TelegramAPI:
         return {
             "kind": "message",
             "message_id": message.get("message_id"),
-            "note": video_error,
         }
 
     def send_media_to(
         self,
         chat_id: str,
         image_path: str,
-        video_path: str = "",
         caption: str = "",
         *,
         parse_mode: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Отправляет готовый кадр или видео в личку без текста поста."""
-        video_error = ""
-        if video_path:
-            try:
-                message = self._send_video_file(
-                    video_path,
-                    caption,
-                    chat_id=chat_id,
-                    parse_mode=parse_mode,
-                )
-                return {"kind": "video_file", "message_id": message.get("message_id")}
-            except TelegramError as exc:
-                video_error = str(exc)
-                log.warning("sendVideo для админа не сработал: %s", video_error)
-
-        if image_path:
-            try:
-                message = self._send_photo_file(
-                    image_path,
-                    caption,
-                    chat_id=chat_id,
-                    parse_mode=parse_mode,
-                )
-                return {
-                    "kind": "photo_file",
-                    "message_id": message.get("message_id"),
-                    "note": video_error,
-                }
-            except TelegramError as exc:
-                log.warning("sendPhoto для админа не сработал: %s", exc)
-
-        raise TelegramError("не удалось отправить медиа в личку админа")
+        """Отправляет только статичный кадр в личку."""
+        message = self._send_photo_file(
+            image_path,
+            caption,
+            chat_id=chat_id,
+            parse_mode=parse_mode,
+        )
+        return {"kind": "photo_file", "message_id": message.get("message_id")}
 
     def publish_channel_post(
         self,
         caption: str,
         photo_url: str,
-        video_url: str = "",
     ) -> Dict[str, Any]:
-        """Публикует кадр; при проблемах с форматом использует видео или текст."""
+        """Публикует только статичный кадр; при проблемах — текст."""
         photo_error = ""
         try:
             message = self._send_photo_url(photo_url, caption)
@@ -345,25 +235,12 @@ class TelegramAPI:
         except TelegramError as exc:
             photo_error = str(exc)
             log.warning("sendPhoto по URL не сработал: %s", photo_error)
-
         try:
             message = self._send_photo_upload(photo_url, caption)
             return {"kind": "photo_upload", "message_id": message.get("message_id")}
         except Exception as exc:
             log.warning("Загрузка обложки не удалась: %s", self._redact(str(exc)))
-
-        if video_url:
-            try:
-                message = self._send_video_url(video_url, caption)
-                return {
-                    "kind": "video",
-                    "message_id": message.get("message_id"),
-                    "note": photo_error,
-                }
-            except TelegramError as exc:
-                log.warning("sendVideo не сработал: %s", exc)
-
-        message = self.send_message(self.channel_id, caption)
+        message = self.send_message(self.channel_id, caption, parse_mode="HTML")
         return {
             "kind": "message",
             "message_id": message.get("message_id"),

@@ -115,11 +115,25 @@ def _capture_page(page, language: str, state: str, out_path: Path) -> None:
     if state == "door":
         page.evaluate(
             """
-            () => {
+            (language) => {
+              const latin = /[A-Za-z]{2,}/;
+              const cyrillic = /[А-Яа-яЁё]/;
+              document.querySelectorAll('.finale *').forEach((el) => {
+                if (el.children.length) return;
+                const text = (el.textContent || '').trim();
+                if (!text) return;
+                if (language === 'ru' && latin.test(text) && !/yoursanctuary/i.test(text)) {
+                  el.style.setProperty('display', 'none', 'important');
+                }
+                if (language === 'en' && cyrillic.test(text)) {
+                  el.style.setProperty('display', 'none', 'important');
+                }
+              });
               const cd = document.querySelector('#finale-countdown');
               if (cd) cd.textContent = '02:00:00';
             }
-            """
+            """,
+            language,
         )
         page.wait_for_timeout(120)
     page.screenshot(path=str(out_path), full_page=False)
@@ -372,7 +386,7 @@ def compose_studio_frame(
     composition: int = 0,
 ) -> Path:
     """Ten different studio layouts, all built from the live screen."""
-    composition = int(composition) % 10
+    composition = int(composition) % 4
     bg = background.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
     bg = ImageEnhance.Brightness(bg).enhance(0.87)
     bg = ImageEnhance.Contrast(bg).enhance(1.06)
@@ -381,52 +395,41 @@ def compose_studio_frame(
     # A small amber/smoke wash differentiates the layouts.
     wash = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     wd = ImageDraw.Draw(wash)
-    wd.ellipse((350, -200, 1250, 1050), fill=(172, 112, 48, 20 if composition in (1, 4) else 8))
+    wd.ellipse((350, -200, 1250, 1050), fill=(172, 112, 48, 18 if composition in (1, 3) else 8))
     wash = wash.filter(ImageFilter.GaussianBlur(130))
     canvas = Image.alpha_composite(canvas, wash)
 
-    if composition == 0:  # hand in the dark
-        canvas = _draw_hand(canvas)
-        card = _make_card(screen_path, 500)
-        canvas = _paste_card(canvas, card, 290, 360, angle=-4)
-    elif composition == 1:  # cascade, two screens
-        back = _make_card(screen_path, 430)
-        canvas = _paste_card(canvas, back, 390, 280, angle=8, opacity=0.8)
-        front = _make_card(screen_path, 520)
-        canvas = _paste_card(canvas, front, 230, 470, angle=-3)
-    elif composition == 2:  # floating 30 degrees
-        card = _make_card(screen_path, 500)
-        canvas = _paste_card(canvas, card, 290, 330, angle=-18)
-    elif composition == 3:  # macro, 85% frame
-        card = _make_card(screen_path, 780, frame=False)
-        canvas = _paste_card(canvas, card, 150, 110)
-    elif composition == 4:  # three-screen fan
-        for i, (x, y, a) in enumerate([(120, 480, -12), (380, 420, 0), (640, 480, 12)]):
-            card = _make_card(screen_path, 320)
-            canvas = _paste_card(canvas, card, x, y, angle=a, opacity=0.94)
-    elif composition == 5:  # nightstand + cup
-        canvas = _draw_cup(canvas)
-        card = _make_card(screen_path, 500)
-        canvas = _paste_card(canvas, card, 360, 490, angle=10)
-    elif composition == 6:  # double glass reflection
-        card = _make_card(screen_path, 520)
-        mirror = card.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-        alpha = mirror.getchannel("A").point(lambda v: int(v * 0.16))
-        mirror.putalpha(alpha)
-        mirror = mirror.filter(ImageFilter.GaussianBlur(3))
-        canvas = _paste_card(canvas, mirror, 280, 1180, shadow=False)
-        canvas = _paste_card(canvas, card, 280, 300)
-    elif composition == 7:  # desk after monitor off
-        canvas = _draw_laptop(canvas)
-        card = _make_card(screen_path, 520)
-        canvas = _paste_card(canvas, card, 280, 440)
-    elif composition == 8:  # glass monolith, no phone frame
-        canvas = _draw_water(canvas)
+    if composition == 0:
+        # 1. Macro: one straight phone, 80% of the frame, thin titanium.
+        card = _make_card(screen_path, 800)
+        canvas = _paste_card(canvas, card, 140, 110)
+    elif composition == 1:
+        # 2. One phone on slate/leather, warm amber side light.
+        card = _make_card(screen_path, 560)
+        canvas = _paste_card(canvas, card, 260, 360)
+        light = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(light)
+        ld.ellipse((-180, 500, 460, 1500), fill=(208, 142, 64, 30))
+        light = light.filter(ImageFilter.GaussianBlur(120))
+        canvas = Image.alpha_composite(canvas, light)
+    elif composition == 2:
+        # 3. Glass monolith, no phone frame, floating over velvet.
         card = _make_card(screen_path, 620, frame=False, glass=True)
         canvas = _paste_card(canvas, card, 230, 340)
-    else:  # 9: macro painting / aura close-up
-        card = _make_card(screen_path, 700, frame=False)
-        canvas = _paste_card(canvas, card, 190, 220)
+        glow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.ellipse((250, 1380, 830, 1780), fill=(188, 132, 68, 24))
+        glow = glow.filter(ImageFilter.GaussianBlur(90))
+        canvas = Image.alpha_composite(canvas, glow)
+    else:
+        # 4. Close-up aura in a dark frame.
+        card = _make_card(screen_path, 780)
+        canvas = _paste_card(canvas, card, 150, 140)
+        aura = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        ad = ImageDraw.Draw(aura)
+        ad.ellipse((0, 900, 1080, 1920), fill=(196, 132, 60, 26))
+        aura = aura.filter(ImageFilter.GaussianBlur(150))
+        canvas = Image.alpha_composite(canvas, aura)
 
     canvas = _signature(canvas)
     grain = Image.effect_noise((WIDTH, HEIGHT), 7).convert("RGB")

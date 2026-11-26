@@ -447,7 +447,6 @@ def run_cloud_preview() -> int:
             "PREVIEW_MEDIA "
             f"kind={generated.kind} provider={generated.provider} "
             f"seed={generated.seed} bytes={generated.bytes} path={generated.image_path}"
-            + (f" video={generated.video_path}" if generated.video_path else "")
         )
         bilingual = result["bilingual"]
         print("PREVIEW_RU_BEGIN")
@@ -516,7 +515,7 @@ def run_admin_test() -> int:
         dry_run=False,
     )
     try:
-        result = poster.admin_test()
+        result = poster.admin_test(composition=0)
     except Exception as exc:
         log.exception("Admin test failed")
         print(f"ADMIN_TEST_ERROR {exc}")
