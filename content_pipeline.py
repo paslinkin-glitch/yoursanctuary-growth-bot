@@ -24,6 +24,72 @@ MAX_EN_TITLE = 280
 MAX_EN_BODY = 1600
 MAX_RU_BODY = 800 - len(TELEGRAM_LINK) - 1
 
+MARKETING_ANGLES = [
+    {
+        "key": "zero_reels",
+        "ru": "Контраст «обычные Reels vs Zero Reels»: анти-лента из 30 кадров без алгоритмов удержания, лайков и выбора.",
+        "en": "The contrast between ordinary Reels and Zero Reels: an anti-feed of 30 frames with no retention algorithms, likes or choices.",
+        "ru_headline": "Анти-лента, которая закроется сама",
+        "ru_subhead": "30 кадров тишины и эмбиента. Без лайков, слов и выбора.",
+        "en_headline": "The anti-feed that closes itself",
+        "en_subhead": "30 frames of silence and ambience. No likes, words or choices.",
+    },
+    {
+        "key": "hold",
+        "ru": "Механика удержания пальца: зажатие экрана замедляет время, приглушает звук и вызывает ауру со шёпотом.",
+        "en": "The finger-hold mechanic: holding the screen slows time, softens the sound and awakens a whispering aura.",
+        "ru_headline": "Зажми палец, чтобы замедлить время",
+        "ru_subhead": "Пространство без единой кнопки подстраивается под твой темп.",
+        "en_headline": "Hold a finger to slow time",
+        "en_subhead": "A space with no buttons adjusts to the pace you bring.",
+    },
+    {
+        "key": "anti_fix",
+        "ru": "Протест против индустрии «починки себя»: место, где не дают советов, не оценивают и не учат жить.",
+        "en": "A protest against the self-fixing industry: a place that gives no advice, no scores and no lessons on how to live.",
+        "ru_headline": "Здесь не учат жить",
+        "ru_subhead": "Никаких советов, оценок и попыток починить тебя.",
+        "en_headline": "No one teaches you how to live here",
+        "en_subhead": "No advice, no scores, no attempts to fix you.",
+    },
+    {
+        "key": "interactive_dream",
+        "ru": "Эффект интерактивного сна: сюрреалистичные сдвиги реальности, зеркальные отражения и свет в тумане.",
+        "en": "The interactive-dream effect: surreal shifts of reality, mirrored reflections and light inside fog.",
+        "ru_headline": "Сон, который слышит тебя",
+        "ru_subhead": "Зеркала, туман и свет, которые меняются от твоего взгляда.",
+        "en_headline": "A dream that hears you",
+        "en_subhead": "Mirrors, fog and light that change with your gaze.",
+    },
+    {
+        "key": "closed_door",
+        "ru": "Ритуал закрытой двери на два часа: приложение само закрывает вход после сессии, чтобы тишина успела осесть.",
+        "en": "The two-hour closed-door ritual: the app closes its own entrance after a session so the silence can settle.",
+        "ru_headline": "Через 3 минуты дверь закроется на 2 часа",
+        "ru_subhead": "Чтобы ты выдохнул, отложил телефон и спокойно уснул.",
+        "en_headline": "In 3 minutes the door closes for 2 hours",
+        "en_subhead": "So you can exhale, put the phone down and sleep.",
+    },
+    {
+        "key": "gift",
+        "ru": "Жест «подарить 3 минуты тишины другу»: передать покой близкому человеку без лишних слов и вопросов.",
+        "en": "The gesture of gifting three minutes of silence: passing calm to someone close without extra words or questions.",
+        "ru_headline": "Подари 3 минуты тишины",
+        "ru_subhead": "Иногда близкому человеку нужен не совет, а немного покоя.",
+        "en_headline": "Gift three minutes of silence",
+        "en_subhead": "Sometimes someone close needs quiet, not advice.",
+    },
+    {
+        "key": "presence",
+        "ru": "Тихое присутствие и слепок сессии: пространство чувствует, где задержался взгляд, и оставляет картину-якорь без соцсетей и счётчиков.",
+        "en": "Quiet presence and a session imprint: the space notices where the gaze lingered and leaves an anchor painting, without social feeds or counters.",
+        "ru_headline": "Пространство запомнит твой взгляд",
+        "ru_subhead": "Без профилей, лайков и счётчиков. Только картина этой сессии.",
+        "en_headline": "The space remembers your gaze",
+        "en_subhead": "No profiles, likes or counters. Only a painting from this session.",
+    },
+]
+
 SYSTEM_PROMPT = (
     "Ты — редактор тихого пространства Yoursanctuary. Под один сгенерированный "
     "кадр нужно написать два самостоятельных текста, не переводы друг друга. "
@@ -146,6 +212,10 @@ class BilingualPost:
     en_title: str
     en_text: str
     source: str
+    slide_headline_ru: str = ""
+    slide_subhead_ru: str = ""
+    slide_headline_en: str = ""
+    slide_subhead_en: str = ""
 
     def as_mapping(self) -> Dict[str, str]:
         return {
@@ -250,12 +320,32 @@ def clean_en_text(text: str, fallback: str) -> str:
     return body
 
 
+def _clean_slide(value: str, fallback: str, *, max_len: int, cyrillic: bool) -> str:
+    text = _clean_common(value).replace("\n", " ").strip().strip('"').strip("«»")
+    text = re.sub(r"\.+$", "", text).strip()
+    text = re.sub(r"\s+", " ", text)
+    if not text or len(text) < 4:
+        text = fallback
+    if cyrillic:
+        if not re.search(r"[А-Яа-яЁё]", text):
+            text = fallback
+    elif re.search(r"[А-Яа-яЁё]", text):
+        text = fallback
+    return text[:max_len].rstrip(" ,.;:—-")
+
+
 class ContentPipeline:
     def __init__(self, deepseek: DeepSeekClient):
         self.deepseek = deepseek
         self.last_error = ""
 
-    def _fallback(self, reference: Dict[str, Any], generated: Any) -> BilingualPost:
+    def _fallback(
+        self,
+        reference: Dict[str, Any],
+        generated: Any,
+        angle: Optional[Dict[str, Any]] = None,
+    ) -> BilingualPost:
+        angle = angle or MARKETING_ANGLES[0]
         seed = (
             str(reference.get("id") or "")
             + "|"
@@ -271,6 +361,10 @@ class ContentPipeline:
             en_title=clean_en_title(en_title, en_title),
             en_text=clean_en_text(en_body, f"{en_body}\n{REDDIT_LINK}"),
             source="local",
+            slide_headline_ru=angle["ru_headline"],
+            slide_subhead_ru=angle["ru_subhead"],
+            slide_headline_en=angle["en_headline"],
+            slide_subhead_en=angle["en_subhead"],
         )
 
     def generate(
@@ -279,8 +373,10 @@ class ContentPipeline:
         generated: Any,
         theme: str,
         screen: Optional[Dict[str, Any]] = None,
+        angle: Optional[Dict[str, Any]] = None,
     ) -> BilingualPost:
-        fallback = self._fallback(reference, generated)
+        angle = angle or MARKETING_ANGLES[0]
+        fallback = self._fallback(reference, generated, angle)
         self.last_error = ""
         if not self.deepseek.available:
             return fallback
@@ -291,34 +387,63 @@ class ContentPipeline:
         )
         user_prompt = (
             f"Тема вечера: {theme}\n"
+            f"Маркетинговый угол: {angle['ru']}\n"
+            f"Английское описание угла: {angle['en']}\n"
             f"Dribbble-референс: {reference.get('url', '')}\n"
             f"Рецепт света и материалов: {reference.get('recipe', '')}\n"
-            f"Фон сгенерирован отдельно, без текста и экранов: {getattr(generated, 'prompt', '')}\n"
-            f"Реальный экран приложения на кадре: {screen_description}\n"
-            f"Формат кадра: {getattr(generated, 'kind', 'photo')}\n\n"
+            f"Реальный экран приложения на кадре: {screen_description}\n\n"
             "Напиши русский текст для Telegram и английский заголовок с текстом "
-            "для Reddit. Два текста должны быть самостоятельными, но об одном "
-            "и том же экране и одной и той же философии тихого пространства. "
-            "Верни только JSON."
+            "для Reddit строго в этом маркетинговом угле. Два текста должны быть "
+            "самостоятельными, но об одном и том же экране и одной философии. "
+            "Отдельно дай короткий редакционный заголовок и подзаголовок для "
+            "слайда 1080x1350 на русском и английском. "
+            "Верни JSON с ключами ru_text, en_title, en_text, ru_headline, "
+            "ru_subhead, en_headline, en_subhead."
         )
         try:
             raw = self.deepseek.chat(
                 SYSTEM_PROMPT,
                 user_prompt,
                 temperature=0.9,
-                max_tokens=1000,
+                max_tokens=1400,
             )
             data = extract_json_object(raw)
             ru = clean_ru_text(str(data.get("ru_text") or ""), fallback.ru_text)
             en_title = clean_en_title(str(data.get("en_title") or ""), fallback.en_title)
             en_text = clean_en_text(str(data.get("en_text") or ""), fallback.en_text)
-            if ru == fallback.ru_text and en_text == fallback.en_text:
-                return fallback
+            slide_headline_ru = _clean_slide(
+                str(data.get("ru_headline") or ""),
+                angle["ru_headline"],
+                max_len=62,
+                cyrillic=True,
+            )
+            slide_subhead_ru = _clean_slide(
+                str(data.get("ru_subhead") or ""),
+                angle["ru_subhead"],
+                max_len=110,
+                cyrillic=True,
+            )
+            slide_headline_en = _clean_slide(
+                str(data.get("en_headline") or ""),
+                angle["en_headline"],
+                max_len=62,
+                cyrillic=False,
+            )
+            slide_subhead_en = _clean_slide(
+                str(data.get("en_subhead") or ""),
+                angle["en_subhead"],
+                max_len=110,
+                cyrillic=False,
+            )
             return BilingualPost(
                 ru_text=ru,
                 en_title=en_title,
                 en_text=en_text,
                 source="deepseek",
+                slide_headline_ru=slide_headline_ru,
+                slide_subhead_ru=slide_subhead_ru,
+                slide_headline_en=slide_headline_en,
+                slide_subhead_en=slide_subhead_en,
             )
         except (DeepSeekError, ValueError, TypeError, KeyError) as exc:
             self.last_error = str(exc)

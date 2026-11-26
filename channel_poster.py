@@ -18,10 +18,11 @@ import requests
 
 from ai_client import DeepSeekClient, DeepSeekError
 from config import env, env_bool
-from content_pipeline import ContentPipeline
+from content_pipeline import ContentPipeline, MARKETING_ANGLES
 from db import GrowthDB
 from dribbble_scout import DribbbleScout
 from media_generator import GeneratedMedia, MediaGenerator
+from studio_compositor import SCREEN_DESCRIPTIONS
 from telegram_client import TelegramAPI, TelegramError
 
 log = logging.getLogger(__name__)
@@ -478,6 +479,10 @@ class ChannelPoster:
             is_finale=False,
         )
 
+    def _next_angle(self) -> Dict[str, Any]:
+        index = self.db.next_marketing_angle(len(MARKETING_ANGLES))
+        return MARKETING_ANGLES[index]
+
     def preview_generated(
         self,
         slot: Optional[str] = None,
@@ -488,26 +493,33 @@ class ChannelPoster:
         if not self.scout or not self.media_generator:
             raise RuntimeError("Dribbble-пайплайн не настроен")
         reference = self.scout.find_reference()
-        kind = kind or self.media_generator.next_kind(self.db)
         kind = "photo"
+        theme = self._theme(slot)
+        angle = self._next_angle()
+        screen = {
+            "state": "door",
+            "description": SCREEN_DESCRIPTIONS["door"],
+        }
+        bilingual = self.content_pipeline.generate(
+            reference,
+            None,
+            theme,
+            screen=screen,
+            angle=angle,
+        )
         generated = self.media_generator.generate(
             reference,
             kind,
             db=self.db,
             composition_override=composition,
+            slide_text={
+                "ru_headline": bilingual.slide_headline_ru,
+                "ru_subhead": bilingual.slide_subhead_ru,
+                "en_headline": bilingual.slide_headline_en,
+                "en_subhead": bilingual.slide_subhead_en,
+            },
         )
         media = self._generated_item(reference, generated)
-        theme = self._theme(slot)
-        screen = {
-            "state": getattr(generated, "screen_state", ""),
-            "description": getattr(generated, "screen_description", ""),
-        }
-        bilingual = self.content_pipeline.generate(
-            reference,
-            generated,
-            theme,
-            screen=screen,
-        )
         return {
             "reference": reference,
             "media": media,
@@ -517,6 +529,7 @@ class ChannelPoster:
             "bilingual": bilingual,
             "generation": generated,
             "reddit_mode": "telegram_dm",
+            "angle": angle,
         }
 
     def _deliver_reddit_kit(
@@ -603,21 +616,33 @@ class ChannelPoster:
         if not self.scout or not self.media_generator:
             raise RuntimeError("Dribbble-пайплайн не настроен")
         reference = self.scout.find_reference()
-        kind = self.media_generator.next_kind(self.db)
-        generated = self.media_generator.generate(reference, kind, db=self.db)
-        media = self._generated_item(reference, generated)
+        kind = "photo"
         theme = self._theme(slot)
+        angle = self._next_angle()
         screen = {
-            "state": getattr(generated, "screen_state", ""),
-            "description": getattr(generated, "screen_description", ""),
+            "state": "door",
+            "description": SCREEN_DESCRIPTIONS["door"],
         }
         bilingual = self.content_pipeline.generate(
             reference,
-            generated,
+            None,
             theme,
             screen=screen,
+            angle=angle,
         )
         self.last_ai_error = getattr(self.content_pipeline, "last_error", "")
+        generated = self.media_generator.generate(
+            reference,
+            kind,
+            db=self.db,
+            slide_text={
+                "ru_headline": bilingual.slide_headline_ru,
+                "ru_subhead": bilingual.slide_subhead_ru,
+                "en_headline": bilingual.slide_headline_en,
+                "en_subhead": bilingual.slide_subhead_en,
+            },
+        )
+        media = self._generated_item(reference, generated)
         if (
             self.last_ai_error
             and self.telegram

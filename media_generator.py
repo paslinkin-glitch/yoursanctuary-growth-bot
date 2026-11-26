@@ -363,6 +363,7 @@ class MediaGenerator:
         *,
         db: Optional[GrowthDB] = None,
         composition_override: Optional[int] = None,
+        slide_text: Optional[Dict[str, str]] = None,
     ) -> GeneratedMedia:
         kind = "photo"
         ref_id = str(reference.get("id") or "unknown")
@@ -399,12 +400,16 @@ class MediaGenerator:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         ru_path = self.media_dir / f"{stamp}-{ref_id}-studio-ru.jpg"
         en_path = self.media_dir / f"{stamp}-{ref_id}-studio-en.jpg"
+        slide_text = slide_text or {}
         compose_studio_frame(
             background=background,
             screen_path=screens["ru"],
             out_path=ru_path,
             composition=composition,
             art_engine=engine,
+            headline=str(slide_text.get("ru_headline") or ""),
+            subhead=str(slide_text.get("ru_subhead") or ""),
+            language="ru",
         )
         compose_studio_frame(
             background=background,
@@ -412,6 +417,9 @@ class MediaGenerator:
             out_path=en_path,
             composition=composition,
             art_engine=engine,
+            headline=str(slide_text.get("en_headline") or ""),
+            subhead=str(slide_text.get("en_subhead") or ""),
+            language="en",
         )
 
         video_path = ""

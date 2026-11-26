@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import math
+import textwrap
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
@@ -50,6 +51,59 @@ def _font(size: int) -> ImageFont.FreeTypeFont:
         except Exception:
             continue
     return ImageFont.load_default()
+
+
+def _serif_font(size: int) -> ImageFont.FreeTypeFont:
+    candidates = [
+        r"C:\Windows\Fonts\georgia.ttf",
+        r"C:\Windows\Fonts	imes.ttf",
+        r"C:\Windows\Fonts\constan.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+    ]
+    for candidate in candidates:
+        try:
+            if Path(candidate).exists():
+                return ImageFont.truetype(candidate, size)
+        except Exception:
+            continue
+    return _font(size)
+
+
+def _draw_editorial(
+    canvas: Image.Image,
+    headline: str,
+    subhead: str,
+    language: str,
+) -> Image.Image:
+    layer = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    small = _font(14)
+    d.text((44, 26), "DIGITAL SANCTUARY", font=small, fill=(214, 199, 178, 150))
+    d.text((WIDTH - 44 - int(d.textlength("TELEGRAM", font=small)), 26), "TELEGRAM", font=small, fill=(214, 199, 178, 120))
+
+    headline = (headline or "").strip()
+    subhead = (subhead or "").strip()
+    if headline:
+        font = _serif_font(52 if len(headline) <= 34 else 46)
+        lines = textwrap.wrap(headline, width=28)[:2]
+        line_h = int(font.size * 1.18)
+        total_h = len(lines) * line_h
+        y = 68
+        for line in lines:
+            w = int(d.textlength(line, font=font))
+            d.text(((WIDTH - w) // 2, y), line, font=font, fill=(245, 242, 235, 242))
+            y += line_h
+        sub_y = 68 + total_h + 12
+    else:
+        sub_y = 78
+    if subhead:
+        sfont = _font(23)
+        slines = textwrap.wrap(subhead, width=54)[:2]
+        for line in slines:
+            w = int(d.textlength(line, font=sfont))
+            d.text(((WIDTH - w) // 2, sub_y), line, font=sfont, fill=(214, 199, 178, 190))
+            sub_y += 30
+    return Image.alpha_composite(canvas, layer)
 
 
 def _letter_spaced_text(
@@ -523,17 +577,21 @@ def compose_studio_frame(
     out_path: Path,
     composition: int = 0,
     art_engine: str = "",
+    headline: str = "",
+    subhead: str = "",
+    language: str = "ru",
 ) -> Path:
-    """Two 1080x1350 layouts: central iPhone or three-screen cascade."""
+    """Two 1080x1350 editorial layouts: central iPhone or three-screen cascade."""
     composition = int(composition) % 2
     canvas = _studio_background().convert("RGBA")
     art = background.convert("RGB")
+    canvas = _draw_editorial(canvas, headline, subhead, language)
 
     if composition == 0:
-        phone = _iphone(art, screen_path, 540)
-        canvas = _paste_phone(canvas, phone, 270, 50)
+        phone = _iphone(art, screen_path, 430)
+        canvas = _paste_phone(canvas, phone, 325, 300)
     else:
-        for i, (w, x, y) in enumerate([(360, 70, 430), (360, 360, 350), (360, 650, 430)]):
+        for i, (w, x, y) in enumerate([(300, 100, 540), (300, 390, 500), (300, 680, 540)]):
             phone = _iphone(art, screen_path, w)
             canvas = _paste_phone(canvas, phone, x, y, shadow=True)
 
