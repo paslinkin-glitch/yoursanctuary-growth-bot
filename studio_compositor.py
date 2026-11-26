@@ -204,12 +204,12 @@ def compose_studio_frame(
     bg = ImageEnhance.Brightness(bg).enhance(0.88)
     bg = ImageEnhance.Contrast(bg).enhance(1.06)
 
-    screen_w = 600
+    screen_w = 560
     screen_h = int(round(screen_w * 2532 / 1170))
     x = (WIDTH - screen_w) // 2
-    y = 330
-    radius = 50
-    frame_pad = 16
+    y = 360
+    radius = 48
+    frame_pad = 18
 
     canvas = bg.convert("RGBA")
 
@@ -234,20 +234,32 @@ def compose_studio_frame(
     glow = glow.filter(ImageFilter.GaussianBlur(110))
     canvas = Image.alpha_composite(canvas, glow)
 
+    # A barely visible glass backplate gives the object physical depth.
+    plate = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(plate)
+    pd.rounded_rectangle(
+        (x - 30, y - 30, x + screen_w + 30, y + screen_h + 30),
+        radius=radius + 30,
+        fill=(238, 232, 220, 7),
+        outline=(255, 250, 240, 18),
+        width=1,
+    )
+    canvas = Image.alpha_composite(canvas, plate)
+
     # Titanium frame: several thin layers, never a plastic slab.
     frame = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     fd = ImageDraw.Draw(frame)
     fd.rounded_rectangle(
         (x - frame_pad, y - frame_pad, x + screen_w + frame_pad, y + screen_h + frame_pad),
         radius=radius + frame_pad,
-        fill=(29, 29, 33, 255),
-        outline=(93, 84, 70, 245),
-        width=2,
+        fill=(35, 35, 39, 255),
+        outline=(132, 119, 99, 250),
+        width=3,
     )
     fd.rounded_rectangle(
         (x - frame_pad + 2, y - frame_pad + 2, x + screen_w + frame_pad - 2, y + screen_h + frame_pad - 2),
         radius=radius + frame_pad - 2,
-        outline=(172, 157, 132, 105),
+        outline=(188, 172, 144, 120),
         width=1,
     )
     fd.rounded_rectangle(
@@ -295,6 +307,16 @@ def compose_studio_frame(
         [(x + 34, y + screen_h + frame_pad - 1), (x + screen_w - 34, y + screen_h + frame_pad - 1)],
         fill=(0, 0, 0, 150),
         width=2,
+    )
+    ed.line(
+        [(x - frame_pad + 1, y + 76), (x - frame_pad + 1, y + screen_h - 76)],
+        fill=(198, 148, 87, 95),
+        width=2,
+    )
+    ed.line(
+        [(x + screen_w + frame_pad - 1, y + 94), (x + screen_w + frame_pad - 1, y + screen_h - 94)],
+        fill=(174, 127, 72, 55),
+        width=1,
     )
     canvas = Image.alpha_composite(canvas, edge)
 

@@ -43,7 +43,8 @@ NEGATIVE_SUFFIX = (
     "no text, no letters, no numbers, no typography, no UI, no buttons, no phone "
     "mockup, no screens, no logo, no watermark, no people, no product, no crypto, "
     "no finance, no charts, no dashboard, no neon, no cartoon, no 3d character, "
-    "no bright white background, no advertisement, no clutter"
+    "no bright white background, no advertisement, no clutter, no corridor, "
+    "no hallway, no ceiling light, no fluorescent light, no office, no hotel"
 )
 
 STYLE_SUFFIX = (
@@ -105,13 +106,16 @@ class MediaGenerator:
         # Only the scene and materials come from the Dribbble reference.
         # The UI itself is a real screenshot of yoursanctuary.ru, never a
         # generated mockup, so no screen or device may appear in the Flux scene.
-        recipe = str(reference.get("recipe") or "").strip()
         palette = str(reference.get("palette") or "").strip()
         seed_prompt = (
-            "A quiet architectural interior at night. "
-            f"{recipe} {palette} "
-            "A single low amber light rakes across matte slate and smoked glass; "
-            "the rest of the room dissolves into velvet darkness."
+            "Extreme close-up still life for a dark luxury sleep brand: a thick "
+            "slab of honed charcoal slate on a black plinth, a leaning pane of "
+            "smoked frosted glass, a brushed titanium edge, one warm amber light "
+            "from the left and a faint pale moon glow. Abstract material study, "
+            "shallow depth of field, background dissolved into black velvet, "
+            "tactile stone grain, no room, no hallway, no ceiling, no lamp, no "
+            "window, no door, no architecture. "
+            f"Palette: {palette}."
         ).strip()
         prompt = f"{seed_prompt} {STYLE_SUFFIX}"
         return prompt[:2200].strip()
