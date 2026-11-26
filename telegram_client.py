@@ -175,6 +175,30 @@ class TelegramAPI:
             timeout=90,
         )
 
+    def _send_photo_file(
+        self,
+        image_path: str,
+        caption: str,
+        *,
+        chat_id: Optional[str] = None,
+        parse_mode: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        path = Path(image_path)
+        if not path.exists() or path.stat().st_size < 1:
+            raise TelegramError("файл изображения не найден")
+        files = {"photo": (path.name, path.read_bytes(), "image/jpeg")}
+        payload: Dict[str, Any] = {"chat_id": chat_id or self.channel_id}
+        if caption:
+            payload["caption"] = caption[:1024]
+            if parse_mode:
+                payload["parse_mode"] = parse_mode
+        return self.api_call(
+            "sendPhoto",
+            payload,
+            files=files,
+            timeout=90,
+        )
+
     def publish_generated_post(
         self,
         caption: str,

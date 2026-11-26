@@ -401,8 +401,8 @@ def compose_studio_frame(
 
     if composition == 0:
         # 1. Macro: one straight phone, 80% of the frame, thin titanium.
-        card = _make_card(screen_path, 800)
-        canvas = _paste_card(canvas, card, 140, 110)
+        card = _make_card(screen_path, 780)
+        canvas = _paste_card(canvas, card, 150, 70)
     elif composition == 1:
         # 2. One phone on slate/leather, warm amber side light.
         card = _make_card(screen_path, 560)
@@ -423,8 +423,8 @@ def compose_studio_frame(
         canvas = Image.alpha_composite(canvas, glow)
     else:
         # 4. Close-up aura in a dark frame.
-        card = _make_card(screen_path, 780)
-        canvas = _paste_card(canvas, card, 150, 140)
+        card = _make_card(screen_path, 740)
+        canvas = _paste_card(canvas, card, 170, 120)
         aura = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
         ad = ImageDraw.Draw(aura)
         ad.ellipse((0, 900, 1080, 1920), fill=(196, 132, 60, 26))
