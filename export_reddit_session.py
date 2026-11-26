@@ -72,6 +72,24 @@ def get_logged_in_user(page) -> Optional[str]:
     return None
 
 
+def get_logged_in_user_dom(page) -> Optional[str]:
+    try:
+        hrefs = page.locator("a[href^='/user/']").evaluate_all(
+            "els => els.map(e => e.getAttribute('href'))"
+        )
+    except Exception:
+        return None
+    for href in hrefs or []:
+        if not href:
+            continue
+        parts = [part for part in href.split("/") if part]
+        if len(parts) >= 2 and parts[0] == "user":
+            candidate = parts[1]
+            if candidate and candidate not in {"me", "login"}:
+                return candidate
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--subreddit", default="", help="например r/insomnia или u_username")
@@ -133,7 +151,11 @@ def main() -> int:
             )
             deadline = time.time() + max(120, args.timeout)
             while time.time() < deadline:
-                username = get_logged_in_user(page) or ""
+                username = (
+                    get_logged_in_user(page)
+                    or get_logged_in_user_dom(page)
+                    or ""
+                )
                 if username:
                     break
                 page.wait_for_timeout(2000)
