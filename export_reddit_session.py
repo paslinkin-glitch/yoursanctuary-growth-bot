@@ -72,6 +72,28 @@ def get_logged_in_user(page) -> Optional[str]:
     return None
 
 
+def ask_target() -> str:
+    try:
+        import tkinter as tk
+        from tkinter import simpledialog
+
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        value = simpledialog.askstring(
+            "Yoursanctuary · Reddit",
+            "Сабреддит без r/ (OK с пустым полем = личный профиль).\n"
+            "После OK откроется браузер для входа.",
+            parent=root,
+        )
+        root.destroy()
+        return (value or "").strip()
+    except Exception:
+        return input(
+            "Сабреддит без r/ (Enter = личный профиль): "
+        ).strip()
+
+
 def get_logged_in_user_dom(page) -> Optional[str]:
     try:
         hrefs = page.locator("a[href^='/user/']").evaluate_all(
@@ -112,11 +134,8 @@ def main() -> int:
     state: Dict[str, Any] = {}
     target = args.subreddit.strip()
     if not target:
-        print("Укажите сабреддит для публикации.")
-        entered = input(
-            "Имя без r/ (Enter = личный профиль, определим после входа): "
-        ).strip()
-        target = entered
+        print("Укажите сабреддит для публикации в открывшемся окне.")
+        target = ask_target()
     if target.lower().startswith("r/"):
         target = target[2:]
     target = target.strip().strip("/")
