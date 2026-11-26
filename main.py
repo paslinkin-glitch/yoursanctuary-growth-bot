@@ -550,6 +550,7 @@ def run_cloud_tick(force_post: bool = False) -> int:
                     f"post_id={post_result.get('post_id')} "
                     f"slot={slot} media={post_result['media'].id} "
                     f"delivery={delivery.get('kind')} "
+                    f"message_id={delivery.get('message_id')} "
                     f"source={post_result.get('source')} "
                     f"reddit_kit={reddit_kit}"
                 )
