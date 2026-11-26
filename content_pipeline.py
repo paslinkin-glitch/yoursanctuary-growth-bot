@@ -40,6 +40,9 @@ SYSTEM_PROMPT = (
     "280 символов, тело 3–5 коротких абзацев, ссылка ровно "
     "https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post "
     "отдельной последней строкой. Не упоминай Telegram и русский. "
+    "Оба текста должны напрямую раскрывать реальный экран приложения на "
+    "кадре: если это закрытая дверь — говори о двух часах; если этапы — "
+    "о четырёх шагах тишины и пространстве без ленты и счётчиков. "
     "Верни только JSON-объект с ключами ru_text, en_title, en_text. Без markdown."
 )
 
@@ -223,20 +226,28 @@ class ContentPipeline:
         reference: Dict[str, Any],
         generated: Any,
         theme: str,
+        screen: Optional[Dict[str, Any]] = None,
     ) -> BilingualPost:
         fallback = self._fallback(reference, generated)
         self.last_error = ""
         if not self.deepseek.available:
             return fallback
+        screen_description = str(
+            (screen or {}).get("description")
+            or getattr(generated, "screen_description", "")
+            or "A real screen from the quiet Yoursanctuary app."
+        )
         user_prompt = (
             f"Тема вечера: {theme}\n"
             f"Dribbble-референс: {reference.get('url', '')}\n"
             f"Рецепт света и материалов: {reference.get('recipe', '')}\n"
-            f"Промт сгенерированного кадра: {getattr(generated, 'prompt', '')}\n"
+            f"Фон сгенерирован отдельно, без текста и экранов: {getattr(generated, 'prompt', '')}\n"
+            f"Реальный экран приложения на кадре: {screen_description}\n"
             f"Формат кадра: {getattr(generated, 'kind', 'photo')}\n\n"
             "Напиши русский текст для Telegram и английский заголовок с текстом "
             "для Reddit. Два текста должны быть самостоятельными, но об одном "
-            "и том же тихом вечере. Верни только JSON."
+            "и том же экране и одной и той же философии тихого пространства. "
+            "Верни только JSON."
         )
         try:
             raw = self.deepseek.chat(

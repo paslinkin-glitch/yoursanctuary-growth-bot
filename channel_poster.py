@@ -492,7 +492,16 @@ class ChannelPoster:
         generated = self.media_generator.generate(reference, kind)
         media = self._generated_item(reference, generated)
         theme = self._theme(slot)
-        bilingual = self.content_pipeline.generate(reference, generated, theme)
+        screen = {
+            "state": getattr(generated, "screen_state", ""),
+            "description": getattr(generated, "screen_description", ""),
+        }
+        bilingual = self.content_pipeline.generate(
+            reference,
+            generated,
+            theme,
+            screen=screen,
+        )
         return {
             "reference": reference,
             "media": media,
@@ -515,11 +524,13 @@ class ChannelPoster:
         text_message_id = None
         media_error = ""
         text_error = ""
+        admin_image = generated.admin_image_path or generated.image_path
+        admin_video = generated.admin_video_path or generated.video_path
         try:
             media_result = self.telegram.send_media_to(
                 self.telegram.admin_chat_id,
-                image_path=generated.image_path,
-                video_path=generated.video_path,
+                image_path=admin_image,
+                video_path=admin_video,
             )
             media_message_id = media_result.get("message_id")
         except TelegramError as exc:
@@ -592,7 +603,16 @@ class ChannelPoster:
         generated = self.media_generator.generate(reference, kind)
         media = self._generated_item(reference, generated)
         theme = self._theme(slot)
-        bilingual = self.content_pipeline.generate(reference, generated, theme)
+        screen = {
+            "state": getattr(generated, "screen_state", ""),
+            "description": getattr(generated, "screen_description", ""),
+        }
+        bilingual = self.content_pipeline.generate(
+            reference,
+            generated,
+            theme,
+            screen=screen,
+        )
         self.last_ai_error = getattr(self.content_pipeline, "last_error", "")
         if (
             self.last_ai_error

@@ -23,16 +23,17 @@ from urllib.parse import quote
 import requests
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps, ImageStat
 
-from config import BASE_DIR, env_bool, env_int
+from config import BASE_DIR, env, env_bool, env_int
+from studio_compositor import capture_site_screens, compose_studio_frame
 from db import GrowthDB
 
 log = logging.getLogger(__name__)
 
 POLLINATIONS_BASE = "https://image.pollinations.ai/prompt/"
-# Pollinations отдаёт бесплатно один кадр в 45 секунд на IP; 720x1280
-# генерируется быстрее, а финальный JPEG всё равно приводится к 1080x1920.
-POLLINATIONS_WIDTH = 720
-POLLINATIONS_HEIGHT = 1280
+# Pollinations отдаёт бесплатно один кадр в 45 секунд на IP; 1024x1792
+# даёт максимальную детализацию сцены, финальный кадр — 1080x1920.
+POLLINATIONS_WIDTH = 1024
+POLLINATIONS_HEIGHT = 1792
 WIDTH = 1080
 HEIGHT = 1920
 VIDEO_SECONDS = 6
@@ -46,13 +47,14 @@ NEGATIVE_SUFFIX = (
 )
 
 STYLE_SUFFIX = (
-    "Vertical 9:16 cinematic fine-art still for a premium sleep and calm space. "
-    "Matte graphite black background close to #0A0A0C, deep atmospheric shadows, "
-    "frosted smoked glass layers, tactile stone and soft grain, restrained dark "
-    "luxury, a quiet warm amber or pale moon glow in the darkness, minimal and "
-    "meditative, sophisticated editorial composition, high detail, no text, no "
-    "letters, no numbers, no UI, no buttons, no phone, no logo, no watermark, "
-    "no people. " + NEGATIVE_SUFFIX
+    "Vertical 9:16 photorealistic architectural interior for a premium dark "
+    "wellness brand: matte charcoal slate, smoked frosted glass, brushed "
+    "titanium, deep velvet shadows, a soft amber side light and a pale moon "
+    "glow, shallow depth of field, fine analog grain, Architectural Digest "
+    "and Apple dark product photography, quiet and spacious, sophisticated "
+    "editorial composition, no text, no letters, no numbers, no UI, no "
+    "buttons, no phone, no screens, no devices, no logo, no watermark, no "
+    "people, no hands. " + NEGATIVE_SUFFIX
 )
 
 
@@ -68,6 +70,12 @@ class GeneratedMedia:
     width: int
     height: int
     seed: int
+    screen_state: str = ""
+    screen_description: str = ""
+    screen_ru_path: str = ""
+    screen_en_path: str = ""
+    admin_image_path: str = ""
+    admin_video_path: str = ""
 
     @property
     def bytes(self) -> int:
@@ -94,15 +102,18 @@ class MediaGenerator:
 
     @staticmethod
     def build_prompt(reference: Dict[str, Any]) -> str:
-        seed_prompt = str(reference.get("image_prompt") or "").strip()
-        if not seed_prompt:
-            seed_prompt = (
-                "A deep matte graphite field with a soft amber moon glow, frosted "
-                "glass haze, tactile grain and quiet luxurious darkness."
-            )
-        prompt = (
-            f"{seed_prompt} {STYLE_SUFFIX}"
-        )
+        # Only the scene and materials come from the Dribbble reference.
+        # The UI itself is a real screenshot of yoursanctuary.ru, never a
+        # generated mockup, so no screen or device may appear in the Flux scene.
+        recipe = str(reference.get("recipe") or "").strip()
+        palette = str(reference.get("palette") or "").strip()
+        seed_prompt = (
+            "A quiet architectural interior at night. "
+            f"{recipe} {palette} "
+            "A single low amber light rakes across matte slate and smoked glass; "
+            "the rest of the room dissolves into velvet darkness."
+        ).strip()
+        prompt = f"{seed_prompt} {STYLE_SUFFIX}"
         return prompt[:2200].strip()
 
     @staticmethod
@@ -266,7 +277,7 @@ class MediaGenerator:
         image.save(path, format="JPEG", quality=92, optimize=True)
         return path
 
-    def _make_video(self, image_path: Path, reference_id: str) -> Optional[Path]:
+    def _make_video(self, image_path: Path, reference_id: str, suffix: str = "ru") -> Optional[Path]:
         try:
             import imageio_ffmpeg
 
@@ -275,7 +286,7 @@ class MediaGenerator:
             log.warning("ffmpeg недоступен, оставляю фото: %s", exc)
             return None
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        path = self.media_dir / f"{stamp}-{reference_id}-loop.mp4"
+        path = self.media_dir / f"{stamp}-{reference_id}-{suffix}-loop.mp4"
         frames = VIDEO_SECONDS * VIDEO_FPS
         vf = (
             "scale=1350:2400,"
@@ -330,37 +341,80 @@ class MediaGenerator:
     def generate(self, reference: Dict[str, Any], kind: str) -> GeneratedMedia:
         kind = "video" if kind == "video" else "photo"
         ref_id = str(reference.get("id") or "unknown")
+        screen_state = env("STUDIO_SCREEN_STATE", "door").strip().lower() or "door"
         prompt = self.build_prompt(reference)
         negative = self.negative_prompt(reference)
         seed = self._seed_for(ref_id, kind)
+
         provider = "unknown"
         try:
-            image, provider = self._fetch_pollinations(prompt, seed)
+            background, provider = self._fetch_pollinations(prompt, seed)
         except Exception as exc:
-            log.warning("Все бесплатные генераторы недоступны: %s", exc)
+            log.warning("Все бесплатные генераторы фона недоступны: %s", exc)
             if not self.allow_procedural:
                 raise
-            image, provider = self._procedural_dark_image(seed)
-        image = self._postprocess(image)
-        image_path = self._save_image(image, ref_id, kind)
+            background, provider = self._procedural_dark_image(seed)
+        background = self._postprocess(background)
+
+        # The product screen is always the real production site, captured at
+        # device_scale_factor=3. If this fails, fail loudly rather than fake UI.
+        screens = capture_site_screens(
+            state=screen_state,
+            reference_id=ref_id,
+            media_dir=self.media_dir,
+        )
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        ru_path = self.media_dir / f"{stamp}-{ref_id}-studio-ru.jpg"
+        en_path = self.media_dir / f"{stamp}-{ref_id}-studio-en.jpg"
+        compose_studio_frame(
+            background=background,
+            screen_path=screens["ru"],
+            out_path=ru_path,
+        )
+        compose_studio_frame(
+            background=background,
+            screen_path=screens["en"],
+            out_path=en_path,
+        )
+
         video_path = ""
+        admin_video_path = ""
         actual_kind = "photo"
         if kind == "video":
-            video = self._make_video(image_path, ref_id)
-            if video:
-                video_path = str(video)
+            ru_video = self._make_video(ru_path, ref_id, "ru")
+            en_video = self._make_video(en_path, ref_id, "en")
+            if ru_video:
+                video_path = str(ru_video)
                 actual_kind = "video"
-            else:
+            if en_video:
+                admin_video_path = str(en_video)
+            if not ru_video:
                 provider += "+photo-fallback"
+
+        provider = provider + "+playwright-studio"
+        log.info(
+            "Studio frame готов: state=%s provider=%s ru=%s en=%s video=%s",
+            screens["state"],
+            provider,
+            ru_path.name,
+            en_path.name,
+            bool(video_path),
+        )
         return GeneratedMedia(
             reference_id=ref_id,
             kind=actual_kind,
             provider=provider,
             prompt=prompt,
             negative_prompt=negative,
-            image_path=str(image_path),
+            image_path=str(ru_path),
             video_path=video_path,
             width=WIDTH,
             height=HEIGHT,
             seed=seed,
+            screen_state=screens["state"],
+            screen_description=screens["description"],
+            screen_ru_path=screens["ru"],
+            screen_en_path=screens["en"],
+            admin_image_path=str(en_path),
+            admin_video_path=admin_video_path,
         )
