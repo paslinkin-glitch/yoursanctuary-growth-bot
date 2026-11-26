@@ -1,24 +1,28 @@
-"""Studio compositor v111 — Dribbble-grade slides with the live Zero Reels feed.
+"""Studio compositor v112 — static 1080x1350 slides with the live Zero Reels feed.
 
 Two jobs live here:
 
 1. ``capture_feed_screens`` drives the real production PWA in a mobile iPhone
-   context (Playwright, 390x844, DPR 3), clears the two-hour door lock, switches
-   the app language with a native touch tap, walks the live feed with touch
-   swipes, performs a 1200 ms finger hold (the app's own aura + 2-4 word
-   whisper) and saves untouched Retina frames. Every used frame is remembered in
-   ``state/growth.db`` so the bot never repeats a frame.
+   context (Playwright, 390x844, DPR 3), clears the two-hour door lock
+   (``02:00:00``), switches the app language with a native touch tap, walks the
+   live feed with touch swipes, performs a 1200 ms finger hold (the app's own
+   aura + 2-4 word whisper) and saves untouched Retina frames. Every used frame
+   is remembered in ``state/growth.db`` so the bot never repeats a frame, and
+   the closed door is never captured.
 
 2. ``compose_studio_slide`` builds 1080x1350 (4:5) studio compositions at 2x
-   supersampling: deep amber-graphite / smoky-violet light, titanium iPhones,
-   perspective, film grain and editorial typography. Four reference scenes
-   rotate by index: cascade of two screens, three screens in depth, a macro
-   angled close-up and a floating phone inside a warm aura. The screens stay
-   pure live-feed screenshots — no badges, no grey boxes, no fake UI.
+   supersampling on top of six real photographs from ``assets/scenes``. Every
+   photo is programmatically duotoned into #070709 / #D6C7B2, then lit with an
+   amber key light, a vignette and film grain. Four compositions rotate by
+   index: a centred phone, a cascade of two different screens, a slightly tilted
+   phone and a macro crop. Screens stay pure live-feed screenshots — no badges,
+   no fake UI. ``quality_gate`` checks size, screen detail and sharpness before
+   a slide may be published.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import random
 from pathlib import Path
@@ -45,6 +49,20 @@ INK = (245, 245, 240)
 CHAMPAGNE = (214, 199, 178)
 MIST = (161, 161, 170)
 SIGNATURE = (214, 199, 178)
+
+# Six free dark studio photographs (Pexels). They are never used raw: every
+# slide gets a programmatic duotone into #070709 / #D6C7B2, vignette and grain.
+SCENES_DIR = Path(__file__).resolve().parent / "assets" / "scenes"
+TONED_DIR = SCENES_DIR / "toned"
+SCENE_NAMES = (
+    "01-dark-desk.jpg",
+    "02-night-bedroom.jpg",
+    "03-hand-phone.jpg",
+    "04-frosted-glass.jpg",
+    "05-dark-marble.jpg",
+    "06-still-life-shadows.jpg",
+)
+COMPOSITION_COUNT = 4
 
 # The feed is captured with the quality tier forced high: 1080 sources keep the
 # screen razor sharp when composited into a 1080-wide slide.
@@ -205,8 +223,80 @@ def _noise_texture(size: Tuple[int, int], strength: float, seed: int, *, warm: b
     return Image.composite(colored, Image.new("RGB", size, (0, 0, 0)), noise.point(lambda v: int(v * strength)))
 
 
-def _studio_background(composition: int, seed: int) -> Image.Image:
-    """Deep studio gradient with a warm key light and a cool counter light."""
+def scene_library() -> List[Path]:
+    """The six real studio photographs that ship with the bot."""
+    return [SCENES_DIR / name for name in SCENE_NAMES if (SCENES_DIR / name).exists()]
+
+
+def prepare_scene_library() -> List[Path]:
+    """Tint all six photographs into #070709 / #D6C7B2 and cache them."""
+    files = scene_library()
+    for path in files:
+        _tone_scene(path)
+    return files
+
+
+def _key_light(composition: int) -> Image.Image:
+    """Warm amber key light; the cascade gets a smoky-violet counter light."""
+    if composition == 1:
+        spots = [
+            (0.78, 0.24, 0.62, 0.42, (120, 92, 152), 0.34),
+            (0.18, 0.80, 0.52, 0.36, (150, 96, 54), 0.22),
+            (0.50, 0.55, 0.40, 0.30, (58, 46, 74), 0.34),
+        ]
+    else:
+        spots = [
+            (0.72, 0.26, 0.66, 0.46, (226, 132, 58), 0.40),
+            (0.20, 0.76, 0.56, 0.40, (150, 74, 38), 0.24),
+            (0.10, 0.12, 0.34, 0.24, (46, 58, 88), 0.20),
+        ]
+    return _glow_layer((RENDER_W, RENDER_H), spots)
+
+
+def _tone_scene(source: Path) -> Image.Image:
+    """Duotone a real photograph into #070709 / #D6C7B2, with texture kept."""
+    cached = TONED_DIR / source.name
+    try:
+        if cached.exists() and cached.stat().st_mtime >= source.stat().st_mtime:
+            return Image.open(cached).convert("RGB")
+    except OSError:
+        pass
+    photo = Image.open(source).convert("RGB")
+    photo = ImageOps.fit(
+        photo,
+        (RENDER_W, RENDER_H),
+        method=Image.Resampling.LANCZOS,
+        centering=(0.5, 0.46),
+    )
+    gray = ImageOps.autocontrast(photo.convert("L"), cutoff=1)
+    toned = ImageOps.colorize(
+        gray,
+        black=(7, 7, 9),
+        mid=(34, 29, 24),
+        white=(214, 199, 178),
+    )
+    # Keep a little of the original photograph under the duotone so the scene
+    # still reads as a real room, not as a gradient.
+    under = ImageEnhance.Brightness(photo).enhance(0.20)
+    mixed = Image.blend(toned, under, 0.38)
+    mixed = ImageEnhance.Color(mixed).enhance(0.30)
+    try:
+        TONED_DIR.mkdir(parents=True, exist_ok=True)
+        mixed.save(cached, "JPEG", quality=90, optimize=True)
+    except OSError:
+        pass
+    return mixed
+
+
+def _scene_photo(composition: int, seed: int) -> Optional[Image.Image]:
+    files = scene_library()
+    if not files:
+        return None
+    return _tone_scene(files[(composition * 2 + seed) % len(files)])
+
+
+def _gradient_background(composition: int) -> Image.Image:
+    """Quiet synthetic fallback when the scene library is unavailable."""
     violet = composition == 1
     if violet:
         stops = [
@@ -215,8 +305,6 @@ def _studio_background(composition: int, seed: int) -> Image.Image:
             (0.74, (36, 27, 53)),
             (1.0, (11, 9, 15)),
         ]
-        key = (196, 138, 78)
-        accent = (86, 68, 118)
     else:
         stops = [
             (0.0, (9, 9, 11)),
@@ -224,26 +312,26 @@ def _studio_background(composition: int, seed: int) -> Image.Image:
             (0.72, (61, 34, 22)),
             (1.0, (14, 9, 8)),
         ]
-        key = (214, 126, 56)
-        accent = (58, 42, 34)
-
     canvas = _vertical_gradient((RENDER_W, RENDER_H), stops).convert("RGBA")
+    return _add_screen(canvas, _key_light(composition))
 
-    if violet:
-        spots = [
-            (0.78, 0.24, 0.62, 0.42, (120, 92, 152), 0.38),
-            (0.18, 0.80, 0.52, 0.36, (150, 96, 54), 0.26),
-            (0.50, 0.55, 0.40, 0.30, (58, 46, 74), 0.42),
-        ]
+
+def _studio_background(composition: int, seed: int) -> Image.Image:
+    """A toned real photograph with studio light, shade and film grain."""
+    photo = _scene_photo(composition, seed)
+    if photo is None:
+        canvas = _gradient_background(composition)
     else:
-        spots = [
-            (0.72, 0.26, 0.66, 0.46, (226, 132, 58), 0.44),
-            (0.20, 0.76, 0.56, 0.40, (150, 74, 38), 0.30),
-            (0.90, 0.88, 0.40, 0.30, (58, 48, 62), 0.30),
-            (0.10, 0.12, 0.34, 0.24, (46, 58, 88), 0.24),
-        ]
-    glow = _glow_layer((RENDER_W, RENDER_H), spots)
-    canvas = _add_screen(canvas, glow)
+        canvas = photo.convert("RGBA")
+        canvas = ImageEnhance.Brightness(canvas).enhance(0.62)
+        canvas = ImageEnhance.Contrast(canvas).enhance(1.06)
+        canvas = canvas.filter(ImageFilter.GaussianBlur(_ss(0.8)))
+        canvas = _add_screen(canvas, _key_light(composition))
+    return _finish_studio(canvas, composition, seed)
+
+
+def _finish_studio(canvas: Image.Image, composition: int, seed: int) -> Image.Image:
+    violet = composition == 1
 
     # A soft light shaft coming from the top-left corner.
     shaft = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
@@ -640,23 +728,15 @@ def _scene_cascade(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int
     return canvas
 
 
-def _scene_three(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) -> Image.Image:
-    """Composition 2 — three screens in volumetric depth."""
-    canvas = _glow_behind(canvas, (_ss(540), _ss(720)), _ss(340), (255, 168, 96), 0.16)
-    left = _build_phone(screens[1]["path"], _ss(248), brightness=0.78)
-    left = left.filter(ImageFilter.GaussianBlur(1.6 * SS))
-    left = left.rotate(-7.0, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(canvas, left, 34, 548, blur=22, opacity=150, dx=8, dy=18, edge=(3, 6))
-
-    right = _build_phone(screens[2]["path"], _ss(240), brightness=0.82)
-    right = right.filter(ImageFilter.GaussianBlur(1.6 * SS))
-    right = right.rotate(7.0, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(canvas, right, 792, 540, blur=22, opacity=150, dx=-8, dy=18, edge=(-3, 6))
-
-    hero = _build_phone(screens[0]["path"], _ss(356), brightness=1.0)
-    hero = hero.rotate(1.2, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(canvas, hero, 360, 380, blur=38, opacity=230, dx=6, dy=34, edge=(4, 8))
-
+def _scene_center(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) -> Image.Image:
+    """Composition 0 — one phone, dead centre, inside the studio light."""
+    canvas = _glow_behind(canvas, (_ss(540), _ss(780)), _ss(420), (255, 176, 104), 0.22)
+    canvas = _glow_behind(canvas, (_ss(540), _ss(700)), _ss(220), (255, 206, 150), 0.14)
+    phone = _build_phone(screens[0]["path"], _ss(372), brightness=1.0)
+    phone = phone.rotate(0.8, expand=True, resample=Image.Resampling.BICUBIC)
+    x = (WIDTH - phone.width / SS) / 2
+    y = 296
+    canvas = _with_shadow(canvas, phone, x, y, blur=34, opacity=228, dx=10, dy=28, edge=(4, 8))
     return canvas
 
 
@@ -703,41 +783,15 @@ def _scene_macro(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) 
     return canvas
 
 
-def _scene_float(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) -> Image.Image:
-    """Composition 4 — floating phone inside a warm amber aura."""
-    canvas = _glow_behind(canvas, (_ss(540), _ss(780)), _ss(440), (255, 170, 98), 0.32)
-    canvas = _glow_behind(canvas, (_ss(540), _ss(760)), _ss(250), (255, 198, 132), 0.24)
-    # A visible aura ring around the body.
-    ring = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
-    ImageDraw.Draw(ring).ellipse(
-        (_ss(290), _ss(392), _ss(792), _ss(1258)),
-        outline=(255, 190, 122, 46),
-        width=_ss(26),
-    )
-    ring = ring.filter(ImageFilter.GaussianBlur(_ss(42)))
-    canvas = _add_screen(canvas, ring.convert("RGB"))
-
-    phone = _build_phone(screens[0]["path"], _ss(360), brightness=1.02)
-    phone = phone.rotate(1.6, expand=True, resample=Image.Resampling.BICUBIC)
-    # A gentle perspective: the phone floats a hand away from the camera.
-    warped = _perspective(
-        phone,
-        [
-            (_ss(360), _ss(430)),
-            (_ss(736), _ss(414)),
-            (_ss(766), _ss(1212)),
-            (_ss(330), _ss(1230)),
-        ],
-    )
-    shadow = warped.getchannel("A").filter(ImageFilter.GaussianBlur(_ss(60)))
-    shadow_layer = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
-    shadow_layer.putalpha(shadow.point(lambda v: int(v * 0.58)))
-    canvas = Image.alpha_composite(canvas, shadow_layer)
-    side = Image.new("RGBA", (RENDER_W, RENDER_H), (11, 10, 9, 255))
-    side.putalpha(warped.getchannel("A"))
-    canvas = Image.alpha_composite(canvas, _offset_layer(side, -_ss(6), _ss(11)))
-    canvas = Image.alpha_composite(canvas, warped)
-    canvas = _glow_behind(canvas, (_ss(540), _ss(780)), _ss(320), (255, 206, 150), 0.10)
+def _scene_tilt(canvas: Image.Image, screens: List[Dict[str, Any]], seed: int) -> Image.Image:
+    """Composition 2 — a single phone, held at a slight angle."""
+    canvas = _glow_behind(canvas, (_ss(610), _ss(820)), _ss(400), (255, 166, 96), 0.20)
+    canvas = _glow_behind(canvas, (_ss(300), _ss(980)), _ss(260), (255, 150, 86), 0.10)
+    phone = _build_phone(screens[0]["path"], _ss(392), brightness=1.0)
+    phone = phone.rotate(-5.0, expand=True, resample=Image.Resampling.BICUBIC)
+    x = (WIDTH - phone.width / SS) / 2 + 18
+    y = 330
+    canvas = _with_shadow(canvas, phone, x, y, blur=38, opacity=230, dx=16, dy=34, edge=(4, 8))
     return canvas
 
 
@@ -790,60 +844,45 @@ def _draw_editorial(
         align="right",
     )
 
-    sub_font = _sans((18 if composition != 2 else 17) * SS)
+    sub_font = _sans((18 if composition != 3 else 17) * SS)
 
-    if composition == 2:
-        # Macro: bottom-left editorial block, the phone owns the right side.
+    if composition == 3:
+        # Macro: editorial block upper-left, the phone is cropped by the edge.
         x = 74
-        max_w = 352
-        font, lines = _fit_serif(draw, headline, max_w, 3, 46)
+        max_w = 340
+        font, lines = _fit_serif(draw, headline, max_w, 4, 44)
         sub_lines = _wrap(draw, subhead, sub_font, max_w * SS)[:3]
         line_h = int(font.size * 1.12)
-        sub_h = int(sub_font.size * 1.55) * len(sub_lines)
-        total = len(lines) * line_h + _ss(10) + sub_h
-        y = _ss(1238) - total
-        for line in lines:
-            draw.text((x * SS, y), line, font=font, fill=(*INK, 248))
-            y += line_h
-        y += _ss(10)
-        for line in sub_lines:
-            draw.text((x * SS, y), line, font=sub_font, fill=(*CHAMPAGNE, 205))
-            y += int(sub_font.size * 1.55)
-    elif composition == 1:
-        # Three screens: editorial headline upper-left.
-        x = 76
-        max_w = 620
-        font, lines = _fit_serif(draw, headline, max_w, 2, 56)
         y = 116 * SS
         for line in lines:
             draw.text((x * SS, y), line, font=font, fill=(*INK, 248))
-            y += int(font.size * 1.06)
-        y += _ss(10)
+            y += line_h
+        y += _ss(16)
+        for line in sub_lines:
+            draw.text((x * SS, y), line, font=sub_font, fill=(*CHAMPAGNE, 205))
+            y += int(sub_font.size * 1.55)
+    elif composition == 2:
+        # Tilt: editorial headline upper-left, the phone leans to the right.
+        x = 76
+        max_w = 600
+        font, lines = _fit_serif(draw, headline, max_w, 2, 54)
+        y = 116 * SS
+        for line in lines:
+            draw.text((x * SS, y), line, font=font, fill=(*INK, 248))
+            y += int(font.size * 1.08)
+        y += _ss(20)
         for line in _wrap(draw, subhead, sub_font, 520 * SS)[:2]:
             draw.text((x * SS, y), line, font=sub_font, fill=(*CHAMPAGNE, 200))
             y += int(sub_font.size * 1.55)
-    elif composition == 3:
-        # Floating phone: centred title above the aura.
-        font, lines = _fit_serif(draw, headline, 840, 2, 58)
-        y = 104 * SS
-        for line in lines:
-            width = _text_width(draw, line, font)
-            draw.text(((RENDER_W - width) // 2, y), line, font=font, fill=(*INK, 248))
-            y += int(font.size * 1.08)
-        y += _ss(10)
-        for line in _wrap(draw, subhead, sub_font, 760 * SS)[:2]:
-            width = _text_width(draw, line, sub_font)
-            draw.text(((RENDER_W - width) // 2, y), line, font=sub_font, fill=(*CHAMPAGNE, 198))
-            y += int(sub_font.size * 1.55)
     else:
-        # Cascade: centred title, phones below.
+        # Centre / cascade: centred title above the phone.
         font, lines = _fit_serif(draw, headline, 900, 2, 60)
         y = 104 * SS
         for line in lines:
             width = _text_width(draw, line, font)
             draw.text(((RENDER_W - width) // 2, y), line, font=font, fill=(*INK, 250))
-            y += int(font.size * 1.06)
-        y += _ss(11)
+            y += int(font.size * 1.08)
+        y += _ss(16)
         for line in _wrap(draw, subhead, _sans(19 * SS), 760 * SS)[:2]:
             width = _text_width(draw, line, _sans(19 * SS))
             draw.text(((RENDER_W - width) // 2, y), line, font=_sans(19 * SS), fill=(*CHAMPAGNE, 200))
@@ -852,7 +891,7 @@ def _draw_editorial(
     # Signature: quiet, always at the bottom.
     sig_font = _sans(11 * SS)
     sig_y = 1302 * SS
-    if composition == 2:
+    if composition == 3:
         _tracked(draw, (74 * SS, sig_y), "yoursanctuary.ru", sig_font, (*SIGNATURE, 150), 1.6 * SS)
     else:
         _tracked(
@@ -870,6 +909,60 @@ def _draw_editorial(
 # ---------------------------------------------------------------------------
 # Public composition API
 # ---------------------------------------------------------------------------
+class QualityGateError(RuntimeError):
+    """The composed slide failed the visual contract and must not be published."""
+
+
+def quality_gate(path: str | Path) -> Dict[str, Any]:
+    """Check size, screen brightness and sharpness of a finished slide.
+
+    The gate is deliberately mechanical: 1080x1350, the composition is not a
+    black rectangle, the phone screen keeps detail and the whole frame stays
+    sharp. A slide that fails is rebuilt, never sent to Telegram.
+    """
+    image = Image.open(path).convert("RGB")
+    width, height = image.size
+    gray = image.convert("L")
+    luma = float(ImageStat.Stat(gray).mean[0])
+    window = gray.crop(
+        (
+            int(width * 0.30),
+            int(height * 0.26),
+            int(width * 0.70),
+            int(height * 0.72),
+        )
+    )
+    screen_luma = float(ImageStat.Stat(window).mean[0])
+    screen_std = float(ImageStat.Stat(window).stddev[0])
+    laplacian = gray.filter(
+        ImageFilter.Kernel((3, 3), (0, 1, 0, 1, -4, 1, 0, 1, 0), scale=1.0, offset=0)
+    )
+    sharpness = float(ImageStat.Stat(laplacian).var[0])
+
+    problems: List[str] = []
+    if (width, height) != (WIDTH, HEIGHT):
+        problems.append(f"size={width}x{height}")
+    if luma < 6.0:
+        problems.append(f"slide_black={luma:.1f}")
+    if screen_luma < 8.0:
+        problems.append(f"screen_black={screen_luma:.1f}")
+    if screen_std < 5.0:
+        problems.append(f"screen_flat={screen_std:.1f}")
+    if sharpness < 20.0:
+        problems.append(f"soft={sharpness:.1f}")
+
+    return {
+        "ok": not problems,
+        "width": width,
+        "height": height,
+        "luma": round(luma, 2),
+        "screen_luma": round(screen_luma, 2),
+        "screen_std": round(screen_std, 2),
+        "sharpness": round(sharpness, 2),
+        "problems": problems,
+    }
+
+
 def compose_studio_slide(
     *,
     screens: List[Dict[str, Any]],
@@ -878,31 +971,33 @@ def compose_studio_slide(
     headline: str = "",
     subhead: str = "",
     language: str = "ru",
-) -> Path:
-    """Build one 1080x1350 studio slide from 1-3 live feed frames."""
+    return_report: bool = False,
+) -> Any:
+    """Build one 1080x1350 (4:5) studio slide from 1-3 live feed frames."""
     if not screens:
         raise RuntimeError("Нет живых кадров ленты для слайда")
-    composition = int(composition) % 4
+    composition = int(composition) % COMPOSITION_COUNT
     seed = int(hashlib.sha1(f"{screens[0]['path']}|{composition}".encode("utf-8")).hexdigest()[:8], 16)
     canvas = _studio_background(composition, seed)
+
     pool = list(screens)
-    while len(pool) < 3:
+    while len(pool) < 2:
         pool.extend(screens)
 
-    # Secondary screens: put the most atmospheric (brightest) frame behind, so
-    # a near-black frame never turns into a dead grey slab.
-    if composition in (0, 1) and len(pool) >= 3:
+    # The cascade puts the most atmospheric (brightest) frame behind, so a
+    # near-black frame never turns into a dead grey slab.
+    if composition == 1 and len(pool) >= 3:
         rest = sorted(pool[1:], key=_luma, reverse=True)
         pool = [pool[0], *rest]
 
     if composition == 0:
-        canvas = _scene_cascade(canvas, pool, seed)
+        canvas = _scene_center(canvas, pool, seed)
     elif composition == 1:
-        canvas = _scene_three(canvas, pool, seed)
+        canvas = _scene_cascade(canvas, pool, seed)
     elif composition == 2:
-        canvas = _scene_macro(canvas, pool, seed)
+        canvas = _scene_tilt(canvas, pool, seed)
     else:
-        canvas = _scene_float(canvas, pool, seed)
+        canvas = _scene_macro(canvas, pool, seed)
 
     canvas = _vignette(canvas, 0.66 if composition != 3 else 0.70)
     canvas = _draw_editorial(
@@ -918,7 +1013,20 @@ def compose_studio_slide(
     final = ImageEnhance.Contrast(final).enhance(1.02)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     final.save(out_path, format="JPEG", quality=96, subsampling=0, optimize=True)
-    return out_path
+
+    report = quality_gate(out_path)
+    try:
+        out_path.with_suffix(".quality.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+    if not report["ok"]:
+        raise QualityGateError(
+            f"Quality Gate: {', '.join(report['problems'])} ({out_path.name})"
+        )
+    return (out_path, report) if return_report else out_path
 
 
 # ---------------------------------------------------------------------------
@@ -1128,9 +1236,17 @@ def _capture_language(
                     "Input.dispatchTouchEvent",
                     {"type": "touchStart", "touchPoints": [{"x": 196, "y": 286}]},
                 )
-                page.wait_for_timeout(1250)
+                page.wait_for_timeout(1200)
+            if page.locator("#entry-lock").is_visible():
+                raise RuntimeError(
+                    "Дверь 02:00:00 открыта — снимать её запрещено. "
+                    "Сбрасываю localStorage и начинаю заново."
+                )
             shot_path = media_dir / f"feed-{language}-{reference_id}-{len(out) + 1}.png"
             page.screenshot(path=str(shot_path), full_page=False)
+            if page.locator("#entry-lock").is_visible():
+                shot_path.unlink(missing_ok=True)
+                raise RuntimeError("В кадр попала дверь 02:00:00 — кадр удалён")
             caption = ""
             if held:
                 try:

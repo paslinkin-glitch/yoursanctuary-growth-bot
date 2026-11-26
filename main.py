@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import schedule
 
 from ai_client import DeepSeekClient
-from channel_poster import ChannelPoster, MediaCatalog, NoUnusedMedia, format_preview_post
+from channel_poster import ChannelPoster, format_preview_generated
 from config import (
     BASE_DIR,
     ENV_PATH,
@@ -143,30 +143,33 @@ def print_header(mode: str) -> None:
 
 def run_dry_run() -> int:
     print_header("предпросмотр (ничего не отправляется)")
-    print("Сейчас бот соберёт публичный каталог, напишет два поста")
-    print("и подготовит две карточки обсуждений. Это может занять до минуты.")
+    print("Сейчас бот найдёт референсы, снимет живые кадры PWA и соберёт")
+    print("два студийных слайда 1080x1350. Это может занять до минуты.")
     print()
 
     with tempfile.TemporaryDirectory(prefix="ys-growth-preview-") as temp_dir:
         db = GrowthDB(Path(temp_dir) / "preview.db")
         db.init()
         deepseek = DeepSeekClient()
-        catalog = MediaCatalog()
-        poster = ChannelPoster(db, deepseek=deepseek, catalog=catalog, dry_run=True)
+        poster = ChannelPoster(
+            db,
+            deepseek=deepseek,
+            scout=DribbbleScout(db, deepseek),
+            media_generator=MediaGenerator(),
+            content_pipeline=ContentPipeline(deepseek),
+            dry_run=True,
+        )
         radar = RadarWorker(db, deepseek=deepseek, dry_run=True)
 
         exit_code = 0
+        previews: List[Dict[str, Any]] = []
         try:
-            posts = poster.preview_posts(2)
+            for _ in range(2):
+                previews.append(poster.preview_generated())
         except Exception as exc:
-            print(f"Не удалось подготовить посты: {exc}")
-            posts = []
+            print(f"Не удалось подготовить слайды: {exc}")
             exit_code = 1
 
-        if catalog.warning:
-            print(f"Внимание: {catalog.warning}")
-        if poster.catalog.used_fallback:
-            print("Внимание: каталог сайта был недоступен, показаны резервные кадры.")
         if not deepseek.available:
             print(
                 "DeepSeek не настроен: тексты для предпросмотра собраны локальным "
@@ -174,8 +177,8 @@ def run_dry_run() -> int:
             )
         print()
 
-        for index, preview in enumerate(posts, start=1):
-            print(format_preview_post(index, preview))
+        for index, preview in enumerate(previews, start=1):
+            print(format_preview_generated(index, preview))
 
         try:
             discussions = radar.preview_discussions(2)
@@ -415,7 +418,6 @@ def run_cloud_preview() -> int:
         poster = ChannelPoster(
             db,
             deepseek=deepseek,
-            catalog=MediaCatalog(),
             scout=DribbbleScout(db, deepseek),
             media_generator=generator,
             content_pipeline=ContentPipeline(deepseek),
@@ -508,7 +510,6 @@ def run_admin_test() -> int:
         db,
         telegram=telegram,
         deepseek=deepseek,
-        catalog=MediaCatalog(),
         scout=DribbbleScout(db, deepseek),
         media_generator=MediaGenerator(),
         content_pipeline=ContentPipeline(deepseek),
@@ -578,7 +579,6 @@ def run_cloud_tick(force_post: bool = False) -> int:
         db,
         telegram=telegram,
         deepseek=deepseek,
-        catalog=MediaCatalog(),
         scout=DribbbleScout(db, deepseek),
         media_generator=MediaGenerator(),
         content_pipeline=ContentPipeline(deepseek),
@@ -721,9 +721,6 @@ class EveningSchedule:
                     f"Кадр: {result['media'].title}\n"
                     f"Текст: {result['source']}"
                 )
-            except NoUnusedMedia as exc:
-                log.error("Нет свободных кадров: %s", exc)
-                self.notify(f"Не удалось опубликовать пост: {exc}")
             except Exception as exc:
                 log.exception("Ошибка вечерней публикации")
                 self.notify(f"Ошибка вечерней публикации: {exc}")
@@ -770,7 +767,6 @@ def run_live() -> int:
         db,
         telegram=telegram,
         deepseek=deepseek,
-        catalog=MediaCatalog(),
         scout=DribbbleScout(db, deepseek),
         media_generator=MediaGenerator(),
         content_pipeline=ContentPipeline(deepseek),
@@ -879,11 +875,9 @@ def run_live() -> int:
                     notify(
                         "Статус Yoursanctuary Growth\n"
                         f"Постов: {stats['posts']}\n"
-                        f"Использовано кадров: {stats['media_used']}\n"
+                        f"Слайдов 4:5: {stats['media_used']}\n"
                         f"Найдено обсуждений: {stats['discussions_found']}\n"
-                        f"Отправлено карточек: {stats['discussions_sent']}\n"
-                        f"Свободных кадров в каталоге: "
-                        f"{max(0, len(poster.catalog.load()) - stats['media_used'])}"
+                        f"Отправлено карточек: {stats['discussions_sent']}"
                     )
                 elif command in {"/start", "/help"}:
                     notify(

@@ -20,6 +20,9 @@ __pycache__/
 *.pyo
 .pytest_cache/
 
+# Кэш тонированных студийных сцен (генерируется из assets/scenes/*.jpg)
+assets/scenes/toned/
+
 # Логи и временные файлы
 logs/
 .tmp/
