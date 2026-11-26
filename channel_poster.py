@@ -337,6 +337,7 @@ class ChannelPoster:
             "generation": generated,
             "bilingual": bilingual,
             "bilingual_id": bilingual_id,
+            "angle": angle,
             "reddit": reddit_result,
         }
 

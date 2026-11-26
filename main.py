@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import argparse
 import logging
+import random
 import sys
 import tempfile
 import threading
+import time as time_module
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -101,6 +103,14 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--admin-test",
         action="store_true",
         help="сгенерировать кадр и отправить его с текстом только в личку админу",
+    )
+    mode.add_argument(
+        "--burst",
+        nargs="?",
+        const=3,
+        type=int,
+        metavar="N",
+        help="опубликовать серию из N постов подряд (по умолчанию 3)",
     )
     parser.add_argument(
         "--force-post",
@@ -537,6 +547,101 @@ def run_admin_test() -> int:
     return 0
 
 
+def channel_post_url(username: str, message_id: Any) -> str:
+    handle = (username or env("TG_CHANNEL_ID", "")).strip().lstrip("@")
+    try:
+        number = int(message_id)
+    except (TypeError, ValueError):
+        return ""
+    if not handle or number <= 0:
+        return ""
+    return f"https://t.me/{handle}/{number}"
+
+
+def run_burst(count: int = 3) -> int:
+    """Publish N consecutive posts: different angle, composition and frames."""
+    count = max(1, min(int(count), 5))
+    setup_logging()
+    print_header(f"серия из {count} постов в @yoursanctuary_ru")
+    missing = validate_live_config()
+    if missing:
+        print("CLOUD_CONFIG_ERROR missing=" + ",".join(missing))
+        return 2
+
+    db = GrowthDB(db_path())
+    db.init()
+    telegram = TelegramAPI(
+        env("TG_BOT_TOKEN"),
+        env("TG_CHANNEL_ID", "@yoursanctuary_ru"),
+        env("TG_ADMIN_CHAT_ID"),
+    )
+    try:
+        info = verify_telegram(telegram)
+    except TelegramError as exc:
+        print(f"CLOUD_BURST_TELEGRAM_ERROR {exc}")
+        return 3
+
+    deepseek = DeepSeekClient()
+    poster = ChannelPoster(
+        db,
+        telegram=telegram,
+        deepseek=deepseek,
+        scout=DribbbleScout(db, deepseek),
+        media_generator=MediaGenerator(),
+        content_pipeline=ContentPipeline(deepseek),
+        dry_run=False,
+    )
+    today = datetime.now(vladivostok_tz()).date().isoformat()
+    channel_handle = info.get("channel_username") or env("TG_CHANNEL_ID", "")
+    print(f"CLOUD_BURST_START count={count} channel={channel_handle}")
+
+    published: List[str] = []
+    seen_angles: List[str] = []
+    seen_compositions: List[int] = []
+    for index in range(1, count + 1):
+        slot = f"{today} burst-{index}"
+        try:
+            result = poster.publish(slot=slot, force=True, deliver_reddit_kit=False)
+        except Exception as exc:
+            log.exception("Серия постов прервана на #%s", index)
+            print(f"CLOUD_BURST_POST_ERROR index={index} error={str(exc)[:400]}")
+            db.checkpoint()
+            return 4
+        if result.get("skipped"):
+            print(f"CLOUD_BURST_POST_SKIPPED index={index} reason={result.get('reason')}")
+            continue
+        generated = result.get("generation")
+        angle = result.get("angle") or {}
+        message_id = (result.get("delivery") or {}).get("message_id")
+        url = channel_post_url(channel_handle, message_id)
+        composition = getattr(generated, "composition", -1)
+        quality = getattr(generated, "quality", {}) or {}
+        angle_key = str(angle.get("key") or "")
+        seen_angles.append(angle_key)
+        seen_compositions.append(composition)
+        published.append(url)
+        print(
+            "CLOUD_BURST_POST "
+            f"index={index} post_id={result.get('post_id')} message_id={message_id} "
+            f"angle={angle_key} composition={composition} "
+            f"quality={'ok' if quality.get('ok') else 'fail'} url={url}"
+        )
+        if index < count:
+            delay = random.randint(15, 20)
+            print(f"CLOUD_BURST_PAUSE seconds={delay}")
+            time_module.sleep(delay)
+
+    unique_ok = len(set(seen_angles)) == count and len(set(seen_compositions)) == count
+    print(
+        "CLOUD_BURST_OK "
+        f"posts={len(published)} unique_angles={len(set(seen_angles))} "
+        f"unique_compositions={len(set(seen_compositions))} unique_ok={str(unique_ok).lower()}"
+    )
+    print("CLOUD_BURST_LINKS " + " ".join(published))
+    db.checkpoint()
+    return 0 if unique_ok else 5
+
+
 def run_cloud_tick(force_post: bool = False) -> int:
     """Один облачный проход: ритм дня, окна, Reddit-комплект и радар."""
     setup_logging()
@@ -937,6 +1042,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         and not args.cloud_tick
         and not args.cloud_preview
         and not args.admin_test
+        and args.burst is None
     ):
         parse_args(["--help"])
         return 2
@@ -947,6 +1053,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return run_cloud_preview()
     if args.admin_test:
         return run_admin_test()
+    if args.burst is not None:
+        return run_burst(args.burst)
     if args.cloud_tick:
         return run_cloud_tick(force_post=args.force_post)
     return run_live()

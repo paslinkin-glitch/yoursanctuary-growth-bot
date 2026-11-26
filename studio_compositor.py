@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import random
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,16 +53,24 @@ DESIGN_SYSTEM = {
     "name": "spatial-editorial-2026",
     "supersampling": SS,
     "grid_margin": 88,
-    "header_top": 56,
-    "header_to_headline": 64,
+    "top_margin": 110,
     "headline_line_height": 1.12,
-    "headline_sub_gap": 26,
-    "phone_top_buffer": 56,
-    "running_opacity": 166,
-    "running_tracking": 0.18,
+    "headline_sub_gap": 24,
+    "sub_to_phone": 64,
+    "bottom_margin": 85,
+    "hero_phone_width": 460,
+    "headline_lines": 2,
+    "sub_lines": 1,
     "front_brightness": 1.0,
     "back_brightness": 0.82,
 }
+
+# iPhone 15 Pro proportions: the body is the screen plus a 3.4% bezel per side.
+PHONE_ASPECT = 2532 / 1170
+PHONE_BEZEL = 0.034
+HERO_SCREEN_W = 429          # body ≈ 458 px
+CASCADE_SCREEN_W = 380       # body ≈ 406 px
+TRIPTYCH_SIDE_SCREEN_W = 246
 
 FONT_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
 SERIF_LIGHT = "CormorantGaramond-Light.ttf"
@@ -363,18 +372,33 @@ def _gradient_background(composition: int) -> Image.Image:
     return _add_screen(canvas, _key_light(composition))
 
 
+def _symmetric_glow(composition: int) -> Image.Image:
+    """One warm pool of light, horizontally symmetric behind the phone."""
+    centers = {
+        0: (0.50, 0.56),
+        1: (0.50, 0.58),
+        2: (0.57, 0.58),
+        3: (0.78, 0.55),
+    }
+    cx, cy = centers.get(composition, (0.5, 0.56))
+    spots = [
+        (cx, cy, 0.46, 0.34, (214, 150, 92), 0.34),
+        (cx, cy, 0.30, 0.23, (214, 199, 178), 0.16),
+    ]
+    return _glow_layer((RENDER_W, RENDER_H), spots, blur_scale=0.20)
+
+
 def _studio_background(composition: int, seed: int) -> Image.Image:
-    """A toned real photograph with studio light, shade and film grain."""
-    photo = _scene_photo(composition, seed)
-    if photo is None:
-        canvas = _gradient_background(composition)
-    else:
-        canvas = photo.convert("RGBA")
-        canvas = ImageEnhance.Brightness(canvas).enhance(0.62)
-        canvas = ImageEnhance.Contrast(canvas).enhance(1.06)
-        canvas = canvas.filter(ImageFilter.GaussianBlur(_ss(0.8)))
-        canvas = _add_screen(canvas, _key_light(composition))
-    return _finish_studio(canvas, composition, seed)
+    """Deep anthracite #070709 with one symmetric warm glow behind the phone.
+
+    No photographs, no light shafts, no dust specks, no arcs: the perimeter
+    stays clean and the only light source is the pool behind the device.
+    """
+    canvas = _vertical_gradient(
+        (RENDER_W, RENDER_H),
+        [(0.0, (7, 7, 9)), (0.48, (9, 8, 10)), (1.0, (7, 7, 9))],
+    ).convert("RGBA")
+    return _add_screen(canvas, _symmetric_glow(composition))
 
 
 def _finish_studio(canvas: Image.Image, composition: int, seed: int) -> Image.Image:
@@ -766,9 +790,7 @@ def _with_shadow(
 
 def _scene_center(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
     """Composition 0 — central monolith: one sharp phone, dead centre."""
-    canvas = _glow_behind(canvas, (_ss(540), _ss(780)), _ss(420), (255, 176, 104), 0.22)
-    canvas = _glow_behind(canvas, (_ss(540), _ss(700)), _ss(220), (255, 206, 150), 0.14)
-    phone = _build_phone(screens[0]["path"], _ss(372), brightness=1.0)
+    phone = _build_phone(screens[0]["path"], _ss(HERO_SCREEN_W), brightness=1.0)
     phone = phone.rotate(0.8, expand=True, resample=Image.Resampling.BICUBIC)
     x = (WIDTH - phone.width / SS) / 2
     canvas = _with_shadow(
@@ -780,11 +802,7 @@ def _scene_center(canvas: Image.Image, screens: List[Dict[str, Any]], layout: Sl
 def _scene_triptych(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
     """Composition 1 — triptych in depth: sharp hero, 82% back screens."""
     top = layout.phone_top
-    canvas = _glow_behind(canvas, (_ss(540), _ss(820)), _ss(360), (255, 168, 96), 0.18)
-    canvas = _glow_behind(canvas, (_ss(230), _ss(760)), _ss(240), (255, 150, 86), 0.10)
-    canvas = _glow_behind(canvas, (_ss(850), _ss(760)), _ss(240), (150, 96, 54), 0.10)
-
-    left = _build_phone(screens[1]["path"], _ss(246), brightness=0.82)
+    left = _build_phone(screens[1]["path"], _ss(TRIPTYCH_SIDE_SCREEN_W), brightness=0.82)
     left = left.filter(ImageFilter.GaussianBlur(1.4 * SS))
     left = left.rotate(-7.0, expand=True, resample=Image.Resampling.BICUBIC)
     canvas = _with_shadow(canvas, left, 22, top + 168, blur=24, opacity=160, dx=8, dy=20, edge=(3, 6))
@@ -795,7 +813,7 @@ def _scene_triptych(canvas: Image.Image, screens: List[Dict[str, Any]], layout: 
     right = right.rotate(7.0, expand=True, resample=Image.Resampling.BICUBIC)
     canvas = _with_shadow(canvas, right, 806, top + 180, blur=24, opacity=160, dx=-8, dy=20, edge=(-3, 6))
 
-    hero = _build_phone(screens[0]["path"], _ss(356), brightness=1.0)
+    hero = _build_phone(screens[0]["path"], _ss(HERO_SCREEN_W), brightness=1.0)
     hero = hero.rotate(1.2, expand=True, resample=Image.Resampling.BICUBIC)
     x = (WIDTH - hero.width / SS) / 2
     canvas = _with_shadow(canvas, hero, x, top, blur=38, opacity=232, dx=6, dy=34, edge=(4, 8))
@@ -805,23 +823,19 @@ def _scene_triptych(canvas: Image.Image, screens: List[Dict[str, Any]], layout: 
 def _scene_cascade(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
     """Composition 2 — shifted cascade of two different live frames."""
     top = layout.phone_top
-    canvas = _glow_behind(canvas, (_ss(820), _ss(650)), _ss(330), (255, 176, 104), 0.20)
-    canvas = _glow_behind(canvas, (_ss(390), _ss(820)), _ss(300), (255, 158, 92), 0.12)
-
-    back = _build_phone(screens[1]["path"], _ss(306), brightness=0.82)
+    back = _build_phone(screens[1]["path"], _ss(320), brightness=0.82)
     back = back.filter(ImageFilter.GaussianBlur(1.1 * SS))
     back = back.rotate(6.0, expand=True, resample=Image.Resampling.BICUBIC)
     canvas = _with_shadow(canvas, back, 470, top, blur=24, opacity=175, dx=18, dy=32, edge=(4, 7))
 
-    front = _build_phone(screens[0]["path"], _ss(360), brightness=1.0)
+    front = _build_phone(screens[0]["path"], _ss(CASCADE_SCREEN_W), brightness=1.0)
     front = front.rotate(-7.0, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(canvas, front, 140, top + 60, blur=36, opacity=232, dx=20, dy=42, edge=(5, 9))
+    canvas = _with_shadow(canvas, front, 120, top, blur=36, opacity=232, dx=20, dy=42, edge=(5, 9))
     return canvas
 
 
 def _scene_macro(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
     """Composition 3 — macro angle, cropped by the slide edge."""
-    canvas = _glow_behind(canvas, (_ss(90), _ss(940)), _ss(480), (255, 158, 88), 0.22)
     phone = _build_phone(screens[0]["path"], _ss(660), brightness=1.0)
     phone = phone.rotate(-16.0, expand=True, resample=Image.Resampling.BICUBIC)
 
@@ -916,47 +930,133 @@ class SlideLayout:
         }
 
 
+def _phone_body_size(screen_w: int) -> Tuple[float, float]:
+    return (
+        screen_w * (1 + 2 * PHONE_BEZEL),
+        screen_w * (PHONE_ASPECT + 2 * PHONE_BEZEL),
+    )
+
+
+def _rotated_body_height(screen_w: int, angle_deg: float) -> float:
+    body_w, body_h = _phone_body_size(screen_w)
+    angle = math.radians(abs(angle_deg))
+    return body_h * math.cos(angle) + body_w * math.sin(angle)
+
+
+# Semantic pairs that must never be split across two headline lines.
+_SEMANTIC_PAIRS = {
+    ("исправлять", "себя"),
+    ("не", "просят"),
+    ("после", "сессии"),
+    ("без", "слов"),
+    ("на", "два"),
+    ("одного", "касания"),
+    ("замедляет", "вечер"),
+}
+
+
+def _norm_word(word: str) -> str:
+    return word.strip(".,;:!?—–-«»\"'()").lower()
+
+
+def _balanced_lines(text: str) -> List[str]:
+    """Split a headline into two balanced lines, never orphaning a word.
+
+    Candidate breaks are scored by character balance; breaking a semantic pair
+    or leaving a short single word on the second line is heavily penalised.
+    """
+    words = (text or "").split()
+    if len(words) < 2:
+        return [text.strip()] if text.strip() else []
+    best_penalty: Optional[int] = None
+    best_index = 1
+    for index in range(1, len(words)):
+        left, right = words[:index], words[index:]
+        penalty = abs(len(" ".join(left)) - len(" ".join(right)))
+        if len(right) == 1 and len(right[0]) <= 10:
+            penalty += 400
+        if len(left) == 1 and len(left[0]) <= 10:
+            penalty += 200
+        if (_norm_word(left[-1]), _norm_word(right[0])) in _SEMANTIC_PAIRS:
+            penalty += 2000
+        if best_penalty is None or penalty < best_penalty:
+            best_penalty = penalty
+            best_index = index
+    return [" ".join(words[:best_index]), " ".join(words[best_index:])]
+
+
 def _measure_layout(
     composition: int,
     headline: str,
     subhead: str,
     design: Dict[str, Any],
 ) -> SlideLayout:
-    """Optical-balance rules: centre symmetric scenes, left-align asymmetric."""
+    """Optical balance + modular proportions from MARKETING_CONCEPT.md."""
     align = "center" if composition in (0, 1) else "left"
     margin = int(design["grid_margin"])
+    top = int(design["top_margin"])
+    gap = int(design["headline_sub_gap"])
+    sub_gap = int(design["sub_to_phone"])
+    bottom = int(design["bottom_margin"])
+    line_factor = float(design["headline_line_height"])
+
     if composition == 3:
-        # Macro crop: a narrow left column with a 56 px gap to the phone edge.
-        max_width, start, minimum, max_lines, sub_max = 326, 44, 34, 4, 326
+        # Macro crop: narrow left column, phone is cropped by the right edge.
+        max_width, sub_max, start, minimum = 326, 326, 48, 30
+        phone_top: Optional[int] = None
     elif composition == 2:
         # Shifted cascade: left column, the back phone starts after the text.
-        max_width, start, minimum, max_lines, sub_max = 560, 56, 40, 2, 520
+        max_width, sub_max, start, minimum = 520, 520, 64, 34
+        phone_top = int(round(1350 - bottom - _rotated_body_height(CASCADE_SCREEN_W, 7.0)))
     else:
         max_width = WIDTH - margin * 2
-        start, minimum, max_lines, sub_max = 62, 42, 2, 760
+        sub_max = 760
+        start, minimum = 48, 30
+        phone_top = int(round(1350 - bottom - _rotated_body_height(HERO_SCREEN_W, 0.8)))
 
+    lines = _balanced_lines(headline)
     probe = ImageDraw.Draw(Image.new("L", (8, 8)))
-    font, lines = _fit_serif(probe, headline, max_width, max_lines, start, minimum)
-    title_size = max(1, font.size // SS)
-    # Layout metrics are kept in final 1080x1350 pixels; drawing multiplies
-    # them by SS into the 4x render buffer.
-    line_h = int(title_size * float(design["headline_line_height"]))
-    sub_size = 17 if composition == 3 else 18
-    sub_font = _sans(sub_size * SS)
-    sub_lines = _wrap(probe, subhead, sub_font, sub_max * SS)[:3]
-    sub_line_h = int(sub_size * 1.55)
 
-    header_top = int(design["header_top"])
-    title_y = header_top + int(design["header_to_headline"])
-    sub_y = title_y + len(lines) * line_h + int(design["headline_sub_gap"])
-    block_bottom = sub_y + len(sub_lines) * sub_line_h
-    phone_top = block_bottom + int(design["phone_top_buffer"])
+    # Subhead: strictly one line; shrink the type until it fits.
+    if subhead:
+        sub_size = 20
+        while sub_size > 12 and probe.textlength(subhead, font=_sans(sub_size * SS)) > sub_max * SS:
+            sub_size -= 1
+        sub_size = max(12, sub_size)
+        sub_lines = [subhead]
+        sub_line_h = int(sub_size * 1.45)
+    else:
+        sub_size = 0
+        sub_lines = []
+        sub_line_h = 0
+
+    max_block = None if phone_top is None else phone_top - sub_gap
+    size = start
+    while size >= minimum:
+        font = _serif(size * SS)
+        line_h = int(size * line_factor)
+        block = top + len(lines) * line_h + gap + sub_line_h
+        fits_width = all(probe.textlength(line, font=font) <= max_width * SS for line in lines)
+        if fits_width and (max_block is None or block <= max_block):
+            break
+        size -= 1
+    size = max(minimum, size)
+    line_h = int(size * line_factor)
+
+    title_y = top
+    sub_y = title_y + len(lines) * line_h + gap
+    block_bottom = sub_y + sub_line_h
+    if phone_top is None:
+        phone_top = block_bottom + sub_gap
+    elif block_bottom > phone_top - sub_gap:
+        phone_top = block_bottom + sub_gap
+
     return SlideLayout(
         composition=composition,
         align=align,
         margin=margin,
         max_width=max_width,
-        title_size=title_size,
+        title_size=size,
         title_lines=lines,
         title_line_h=line_h,
         sub_size=sub_size,
@@ -969,27 +1069,11 @@ def _measure_layout(
     )
 
 
-def _draw_editorial(
-    canvas: Image.Image,
-    layout: SlideLayout,
-    design: Dict[str, Any],
-) -> Image.Image:
-    """Draw the measured block: running heads, serif headline, quiet subhead."""
+def _draw_editorial(canvas: Image.Image, layout: SlideLayout) -> Image.Image:
+    """Draw only the headline and the one-line subhead. No perimeter text."""
     layer = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
-    mono = _mono(int(10.5 * SS))
-    tracking = int(round(10.5 * SS * float(design["running_tracking"])))
-    running = (*CHAMPAGNE, int(design["running_opacity"]))
     margin = layout.margin * SS
-    right = (WIDTH - layout.margin) * SS
-    top = int(design["header_top"]) * SS
-    bottom = 1302 * SS
-    _tracked(draw, (margin, top), "YOURSANCTUARY", mono, running, tracking)
-    _tracked(draw, (right, top), "ZERO REELS", mono, running, tracking, align="right")
-    _tracked(draw, (margin, bottom), "QUIET FEED", mono, running, tracking)
-    _tracked(draw, (right, bottom), "YOURSANCTUARY.RU", mono, running, tracking, align="right")
-
-    # Headline: optical alignment follows the scene's symmetry.
     title_font = _serif(layout.title_size * SS)
     y = layout.title_y * SS
     for line in layout.title_lines:
@@ -998,13 +1082,13 @@ def _draw_editorial(
         draw.text((x, y), line, font=title_font, fill=(*INK, 250))
         y += layout.title_line_h * SS
 
-    sub_font = _sans(layout.sub_size * SS)
-    y = layout.sub_y * SS
-    for line in layout.sub_lines:
+    if layout.sub_lines:
+        sub_font = _sans(layout.sub_size * SS)
+        y = layout.sub_y * SS
+        line = layout.sub_lines[0]
         width = _text_width(draw, line, sub_font)
         x = (RENDER_W - width) // 2 if layout.align == "center" else margin
         draw.text((x, y), line, font=sub_font, fill=(*CHAMPAGNE, 210))
-        y += layout.sub_line_h * SS
     return Image.alpha_composite(canvas, layer)
 
 
@@ -1112,8 +1196,8 @@ def compose_studio_slide(
     else:
         canvas = _scene_macro(canvas, pool, layout)
 
-    canvas = _vignette(canvas, 0.66 if composition != 3 else 0.70)
-    canvas = _draw_editorial(canvas, layout, tokens)
+    canvas = _vignette(canvas, 0.55 if composition != 3 else 0.60)
+    canvas = _draw_editorial(canvas, layout)
     canvas = _grain(canvas, 0.05)
     final = canvas.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
     final = ImageEnhance.Sharpness(final).enhance(1.06)

@@ -33,6 +33,14 @@ on:
         options:
           - 'false'
           - 'true'
+      burst_posts:
+        description: 'Серия из 3 постов в публичный канал'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: write
@@ -87,7 +95,9 @@ jobs:
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
-          if [ "${{ github.event.inputs.admin_test }}" = "true" ]; then
+          if [ "${{ github.event.inputs.burst_posts }}" = "true" ]; then
+            python main.py --burst 3
+          elif [ "${{ github.event.inputs.admin_test }}" = "true" ]; then
             python main.py --admin-test
           elif [ "${{ github.event.inputs.preview_only }}" = "true" ]; then
             python main.py --cloud-preview

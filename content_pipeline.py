@@ -68,7 +68,7 @@ MARKETING_ANGLES = [
         "key": "anti_fix",
         "ru": "Протест против индустрии «починки себя»: место, где не дают советов, не оценивают и не учат жить.",
         "en": "A protest against the self-fixing industry: a place that gives no advice, no scores and no lessons on how to live.",
-        "ru_headline": "Здесь не чинят человека",
+        "ru_headline": "Место, где не просят исправлять себя",
         "ru_subhead": "Ни советов, ни оценок, ни плана на себя.",
         "ru_body": [
             "Индустрия привыкла предлагать исправления: режим, привычку, ещё один способ стать лучше. Здесь этого нет.",
@@ -136,7 +136,7 @@ MARKETING_ANGLES = [
         "key": "presence",
         "ru": "Тихое присутствие и слепок сессии: пространство чувствует, где задержался взгляд, и оставляет картину-якорь без соцсетей и счётчиков.",
         "en": "Quiet presence and a session imprint: the space notices where the gaze lingered and leaves an anchor painting, without social feeds or counters.",
-        "ru_headline": "Слепок тихой сессии",
+        "ru_headline": "Тихий след после сессии",
         "ru_subhead": "Картина момента, без профилей и счётчиков.",
         "ru_body": [
             "Пространство запоминает, где задержался взгляд, и оставляет после сессии картину. Не отчёт и не статистику — тихий след вечера.",
