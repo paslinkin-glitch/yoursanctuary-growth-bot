@@ -60,9 +60,49 @@ CREATE TABLE IF NOT EXISTS discussions (
     error TEXT
 );
 
+CREATE TABLE IF NOT EXISTS dribbble_references (
+    id TEXT PRIMARY KEY,
+    url TEXT NOT NULL,
+    title TEXT,
+    description TEXT,
+    query TEXT,
+    image_url TEXT,
+    palette TEXT,
+    mean_luma REAL,
+    dark_ratio REAL,
+    relevance INTEGER,
+    reason TEXT,
+    recipe TEXT,
+    image_prompt TEXT,
+    negative_prompt TEXT,
+    source TEXT,
+    status TEXT NOT NULL DEFAULT 'accepted',
+    discovered_at TEXT NOT NULL,
+    used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS generated_media (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reference_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    prompt TEXT,
+    negative_prompt TEXT,
+    image_path TEXT,
+    video_path TEXT,
+    width INTEGER,
+    height INTEGER,
+    created_at TEXT NOT NULL,
+    post_id INTEGER,
+    telegram_message_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'generated'
+);
+
 CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_discussions_status ON discussions(status, found_at DESC);
 CREATE INDEX IF NOT EXISTS idx_discussions_sent_at ON discussions(sent_at DESC);
+CREATE INDEX IF NOT EXISTS idx_refs_status ON dribbble_references(status, used_at, relevance DESC);
+CREATE INDEX IF NOT EXISTS idx_generated_created ON generated_media(created_at DESC);
 
 CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
@@ -276,6 +316,148 @@ class GrowthDB:
                 (max(1, limit),),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    # ------------------------------------------------------------------
+    # Dribbble-референсы и сгенерированные кадры
+    # ------------------------------------------------------------------
+    def reference_seen(self, reference_id: str) -> bool:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM dribbble_references WHERE id = ? LIMIT 1",
+                (reference_id,),
+            ).fetchone()
+        return row is not None
+
+    def save_reference(
+        self,
+        item: Mapping[str, Any],
+        *,
+        status: str,
+        relevance: int = 0,
+        reason: str = "",
+        recipe: str = "",
+        image_prompt: str = "",
+        negative_prompt: str = "",
+    ) -> None:
+        now = utcnow_iso()
+        with self.connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO dribbble_references(
+                    id, url, title, description, query, image_url, palette,
+                    mean_luma, dark_ratio, relevance, reason, recipe, image_prompt,
+                    negative_prompt, source, status, discovered_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    relevance = excluded.relevance,
+                    reason = CASE WHEN excluded.reason != '' THEN excluded.reason ELSE dribbble_references.reason END,
+                    recipe = CASE WHEN excluded.recipe != '' THEN excluded.recipe ELSE dribbble_references.recipe END,
+                    image_prompt = CASE WHEN excluded.image_prompt != '' THEN excluded.image_prompt ELSE dribbble_references.image_prompt END,
+                    negative_prompt = CASE WHEN excluded.negative_prompt != '' THEN excluded.negative_prompt ELSE dribbble_references.negative_prompt END,
+                    status = CASE
+                        WHEN dribbble_references.used_at IS NOT NULL THEN 'accepted'
+                        ELSE excluded.status
+                    END
+                """,
+                (
+                    str(item["id"]),
+                    str(item.get("url", "")),
+                    str(item.get("title", "")),
+                    str(item.get("description", "")),
+                    str(item.get("query", "")),
+                    str(item.get("image_url", "")),
+                    str(item.get("palette", "")),
+                    float(item.get("mean_luma", 0) or 0),
+                    float(item.get("dark_ratio", 0) or 0),
+                    int(relevance or 0),
+                    reason,
+                    recipe,
+                    image_prompt,
+                    negative_prompt,
+                    str(item.get("source", "")),
+                    status,
+                    now,
+                ),
+            )
+
+    def next_reference(self) -> Optional[Dict[str, Any]]:
+        with self.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM dribbble_references
+                 WHERE status = 'accepted' AND used_at IS NULL
+                 ORDER BY relevance DESC, discovered_at ASC
+                 LIMIT 1
+                """
+            ).fetchone()
+        return dict(row) if row else None
+
+    def mark_reference_used(self, reference_id: str, when: Optional[str] = None) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                "UPDATE dribbble_references SET used_at = ? WHERE id = ?",
+                (when or utcnow_iso(), reference_id),
+            )
+
+    def save_generated_media(
+        self,
+        *,
+        reference_id: str,
+        kind: str,
+        provider: str,
+        prompt: str,
+        negative_prompt: str,
+        image_path: str,
+        video_path: str,
+        width: int,
+        height: int,
+    ) -> int:
+        with self.connection() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO generated_media(
+                    reference_id, kind, provider, prompt, negative_prompt,
+                    image_path, video_path, width, height, created_at, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'generated')
+                """,
+                (
+                    reference_id,
+                    kind,
+                    provider,
+                    prompt,
+                    negative_prompt,
+                    image_path,
+                    video_path,
+                    width,
+                    height,
+                    utcnow_iso(),
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def mark_generated_media_posted(
+        self,
+        media_id: int,
+        *,
+        post_id: int,
+        telegram_message_id: Optional[int],
+    ) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """
+                UPDATE generated_media
+                   SET status = 'posted', post_id = ?, telegram_message_id = ?
+                 WHERE id = ?
+                """,
+                (post_id, telegram_message_id, media_id),
+            )
+
+    def last_generated_kind(self) -> Optional[str]:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT kind FROM generated_media ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        return str(row["kind"]) if row else None
 
     # ------------------------------------------------------------------
     # Служебное

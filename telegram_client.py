@@ -5,6 +5,7 @@ import io
 import logging
 import os
 import time
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 import requests
@@ -185,6 +186,71 @@ class TelegramAPI:
             },
             timeout=90,
         )
+
+    def _send_photo_file(self, image_path: str, caption: str) -> Dict[str, Any]:
+        path = Path(image_path)
+        if not path.exists() or path.stat().st_size < 1:
+            raise TelegramError("файл изображения не найден")
+        files = {"photo": (path.name, path.read_bytes(), "image/jpeg")}
+        return self.api_call(
+            "sendPhoto",
+            {"chat_id": self.channel_id, "caption": caption[:1024]},
+            files=files,
+            timeout=90,
+        )
+
+    def _send_video_file(self, video_path: str, caption: str) -> Dict[str, Any]:
+        path = Path(video_path)
+        if not path.exists() or path.stat().st_size < 1:
+            raise TelegramError("файл видео не найден")
+        files = {"video": (path.name, path.read_bytes(), "video/mp4")}
+        return self.api_call(
+            "sendVideo",
+            {
+                "chat_id": self.channel_id,
+                "caption": caption[:1024],
+                "supports_streaming": "true",
+                "width": "1080",
+                "height": "1920",
+                "duration": "6",
+            },
+            files=files,
+            timeout=180,
+        )
+
+    def publish_generated_post(
+        self,
+        caption: str,
+        image_path: str,
+        video_path: str = "",
+    ) -> Dict[str, Any]:
+        """Публикует локально сгенерированный кадр или видео-петлю."""
+        video_error = ""
+        if video_path:
+            try:
+                message = self._send_video_file(video_path, caption)
+                return {"kind": "video_file", "message_id": message.get("message_id")}
+            except TelegramError as exc:
+                video_error = str(exc)
+                log.warning("sendVideo файлом не сработал: %s", video_error)
+
+        if image_path:
+            try:
+                message = self._send_photo_file(image_path, caption)
+                return {
+                    "kind": "photo_file",
+                    "message_id": message.get("message_id"),
+                    "note": video_error,
+                }
+            except TelegramError as exc:
+                log.warning("sendPhoto файлом не сработал: %s", exc)
+
+        message = self.send_message(self.channel_id, caption)
+        return {
+            "kind": "message",
+            "message_id": message.get("message_id"),
+            "note": video_error,
+        }
 
     def publish_channel_post(
         self,

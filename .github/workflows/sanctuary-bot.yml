@@ -17,6 +17,14 @@ on:
         options:
           - 'false'
           - 'true'
+      preview_only:
+        description: 'Только Dribbble + генерация, без публикации'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: write
@@ -50,7 +58,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run cloud tick
+      - name: Run cloud task
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
@@ -59,18 +67,22 @@ jobs:
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
-          if [ "${{ github.event.inputs.force_post }}" = "true" ]; then
+          if [ "${{ github.event.inputs.preview_only }}" = "true" ]; then
+            python main.py --cloud-preview
+          elif [ "${{ github.event.inputs.force_post }}" = "true" ]; then
             python main.py --cloud-tick --force-post
           else
             python main.py --cloud-tick
           fi
 
-      - name: Upload bot log
+      - name: Upload bot log and preview media
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bot-log-${{ github.run_id }}
-          path: logs/
+          path: |
+            logs/
+            state/media/
           if-no-files-found: ignore
           retention-days: 7
 

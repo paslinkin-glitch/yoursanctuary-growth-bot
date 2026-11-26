@@ -18,6 +18,8 @@ import requests
 from ai_client import DeepSeekClient, DeepSeekError
 from config import env, env_bool
 from db import GrowthDB
+from dribbble_scout import DribbbleScout
+from media_generator import GeneratedMedia, MediaGenerator
 from telegram_client import TelegramAPI
 
 log = logging.getLogger(__name__)
@@ -386,12 +388,16 @@ class ChannelPoster:
         telegram: Optional[TelegramAPI] = None,
         deepseek: Optional[DeepSeekClient] = None,
         catalog: Optional[MediaCatalog] = None,
+        scout: Optional[DribbbleScout] = None,
+        media_generator: Optional[MediaGenerator] = None,
         dry_run: bool = False,
     ):
         self.db = db
         self.telegram = telegram
         self.deepseek = deepseek or DeepSeekClient()
         self.catalog = catalog or MediaCatalog()
+        self.scout = scout
+        self.media_generator = media_generator
         self.dry_run = dry_run
         self.allow_fallback = env_bool("ALLOW_LOCAL_FALLBACK", True)
         self._lock = threading.Lock()
@@ -455,6 +461,102 @@ class ChannelPoster:
             source = "local"
         return {"text": text, "source": source}
 
+    def _generated_item(self, reference: Dict[str, Any], generated: GeneratedMedia) -> MediaItem:
+        title = str(reference.get("title") or reference.get("id") or "Dark Luxury")
+        return MediaItem(
+            id=f"dribbble-{reference.get('id')}",
+            poster_url=str(reference.get("url") or ""),
+            video_url="",
+            stage=f"dark_luxury_{generated.kind}",
+            title=f"Dark Luxury · {title[:70]}",
+            caption=str(reference.get("recipe") or title),
+            is_finale=False,
+        )
+
+    def preview_generated(
+        self,
+        slot: Optional[str] = None,
+        kind: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Поиск референса + бесплатная генерация без публикации."""
+        if not self.scout or not self.media_generator:
+            raise RuntimeError("Dribbble-пайплайн не настроен")
+        reference = self.scout.find_reference()
+        kind = kind or self.media_generator.next_kind(self.db)
+        kind = "video" if kind == "video" else "photo"
+        generated = self.media_generator.generate(reference, kind)
+        media = self._generated_item(reference, generated)
+        theme = self._theme(slot)
+        text = self.generate_text(media, theme)
+        return {
+            "reference": reference,
+            "media": media,
+            "theme": theme,
+            "text": text["text"],
+            "source": text["source"],
+            "generation": generated,
+        }
+
+    def _publish_generated(self, slot: Optional[str]) -> Dict[str, Any]:
+        if not self.scout or not self.media_generator:
+            raise RuntimeError("Dribbble-пайплайн не настроен")
+        reference = self.scout.find_reference()
+        kind = self.media_generator.next_kind(self.db)
+        generated = self.media_generator.generate(reference, kind)
+        media = self._generated_item(reference, generated)
+        theme = self._theme(slot)
+        text = self.generate_text(media, theme)
+        caption = text["text"]
+        generated_id = self.db.save_generated_media(
+            reference_id=str(reference["id"]),
+            kind=generated.kind,
+            provider=generated.provider,
+            prompt=generated.prompt,
+            negative_prompt=generated.negative_prompt,
+            image_path=generated.image_path,
+            video_path=generated.video_path,
+            width=generated.width,
+            height=generated.height,
+        )
+        result = self.telegram.publish_generated_post(
+            caption=caption,
+            image_path=generated.image_path,
+            video_path=generated.video_path,
+        )
+        post_id = self.db.record_post(
+            media_url=media.poster_url,
+            media_id=media.id,
+            stage=media.stage,
+            caption=caption,
+            telegram_message_id=result.get("message_id"),
+            delivery_kind=result.get("kind", "unknown"),
+            slot=slot,
+        )
+        self.db.mark_generated_media_posted(
+            generated_id,
+            post_id=post_id,
+            telegram_message_id=result.get("message_id"),
+        )
+        self.db.mark_reference_used(str(reference["id"]))
+        log.info(
+            "Dribbble-пост #%s опубликован: ref=%s kind=%s provider=%s delivery=%s",
+            post_id,
+            reference["id"],
+            generated.kind,
+            generated.provider,
+            result.get("kind"),
+        )
+        return {
+            "post_id": post_id,
+            "media": media,
+            "theme": theme,
+            "text": caption,
+            "source": text["source"],
+            "delivery": result,
+            "reference": reference,
+            "generation": generated,
+        }
+
     def preview_posts(self, count: int = 2) -> List[Dict[str, Any]]:
         previews: List[Dict[str, Any]] = []
         exclude: set[str] = set()
@@ -487,6 +589,8 @@ class ChannelPoster:
             return {"skipped": True, "reason": f"Слот {slot} уже опубликован"}
 
         with self._lock:
+            if self.scout and self.media_generator:
+                return self._publish_generated(slot)
             used = self.db.used_media_urls()
             media = self.catalog.choose_unused(used)
             theme = self._theme(slot)

@@ -35,6 +35,8 @@ from config import (
     mask_secret,
 )
 from db import GrowthDB
+from dribbble_scout import DribbbleScout, NoReferenceError, describe_reference
+from media_generator import MediaGenerator
 from radar_worker import RadarWorker, format_console_card
 from telegram_client import TelegramAPI, TelegramError
 
@@ -88,6 +90,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--cloud-tick",
         action="store_true",
         help="один проход для GitHub Actions: пост по окну 21/23 и один запуск радара",
+    )
+    mode.add_argument(
+        "--cloud-preview",
+        action="store_true",
+        help="поиск Dribbble-референса и генерация кадра без публикации",
     )
     parser.add_argument(
         "--force-post",
@@ -260,16 +267,86 @@ def cloud_slot_for(now: datetime, force_post: bool = False) -> Optional[str]:
 def format_cloud_post_report(result: Dict[str, Any], slot: str) -> str:
     media = result["media"]
     delivery = result.get("delivery") or {}
-    return (
-        "Yoursanctuary Growth · облачный отчёт\n"
-        f"Пост опубликован в @yoursanctuary_ru\n"
-        f"Слот: {slot}\n"
-        f"Кадр: {media.title} · {media.stage}\n"
-        f"Медиа: {media.poster_url}\n"
-        f"Доставка: {delivery.get('kind', 'unknown')}\n"
-        f"Текст написан: {result.get('source', 'unknown')}\n\n"
-        f"{result['text']}"
-    )
+    reference = result.get("reference") or {}
+    generation = result.get("generation")
+    lines = [
+        "Yoursanctuary Growth · облачный отчёт",
+        "Пост опубликован в @yoursanctuary_ru",
+        f"Слот: {slot}",
+        f"Кадр: {media.title} · {media.stage}",
+        f"Референс: {reference.get('url', media.poster_url)}",
+        f"Доставка: {delivery.get('kind', 'unknown')}",
+        f"Текст написан: {result.get('source', 'unknown')}",
+    ]
+    if generation:
+        lines.append(
+            f"Медиа: {generation.provider}, {generation.kind}, "
+            f"{generation.width}x{generation.height}"
+        )
+        lines.append("Промт кадра:")
+        lines.append(generation.prompt)
+    lines.append("")
+    lines.append(str(result["text"]))
+    return "\n".join(lines)[:4096]
+
+
+def run_cloud_preview() -> int:
+    """Тестовый облачный прогон: Dribbble + генерация, без Telegram."""
+    setup_logging()
+    print_header("облачный предпросмотр Dribbble + Dark Luxury")
+    if not env("DEEPSEEK_API_KEY"):
+        print("CLOUD_PREVIEW_ERROR DEEPSEEK_API_KEY не задан")
+        return 2
+    with tempfile.TemporaryDirectory(prefix="ys-dark-preview-") as temp_dir:
+        db = GrowthDB(Path(temp_dir) / "preview.db")
+        db.init()
+        deepseek = DeepSeekClient()
+        generator = MediaGenerator()
+        poster = ChannelPoster(
+            db,
+            deepseek=deepseek,
+            catalog=MediaCatalog(),
+            scout=DribbbleScout(db, deepseek),
+            media_generator=generator,
+            dry_run=True,
+        )
+        try:
+            requested_kind = env("PREVIEW_MEDIA_KIND", "").strip().lower() or None
+            result = poster.preview_generated(kind=requested_kind)
+        except NoReferenceError as exc:
+            print(f"CLOUD_PREVIEW_ERROR {exc}")
+            return 5
+        except Exception as exc:
+            log.exception("Облачный предпросмотр не удался")
+            print(f"CLOUD_PREVIEW_ERROR {exc}")
+            return 6
+
+        reference = result["reference"]
+        generated = result["generation"]
+        print("PREVIEW_REFERENCE_BEGIN")
+        print(describe_reference(reference))
+        print("PREVIEW_REFERENCE_END")
+        print("PREVIEW_PROMPT_BEGIN")
+        print(generated.prompt)
+        print("PREVIEW_PROMPT_END")
+        print("PREVIEW_NEGATIVE_BEGIN")
+        print(generated.negative_prompt)
+        print("PREVIEW_NEGATIVE_END")
+        print(
+            "PREVIEW_MEDIA "
+            f"kind={generated.kind} provider={generated.provider} "
+            f"seed={generated.seed} bytes={generated.bytes} path={generated.image_path}"
+            + (f" video={generated.video_path}" if generated.video_path else "")
+        )
+        print("PREVIEW_TEXT_BEGIN")
+        print(result["text"])
+        print("PREVIEW_TEXT_END")
+        print(
+            "CLOUD_PREVIEW_OK "
+            f"ref={reference.get('id')} relevance={reference.get('relevance')} "
+            f"kind={generated.kind} source={result['source']}"
+        )
+    return 0
 
 
 def run_cloud_tick(force_post: bool = False) -> int:
@@ -304,6 +381,8 @@ def run_cloud_tick(force_post: bool = False) -> int:
         telegram=telegram,
         deepseek=deepseek,
         catalog=MediaCatalog(),
+        scout=DribbbleScout(db, deepseek),
+        media_generator=MediaGenerator(),
         dry_run=False,
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
@@ -482,6 +561,8 @@ def run_live() -> int:
         telegram=telegram,
         deepseek=deepseek,
         catalog=MediaCatalog(),
+        scout=DribbbleScout(db, deepseek),
+        media_generator=MediaGenerator(),
         dry_run=False,
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
@@ -645,12 +726,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.force_post and not args.cloud_tick:
         print("Флаг --force-post используется только вместе с --cloud-tick.")
         return 2
-    if not args.dry_run and not args.live and not args.cloud_tick:
+    if (
+        not args.dry_run
+        and not args.live
+        and not args.cloud_tick
+        and not args.cloud_preview
+    ):
         parse_args(["--help"])
         return 2
     if args.dry_run:
         setup_logging()
         return run_dry_run()
+    if args.cloud_preview:
+        return run_cloud_preview()
     if args.cloud_tick:
         return run_cloud_tick(force_post=args.force_post)
     return run_live()

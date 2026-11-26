@@ -43,7 +43,7 @@ https://yoursanctuary.ru. Проект полностью изолирован �
       .env                 секреты, исключён из git
       .env.example         шаблон без секретов
       .gitignore
-      requirements.txt     requests, python-dotenv, schedule
+      requirements.txt     requests, python-dotenv, schedule, Pillow, imageio-ffmpeg
       db.py                SQLite: посты, медиа, обсуждения
       config.py            чтение .env, общие настройки
       ai_client.py         DeepSeek API
@@ -157,6 +157,9 @@ not enough rights.
 - не изменяет state/growth.db;
 - показывает два поста: кадр, тему, текст и источник текста;
 - показывает две карточки обсуждений с готовыми ответами;
+- для нового Dribbble-пайплайна используйте отдельный
+  <code>--cloud-preview</code>: он ищет референс, генерирует кадр и
+  печатает промт, но ничего не публикует;
 - если DeepSeek ещё не настроен, тексты собирает локальный резервный
   редактор, а в консоли будет честная пометка об этом;
 - если Reddit недоступен из вашей сети, в предпросмотре появятся две
@@ -199,19 +202,19 @@ Bot API-прокси в TG_API_BASE_URL. Сам бот использует ст
 - workflow: <code>.github/workflows/sanctuary-bot.yml</code>;
 - запуск каждые 2 часа плюс отдельные вечерние окна 21:15 и 23:15
   по Владивостоку;
-- ручной запуск через <code>workflow_dispatch</code> с параметром
-  <code>force_post</code>;
+- ручной запуск через <code>workflow_dispatch</code> с параметрами
+  <code>force_post</code> и <code>preview_only</code>;
 - база <code>state/growth.db</code> коммитится обратно в приватный
   репозиторий с сообщением <code>[skip ci]</code>;
 - секреты хранятся только в GitHub Secrets, не в репозитории.
 
 Локальный облачный проход:
 
-    .venvScriptspython.exe main.py --cloud-tick
+    .venv\Scripts\python.exe main.py --cloud-tick
 
 Принудительная публикация вне окна 21:00–21:59 / 23:00–23:59:
 
-    .venvScriptspython.exe main.py --cloud-tick --force-post
+    .venv\Scripts\python.exe main.py --cloud-tick --force-post
 
 Важно: cron <code>15 */2 * * *</code> в UTC даёт 20:15/22:15 по
 Владивостоку. Поэтому в workflow добавлен второй cron
@@ -219,22 +222,46 @@ Bot API-прокси в TG_API_BASE_URL. Сам бот использует ст
 Повторные проходы безопасны: SQLite не даст опубликовать один и тот же
 слот дважды.
 
-## Как работает выбор медиа
+## Как работает Dribbble → Dark Luxury кадр
 
-Бот делает обычный GET:
+1. <code>dribbble_scout.py</code> ищет работы по шести запросам:
+   dark luxury mobile app, minimalist dark glassmorphism, meditation
+   sleep dark ui, ambient calm dark interface, tactile dark minimal,
+   warm glow dark aesthetic.
+2. Dribbble закрывает прямой поиск AWS WAF для серверных IP (HTTP 202).
+   Бот пробует прямой поиск, а затем берёт публичный индекс Bing Images
+   по запросу dribbble + эстетика. Это реальные ссылки и ID Dribbble,
+   просто найденные через индекс, когда WAF не пускает напрямую.
+3. Для каждого кандидата скачивается превью и считается объективная
+   палитра, средняя яркость и доля глубоких теней. Светлые кадры
+   отбрасываются до обращения к модели.
+4. DeepSeek получает название, описание, палитру, яркость и долю теней.
+   Порог принятия — relevance >= 8/10. Строго отклоняются crypto,
+   trading, finance, wallet, корпоративные лендинги, таблицы, дашборды,
+   кислотный неон, 3D-персонажи и рекламные баннеры. DeepSeek также
+   составляет английский промт кадра и negative_prompt.
+5. ID, ссылка, палитра, оценка, рецепт света и промт сохраняются в
+   <code>state/growth.db</code>. Использованный референс больше не
+   берётся.
+6. <code>media_generator.py</code> генерирует кадр через бесплатный
+   Pollinations.ai (flux, без ключа и карты). У бесплатного тарифа лимит
+   примерно один кадр в 45 секунд: бот ждёт и повторяет запрос, а при
+   перегрузке сервера переходит на локальную процедурную тёмную
+   композицию. Публикация не срывается.
+7. Форматы чередуются: фото 1080x1920 → видео-петля 6 секунд → фото.
+   Видео делается бесплатной плавной анимацией кадра через ffmpeg из
+   пакета imageio-ffmpeg. Hugging Face Inference API не используется,
+   чтобы не добавлять обязательный токен и не зависеть от его лимитов.
 
-- https://yoursanctuary.ru — проверка доступности сайта;
-- https://yoursanctuary.ru/videos.json — публичный каталог, который
-  использует сам сайт.
+Старый каталог обложек сайта остаётся только как резервный режим
+локального <code>--dry-run</code>; облачная и живая публикация идут через
+Dribbble + Dark Luxury.
 
-Из каталога берутся только обложки urlPoster с публичного S3-хоста
-https://s3.twcstorage.ru/digital-sanctuary/posters/... . Это публичные
-URL, никаких ключей S3 не требуется. Бот не скачивает видео и не
-обращается к бакету как к API.
+Тестовый облачный прогон без публикации:
 
-Если все 122 обложки уже использованы, бот не повторяет их, а пишет
-админу, что свободных кадров не осталось. При двух постах в день запаса
-хватает примерно на два месяца.
+    .venv\Scripts\python.exe main.py --cloud-preview
+
+В GitHub Actions для этого есть input <code>preview_only=true</code>.
 
 ## Как работает радар
 
@@ -265,7 +292,9 @@ r/rusAskReddit: 403 Client Error. Это не ошибка ваших ключе
 state/growth.db создаётся автоматически. Таблицы:
 
 - posts — история публикаций и слоты 21:30/23:30;
-- media_usage — каждая использованная обложка;
+- media_usage — каждая использованная обложка/референс;
+- dribbble_references — ID, ссылки, палитра, оценки и промты Dribbble;
+- generated_media — фото/видео, провайдер, промт и привязка к посту;
 - discussions — найденные ветки, оценки, статусы, готовые ответы;
 - meta — служебные данные, включая offset Telegram.
 
