@@ -172,6 +172,37 @@ def main() -> int:
         context.add_init_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
         )
+        context.add_init_script(
+            """
+            (() => {
+              if (!location.hostname.endsWith('reddit.com')) return;
+              const addBanner = () => {
+                if (!location.pathname.startsWith('/login')) return;
+                if (document.getElementById('ys-login-help')) return;
+                const box = document.createElement('div');
+                box.id = 'ys-login-help';
+                box.textContent = 'Google-вход в тестовом браузере заблокирован. Используйте Email me a one-time link или пароль Reddit.';
+                Object.assign(box.style, {
+                  position: 'fixed', top: '0', left: '0', right: '0',
+                  zIndex: '2147483647', background: '#1a1a1a', color: '#fff',
+                  font: '16px/1.5 system-ui, sans-serif', padding: '14px 20px',
+                  textAlign: 'center', borderBottom: '2px solid #d4a373'
+                });
+                document.documentElement.appendChild(box);
+              };
+              const hideGoogle = () => {
+                document.querySelectorAll('button, a, div[role="button"]').forEach((el) => {
+                  const t = (el.innerText || '').toLowerCase();
+                  if (t.includes('google') || t.includes('гугл')) el.style.display = 'none';
+                });
+              };
+              const tick = () => { addBanner(); hideGoogle(); };
+              setInterval(tick, 800);
+              document.addEventListener('DOMContentLoaded', tick);
+            })();
+            """
+        )
+
         page = context.new_page()
         try:
             page.goto(
