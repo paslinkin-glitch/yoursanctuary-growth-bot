@@ -845,101 +845,169 @@ def _with_shadow(
     return canvas
 
 
-def _scene_center(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
-    """Composition 0 — central monolith: one sharp phone, dead centre."""
-    phone = _build_phone(screens[0]["path"], _ss(HERO_SCREEN_W), brightness=1.0)
-    phone = phone.rotate(0.8, expand=True, resample=Image.Resampling.BICUBIC)
-    x = (WIDTH - phone.width / SS) / 2
-    canvas = _with_shadow(
-        canvas, phone, x, layout.phone_top, blur=34, opacity=228, dx=10, dy=28, edge=(4, 8)
+def _place_warped(
+    canvas: Image.Image,
+    warped: Image.Image,
+    *,
+    blur: float = 36,
+    opacity: int = 230,
+) -> Image.Image:
+    """Drop a perspective-warped phone with a soft contact shadow."""
+    shadow = warped.getchannel("A").filter(ImageFilter.GaussianBlur(_ss(blur)))
+    layer = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    layer.putalpha(shadow.point(lambda value: int(value * opacity / 255)))
+    canvas = Image.alpha_composite(canvas, layer)
+    return Image.alpha_composite(canvas, warped)
+
+
+def _glass_sheen(canvas: Image.Image, warped: Image.Image, *, alpha: int = 22) -> Image.Image:
+    """A real glass reflection clipped to the warped phone silhouette."""
+    sheen = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
+    ImageDraw.Draw(sheen).polygon(
+        [(_ss(300), 0), (_ss(560), 0), (_ss(250), RENDER_H), (_ss(40), RENDER_H)],
+        fill=(255, 246, 232, alpha),
     )
+    sheen = sheen.filter(ImageFilter.GaussianBlur(_ss(26)))
+    sheen.putalpha(ImageChops.multiply(sheen.getchannel("A"), warped.getchannel("A")))
+    return Image.alpha_composite(canvas, sheen)
+
+
+def _scene_center(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
+    """Composition 0 — dramatic 24° 3D turn, titanium side and glass glare."""
+    top = layout.phone_top
+    phone = _build_phone(screens[0]["path"], _ss(430), brightness=1.0)
+    phone, _, _ = _extruded(phone, _ss(14), _ss(22))
+    warped = _perspective(
+        phone,
+        [
+            (_ss(200), _ss(top)),
+            (_ss(800), _ss(top - 70)),
+            (_ss(900), _ss(top + 1050)),
+            (_ss(280), _ss(top + 1120)),
+        ],
+    )
+    canvas = _place_warped(canvas, warped, blur=44, opacity=232)
+    canvas = _glass_sheen(canvas, warped, alpha=24)
     return canvas
 
 
 def _scene_triptych(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
-    """Composition 1 — triptych in depth: sharp hero, 82% back screens."""
+    """Composition 1 — deep fan triptych, side screens turned toward centre."""
     top = layout.phone_top
-    left = _build_phone(screens[1]["path"], _ss(TRIPTYCH_SIDE_SCREEN_W), brightness=0.82)
-    left = left.filter(ImageFilter.GaussianBlur(1.4 * SS))
-    left = left.rotate(-7.0, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(canvas, left, 22, top + 168, blur=24, opacity=160, dx=8, dy=20, edge=(3, 6))
+    left = _build_phone(screens[1]["path"], _ss(250), brightness=0.82)
+    left = left.filter(ImageFilter.GaussianBlur(1.2 * SS))
+    warped_left = _perspective(
+        left,
+        [
+            (_ss(0), _ss(top + 180)),
+            (_ss(230), _ss(top + 110)),
+            (_ss(320), _ss(top + 680)),
+            (_ss(60), _ss(top + 760)),
+        ],
+    )
+    canvas = _place_warped(canvas, warped_left, blur=30, opacity=160)
 
     right_frame = screens[2] if len(screens) > 2 else screens[1]
-    right = _build_phone(right_frame["path"], _ss(240), brightness=0.82)
-    right = right.filter(ImageFilter.GaussianBlur(1.4 * SS))
-    right = right.rotate(7.0, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(canvas, right, 806, top + 180, blur=24, opacity=160, dx=-8, dy=20, edge=(-3, 6))
+    right = _build_phone(right_frame["path"], _ss(250), brightness=0.82)
+    right = right.filter(ImageFilter.GaussianBlur(1.2 * SS))
+    warped_right = _perspective(
+        right,
+        [
+            (_ss(850), _ss(top + 110)),
+            (_ss(1080), _ss(top + 180)),
+            (_ss(1020), _ss(top + 760)),
+            (_ss(760), _ss(top + 680)),
+        ],
+    )
+    canvas = _place_warped(canvas, warped_right, blur=30, opacity=160)
 
-    hero = _build_phone(screens[0]["path"], _ss(HERO_SCREEN_W), brightness=1.0)
-    hero = hero.rotate(1.2, expand=True, resample=Image.Resampling.BICUBIC)
-    x = (WIDTH - hero.width / SS) / 2
-    canvas = _with_shadow(canvas, hero, x, top, blur=38, opacity=232, dx=6, dy=34, edge=(4, 8))
+    hero = _build_phone(screens[0]["path"], _ss(430), brightness=1.0)
+    warped_hero = _perspective(
+        hero,
+        [
+            (_ss(295), _ss(top)),
+            (_ss(785), _ss(top - 30)),
+            (_ss(850), _ss(top + 980)),
+            (_ss(350), _ss(top + 1040)),
+        ],
+    )
+    canvas = _place_warped(canvas, warped_hero, blur=40, opacity=235)
+    canvas = _glass_sheen(canvas, warped_hero, alpha=16)
     return canvas
 
 
 def _scene_cascade(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
-    """Composition 2 — shifted cascade of two different live frames."""
+    """Composition 2 — diagonal cascade, -18° / +12° with deep separation."""
     top = layout.phone_top
     back = _build_phone(screens[1]["path"], _ss(320), brightness=0.82)
-    back = back.filter(ImageFilter.GaussianBlur(1.1 * SS))
-    back = back.rotate(6.0, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(canvas, back, 470, top, blur=24, opacity=175, dx=18, dy=32, edge=(4, 7))
+    back = back.filter(ImageFilter.GaussianBlur(1.3 * SS))
+    warped_back = _perspective(
+        back,
+        [
+            (_ss(430), _ss(top - 40)),
+            (_ss(860), _ss(top + 20)),
+            (_ss(910), _ss(top + 720)),
+            (_ss(470), _ss(top + 780)),
+        ],
+    )
+    canvas = _place_warped(canvas, warped_back, blur=30, opacity=168)
 
-    front = _build_phone(screens[0]["path"], _ss(CASCADE_SCREEN_W), brightness=1.0)
-    front = front.rotate(-7.0, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(canvas, front, 120, top, blur=36, opacity=232, dx=20, dy=42, edge=(5, 9))
+    front = _build_phone(screens[0]["path"], _ss(390), brightness=1.0)
+    warped_front = _perspective(
+        front,
+        [
+            (_ss(70), _ss(top + 40)),
+            (_ss(560), _ss(top + 100)),
+            (_ss(620), _ss(top + 1010)),
+            (_ss(120), _ss(top + 1070)),
+        ],
+    )
+    canvas = _place_warped(canvas, warped_front, blur=40, opacity=236)
+    canvas = _glass_sheen(canvas, warped_front, alpha=14)
     return canvas
 
 
 def _scene_macro(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
-    """Composition 3 — macro angle, cropped by the slide edge."""
+    """Composition 3 — ultra macro edge, thick anodized frame, cropped."""
+    top = layout.phone_top
     phone = _build_phone(screens[0]["path"], _ss(660), brightness=1.0)
-    phone = phone.rotate(-16.0, expand=True, resample=Image.Resampling.BICUBIC)
-
-    # Sink the left, raise the right: a dynamic three-quarter view that runs
-    # past the right and bottom edges of the slide.
-    quad = [
-        (_ss(470), _ss(56)),
-        (_ss(1230), _ss(178)),
-        (_ss(1330), _ss(1520)),
-        (_ss(330), _ss(1560)),
-    ]
-    warped = _perspective(phone, quad)
-    shadow = warped.getchannel("A").filter(ImageFilter.GaussianBlur(_ss(45)))
-    shadow_layer = Image.new("RGBA", (RENDER_W, RENDER_H), (8, 5, 4, 0))
-    shadow_layer.putalpha(shadow.point(lambda v: int(v * 0.66)))
-    canvas = Image.alpha_composite(canvas, shadow_layer)
-    side = Image.new("RGBA", (RENDER_W, RENDER_H), (11, 10, 9, 255))
-    side.putalpha(warped.getchannel("A"))
-    canvas = Image.alpha_composite(canvas, _offset_layer(side, -_ss(9), _ss(15)))
-    canvas = Image.alpha_composite(canvas, warped)
-
-    # A real glass reflection across the macro display.
-    sheen = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
-    ImageDraw.Draw(sheen).polygon(
-        [(_ss(620), 0), (_ss(820), 0), (_ss(470), RENDER_H), (_ss(270), RENDER_H)],
-        fill=(255, 246, 232, 20),
+    phone, _, _ = _extruded(phone, _ss(16), _ss(10))
+    warped = _perspective(
+        phone,
+        [
+            (_ss(640), _ss(top - 30)),
+            (_ss(1360), _ss(top + 30)),
+            (_ss(1420), _ss(top + 1100)),
+            (_ss(500), _ss(top + 1180)),
+        ],
     )
-    sheen = sheen.filter(ImageFilter.GaussianBlur(_ss(26)))
-    sheen.putalpha(ImageChops.multiply(sheen.getchannel("A"), warped.getchannel("A")))
-    canvas = Image.alpha_composite(canvas, sheen)
+    canvas = _place_warped(canvas, warped, blur=44, opacity=236)
+    canvas = _glass_sheen(canvas, warped, alpha=24)
 
-    # A thin titanium catchlight along the visible left edge.
+    # A bright titanium catchlight along the visible left edge.
     edge = Image.new("RGBA", (RENDER_W, RENDER_H), (0, 0, 0, 0))
     ed = ImageDraw.Draw(edge)
-    ed.line([(_ss(468), _ss(66)), (_ss(336), _ss(1550))], fill=(255, 226, 186, 55), width=_ss(2))
-    edge = edge.filter(ImageFilter.GaussianBlur(_ss(2)))
-    canvas = Image.alpha_composite(canvas, edge)
-    return canvas
+    ed.line([(_ss(638), _ss(top)), (_ss(500), _ss(top + 1170))], fill=(255, 226, 186, 80), width=_ss(3))
+    edge = edge.filter(ImageFilter.GaussianBlur(_ss(1.5)))
+    return Image.alpha_composite(canvas, edge)
 
 
 def _scene_left(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
-    """Composition 4 — phone in the left third, +6° tilt, air on the right."""
-    phone = _build_phone(screens[0]["path"], _ss(LEFT_SCREEN_W), brightness=1.0)
-    phone = phone.rotate(6.0, expand=True, resample=Image.Resampling.BICUBIC)
-    canvas = _with_shadow(
-        canvas, phone, 58, layout.phone_top, blur=34, opacity=226, dx=14, dy=30, edge=(4, 8)
+    """Composition 4 — floating horizontal-diagonal flight at 28°."""
+    top = layout.phone_top
+    phone = _build_phone(screens[0]["path"], _ss(400), brightness=1.0)
+    phone, _, _ = _extruded(phone, _ss(12), _ss(18))
+    warped = _perspective(
+        phone,
+        [
+            (_ss(90), _ss(top + 60)),
+            (_ss(620), _ss(top - 60)),
+            (_ss(780), _ss(top + 900)),
+            (_ss(250), _ss(top + 1030)),
+        ],
     )
+    canvas = _place_warped(canvas, warped, blur=46, opacity=232)
+    canvas = _glass_sheen(canvas, warped, alpha=18)
     return canvas
 
 
@@ -961,72 +1029,68 @@ def _composite_warped(
 
 
 def _scene_diagonal(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
-    """Composition 5 — two screens in a soft diagonal perspective."""
+    """Composition 5 — three screens in a staircase receding into depth."""
     top = layout.phone_top
-    back = _build_phone(screens[1]["path"], _ss(300), brightness=0.82)
-    back = back.filter(ImageFilter.GaussianBlur(1.0 * SS))
-    canvas = _composite_warped(
-        canvas,
+    back_frame = screens[2] if len(screens) > 2 else screens[1]
+    back = _build_phone(back_frame["path"], _ss(240), brightness=0.82)
+    back = back.filter(ImageFilter.GaussianBlur(1.4 * SS))
+    warped_back = _perspective(
         back,
         [
-            (_ss(560), _ss(top)),
-            (_ss(960), _ss(top + 20)),
-            (_ss(1010), _ss(top + 690)),
-            (_ss(600), _ss(top + 740)),
+            (_ss(600), _ss(top - 20)),
+            (_ss(900), _ss(top + 30)),
+            (_ss(940), _ss(top + 520)),
+            (_ss(650), _ss(top + 580)),
         ],
-        blur=28,
-        opacity=150,
     )
+    canvas = _place_warped(canvas, warped_back, blur=28, opacity=150)
 
-    front = _build_phone(screens[0]["path"], _ss(DIAGONAL_SCREEN_W), brightness=1.0)
-    canvas = _composite_warped(
-        canvas,
+    mid = _build_phone(screens[1]["path"], _ss(300), brightness=0.88)
+    mid = mid.filter(ImageFilter.GaussianBlur(0.9 * SS))
+    warped_mid = _perspective(
+        mid,
+        [
+            (_ss(370), _ss(top + 80)),
+            (_ss(760), _ss(top + 130)),
+            (_ss(810), _ss(top + 700)),
+            (_ss(430), _ss(top + 760)),
+        ],
+    )
+    canvas = _place_warped(canvas, warped_mid, blur=32, opacity=190)
+
+    front = _build_phone(screens[0]["path"], _ss(380), brightness=1.0)
+    warped_front = _perspective(
         front,
         [
-            (_ss(80), _ss(top + 20)),
-            (_ss(560), _ss(top + 60)),
-            (_ss(600), _ss(top + 1000)),
-            (_ss(110), _ss(top + 1040)),
+            (_ss(60), _ss(top + 150)),
+            (_ss(520), _ss(top + 200)),
+            (_ss(580), _ss(top + 1010)),
+            (_ss(130), _ss(top + 1070)),
         ],
-        blur=38,
-        opacity=232,
     )
+    canvas = _place_warped(canvas, warped_front, blur=42, opacity=236)
+    canvas = _glass_sheen(canvas, warped_front, alpha=14)
     return canvas
 
 
 def _scene_glass(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
-    """Composition 6 — frameless floating glass screen with a soft halo."""
-    atmosphere = ATMOSPHERES.get(6, ATMOSPHERES[0])
-    top = layout.phone_top
-    phone = _build_phone(
-        screens[0]["path"],
-        _ss(HERO_SCREEN_W),
-        brightness=1.0,
-        thin_frame=True,
-    )
-    phone = phone.rotate(0.5, expand=True, resample=Image.Resampling.BICUBIC)
-    body_w = phone.width / SS
-    body_h = phone.height / SS
-    canvas = _glow_behind(
-        canvas,
-        (_ss(540), _ss(top + body_h * 0.5)),
-        _ss(max(body_w, body_h) * 0.55),
-        atmosphere["glow"],
-        0.16,
-    )
-    x = (WIDTH - body_w) / 2
+    """Composition 6 — central monolith for the huge 72 px headline."""
+    phone = _build_phone(screens[0]["path"], _ss(410), brightness=1.0)
+    phone = phone.rotate(0.6, expand=True, resample=Image.Resampling.BICUBIC)
+    x = (WIDTH - phone.width / SS) / 2
     canvas = _with_shadow(
-        canvas, phone, x, top, blur=42, opacity=210, dx=4, dy=26, edge=(0, 0)
+        canvas, phone, x, layout.phone_top, blur=36, opacity=230, dx=6, dy=28, edge=(3, 6)
     )
     return canvas
 
 
 def _scene_lower_macro(canvas: Image.Image, screens: List[Dict[str, Any]], layout: SlideLayout) -> Image.Image:
-    """Composition 7 — lower macro crop; the body runs past the bottom edge."""
-    phone = _build_phone(screens[0]["path"], _ss(LOWER_MACRO_SCREEN_W), brightness=1.0)
+    """Composition 7 — lower macro at 14°, screen_w=580, body past the edge."""
+    phone = _build_phone(screens[0]["path"], _ss(580), brightness=1.0)
+    phone = phone.rotate(14.0, expand=True, resample=Image.Resampling.BICUBIC)
     x = (WIDTH - phone.width / SS) / 2
     canvas = _with_shadow(
-        canvas, phone, x, layout.phone_top, blur=40, opacity=230, dx=0, dy=24, edge=(0, 0)
+        canvas, phone, x, layout.phone_top, blur=42, opacity=232, dx=0, dy=22, edge=(0, 0)
     )
     return canvas
 
@@ -1167,47 +1231,38 @@ def _measure_layout(
     top = int(design["top_margin"])
     gap = int(design["headline_sub_gap"])
     sub_gap = int(design["sub_to_phone"])
-    bottom = int(design["bottom_margin"])
     line_factor = float(design["headline_line_height"])
 
     if composition == 3:
-        # Macro crop: narrow left column, phone is cropped by the right edge.
-        max_width, sub_max, start, minimum = 326, 326, 48, 30
-        phone_top: Optional[int] = None
-    elif composition in (2, 4):
-        # Cascade / left-third tilt: left column above the phone.
-        max_width, sub_max, start, minimum = 520, 520, 64, 34
-        screen_w, angle = (
-            (CASCADE_SCREEN_W, 7.0) if composition == 2 else (LEFT_SCREEN_W, 6.0)
-        )
-        phone_top = int(round(1350 - bottom - _rotated_body_height(screen_w, angle)))
+        # Macro edge: full-width headline above the anodized frame.
+        max_width = WIDTH - margin * 2
+        sub_max = 760
+    elif composition == 2:
+        max_width, sub_max = 520, 520
+    elif composition == 4:
+        max_width, sub_max = 540, 520
     elif composition == 5:
-        # Diagonal pair: the perspective quads carry the phone below the text.
-        max_width, sub_max, start, minimum = 560, 520, 64, 34
-        phone_top = None
-    elif composition == 7:
-        # Lower macro: the body intentionally runs past the bottom edge.
-        max_width = WIDTH - margin * 2
-        sub_max = 760
-        start, minimum = 48, 30
-        phone_top = None
+        max_width, sub_max = 560, 520
     else:
-        # 0, 1, 6 — symmetric monolith, triptych and frameless glass.
+        # 0, 1, 6, 7 — symmetric scenes.
         max_width = WIDTH - margin * 2
         sub_max = 760
-        start, minimum = 48, 30
-        angle = {0: 0.8, 1: 1.2, 6: 0.5}[composition]
-        phone_top = int(round(1350 - bottom - _rotated_body_height(HERO_SCREEN_W, angle)))
+
+    # Scale Ratio >= 3:1: huge serif headline, delicate subhead. The headline
+    # is never allowed to collapse to the old 30–38 px sizes.
+    start, minimum = (72, 56) if align == "center" else (68, 52)
+    phone_top: Optional[int] = None
 
     lines = _balanced_lines(headline)
     probe = ImageDraw.Draw(Image.new("L", (8, 8)))
 
-    # Subhead: strictly one line. The type shrinks until the whole string fits;
-    # if even the smallest size is too wide, the string is trimmed at a word
-    # boundary. It must never wrap onto a second line.
+    # Subhead: strictly one line at 20 px (19 px for long strings), shrinking
+    # only if the phrase is exceptionally wide.
     if subhead:
-        sub_size = 20
+        sub_size = 20 if align == "center" else 19
         sub_text = subhead.strip()
+        if probe.textlength(sub_text, font=_sans(sub_size * SS)) > sub_max * SS:
+            sub_size = 19 if align == "center" else 18
         while (
             sub_size > 8
             and probe.textlength(sub_text, font=_sans(sub_size * SS)) > sub_max * SS
