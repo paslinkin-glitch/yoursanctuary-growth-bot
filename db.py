@@ -101,8 +101,25 @@ CREATE TABLE IF NOT EXISTS generated_media (
 CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_discussions_status ON discussions(status, found_at DESC);
 CREATE INDEX IF NOT EXISTS idx_discussions_sent_at ON discussions(sent_at DESC);
+CREATE TABLE IF NOT EXISTS bilingual_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER,
+    ru_text TEXT NOT NULL,
+    en_title TEXT NOT NULL,
+    en_text TEXT NOT NULL,
+    content_source TEXT,
+    ru_message_id INTEGER,
+    reddit_status TEXT NOT NULL DEFAULT 'pending',
+    reddit_post_id TEXT,
+    reddit_url TEXT,
+    reddit_comment_id TEXT,
+    reddit_error TEXT,
+    created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_refs_status ON dribbble_references(status, used_at, relevance DESC);
 CREATE INDEX IF NOT EXISTS idx_generated_created ON generated_media(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bilingual_post ON bilingual_posts(post_id);
 
 CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
@@ -475,6 +492,64 @@ class GrowthDB:
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value
                 """,
                 (key, value),
+            )
+
+    def save_bilingual_post(
+        self,
+        *,
+        post_id: int,
+        ru_text: str,
+        en_title: str,
+        en_text: str,
+        content_source: str,
+        ru_message_id: Optional[int],
+    ) -> int:
+        with self.connection() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO bilingual_posts(
+                    post_id, ru_text, en_title, en_text, content_source,
+                    ru_message_id, reddit_status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
+                """,
+                (
+                    post_id,
+                    ru_text,
+                    en_title,
+                    en_text,
+                    content_source,
+                    ru_message_id,
+                    utcnow_iso(),
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def mark_reddit_result(
+        self,
+        bilingual_id: int,
+        *,
+        status: str,
+        reddit_post_id: str = "",
+        reddit_url: str = "",
+        reddit_comment_id: str = "",
+        error: str = "",
+    ) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """
+                UPDATE bilingual_posts
+                   SET reddit_status = ?, reddit_post_id = ?, reddit_url = ?,
+                       reddit_comment_id = ?, reddit_error = ?
+                 WHERE id = ?
+                """,
+                (
+                    status,
+                    reddit_post_id,
+                    reddit_url,
+                    reddit_comment_id,
+                    error[:1000],
+                    bilingual_id,
+                ),
             )
 
     def checkpoint(self) -> None:

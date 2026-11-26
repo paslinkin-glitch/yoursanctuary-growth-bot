@@ -17,9 +17,11 @@ import requests
 
 from ai_client import DeepSeekClient, DeepSeekError
 from config import env, env_bool
+from content_pipeline import BilingualPost, ContentPipeline
 from db import GrowthDB
 from dribbble_scout import DribbbleScout
 from media_generator import GeneratedMedia, MediaGenerator
+from reddit_poster import RedditError, RedditPoster
 from telegram_client import TelegramAPI
 
 log = logging.getLogger(__name__)
@@ -390,6 +392,8 @@ class ChannelPoster:
         catalog: Optional[MediaCatalog] = None,
         scout: Optional[DribbbleScout] = None,
         media_generator: Optional[MediaGenerator] = None,
+        content_pipeline: Optional[ContentPipeline] = None,
+        reddit_poster: Optional[RedditPoster] = None,
         dry_run: bool = False,
     ):
         self.db = db
@@ -398,6 +402,8 @@ class ChannelPoster:
         self.catalog = catalog or MediaCatalog()
         self.scout = scout
         self.media_generator = media_generator
+        self.content_pipeline = content_pipeline or ContentPipeline(self.deepseek)
+        self.reddit_poster = reddit_poster
         self.dry_run = dry_run
         self.allow_fallback = env_bool("ALLOW_LOCAL_FALLBACK", True)
         self._lock = threading.Lock()
@@ -478,7 +484,7 @@ class ChannelPoster:
         slot: Optional[str] = None,
         kind: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Поиск референса + бесплатная генерация без публикации."""
+        """Поиск референса, генерация и двуязычный текст без публикации."""
         if not self.scout or not self.media_generator:
             raise RuntimeError("Dribbble-пайплайн не настроен")
         reference = self.scout.find_reference()
@@ -487,14 +493,18 @@ class ChannelPoster:
         generated = self.media_generator.generate(reference, kind)
         media = self._generated_item(reference, generated)
         theme = self._theme(slot)
-        text = self.generate_text(media, theme)
+        bilingual = self.content_pipeline.generate(reference, generated, theme)
+        reddit_configured = bool(self.reddit_poster and self.reddit_poster.available)
         return {
             "reference": reference,
             "media": media,
             "theme": theme,
-            "text": text["text"],
-            "source": text["source"],
+            "text": bilingual.ru_text,
+            "source": bilingual.source,
+            "bilingual": bilingual,
             "generation": generated,
+            "reddit_configured": reddit_configured,
+            "reddit_missing": list(self.reddit_poster.missing) if self.reddit_poster else [],
         }
 
     def _publish_generated(self, slot: Optional[str]) -> Dict[str, Any]:
@@ -505,8 +515,8 @@ class ChannelPoster:
         generated = self.media_generator.generate(reference, kind)
         media = self._generated_item(reference, generated)
         theme = self._theme(slot)
-        text = self.generate_text(media, theme)
-        caption = text["text"]
+        bilingual = self.content_pipeline.generate(reference, generated, theme)
+        caption = bilingual.ru_text
         generated_id = self.db.save_generated_media(
             reference_id=str(reference["id"]),
             kind=generated.kind,
@@ -532,6 +542,56 @@ class ChannelPoster:
             delivery_kind=result.get("kind", "unknown"),
             slot=slot,
         )
+        bilingual_id = self.db.save_bilingual_post(
+            post_id=post_id,
+            ru_text=bilingual.ru_text,
+            en_title=bilingual.en_title,
+            en_text=bilingual.en_text,
+            content_source=bilingual.source,
+            ru_message_id=result.get("message_id"),
+        )
+        reddit_result: Dict[str, Any] = {
+            "status": "skipped",
+            "reason": "missing_secrets",
+            "url": "",
+            "post_id": "",
+        }
+        if self.reddit_poster and self.reddit_poster.available:
+            try:
+                reddit_result = self.reddit_poster.publish(
+                    title=bilingual.en_title,
+                    body=bilingual.en_text,
+                    image_path=generated.image_path,
+                    video_path=generated.video_path,
+                )
+                reddit_result["status"] = "posted"
+                log.info("CLOUD_REDDIT_POSTED url=%s", reddit_result.get("url", ""))
+            except RedditError as exc:
+                reddit_result = {
+                    "status": "error",
+                    "reason": str(exc)[:400],
+                    "url": "",
+                    "post_id": "",
+                }
+                log.error("CLOUD_REDDIT_ERROR %s", reddit_result["reason"])
+            except Exception as exc:
+                reddit_result = {
+                    "status": "error",
+                    "reason": str(exc)[:400],
+                    "url": "",
+                    "post_id": "",
+                }
+                log.error("CLOUD_REDDIT_ERROR %s", reddit_result["reason"])
+        else:
+            log.info("CLOUD_REDDIT_SKIPPED reason=missing_secrets")
+        self.db.mark_reddit_result(
+            bilingual_id,
+            status=str(reddit_result.get("status", "skipped")),
+            reddit_post_id=str(reddit_result.get("post_id", "")),
+            reddit_url=str(reddit_result.get("url", "")),
+            reddit_comment_id=str(reddit_result.get("comment_id", "")),
+            error=str(reddit_result.get("reason", "")),
+        )
         self.db.mark_generated_media_posted(
             generated_id,
             post_id=post_id,
@@ -539,22 +599,26 @@ class ChannelPoster:
         )
         self.db.mark_reference_used(str(reference["id"]))
         log.info(
-            "Dribbble-пост #%s опубликован: ref=%s kind=%s provider=%s delivery=%s",
+            "Dribbble-пост #%s опубликован: ref=%s kind=%s provider=%s delivery=%s reddit=%s",
             post_id,
             reference["id"],
             generated.kind,
             generated.provider,
             result.get("kind"),
+            reddit_result.get("status"),
         )
         return {
             "post_id": post_id,
             "media": media,
             "theme": theme,
             "text": caption,
-            "source": text["source"],
+            "source": bilingual.source,
             "delivery": result,
             "reference": reference,
             "generation": generated,
+            "bilingual": bilingual,
+            "bilingual_id": bilingual_id,
+            "reddit": reddit_result,
         }
 
     def preview_posts(self, count: int = 2) -> List[Dict[str, Any]]:

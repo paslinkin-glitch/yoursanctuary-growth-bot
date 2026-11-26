@@ -34,10 +34,12 @@ from config import (
     load_env,
     mask_secret,
 )
+from content_pipeline import ContentPipeline
 from db import GrowthDB
 from dribbble_scout import DribbbleScout, NoReferenceError, describe_reference
 from media_generator import MediaGenerator
 from radar_worker import RadarWorker, format_console_card
+from reddit_poster import RedditPoster
 from telegram_client import TelegramAPI, TelegramError
 
 log = logging.getLogger("yoursanctuary_growth")
@@ -130,6 +132,14 @@ def print_header(mode: str) -> None:
         )
     )
     print(f"Канал: {env('TG_CHANNEL_ID', '@yoursanctuary_ru')}")
+    print(
+        "Reddit: "
+        + (
+            "настроен"
+            if RedditPoster().available
+            else "не настроен (публикация будет пропущена)"
+        )
+    )
     print(f"База: {db_path()}")
     print("=" * 68)
 
@@ -269,6 +279,8 @@ def format_cloud_post_report(result: Dict[str, Any], slot: str) -> str:
     delivery = result.get("delivery") or {}
     reference = result.get("reference") or {}
     generation = result.get("generation")
+    bilingual = result.get("bilingual")
+    reddit = result.get("reddit") or {}
     lines = [
         "Yoursanctuary Growth · облачный отчёт",
         "Пост опубликован в @yoursanctuary_ru",
@@ -276,17 +288,34 @@ def format_cloud_post_report(result: Dict[str, Any], slot: str) -> str:
         f"Кадр: {media.title} · {media.stage}",
         f"Референс: {reference.get('url', media.poster_url)}",
         f"Доставка: {delivery.get('kind', 'unknown')}",
-        f"Текст написан: {result.get('source', 'unknown')}",
+        f"Контент: {result.get('source', 'unknown')}",
     ]
     if generation:
         lines.append(
             f"Медиа: {generation.provider}, {generation.kind}, "
             f"{generation.width}x{generation.height}"
         )
-        lines.append("Промт кадра:")
-        lines.append(generation.prompt)
+    if bilingual:
+        lines.extend(
+            [
+                "",
+                "РУССКИЙ ПОСТ:",
+                bilingual.ru_text,
+                "",
+                "ENGLISH TITLE:",
+                bilingual.en_title,
+                "",
+                "ENGLISH BODY:",
+                bilingual.en_text,
+            ]
+        )
     lines.append("")
-    lines.append(str(result["text"]))
+    if reddit.get("status") == "posted":
+        lines.append(f"REDDIT: {reddit.get('url', '')}")
+    elif reddit.get("status") == "skipped":
+        lines.append("REDDIT: skipped (missing_secrets)")
+    else:
+        lines.append(f"REDDIT: error ({reddit.get('reason', 'unknown')})")
     return "\n".join(lines)[:4096]
 
 
@@ -302,12 +331,15 @@ def run_cloud_preview() -> int:
         db.init()
         deepseek = DeepSeekClient()
         generator = MediaGenerator()
+        reddit = RedditPoster()
         poster = ChannelPoster(
             db,
             deepseek=deepseek,
             catalog=MediaCatalog(),
             scout=DribbbleScout(db, deepseek),
             media_generator=generator,
+            content_pipeline=ContentPipeline(deepseek),
+            reddit_poster=reddit,
             dry_run=True,
         )
         try:
@@ -338,9 +370,21 @@ def run_cloud_preview() -> int:
             f"seed={generated.seed} bytes={generated.bytes} path={generated.image_path}"
             + (f" video={generated.video_path}" if generated.video_path else "")
         )
-        print("PREVIEW_TEXT_BEGIN")
-        print(result["text"])
-        print("PREVIEW_TEXT_END")
+        bilingual = result["bilingual"]
+        print("PREVIEW_RU_BEGIN")
+        print(bilingual.ru_text)
+        print("PREVIEW_RU_END")
+        print("PREVIEW_EN_TITLE_BEGIN")
+        print(bilingual.en_title)
+        print("PREVIEW_EN_TITLE_END")
+        print("PREVIEW_EN_BODY_BEGIN")
+        print(bilingual.en_text)
+        print("PREVIEW_EN_BODY_END")
+        print(
+            "PREVIEW_REDDIT "
+            f"configured={str(result.get('reddit_configured', False)).lower()} "
+            f"missing={','.join(result.get('reddit_missing', [])) or 'none'}"
+        )
         print(
             "CLOUD_PREVIEW_OK "
             f"ref={reference.get('id')} relevance={reference.get('relevance')} "
@@ -383,6 +427,8 @@ def run_cloud_tick(force_post: bool = False) -> int:
         catalog=MediaCatalog(),
         scout=DribbbleScout(db, deepseek),
         media_generator=MediaGenerator(),
+        content_pipeline=ContentPipeline(deepseek),
+        reddit_poster=RedditPoster(),
         dry_run=False,
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
@@ -406,7 +452,8 @@ def run_cloud_tick(force_post: bool = False) -> int:
                 "CLOUD_POST published=true "
                 f"post_id={post_result.get('post_id')} "
                 f"slot={slot} media={post_result['media'].id} "
-                f"delivery={delivery.get('kind')} source={post_result.get('source')}"
+                f"delivery={delivery.get('kind')} source={post_result.get('source')} "
+                f"reddit={(post_result.get('reddit') or {}).get('status', 'unknown')}"
             )
         except Exception as exc:
             log.exception("Облачная публикация не удалась")
@@ -563,6 +610,8 @@ def run_live() -> int:
         catalog=MediaCatalog(),
         scout=DribbbleScout(db, deepseek),
         media_generator=MediaGenerator(),
+        content_pipeline=ContentPipeline(deepseek),
+        reddit_poster=RedditPoster(),
         dry_run=False,
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)

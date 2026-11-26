@@ -46,7 +46,7 @@ https://yoursanctuary.ru. Проект полностью изолирован �
       .env                 секреты, исключён из git
       .env.example         шаблон без секретов
       .gitignore
-      requirements.txt     requests, python-dotenv, schedule, Pillow, imageio-ffmpeg
+      requirements.txt     requests, python-dotenv, schedule, Pillow, imageio-ffmpeg, praw
       db.py                SQLite: посты, медиа, обсуждения
       config.py            чтение .env, общие настройки
       ai_client.py         DeepSeek API
@@ -54,7 +54,10 @@ https://yoursanctuary.ru. Проект полностью изолирован �
       channel_poster.py    публикация постов и связка пайплайна
       dribbble_scout.py    поиск и жёсткий отбор Dribbble-референсов
       media_generator.py   Pollinations/процедурный кадр и видео-петля
+      content_pipeline.py  русский + английский текст под один кадр
+      reddit_poster.py     публикация в личный сабреддит через PRAW
       radar_worker.py      Reddit/RSS, оценка и карточки
+      WELCOME_PINNED_POSTS.md  приветственные закреп-посты RU/EN
       main.py              запуск, расписание, команды /post и /radar
       start_bot.bat        установка окружения и живой запуск
       README.md
@@ -164,7 +167,9 @@ not enough rights.
 - показывает две карточки обсуждений с готовыми ответами;
 - для нового Dribbble-пайплайна используйте отдельный
   <code>--cloud-preview</code>: он ищет референс, генерирует кадр и
-  печатает промт, но ничего не публикует;
+  печатает промт, русский и английский тексты, но ничего не публикует;
+- в GitHub Actions включите <code>preview_only=true</code> — тот же
+  безопасный тест без публикации и без изменения state/growth.db;
 - если DeepSeek ещё не настроен, тексты собирает локальный резервный
   редактор, а в консоли будет честная пометка об этом;
 - если Reddit недоступен из вашей сети, в предпросмотре появятся две
@@ -268,6 +273,57 @@ Dribbble + Dark Luxury.
 
 В GitHub Actions для этого есть input <code>preview_only=true</code>.
 
+## Двуязычный пост: Telegram + Reddit
+
+Под каждый кадр DeepSeek пишет два самостоятельных текста, не переводы:
+
+- русский, 3–5 строк, до 800 символов, ссылка
+  https://yoursanctuary.ru/?utm_source=telegram&utm_medium=channel —
+  для @yoursanctuary_ru;
+- английский заголовок и 3–5 коротких абзацев, ссылка
+  https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post —
+  для личного сабреддита.
+
+Русский текст публикуется в Telegram как подпись к медиа. Английский
+заголовок и медиа публикуются в Reddit через официальный API PRAW.
+Reddit API не принимает отдельное поле body для image/video-поста,
+поэтому английский текст публикуется первым комментарием автора под
+постом. Заголовок и ссылка при этом остаются в самом посте.
+
+Если Reddit-секреты не заданы, бот не падает: русский пост выходит в
+Telegram, а в лог пишется ровно:
+
+    CLOUD_REDDIT_SKIPPED reason=missing_secrets
+
+### Секреты Reddit
+
+Создайте приложение на https://www.reddit.com/prefs/apps (тип script,
+redirect URI можно указать http://localhost:8080). Затем добавьте в
+GitHub → Settings → Secrets and variables → Actions:
+
+- REDDIT_CLIENT_ID — id приложения под его названием;
+- REDDIT_CLIENT_SECRET — secret приложения;
+- REDDIT_USERNAME — ваш Reddit username без u/;
+- REDDIT_PASSWORD — пароль аккаунта (для аккаунта с 2FA нужен
+  отдельный подход, PRAW с обычным паролем может не войти);
+- REDDIT_TARGET_SUBREDDIT — имя личного сабреддита без r/;
+- PROXY_URL — необязательно, если GitHub Actions IP заблокирован
+  Reddit.
+
+Те же имена можно загрузить из локального .env:
+
+    gh secret set -f .env -R paslinkin-glitch/yoursanctuary-growth-bot
+
+Не коммитьте .env. Проверить имена секретов:
+
+    gh secret list -R paslinkin-glitch/yoursanctuary-growth-bot
+
+### Приветственные закреп-посты
+
+Готовые тексты для первого заполнения канала и сабреддита лежат в
+<code>WELCOME_PINNED_POSTS.md</code>. Бот не закрепляет их автоматически:
+опубликуйте и закрепите вручную.
+
 ## Как работает радар
 
 1. Параллельно опрашивает четыре сабреддита через публичный JSON
@@ -300,6 +356,7 @@ state/growth.db создаётся автоматически. Таблицы:
 - media_usage — каждая использованная обложка/референс;
 - dribbble_references — ID, ссылки, палитра, оценки и промты Dribbble;
 - generated_media — фото/видео, провайдер, промт и привязка к посту;
+- bilingual_posts — RU/EN-тексты, Telegram message id и Reddit URL;
 - discussions — найденные ветки, оценки, статусы, готовые ответы;
 - meta — служебные данные, включая offset Telegram.
 

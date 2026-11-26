@@ -1,0 +1,260 @@
+"""Двуязычный контент под один сгенерированный кадр.
+
+Русский текст — для Telegram @yoursanctuary_ru (до 800 символов).
+Английский заголовок и текст — для личного сабреддита Reddit.
+Оба текста пишутся под один и тот же визуальный образ и рецепт референса.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
+
+from ai_client import DeepSeekClient, DeepSeekError, extract_json_object
+
+log = logging.getLogger(__name__)
+
+TELEGRAM_LINK = "https://yoursanctuary.ru/?utm_source=telegram&utm_medium=channel"
+REDDIT_LINK = "https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post"
+MAX_RU = 800
+MAX_EN_TITLE = 280
+MAX_EN_BODY = 1600
+MAX_RU_BODY = 800 - len(TELEGRAM_LINK) - 1
+
+SYSTEM_PROMPT = (
+    "Ты — редактор тихого пространства Yoursanctuary. Под один сгенерированный "
+    "кадр нужно написать два самостоятельных текста, не переводы друг друга. "
+    "Эстетика: Dark Luxury & Quiet Space, тишина, перегруз, бессонница, "
+    "остановка мыслей, бережность к себе, два тихих часа перед сном. "
+    "Запрещено: восклицательные знаки, эмодзи, хэштеги, markdown, рекламные "
+    "призывы, слова «уникальный», «идеальный», «подпишитесь», «переходите», "
+    "обещания лечения, диагнозы, токсичная мотивация, канцелярит. "
+    "Русский текст: 3–5 коротких строк, строго на русском, не более 800 "
+    "символов вместе со ссылкой, ссылка ровно "
+    "https://yoursanctuary.ru/?utm_source=telegram&utm_medium=channel "
+    "отдельной последней строкой. Не упоминай Reddit и английский. "
+    "Английский текст: литературный, естественный английский в духе "
+    "When thoughts won't stop / A quiet space before sleep. Заголовок до "
+    "280 символов, тело 3–5 коротких абзацев, ссылка ровно "
+    "https://yoursanctuary.ru/?utm_source=reddit&utm_medium=post "
+    "отдельной последней строкой. Не упоминай Telegram и русский. "
+    "Верни только JSON-объект с ключами ru_text, en_title, en_text. Без markdown."
+)
+
+RU_FALLBACKS = [
+    (
+        "Вечер не требует отчёта за день.\n"
+        "Всё, что не сделано, может подождать до утра, а мысли — просто побыть рядом.\n"
+        "Иногда тишина начинается с одного медленного выдоха."
+    ),
+    (
+        "Если сегодня было слишком громко, можно закончить день здесь.\n"
+        "Не нужно решать всё сразу, чинить себя или заполнять каждую паузу.\n"
+        "Свет становится мягче, и этого уже достаточно."
+    ),
+    (
+        "Бессонница часто приходит вместе с разговорами, которые мы не закончили днём.\n"
+        "Не обязательно останавливать их силой — дайте им место и немного тишины.\n"
+        "Три минуты без экрана иногда честнее, чем час попыток уснуть."
+    ),
+    (
+        "Мысли не обязаны складываться в план до полуночи.\n"
+        "Иногда достаточно признать: я устал, мне тревожно, я хочу покоя.\n"
+        "С этого начинается не решение, а разрешение себе выдохнуть."
+    ),
+    (
+        "Тишина — это не пустота и не наказание.\n"
+        "Это место, где снова становится слышно собственное дыхание.\n"
+        "Побудьте в ней немного, ничего не заполняя."
+    ),
+]
+
+EN_FALLBACKS = [
+    (
+        "A quiet place for the hours when the mind will not slow down",
+        "There is a stretch of evening when the day is over, but the mind has not agreed to stop.\n"
+        "You do not have to fix it, explain it, or turn it into a plan.\n"
+        "Sometimes a few quiet minutes are enough to let the noise settle.",
+    ),
+    (
+        "Before sleep, you are allowed to stop",
+        "The night does not need a summary of everything you failed to finish.\n"
+        "Let the unfinished things wait until morning. Let your shoulders remember their own weight.\n"
+        "A quiet space is not an escape. It is a place to breathe before the next day begins.",
+    ),
+    (
+        "When thoughts keep circling, give them less room",
+        "You cannot force a busy mind into silence, and you do not have to try.\n"
+        "Write one thought down. Dim one light. Leave one screen in another room.\n"
+        "The rest can wait. Tonight, your only task is to let the day end.",
+    ),
+    (
+        "Two quiet hours before sleep",
+        "The last hours of the evening are not a performance and not a countdown.\n"
+        "They can be slow, warm, and almost empty, and that is enough.\n"
+        "Stay with the quiet until it starts to feel like yours.",
+    ),
+    (
+        "Nothing to solve tonight",
+        "Some evenings ask for rest, not answers.\n"
+        "Let the thoughts pass without following every one of them.\n"
+        "The dark can be soft. You can simply be here.",
+    ),
+]
+
+EMOJI_RE = re.compile(
+    "["
+    "\U0001F1E0-\U0001F1FF"
+    "\U0001F300-\U0001F5FF"
+    "\U0001F600-\U0001F64F"
+    "\U0001F680-\U0001F6FF"
+    "\U0001F700-\U0001F77F"
+    "\U0001F780-\U0001F7FF"
+    "\U0001F800-\U0001F8FF"
+    "\U0001F900-\U0001F9FF"
+    "\U0001FA00-\U0001FAFF"
+    "\u2600-\u27BF"
+    "\uFE0F"
+    "\u200D"
+    "]"
+)
+
+
+@dataclass
+class BilingualPost:
+    ru_text: str
+    en_title: str
+    en_text: str
+    source: str
+
+    def as_mapping(self) -> Dict[str, str]:
+        return {
+            "ru_text": self.ru_text,
+            "en_title": self.en_title,
+            "en_text": self.en_text,
+            "content_source": self.source,
+        }
+
+
+def _clean_common(value: str) -> str:
+    text = (value or "").replace("\r\n", "\n").replace("\r", "\n")
+    text = EMOJI_RE.sub("", text)
+    text = text.replace("!", ".").replace("！", ".")
+    text = text.replace("**", "").replace("__", "")
+    text = re.sub(r"#[\wА-Яа-яЁё-]+", "", text)
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def _split_short_lines(text: str, minimum: int = 3, maximum: int = 5) -> List[str]:
+    text = _clean_common(text)
+    lines = [line.strip(" -–—•*") for line in text.split("\n") if line.strip()]
+    if len(lines) < minimum:
+        joined = " ".join(lines)
+        sentences = [part.strip() for part in re.split(r"(?<=[.!?…])\s+", joined) if part.strip()]
+        if len(sentences) > len(lines):
+            lines = sentences
+    if len(lines) > maximum:
+        lines = lines[: maximum - 1]
+    return [line for line in lines if line]
+
+
+def _telegram_link(text: str) -> str:
+    return f"{text}\n{TELEGRAM_LINK}" if text else TELEGRAM_LINK
+
+
+def clean_ru_text(text: str, fallback: str) -> str:
+    lines = _split_short_lines(text, minimum=2, maximum=4)
+    if len(lines) < 2:
+        return fallback
+    body = "\n".join(lines)
+    if len(body) > MAX_RU_BODY:
+        body = body[:MAX_RU_BODY].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"
+    return _telegram_link(body)
+
+
+def clean_en_title(text: str, fallback: str) -> str:
+    title = _clean_common(text).replace("\n", " ").strip().strip('"').strip("«»")
+    title = re.sub(r"\s+", " ", title)
+    if not title or len(title) < 8 or len(re.findall(r"[А-Яа-яЁё]", title)) > 0:
+        return fallback
+    return title[:MAX_EN_TITLE].rstrip(" ,.;:") + ("…" if len(title) > MAX_EN_TITLE else "")
+
+
+def clean_en_text(text: str, fallback: str) -> str:
+    lines = _split_short_lines(text, minimum=3, maximum=4)
+    body = "\n".join(lines)
+    if not body or len(re.findall(r"[А-Яа-яЁё]", body)) > 0:
+        return fallback
+    if len(body) > MAX_EN_BODY:
+        body = body[:MAX_EN_BODY].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"
+    return f"{body}\n{REDDIT_LINK}"
+
+
+class ContentPipeline:
+    def __init__(self, deepseek: DeepSeekClient):
+        self.deepseek = deepseek
+
+    def _fallback(self, reference: Dict[str, Any], generated: Any) -> BilingualPost:
+        seed = (
+            str(reference.get("id") or "")
+            + "|"
+            + str(getattr(generated, "prompt", "") or "")[:200]
+            + "|"
+            + str(reference.get("recipe") or "")
+        )
+        index = int(hashlib.sha1(seed.encode("utf-8")).hexdigest()[:8], 16) % len(RU_FALLBACKS)
+        ru = _telegram_link(RU_FALLBACKS[index])
+        en_title, en_body = EN_FALLBACKS[index]
+        return BilingualPost(
+            ru_text=clean_ru_text(ru, ru),
+            en_title=clean_en_title(en_title, en_title),
+            en_text=clean_en_text(en_body, f"{en_body}\n{REDDIT_LINK}"),
+            source="local",
+        )
+
+    def generate(
+        self,
+        reference: Dict[str, Any],
+        generated: Any,
+        theme: str,
+    ) -> BilingualPost:
+        fallback = self._fallback(reference, generated)
+        if not self.deepseek.available:
+            return fallback
+        user_prompt = (
+            f"Тема вечера: {theme}\n"
+            f"Dribbble-референс: {reference.get('url', '')}\n"
+            f"Рецепт света и материалов: {reference.get('recipe', '')}\n"
+            f"Промт сгенерированного кадра: {getattr(generated, 'prompt', '')}\n"
+            f"Формат кадра: {getattr(generated, 'kind', 'photo')}\n\n"
+            "Напиши русский текст для Telegram и английский заголовок с текстом "
+            "для Reddit. Два текста должны быть самостоятельными, но об одном "
+            "и том же тихом вечере. Верни только JSON."
+        )
+        try:
+            raw = self.deepseek.chat(
+                SYSTEM_PROMPT,
+                user_prompt,
+                temperature=0.9,
+                max_tokens=1000,
+            )
+            data = extract_json_object(raw)
+            ru = clean_ru_text(str(data.get("ru_text") or ""), fallback.ru_text)
+            en_title = clean_en_title(str(data.get("en_title") or ""), fallback.en_title)
+            en_text = clean_en_text(str(data.get("en_text") or ""), fallback.en_text)
+            if ru == fallback.ru_text and en_text == fallback.en_text:
+                return fallback
+            return BilingualPost(
+                ru_text=ru,
+                en_title=en_title,
+                en_text=en_text,
+                source="deepseek",
+            )
+        except (DeepSeekError, ValueError, TypeError, KeyError) as exc:
+            log.warning("Двуязычный DeepSeek-текст не сработал: %s", exc)
+            return fallback
