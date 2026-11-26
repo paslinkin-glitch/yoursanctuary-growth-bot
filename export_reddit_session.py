@@ -141,11 +141,22 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=False,
-            args=["--no-sandbox", "--disable-dev-shm-usage"],
+            ignore_default_args=["--enable-automation"],
+            args=[
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-blink-features=AutomationControlled",
+            ],
         )
         context_kwargs = {
             "viewport": {"width": 1280, "height": 900},
             "locale": "en-US",
+            "user_agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "extra_http_headers": {"Accept-Language": "en-US,en;q=0.9"},
         }
         if args.proxy:
             parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(args.proxy)
@@ -158,6 +169,9 @@ def main() -> int:
                 proxy["password"] = parsed.password
             context_kwargs["proxy"] = proxy
         context = browser.new_context(**context_kwargs)
+        context.add_init_script(
+            "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
+        )
         page = context.new_page()
         try:
             page.goto(
