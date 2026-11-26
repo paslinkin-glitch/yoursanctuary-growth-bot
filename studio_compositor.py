@@ -1240,7 +1240,7 @@ def _capture_language(
             if page.locator("#entry-lock").is_visible():
                 raise RuntimeError(
                     "Дверь 02:00:00 открыта — снимать её запрещено. "
-                    "Сбрасываю localStorage и начинаю заново."
+                    "Следующий запуск сбросит localStorage и начнёт заново."
                 )
             shot_path = media_dir / f"feed-{language}-{reference_id}-{len(out) + 1}.png"
             page.screenshot(path=str(shot_path), full_page=False)
