@@ -20,12 +20,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from config import BASE_DIR
+from config import BASE_DIR, env_bool
+from content_pipeline import studio_background_prompt
 from db import GrowthDB
+from free_graphics import generate_image
 from studio_compositor import (
     COMPOSITION_COUNT,
     DESIGN_SYSTEM,
     HEIGHT,
+    QualityGateError,
     WIDTH,
     capture_feed_screens,
     compose_studio_slide,
@@ -105,6 +108,8 @@ class MediaGenerator:
             raise RuntimeError("Для Zero Reels нужен state/growth.db")
         from brand_overlay import load_approved_logo
         approved_logo = load_approved_logo()
+        if reference.get("status") != "approved":
+            raise RuntimeError("Для создания слайда нужен согласованный референс")
         kind = "photo"
         ref_id = str(reference.get("id") or "unknown")
         slide_text = slide_text or {}
@@ -123,27 +128,40 @@ class MediaGenerator:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         ru_path = self.media_dir / f"{stamp}-{ref_id}-zero-reels-ru.jpg"
         en_path = self.media_dir / f"{stamp}-{ref_id}-zero-reels-en.jpg"
-        ru_path, ru_report = compose_studio_slide(
-            screens=feed["ru"],
-            out_path=ru_path,
-            composition=composition,
-            headline=str(slide_text.get("ru_headline") or ""),
-            subhead=str(slide_text.get("ru_subhead") or ""),
-            language="ru",
-            design=self.design,
-            approved_logo=approved_logo,
-            return_report=True,
-        )
-        compose_studio_slide(
-            screens=feed["en"],
-            out_path=en_path,
-            composition=composition,
-            headline=str(slide_text.get("en_headline") or ""),
-            subhead=str(slide_text.get("en_subhead") or ""),
-            language="en",
-            design=self.design,
-            approved_logo=approved_logo,
-        )
+        prompt = studio_background_prompt(reference)
+        background = None
+        if env_bool("YS_WORKERS_AI_ENABLED"):
+            background = generate_image(prompt, ru_path.with_suffix(".background.png"))
+        required = env_bool("YS_REQUIRE_CLOUDFLARE")
+        if required and background is None:
+            raise RuntimeError("Workers AI did not return a valid background")
+
+        def compose_pair(source):
+            reports = []
+            for language, path in (("ru", ru_path), ("en", en_path)):
+                _, report = compose_studio_slide(
+                    screens=feed[language],
+                    out_path=path,
+                    composition=composition,
+                    headline=str(slide_text.get(f"{language}_headline") or ""),
+                    subhead=str(slide_text.get(f"{language}_subhead") or ""),
+                    language=language,
+                    design=self.design,
+                    approved_logo=approved_logo,
+                    background_path=source,
+                    return_report=True,
+                )
+                reports.append(report)
+            return reports[0]
+
+        try:
+            ru_report = compose_pair(background)
+        except QualityGateError:
+            if background is None or required:
+                raise
+            log.warning("Workers AI slide failed Quality Gate; using local background")
+            background = None
+            ru_report = compose_pair(background)
         log.info(
             "Zero Reels готов: design=%s composition=%s align=%s swipes=%s luma=%s sharpness=%s",
             ru_report.get("design"),
@@ -156,11 +174,13 @@ class MediaGenerator:
         return GeneratedMedia(
             reference_id=ref_id,
             kind="photo",
-            provider="playwright:live-feed+studio-photo",
+            provider=("playwright:live-feed+cloudflare:flux-1-schnell" if background
+                      else "playwright:live-feed+local-studio"),
             image_path=str(ru_path),
             width=WIDTH,
             height=HEIGHT,
             secondary_image_path=str(en_path),
+            prompt=prompt if background else "",
             screen_state="feed",
             screen_description=feed["description"],
             screen_ru_path=feed["ru"][0]["path"],

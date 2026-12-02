@@ -98,6 +98,14 @@ def db_path() -> Path:
     return path
 
 
+def cloudflare_credentials() -> tuple[str, str] | None:
+    account = env("CLOUDFLARE_ACCOUNT_ID")
+    token = env("CLOUDFLARE_API_TOKEN")
+    if not re.fullmatch(r"[0-9a-fA-F]{32}", account) or not token:
+        return None
+    return account, token
+
+
 def ensure_runtime_dirs() -> None:
     (BASE_DIR / "logs").mkdir(parents=True, exist_ok=True)
     (BASE_DIR / "state").mkdir(parents=True, exist_ok=True)

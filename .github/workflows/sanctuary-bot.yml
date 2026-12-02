@@ -33,6 +33,14 @@ on:
         options:
           - 'false'
           - 'true'
+      cloudflare_test:
+        description: 'Проверить Workers Free и тестовую генерацию. Вместе с admin_test отправить слайд админу'
+        default: false
+        type: boolean
+      check_cloudflare_buttons:
+        description: 'Проверить ответ на тестовую кнопку и восстановление SQLite'
+        default: false
+        type: boolean
       burst_posts:
         description: 'Серия постов в публичный канал'
         required: true
@@ -76,6 +84,7 @@ jobs:
 
     steps:
       - name: Checkout repository
+        id: checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -101,6 +110,11 @@ jobs:
       - name: Install Playwright Chromium
         run: python -m playwright install chromium
 
+      - name: Configure state commits
+        run: |
+          git config user.name "sanctuary-bot"
+          git config user.email "sanctuary-bot@users.noreply.github.com"
+
       - name: Run cloud task
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
@@ -112,18 +126,45 @@ jobs:
           PROXY_URL: ${{ secrets.PROXY_URL }}
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          YS_WORKERS_AI_ENABLED: ${{ inputs.cloudflare_test && 'true' || vars.YS_WORKERS_AI_ENABLED || 'true' }}
+          YS_REQUIRE_CLOUDFLARE: ${{ inputs.cloudflare_test && 'true' || 'false' }}
+          YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
+          YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
+          YS_PUBLISH_APPROVED: ${{ github.ref == 'refs/heads/main' && (vars.YS_PUBLISH_APPROVED || 'true') || 'false' }}
+          CHECK_CLOUDFLARE_BUTTONS: ${{ inputs.check_cloudflare_buttons }}
+          CHANNEL_AUDIT: ${{ inputs.channel_audit }}
+          ADMIN_SLIDES: ${{ inputs.admin_slides }}
+          BURST_POSTS: ${{ inputs.burst_posts }}
+          BURST_COUNT: ${{ inputs.burst_count }}
+          ADMIN_TEST: ${{ inputs.admin_test }}
+          PREVIEW_ONLY: ${{ inputs.preview_only }}
+          FORCE_POST: ${{ inputs.force_post }}
         run: |
-          if [ "${{ github.event.inputs.channel_audit }}" = "true" ]; then
+          if [ "$CHECK_CLOUDFLARE_BUTTONS" = "true" ]; then
+            python main.py --cloud-review-test
+          elif [ "$YS_REQUIRE_CLOUDFLARE" = "true" ]; then
+            if [ "$ADMIN_TEST" = "true" ]; then
+              python free_graphics.py
+              python main.py --admin-test
+            else
+              python free_graphics.py --smoke state/media/workers-ai-smoke.png
+            fi
+          elif [ "$CHANNEL_AUDIT" = "true" ]; then
             python main.py --channel-audit
-          elif [ -n "${{ github.event.inputs.admin_slides }}" ]; then
-            python main.py --admin-slides "${{ github.event.inputs.admin_slides }}"
-          elif [ "${{ github.event.inputs.burst_posts }}" = "true" ]; then
-            python main.py --burst "${{ github.event.inputs.burst_count }}"
-          elif [ "${{ github.event.inputs.admin_test }}" = "true" ]; then
+          elif [ -n "$ADMIN_SLIDES" ]; then
+            python main.py --admin-slides "$ADMIN_SLIDES"
+          elif [ "$BURST_POSTS" = "true" ]; then
+            python main.py --burst "$BURST_COUNT"
+          elif [ "$ADMIN_TEST" = "true" ]; then
             python main.py --admin-test
-          elif [ "${{ github.event.inputs.preview_only }}" = "true" ]; then
+          elif [ "$PREVIEW_ONLY" = "true" ]; then
             python main.py --cloud-preview
-          elif [ "${{ github.event.inputs.force_post }}" = "true" ]; then
+          elif [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "Production tick is available only on main"
+            exit 1
+          elif [ "$FORCE_POST" = "true" ]; then
             python main.py --cloud-tick --force-post
           else
             python main.py --cloud-tick
@@ -141,20 +182,9 @@ jobs:
           retention-days: 7
 
       - name: Persist SQLite state
-        if: always()
+        if: always() && steps.checkout.outcome == 'success'
         run: |
-          git config user.name "sanctuary-bot"
-          git config user.email "sanctuary-bot@users.noreply.github.com"
           if [ ! -f state/growth.db ]; then
-            echo "state/growth.db not found; nothing to persist"
             exit 0
           fi
-          git add -f state/growth.db
-          if git diff --cached --quiet; then
-            echo "No state changes"
-            exit 0
-          fi
-          git commit -m "chore: update bot state [skip ci]"
-          git fetch origin "${GITHUB_REF_NAME}"
-          git rebase "origin/${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          python -c 'from config import db_path, env; from db import GrowthDB; GrowthDB(db_path()).persist_cloud_state(env("GITHUB_REF_NAME"))'

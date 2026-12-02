@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import sqlite3
+import subprocess
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import json
@@ -760,7 +761,25 @@ class GrowthDB:
     def checkpoint(self) -> None:
         """Сливает WAL в основной файл перед коммитом state/growth.db в git."""
         with self.connection() as conn:
-            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            busy, _, _ = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            if busy:
+                raise RuntimeError("Не удалось сохранить журнал SQLite")
+
+    def persist_cloud_state(self, ref: str) -> None:
+        """Save the claim to GitHub before the external publication is attempted."""
+        self.checkpoint()
+        subprocess.run(["git", "add", "-f", "--", str(self.path)], check=True)
+        status = subprocess.run(
+            ["git", "diff", "--cached", "--quiet", "--", str(self.path)]
+        ).returncode
+        if status == 1:
+            subprocess.run(
+                ["git", "commit", "-m", "chore: update bot state [skip ci]", "--", str(self.path)],
+                check=True,
+            )
+        elif status:
+            raise RuntimeError("Не удалось проверить изменения SQLite")
+        subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{ref}"], check=True)
 
     def stats(self) -> Dict[str, int]:
         with self.connection() as conn:

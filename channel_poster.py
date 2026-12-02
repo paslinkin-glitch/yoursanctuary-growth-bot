@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
 from ai_client import DeepSeekClient
+from config import env, env_bool
 from free_editor import FreeEditor
 from content_pipeline import ContentPipeline, MARKETING_ANGLES
 from db import GrowthDB
@@ -303,7 +304,6 @@ class ChannelPoster:
         """Copy the exact reviewed Telegram photo; no regeneration or paid calls."""
         if self.dry_run or not self.telegram:
             return 0
-        from config import env_bool
         if not env_bool("YS_PUBLISH_APPROVED", False):
             return 0
         count = 0
@@ -311,6 +311,10 @@ class ChannelPoster:
             draft = self.db.claim_approved_draft(draft_id)
             if not draft:
                 continue
+            if env_bool("GITHUB_ACTIONS"):
+                if env("GITHUB_REF_NAME") != "main":
+                    raise RuntimeError("Публичная публикация разрешена только из main")
+                self.db.persist_cloud_state("main")
             try:
                 result = self.telegram.api_call("copyMessage", {
                     "chat_id": self.telegram.channel_id,
@@ -330,7 +334,7 @@ class ChannelPoster:
     def handle_review_callback(self, callback: Dict[str, Any]) -> bool:
         data = str(callback.get("data") or "")
         parts = data.split(":", 2)
-        if len(parts) != 3 or parts[0] not in {"ref", "draft"}:
+        if len(parts) != 3 or parts[0] not in {"ref", "draft", "test"}:
             return False
         user = str((callback.get("from") or {}).get("id") or "")
         chat = str(((callback.get("message") or {}).get("chat") or {}).get("id") or "")
@@ -339,8 +343,14 @@ class ChannelPoster:
         if valid and parts[1] in {"yes", "no"}:
             if parts[0] == "ref":
                 changed = self.db.review_reference(parts[2], parts[1] == "yes")
-            else:
+            elif parts[0] == "draft":
                 changed = self.db.decide_review_draft(parts[2], parts[1] == "yes")
+            else:
+                key = "review_test:" + parts[2]
+                with self.db.connection() as conn:
+                    changed = conn.execute(
+                        "UPDATE meta SET value=? WHERE key=? AND value='pending'", (parts[1], key)
+                    ).rowcount == 1
         self.telegram.api_call("answerCallbackQuery", {
             "callback_query_id": callback["id"],
             "text": "Решение сохранено" if changed else "Действие недоступно",
@@ -363,7 +373,7 @@ class ChannelPoster:
             raise RuntimeError("Telegram не настроен")
         result = self.preview_generated(composition=composition)
         generated = result["generation"]
-        caption = result["bilingual"].ru_text
+        caption = "Тест Growth Bot\n\n" + result["bilingual"].ru_text
         if len(caption) <= MAX_CAPTION:
             media = self.telegram.send_media_to(
                 self.telegram.admin_chat_id,
@@ -385,6 +395,13 @@ class ChannelPoster:
                 parse_mode="HTML",
             )
             text_id = message.get("message_id")
+        if not media_id:
+            raise RuntimeError("Telegram test message ID missing")
+        if env_bool("YS_REQUIRE_CLOUDFLARE"):
+            test_id = uuid.uuid4().hex
+            self.db.set_meta("review_test:" + test_id, "pending")
+            self.db.set_meta("cloudflare_test_id", test_id)
+            self._review_buttons("Тест кнопок Cloudflare · " + test_id[:8], "test", test_id)
         engine = str(getattr(generated, "engine", "") or "static:photo")
         try:
             self.telegram.send_message(

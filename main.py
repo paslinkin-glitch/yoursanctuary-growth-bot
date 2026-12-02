@@ -107,6 +107,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         help="сгенерировать кадр и отправить его с текстом только в личку админу",
     )
     mode.add_argument(
+        "--cloud-review-test",
+        action="store_true",
+        help="проверить ответ на тестовую кнопку, не подтверждая очередь Telegram",
+    )
+    mode.add_argument(
         "--burst",
         nargs="?",
         const=3,
@@ -549,13 +554,37 @@ def run_admin_test() -> int:
         f"text_message_id={result.get('text_message_id')} "
         f"kind={generated.kind} "
         f"composition={getattr(generated, 'composition', '?')} "
-        f"state={getattr(generated, 'screen_state', '?')}"
+        f"state={getattr(generated, 'screen_state', '?')} "
+        f"background={generated.quality.get('background')} "
+        f"quality={generated.quality.get('ok')} "
+        f"brand={generated.quality.get('brand', {}).get('source')}"
     )
     try:
         db.checkpoint()
     except Exception:
         pass
     return 0
+
+
+def run_cloud_review_test() -> int:
+    db = GrowthDB(db_path())
+    db.init()
+    test_id = db.get_meta("cloudflare_test_id")
+    if not test_id or validate_live_config():
+        print("CLOUD_REVIEW_TEST missing test record or Telegram settings")
+        return 2
+    telegram = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
+    poster = ChannelPoster(db, telegram=telegram, deepseek=DeepSeekClient(api_key=""))
+    test_key = "review_test:" + test_id
+    if db.get_meta(test_key) == "pending":
+        # No offset: reading this batch cannot advance the production update queue.
+        for update in telegram.get_updates(timeout=0):
+            callback = update.get("callback_query") or {}
+            if callback.get("data") in {f"test:yes:{test_id}", f"test:no:{test_id}"}:
+                poster.handle_review_callback(callback)
+    decision = db.get_meta(test_key)
+    print(f"CLOUD_REVIEW_TEST state={decision}")
+    return 0 if decision in {"yes", "no"} else 1
 
 
 def run_admin_slides(spec: str) -> int:
@@ -1204,6 +1233,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         and not args.cloud_tick
         and not args.cloud_preview
         and not args.admin_test
+        and not args.cloud_review_test
         and not args.admin_slides
         and not args.channel_audit
         and args.burst is None
@@ -1217,6 +1247,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return run_cloud_preview()
     if args.admin_test:
         return run_admin_test()
+    if args.cloud_review_test:
+        return run_cloud_review_test()
     if args.admin_slides:
         return run_admin_slides(args.admin_slides)
     if args.channel_audit:

@@ -1,5 +1,7 @@
 """Composite only the explicitly approved brand asset; never redraw it."""
 from pathlib import Path
+import base64
+import binascii
 import hashlib
 import io
 import re
@@ -10,16 +12,25 @@ from config import BASE_DIR, env
 
 def load_approved_logo():
     path = Path(env("YS_BRAND_PNG", str(BASE_DIR / "assets" / "brand" / "logo.png")))
+    if not path.is_absolute():
+        path = BASE_DIR / path
     expected = env("YS_BRAND_SHA256").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{64}", expected):
         raise RuntimeError("YS_BRAND_SHA256: approved original logo hash required")
-    if not path.is_file():
+    encoded = env("YS_BRAND_PNG_B64")
+    if encoded:
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except (binascii.Error, ValueError):
+            raise RuntimeError("Approved logo PNG encoding is invalid") from None
+    elif path.is_file():
+        raw = path.read_bytes()
+    else:
         raise RuntimeError("Approved original logo PNG missing")
-    raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != expected:
         raise RuntimeError("Approved logo SHA256 mismatch")
     with Image.open(io.BytesIO(raw)) as source:
-        if source.format != "PNG" or "A" not in source.getbands():
+        if source.format != "PNG" or ("A" not in source.getbands() and "transparency" not in source.info):
             raise RuntimeError("Approved logo must be a transparent PNG")
         logo = source.convert("RGBA")
     alpha = logo.getchannel("A")

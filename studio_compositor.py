@@ -454,7 +454,7 @@ def _symmetric_glow(composition: int) -> Image.Image:
     return _glow_layer((RENDER_W, RENDER_H), spots, blur_scale=0.20)
 
 
-def _studio_background(composition: int, seed: int) -> Image.Image:
+def _studio_background(composition: int, seed: int, source: Optional[Path] = None) -> Image.Image:
     """Multi-stop studio atmosphere plus one symmetric contre-jour glow.
 
     Eight light states cover the full Quiet Luxury range. No photographs, no
@@ -466,7 +466,13 @@ def _studio_background(composition: int, seed: int) -> Image.Image:
         (RENDER_W, RENDER_H),
         list(atmosphere["stops"]),
     ).convert("RGBA")
-    return _add_screen(canvas, _symmetric_glow(composition))
+    canvas = _add_screen(canvas, _symmetric_glow(composition))
+    if source is None:
+        return canvas
+    with Image.open(source) as image:
+        texture = ImageOps.fit(image.convert("L"), canvas.size, Image.Resampling.LANCZOS)
+    texture = ImageOps.colorize(texture, (7, 7, 9), (60, 48, 37)).convert("RGBA")
+    return Image.blend(canvas, texture, 0.26)
 
 
 def _finish_studio(canvas: Image.Image, composition: int, seed: int) -> Image.Image:
@@ -1440,6 +1446,7 @@ def compose_studio_slide(
     design: Optional[Dict[str, Any]] = None,
     return_report: bool = False,
     approved_logo: Any = None,
+    background_path: Optional[Path] = None,
 ) -> Any:
     """Build one 1080x1350 (4:5) slide with the universal design system."""
     if not screens:
@@ -1456,7 +1463,7 @@ def compose_studio_slide(
     layout = _measure_layout(composition, headline, subhead, tokens)
 
     seed = int(hashlib.sha1(f"{screens[0]['path']}|{composition}".encode("utf-8")).hexdigest()[:8], 16)
-    canvas = _studio_background(composition, seed)
+    canvas = _studio_background(composition, seed, background_path)
 
     pool = list(screens)
     while len(pool) < 3:
@@ -1505,6 +1512,7 @@ def compose_studio_slide(
     if brand_report is not None:
         report["brand"] = brand_report
     report["design"] = tokens["name"]
+    report["background"] = "cloudflare" if background_path is not None else "local"
     report["layout"] = layout.report()
     try:
         out_path.with_suffix(".quality.json").write_text(
