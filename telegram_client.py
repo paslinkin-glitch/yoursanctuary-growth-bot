@@ -52,7 +52,9 @@ class TelegramAPI:
             raise TelegramError("TG_BOT_TOKEN не задан")
         url = f"{self.base_url}/{method}"
         last_error = ""
-        for attempt in range(3):
+        # Never retry an ambiguous write: Telegram has no send idempotency key.
+        attempts = 1 if method in {"sendPhoto", "sendMessage", "copyMessage", "sendVideo", "sendMediaGroup"} else 3
+        for attempt in range(attempts):
             try:
                 response = self.session.post(
                     url,
@@ -62,7 +64,7 @@ class TelegramAPI:
                 )
             except requests.RequestException as exc:
                 last_error = self._redact(str(exc))
-                if attempt < 2:
+                if attempt + 1 < attempts:
                     time.sleep(2 + attempt * 2)
                     continue
                 raise TelegramError(f"Сеть Telegram недоступна: {last_error}") from None
@@ -81,10 +83,10 @@ class TelegramAPI:
             description = str(data.get("description") or "неизвестная ошибка")
             description = self._redact(description)
             retry_after = data.get("parameters", {}).get("retry_after")
-            if retry_after and attempt < 2:
+            if retry_after and attempt + 1 < attempts:
                 time.sleep(min(int(retry_after) + 1, 30))
                 continue
-            if response.status_code >= 500 and attempt < 2:
+            if response.status_code >= 500 and attempt + 1 < attempts:
                 time.sleep(3 + attempt * 2)
                 continue
             raise TelegramError(f"{method}: {description}")
@@ -207,27 +209,10 @@ class TelegramAPI:
         parse_mode: Optional[str] = "HTML",
     ) -> Dict[str, Any]:
         """Публикует только статичный локально сгенерированный кадр."""
-        try:
-            message = self._send_photo_file(
-                image_path,
-                caption,
-                parse_mode=parse_mode,
-            )
-            return {
-                "kind": "photo_file",
-                "message_id": message.get("message_id"),
-            }
-        except TelegramError as exc:
-            log.warning("sendPhoto файлом не сработал: %s", exc)
-        message = self.send_message(
-            self.channel_id,
-            caption,
-            parse_mode=parse_mode,
-        )
-        return {
-            "kind": "message",
-            "message_id": message.get("message_id"),
-        }
+        if len(caption) > 1024:
+            raise TelegramError("Подпись превышает лимит Telegram")
+        message = self._send_photo_file(image_path, caption, parse_mode=parse_mode)
+        return {"kind": "photo_file", "message_id": message.get("message_id")}
 
     def send_media_to(
         self,
