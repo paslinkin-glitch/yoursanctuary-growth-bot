@@ -483,6 +483,33 @@ class GrowthDB:
             )
             return result.rowcount == 1
 
+    def claim_approved_draft(self, draft_id: str) -> Optional[Dict[str, Any]]:
+        """Atomic claim: a failed or ambiguous send is never retried automatically."""
+        with self.connection() as conn:
+            result = conn.execute(
+                "UPDATE review_drafts SET status = 'sending' "
+                "WHERE id = ? AND status = 'approved' AND admin_message_id IS NOT NULL "
+                "AND reference_id IN (SELECT id FROM dribbble_references WHERE status = 'approved')",
+                (draft_id,),
+            )
+            if result.rowcount != 1:
+                return None
+            row = conn.execute("SELECT * FROM review_drafts WHERE id = ?", (draft_id,)).fetchone()
+            return dict(row)
+
+    def finish_review_delivery(self, draft_id: str, sent: bool) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                "UPDATE review_drafts SET status = ? WHERE id = ? AND status = 'sending'",
+                ("published" if sent else "delivery_uncertain", draft_id),
+            )
+
+    def approved_review_ids(self) -> List[str]:
+        with self.connection() as conn:
+            return [str(row["id"]) for row in conn.execute(
+                "SELECT id FROM review_drafts WHERE status = 'approved' ORDER BY created_at"
+            ).fetchall()]
+
     def mark_reference_used(self, reference_id: str, when: Optional[str] = None) -> None:
         with self.connection() as conn:
             conn.execute(
