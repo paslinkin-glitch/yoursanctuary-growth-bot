@@ -828,9 +828,20 @@ def run_cloud_tick(force_post: bool = False) -> int:
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
 
+    # Cloud invocations must consume review callbacks even outside post slots.
+    stored_offset = db.get_meta("tg_update_offset")
+    offset = int(stored_offset) if stored_offset and stored_offset.isdigit() else None
+    for update in telegram.get_updates(offset=offset, timeout=0):
+        callback = update.get("callback_query")
+        if callback:
+            poster.handle_review_callback(callback)
+        db.set_meta("tg_update_offset", str(int(update["update_id"]) + 1))
+    approved_sent = poster.publish_approved()
+    print(f"CLOUD_REVIEW published={approved_sent}")
+
     slot = cloud_slot_for(now, day_type, force_post=force_post)
     tg_due = force_post or (day_type == "active" and 21 <= now.hour <= 22)
-    posted = False
+    posted = bool(approved_sent)
     if tg_due and slot:
         if db.slot_exists(slot):
             print(f"CLOUD_POST skipped=slot_exists slot={slot}")
@@ -1168,6 +1179,7 @@ def run_live() -> int:
         while not stop_event.is_set():
             try:
                 schedule.run_pending()
+                poster.publish_approved()
             except Exception:
                 log.exception("Ошибка планировщика")
             evening.tick()
