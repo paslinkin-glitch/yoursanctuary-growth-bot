@@ -366,43 +366,17 @@ class DribbbleScout:
                     "height": stats.height,
                 }
             )
-            rejected = self._reject_reason(stats)
-            if rejected:
-                log.info("Референс %s отклонён по палитре: %s", item["id"], rejected)
-                self.db.save_reference(item, status="rejected", reason=rejected)
-                continue
             evaluated += 1
-            try:
-                decision = self._ask_deepseek(item)
-            except (DeepSeekError, ValueError, TypeError) as exc:
-                log.warning("DeepSeek не оценил референс %s: %s", item["id"], exc)
-                continue
-            log.info(
-                "Dribbble %s: relevance=%s accept=%s",
-                item["id"],
-                decision["relevance"],
-                decision["accept"],
+            # Candidate selection is deliberately deterministic and free.
+            # The administrator, not a model, decides visual suitability.
+            self.db.save_reference(
+                item, status="pending", relevance=0,
+                reason="Кандидат для ручного визуального согласования.",
+                recipe="Оригинальный референс: оценить композицию, свет и материал.",
             )
-            if decision["accept"]:
-                self.db.save_reference(
-                    item,
-                    status="pending",
-                    relevance=decision["relevance"],
-                    reason=decision["reason"],
-                    recipe=decision["recipe"],
-                    image_prompt=decision["image_prompt"],
-                    negative_prompt=decision["negative_prompt"],
-                )
-                saved = self.db.pending_reference()
-                if saved:
-                    return saved
-            else:
-                self.db.save_reference(
-                    item,
-                    status="rejected",
-                    relevance=decision["relevance"],
-                    reason=decision["reason"],
-                )
+            saved = self.db.pending_reference()
+            if saved:
+                return saved
         raise NoReferenceError(
             f"после {evaluated} оценок не нашлось референса с relevance >= {self.min_relevance}"
         )
