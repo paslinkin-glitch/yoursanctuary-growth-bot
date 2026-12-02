@@ -206,18 +206,7 @@ jobs:
             elif [ "$graphics_status" -eq 0 ] && [ "$assets_status" -eq 0 ]; then
               YS_WORKERS_AI_ENABLED=true YS_REQUIRE_CLOUDFLARE=true python main.py --admin-test
             else
-              python - <<'PY'
-          from config import env
-          from telegram_client import TelegramAPI
-
-          telegram = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
-          if telegram.get_chat(telegram.admin_chat_id).get("type") != "private":
-              raise SystemExit("TELEGRAM_SMOKE_FAILED: destination must be a private chat")
-          message = telegram.send_message(telegram.admin_chat_id, "Тестовый текстовый черновик YOURSANCTUARY Growth Bot.")
-          if not message.get("message_id"):
-              raise SystemExit("TELEGRAM_SMOKE_FAILED: no message receipt")
-          print("TELEGRAM_SMOKE_OK private text draft")
-          PY
+              echo "Full integration test blocked; see Workers AI and asset checks above"
               exit 1
             fi
           elif [ "$CHECK_CLOUDFLARE_BUTTONS" = "true" ]; then
