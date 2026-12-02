@@ -1084,13 +1084,20 @@ def run_live() -> int:
                 update_id = int(update.get("update_id", 0))
                 offset = update_id + 1
                 db.set_meta("tg_update_offset", str(offset))
+                callback = update.get("callback_query")
+                if callback:
+                    try:
+                        poster.handle_review_callback(callback)
+                    except Exception:
+                        log.exception("Review callback failed")
+                    continue
                 message = update.get("message") or {}
                 text = str(message.get("text") or "").strip()
                 chat = message.get("chat") or {}
                 from_user = message.get("from") or {}
                 chat_id = str(chat.get("id") or "")
                 from_id = str(from_user.get("id") or "")
-                if not text or from_id != telegram.admin_chat_id:
+                if not text or from_id != telegram.admin_chat_id or chat_id != from_id:
                     continue
                 command = text.split()[0].split("@")[0].lower()
                 if command == "/post":
@@ -1098,7 +1105,7 @@ def run_live() -> int:
                     try:
                         result = poster.publish(force=True)
                         if result.get('skipped'):
-                            notify('Публикация заблокирована: требуется согласование.')
+                            notify('Статус согласования: ' + str(result.get('reason')))
                             continue
                         notify(
                             "Пост опубликован в канале.\n"
