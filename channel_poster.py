@@ -10,6 +10,7 @@ from __future__ import annotations
 import html
 import logging
 import threading
+import json
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
@@ -222,10 +223,71 @@ class ChannelPoster:
             "post_id": "",
         }
 
+    def _review_buttons(self, text: str, prefix: str, item_id: str) -> None:
+        self.telegram.api_call("sendMessage", {
+            "chat_id": self.telegram.admin_chat_id,
+            "text": text,
+            "reply_markup": json.dumps({"inline_keyboard": [[
+                {"text": "Утвердить", "callback_data": f"{prefix}:yes:{item_id}"},
+                {"text": "Отклонить", "callback_data": f"{prefix}:no:{item_id}"},
+            ]]}),
+        })
+
     def _publish_generated(self, slot: Optional[str], deliver_reddit_kit: bool = True) -> Dict[str, Any]:
-        # Public delivery is disabled until the approval flow is implemented.
-        # Neither a scheduled slot nor force=True may bypass this boundary.
-        return {"skipped": True, "reason": "review_required"}
+        if slot and self.db.review_slot_exists(slot):
+            return {"skipped": True, "reason": "draft_exists"}
+        if not self.db.next_reference():
+            # Discovery is intentionally not invoked here: its existing AI
+            # evaluation can consume paid API balance.
+            reference = self.db.pending_reference()
+            if not reference:
+                return {"skipped": True, "reason": "no_reference_pending"}
+            ref_id = str(reference["id"])
+            if len(ref_id.encode("utf-8")) > 48:
+                raise RuntimeError("Reference ID exceeds Telegram callback limit")
+            if self.db.get_meta("review_ref_sent:" + ref_id):
+                return {"skipped": True, "reason": "reference_pending"}
+            self.telegram.api_call("sendPhoto", {
+                "chat_id": self.telegram.admin_chat_id,
+                "photo": reference["image_url"],
+                "caption": str(reference.get("url") or "")[:1024],
+            })
+            self._review_buttons(
+                "Референс: " + str(reference.get("title") or ref_id)
+                + "\n" + str(reference.get("recipe") or reference.get("reason") or ""),
+                "ref", ref_id,
+            )
+            self.db.set_meta("review_ref_sent:" + ref_id, "1")
+            return {"skipped": True, "reason": "reference_pending"}
+        # Existing generation calls DeepSeek. Keep it off until a verified
+        # zero-cost text adapter is installed.
+        return {"skipped": True, "reason": "free_provider_required"}
+
+    def handle_review_callback(self, callback: Dict[str, Any]) -> bool:
+        data = str(callback.get("data") or "")
+        parts = data.split(":", 2)
+        if len(parts) != 3 or parts[0] not in {"ref", "draft"}:
+            return False
+        user = str((callback.get("from") or {}).get("id") or "")
+        chat = str(((callback.get("message") or {}).get("chat") or {}).get("id") or "")
+        valid = user == self.telegram.admin_chat_id and chat == user
+        changed = False
+        if valid and parts[1] in {"yes", "no"}:
+            if parts[0] == "ref":
+                changed = self.db.review_reference(parts[2], parts[1] == "yes")
+            else:
+                changed = self.db.decide_review_draft(parts[2], parts[1] == "yes")
+        self.telegram.api_call("answerCallbackQuery", {
+            "callback_query_id": callback["id"],
+            "text": "Решение сохранено" if changed else "Действие недоступно",
+        })
+        if changed:
+            self.telegram.api_call("editMessageReplyMarkup", {
+                "chat_id": chat,
+                "message_id": callback["message"]["message_id"],
+                "reply_markup": json.dumps({"inline_keyboard": []}),
+            })
+        return True
 
     def admin_test(
         self,
