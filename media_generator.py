@@ -103,6 +103,8 @@ class MediaGenerator:
     ) -> GeneratedMedia:
         if db is None:
             raise RuntimeError("Для Zero Reels нужен state/growth.db")
+        from brand_overlay import load_approved_logo
+        approved_logo = load_approved_logo()
         kind = "photo"
         ref_id = str(reference.get("id") or "unknown")
         slide_text = slide_text or {}
@@ -129,6 +131,7 @@ class MediaGenerator:
             subhead=str(slide_text.get("ru_subhead") or ""),
             language="ru",
             design=self.design,
+            approved_logo=approved_logo,
             return_report=True,
         )
         compose_studio_slide(
@@ -139,6 +142,7 @@ class MediaGenerator:
             subhead=str(slide_text.get("en_subhead") or ""),
             language="en",
             design=self.design,
+            approved_logo=approved_logo,
         )
         log.info(
             "Zero Reels готов: design=%s composition=%s align=%s swipes=%s luma=%s sharpness=%s",
