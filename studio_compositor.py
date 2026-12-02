@@ -1439,6 +1439,7 @@ def compose_studio_slide(
     language: str = "ru",
     design: Optional[Dict[str, Any]] = None,
     return_report: bool = False,
+    approved_logo: Any = None,
 ) -> Any:
     """Build one 1080x1350 (4:5) slide with the universal design system."""
     if not screens:
@@ -1494,9 +1495,15 @@ def compose_studio_slide(
     final = ImageEnhance.Sharpness(final).enhance(1.06)
     final = ImageEnhance.Contrast(final).enhance(1.02)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    brand_report = None
+    if approved_logo is not None:
+        from brand_overlay import apply_brand_overlay
+        final, brand_report = apply_brand_overlay(final, approved_logo)
     final.save(out_path, format="JPEG", quality=96, subsampling=0, optimize=True)
 
     report = quality_gate(out_path)
+    if brand_report is not None:
+        report["brand"] = brand_report
     report["design"] = tokens["name"]
     report["layout"] = layout.report()
     try:
