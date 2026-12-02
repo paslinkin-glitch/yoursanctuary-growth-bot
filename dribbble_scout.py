@@ -334,7 +334,12 @@ class DribbbleScout:
     def find_reference(self) -> Dict[str, Any]:
         existing = self.db.next_reference()
         if existing:
-            log.info("Использую ранее принятый Dribbble-референс %s", existing["id"])
+            return existing
+        raise NoReferenceError("Нет референса, утверждённого администратором")
+
+    def propose_reference(self) -> Dict[str, Any]:
+        existing = self.db.pending_reference()
+        if existing:
             return existing
 
         candidates = self.discover()
@@ -381,14 +386,14 @@ class DribbbleScout:
             if decision["accept"]:
                 self.db.save_reference(
                     item,
-                    status="accepted",
+                    status="pending",
                     relevance=decision["relevance"],
                     reason=decision["reason"],
                     recipe=decision["recipe"],
                     image_prompt=decision["image_prompt"],
                     negative_prompt=decision["negative_prompt"],
                 )
-                saved = self.db.next_reference()
+                saved = self.db.pending_reference()
                 if saved:
                     return saved
             else:
