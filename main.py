@@ -173,7 +173,7 @@ def run_dry_run() -> int:
     with tempfile.TemporaryDirectory(prefix="ys-growth-preview-") as temp_dir:
         db = GrowthDB(Path(temp_dir) / "preview.db")
         db.init()
-        deepseek = DeepSeekClient()
+        deepseek = DeepSeekClient(api_key="")
         poster = ChannelPoster(
             db,
             deepseek=deepseek,
@@ -239,8 +239,6 @@ def run_dry_run() -> int:
 
 def validate_live_config() -> List[str]:
     missing = []
-    if not env("DEEPSEEK_API_KEY"):
-        missing.append("DEEPSEEK_API_KEY")
     if not env("TG_BOT_TOKEN"):
         missing.append("TG_BOT_TOKEN")
     if not env("TG_ADMIN_CHAT_ID"):
@@ -436,7 +434,7 @@ def run_cloud_preview() -> int:
     with tempfile.TemporaryDirectory(prefix="ys-dark-preview-") as temp_dir:
         db = GrowthDB(Path(temp_dir) / "preview.db")
         db.init()
-        deepseek = DeepSeekClient()
+        deepseek = DeepSeekClient(api_key="")
         generator = MediaGenerator()
         poster = ChannelPoster(
             db,
@@ -528,7 +526,7 @@ def run_admin_test() -> int:
     except TelegramError as exc:
         print(f"ADMIN_TEST_ERROR telegram={exc}")
         return 3
-    deepseek = DeepSeekClient()
+    deepseek = DeepSeekClient(api_key="")
     poster = ChannelPoster(
         db,
         telegram=telegram,
@@ -594,7 +592,7 @@ def run_admin_slides(spec: str) -> int:
         print(f"ADMIN_SLIDES_ERROR telegram={exc}")
         return 3
 
-    deepseek = DeepSeekClient()
+    deepseek = DeepSeekClient(api_key="")
     poster = ChannelPoster(
         db,
         telegram=telegram,
@@ -714,7 +712,7 @@ def run_burst(count: int = 3) -> int:
         print(f"CLOUD_BURST_TELEGRAM_ERROR {exc}")
         return 3
 
-    deepseek = DeepSeekClient()
+    deepseek = DeepSeekClient(api_key="")
     poster = ChannelPoster(
         db,
         telegram=telegram,
@@ -816,7 +814,7 @@ def run_cloud_tick(force_post: bool = False) -> int:
         f"force={str(force_post).lower()}"
     )
 
-    deepseek = DeepSeekClient()
+    deepseek = DeepSeekClient(api_key="")
     poster = ChannelPoster(
         db,
         telegram=telegram,
@@ -993,7 +991,6 @@ def run_live() -> int:
         print("Не хватает настроек: " + ", ".join(missing))
         print()
         print(f"Откройте {ENV_PATH} и заполните три ключа:")
-        print("  DEEPSEEK_API_KEY=sk-...")
         print("  TG_BOT_TOKEN=123456:ABC...")
         print("  TG_ADMIN_CHAT_ID=123456789")
         print("  TG_CHANNEL_ID=@yoursanctuary_ru")
@@ -1021,7 +1018,7 @@ def run_live() -> int:
     print(f"Админ: {mask_secret(telegram.admin_chat_id)}")
     print()
 
-    deepseek = DeepSeekClient()
+    deepseek = DeepSeekClient(api_key="")
     poster = ChannelPoster(
         db,
         telegram=telegram,
