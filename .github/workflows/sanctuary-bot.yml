@@ -149,6 +149,15 @@ jobs:
           FORCE_POST: ${{ inputs.force_post }}
         run: |
           if [ "$GITHUB_REF_NAME" = "growth/telegram-webhook-fix-001" ]; then
+            python - <<'PY'
+          import base64, json, time
+          from webhook_bridge import WebhookBridge
+          jwt = WebhookBridge.from_env()._identity()
+          part = jwt.split('.')[1]
+          c = json.loads(base64.urlsafe_b64decode(part+'='*((-len(part))%4)))
+          print("OIDC_CLAIMS", {k:c.get(k) for k in ("iss","aud","repository","repository_id","ref","workflow_ref","event_name")})
+          print("OIDC_TIME", {k:c.get(k) for k in ("exp","nbf")}, "runner_time", int(time.time()))
+          PY
             python webhook_bridge.py activate
             python webhook_bridge.py probe
             for attempt in {1..25}; do
