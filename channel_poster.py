@@ -243,7 +243,8 @@ class ChannelPoster:
             # evaluation can consume paid API balance.
             reference = self.db.pending_reference()
             if not reference:
-                return {"skipped": True, "reason": "no_reference_pending"}
+                from dribbble_scout import DribbbleScout
+                reference = DribbbleScout(self.db, FreeEditor()).propose_reference()
             ref_id = str(reference["id"])
             if len(ref_id.encode("utf-8")) > 48:
                 raise RuntimeError("Reference ID exceeds Telegram callback limit")
@@ -297,6 +298,34 @@ class ChannelPoster:
         self.db.set_review_message(draft_id, int(message_id))
         self._review_buttons("Черновик " + draft_id[:8], "draft", draft_id)
         return {"skipped": True, "reason": "draft_pending", "draft_id": draft_id}
+
+    def publish_approved(self) -> int:
+        """Copy the exact reviewed Telegram photo; no regeneration or paid calls."""
+        if self.dry_run or not self.telegram:
+            return 0
+        from config import env_bool
+        if not env_bool("YS_PUBLISH_APPROVED", False):
+            return 0
+        count = 0
+        for draft_id in self.db.approved_review_ids()[:1]:
+            draft = self.db.claim_approved_draft(draft_id)
+            if not draft:
+                continue
+            try:
+                result = self.telegram.api_call("copyMessage", {
+                    "chat_id": self.telegram.channel_id,
+                    "from_chat_id": self.telegram.admin_chat_id,
+                    "message_id": draft["admin_message_id"],
+                })
+                if not result or not result.get("message_id"):
+                    raise RuntimeError("Missing publication message ID")
+            except Exception:
+                self.db.finish_review_delivery(draft_id, False)
+                log.exception("Approved draft delivery uncertain: %s", draft_id)
+                continue
+            self.db.finish_review_delivery(draft_id, True)
+            count += 1
+        return count
 
     def handle_review_callback(self, callback: Dict[str, Any]) -> bool:
         data = str(callback.get("data") or "")
