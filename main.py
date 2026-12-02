@@ -667,10 +667,9 @@ def run_channel_audit() -> int:
         env("TG_ADMIN_CHAT_ID"),
     )
     try:
-        telegram.delete_webhook()
-    except Exception as exc:
-        log.warning("deleteWebhook: %s", exc)
-    try:
+        if telegram.api_call("getWebhookInfo").get("url"):
+            print("CHANNEL_AUDIT webhook_active")
+            return 0
         updates = telegram.api_call(
             "getUpdates",
             {"limit": 100, "allowed_updates": json.dumps(["channel_post"])},
@@ -855,14 +854,15 @@ def run_cloud_tick(force_post: bool = False) -> int:
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
 
-    # Cloud invocations must consume review callbacks even outside post slots.
-    stored_offset = db.get_meta("tg_update_offset")
-    offset = int(stored_offset) if stored_offset and stored_offset.isdigit() else None
-    for update in telegram.get_updates(offset=offset, timeout=0):
-        callback = update.get("callback_query")
-        if callback:
-            poster.handle_review_callback(callback)
-        db.set_meta("tg_update_offset", str(int(update["update_id"]) + 1))
+    if not telegram.api_call("getWebhookInfo").get("url"):
+        # Cloud invocations must consume review callbacks even outside post slots.
+        stored_offset = db.get_meta("tg_update_offset")
+        offset = int(stored_offset) if stored_offset and stored_offset.isdigit() else None
+        for update in telegram.get_updates(offset=offset, timeout=0):
+            callback = update.get("callback_query")
+            if callback:
+                poster.handle_review_callback(callback)
+            db.set_meta("tg_update_offset", str(int(update["update_id"]) + 1))
     approved_sent = poster.publish_approved()
     print(f"CLOUD_REVIEW published={approved_sent}")
 
@@ -1066,10 +1066,9 @@ def run_live() -> int:
         except Exception as exc:
             log.warning("Не удалось уведомить админа: %s", exc)
 
-    try:
-        telegram.delete_webhook()
-    except Exception as exc:
-        log.warning("deleteWebhook: %s", exc)
+    if telegram.api_call("getWebhookInfo").get("url"):
+        log.error("Локальный long polling недоступен при активном Telegram webhook")
+        return 3
 
     notify(
         "Yoursanctuary Growth запущен.\n"

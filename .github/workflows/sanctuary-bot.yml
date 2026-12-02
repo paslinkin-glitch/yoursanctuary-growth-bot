@@ -136,7 +136,7 @@ jobs:
           YS_REQUIRE_CLOUDFLARE: ${{ inputs.cloudflare_test && 'true' || 'false' }}
           YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
           YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
-          YS_PUBLISH_APPROVED: ${{ github.ref == 'refs/heads/main' && (vars.YS_PUBLISH_APPROVED || 'true') || 'false' }}
+          YS_PUBLISH_APPROVED: 'false'
           CHECK_CLOUDFLARE_BUTTONS: ${{ inputs.check_cloudflare_buttons }}
           CHANNEL_AUDIT: ${{ inputs.channel_audit }}
           ADMIN_SLIDES: ${{ inputs.admin_slides }}
