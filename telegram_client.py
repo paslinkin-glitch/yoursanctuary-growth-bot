@@ -267,7 +267,7 @@ class TelegramAPI:
     ) -> list[Dict[str, Any]]:
         payload: Dict[str, Any] = {
             "timeout": timeout,
-            "allowed_updates": '["message"]',
+            "allowed_updates": '["message","callback_query"]',
         }
         if offset is not None:
             payload["offset"] = offset
