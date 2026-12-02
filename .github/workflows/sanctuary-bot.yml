@@ -74,6 +74,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: sanctuary-bot-cloud
@@ -136,7 +137,8 @@ jobs:
           YS_REQUIRE_CLOUDFLARE: ${{ inputs.cloudflare_test && 'true' || 'false' }}
           YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
           YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
-          YS_PUBLISH_APPROVED: ${{ github.ref == 'refs/heads/main' && (vars.YS_PUBLISH_APPROVED || 'true') || 'false' }}
+          YS_PUBLISH_APPROVED: 'false'
+          YS_REVIEW_WEBHOOK_URL: https://telegram-review.yoursanctuary-growth.workers.dev
           CHECK_CLOUDFLARE_BUTTONS: ${{ inputs.check_cloudflare_buttons }}
           CHANNEL_AUDIT: ${{ inputs.channel_audit }}
           ADMIN_SLIDES: ${{ inputs.admin_slides }}
@@ -147,28 +149,21 @@ jobs:
           FORCE_POST: ${{ inputs.force_post }}
         run: |
           if [ "$GITHUB_REF_NAME" = "growth/telegram-webhook-fix-001" ]; then
-            python - <<'PY'
-          from collections import Counter
-          from config import env
-          from free_graphics import check_quota
-          from telegram_client import TelegramAPI
-          bot = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
-          hook = bot.api_call("getWebhookInfo")
-          print("CALLBACK_AUDIT", {"webhook": bool(hook.get("url")), "pending": hook.get("pending_update_count"),
-                "webhook_error_reported": bool(hook.get("last_error_date"))})
-          if not hook.get("url"):
-              updates = bot.api_call("getUpdates", {"timeout": 0, "limit": 100})
-              callbacks = [u["callback_query"] for u in updates if "callback_query" in u]
-              trusted = [c for c in callbacks if str((c.get("from") or {}).get("id")) == bot.admin_chat_id
-                         and str(((c.get("message") or {}).get("chat") or {}).get("id")) == bot.admin_chat_id]
-              kinds = Counter(str(c.get("data") or "").split(":", 1)[0] for c in trusted)
-              print("CALLBACK_AUDIT_QUEUE", {"total": len(updates), "callbacks": len(callbacks),
-                    "admin_test": kinds["test"], "admin_draft": kinds["draft"], "admin_ref": kinds["ref"]})
-          quota = check_quota()
-          print("WORKERS_PLAN_AUDIT", quota["reason"])
-          if quota["reason"] not in {"workers_free", "bot_quota_exhausted", "account_quota_exhausted"}:
-              raise SystemExit(1)
-          PY
+            python webhook_bridge.py activate
+            python webhook_bridge.py probe
+            for attempt in {1..25}; do
+              if python webhook_bridge.py sync; then
+                exit 0
+              else
+                status=$?
+                if [ "$status" -ne 2 ]; then
+                  exit "$status"
+                fi
+              fi
+              sleep 8
+            done
+            echo "Waiting for live administrator callbacks"
+            exit 2
           elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
             python free_graphics.py
             python - <<'PY'

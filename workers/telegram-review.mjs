@@ -1,0 +1,147 @@
+const issuer = "https://token.actions.githubusercontent.com";
+const audience = "ys-growth-telegram-review";
+const repo = "paslinkin-glitch/yoursanctuary-growth-bot";
+const refs = new Set(["refs/heads/main", "refs/heads/growth/telegram-webhook-fix-001"]);
+const encoder = new TextEncoder();
+const allowedKinds = new Set(["ref", "draft", "test"]);
+let jwks = [];
+let keysExpire = 0;
+
+function decodeBase64Url(value) {
+  return Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
+}
+
+function jsonPart(value) {
+  return JSON.parse(new TextDecoder().decode(decodeBase64Url(value)));
+}
+
+function equals(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  return crypto.subtle.timingSafeEqual(encoder.encode(left), encoder.encode(right));
+}
+
+async function trustedRunner(request) {
+  const jwt = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9._-]{1,12000})$/)?.[1];
+  const parts = jwt?.split(".");
+  if (parts?.length !== 3) return false;
+  try {
+    const [header, claims] = parts.map((part, index) => index < 2 ? jsonPart(part) : null);
+    const now = Math.floor(Date.now() / 1000);
+    if (header.alg !== "RS256" || typeof header.kid !== "string" ||
+        claims.iss !== issuer || claims.aud !== audience || claims.repository !== repo ||
+        claims.repository_id !== "1472650090" || !refs.has(claims.ref) ||
+        claims.workflow_ref !== `${repo}/.github/workflows/sanctuary-bot.yml@${claims.ref}` ||
+        !["push", "schedule", "workflow_dispatch"].includes(claims.event_name) ||
+        !Number.isInteger(claims.exp) || claims.exp <= now ||
+        !Number.isInteger(claims.nbf) || claims.nbf > now + 30) return false;
+    if (Date.now() >= keysExpire || !jwks.some(key => key.kid === header.kid)) {
+      const response = await fetch(`${issuer}/.well-known/jwks`, { redirect: "error" });
+      if (!response.ok) return false;
+      jwks = (await response.json()).keys;
+      keysExpire = Date.now() + 300_000;
+    }
+    const key = jwks.find(entry => entry.kid === header.kid && entry.kty === "RSA");
+    if (!key) return false;
+    const imported = await crypto.subtle.importKey(
+      "jwk", key, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+    );
+    return crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5", imported, decodeBase64Url(parts[2]), encoder.encode(parts.slice(0, 2).join("."))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function validItem(kind, item) {
+  return allowedKinds.has(kind) && typeof item === "string" && /^[A-Za-z0-9_.-]{1,48}$/.test(item);
+}
+
+function response(value, status = 200) {
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+function answer(callback, text) {
+  return response({ method: "answerCallbackQuery", callback_query_id: callback.id, text, show_alert: true });
+}
+
+async function telegram(request, db) {
+  const config = await db.prepare("SELECT admin, secret FROM webhook_config WHERE id=1").first();
+  if (!config || !equals(request.headers.get("X-Telegram-Bot-Api-Secret-Token"), config.secret)) {
+    return response({ ok: false }, 403);
+  }
+  const update = await request.json();
+  const callback = update.callback_query;
+  if (typeof callback?.id !== "string") return response({ ok: true });
+  const chat = callback.message?.chat;
+  if (String(callback.from?.id) !== config.admin || String(chat?.id) !== config.admin || chat?.type !== "private") {
+    return answer(callback, "Действие доступно администратору в личном чате.");
+  }
+  const [kind, choice, item, extra] = String(callback.data || "").split(":");
+  if (extra !== undefined || !validItem(kind, item) || !["yes", "no"].includes(choice) ||
+      !Number.isSafeInteger(update.update_id)) {
+    return answer(callback, "Действие недоступно.");
+  }
+  const changed = await db.prepare(
+    "UPDATE review_items SET choice=?, update_id=? WHERE kind=? AND item=? AND choice IS NULL " +
+    "AND NOT EXISTS (SELECT 1 FROM review_items WHERE update_id=?) RETURNING choice"
+  ).bind(choice, update.update_id, kind, item, update.update_id).first();
+  if (changed) return answer(callback, choice === "yes" ? "Утверждено. Решение сохранено." : "Отклонено. Решение сохранено.");
+  const previous = await db.prepare("SELECT choice FROM review_items WHERE kind=? AND item=?").bind(kind, item).first();
+  if (!previous?.choice) return answer(callback, "Карточка недоступна.");
+  return answer(callback, previous.choice === "yes" ? "Карточка уже утверждена." : "Карточка уже отклонена.");
+}
+
+async function runner(request, db, path) {
+  if (!await trustedRunner(request)) return response({ ok: false }, 403);
+  if (path === "/internal/pending" && request.method === "GET") {
+    const batch = await db.prepare(
+      "SELECT kind, item, choice, update_id FROM review_items WHERE choice IS NOT NULL AND synced=0 " +
+      "ORDER BY update_id LIMIT 100"
+    ).all();
+    return response({ decisions: batch.results });
+  }
+  if (request.method !== "POST") return response({ ok: false }, 405);
+  const body = await request.json();
+  if (path === "/internal/configure") {
+    if (!/^[1-9][0-9]{0,15}$/.test(body.admin) || !/^[0-9a-f]{64}$/.test(body.secret)) {
+      return response({ ok: false }, 400);
+    }
+    await db.prepare("INSERT INTO webhook_config(id, admin, secret) VALUES(1,?,?) ON CONFLICT(id) DO NOTHING")
+      .bind(body.admin, body.secret).run();
+    const config = await db.prepare("SELECT admin, secret FROM webhook_config WHERE id=1").first();
+    if (!equals(config.admin, body.admin) || !equals(config.secret, body.secret)) return response({ ok: false }, 409);
+  } else if (path === "/internal/register") {
+    if (!Array.isArray(body.items) || body.items.length > 100 || !body.items.every(x => validItem(x.kind, x.item))) {
+      return response({ ok: false }, 400);
+    }
+    if (body.items.length) await db.batch(body.items.map(({kind, item}) =>
+      db.prepare("INSERT OR IGNORE INTO review_items(kind, item) VALUES(?,?)").bind(kind, item)));
+  } else if (path === "/internal/ack") {
+    if (!Array.isArray(body.updates) || body.updates.length > 100 || !body.updates.every(Number.isSafeInteger)) {
+      return response({ ok: false }, 400);
+    }
+    if (body.updates.length) await db.batch(body.updates.map(update =>
+      db.prepare("UPDATE review_items SET synced=1 WHERE update_id=?").bind(update)));
+  } else {
+    return response({ ok: false }, 404);
+  }
+  return response({ ok: true });
+}
+
+export default {
+  async fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    try {
+      if (pathname === "/health" && request.method === "GET") {
+        await env.REVIEWS.prepare("SELECT 1 FROM review_items LIMIT 1").first();
+        return response({ ok: true });
+      }
+      if (pathname === "/telegram" && request.method === "POST") return await telegram(request, env.REVIEWS);
+      if (pathname.startsWith("/internal/")) return await runner(request, env.REVIEWS, pathname);
+      return response({ ok: false }, 404);
+    } catch {
+      return response({ ok: false }, 503);
+    }
+  }
+};

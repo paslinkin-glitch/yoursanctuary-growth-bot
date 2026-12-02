@@ -102,15 +102,8 @@ class TelegramAPI:
     def get_chat(self, chat_id: str) -> Dict[str, Any]:
         return self.api_call("getChat", {"chat_id": chat_id}, timeout=20)
 
-    def delete_webhook(self) -> None:
-        try:
-            self.api_call(
-                "deleteWebhook",
-                {"drop_pending_updates": False},
-                timeout=20,
-            )
-        except TelegramError as exc:
-            log.warning("Не удалось снять webhook: %s", exc)
+    def get_webhook_info(self) -> Dict[str, Any]:
+        return self.api_call("getWebhookInfo", timeout=20)
 
     def send_message(
         self,
@@ -265,6 +258,8 @@ class TelegramAPI:
         *,
         timeout: int = 25,
     ) -> list[Dict[str, Any]]:
+        if self.get_webhook_info().get("url"):
+            raise TelegramError("getUpdates недоступен: у бота уже активен webhook")
         payload: Dict[str, Any] = {
             "timeout": timeout,
             "allowed_updates": '["message","callback_query"]',
