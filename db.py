@@ -78,9 +78,19 @@ CREATE TABLE IF NOT EXISTS dribbble_references (
     image_prompt TEXT,
     negative_prompt TEXT,
     source TEXT,
-    status TEXT NOT NULL DEFAULT 'accepted',
+    status TEXT NOT NULL DEFAULT 'pending',
     discovered_at TEXT NOT NULL,
     used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS review_drafts (
+    id TEXT PRIMARY KEY,
+    slot TEXT UNIQUE,
+    reference_id TEXT NOT NULL,
+    caption TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    admin_message_id INTEGER,
+    created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS generated_media (
@@ -387,7 +397,7 @@ class GrowthDB:
                     image_prompt = CASE WHEN excluded.image_prompt != '' THEN excluded.image_prompt ELSE dribbble_references.image_prompt END,
                     negative_prompt = CASE WHEN excluded.negative_prompt != '' THEN excluded.negative_prompt ELSE dribbble_references.negative_prompt END,
                     status = CASE
-                        WHEN dribbble_references.used_at IS NOT NULL THEN 'accepted'
+                        WHEN dribbble_references.status IN ('approved', 'rejected') THEN dribbble_references.status
                         ELSE excluded.status
                     END
                 """,
@@ -417,12 +427,61 @@ class GrowthDB:
             row = conn.execute(
                 """
                 SELECT * FROM dribbble_references
-                 WHERE status = 'accepted' AND used_at IS NULL
+                 WHERE status = 'approved'
                  ORDER BY relevance DESC, discovered_at ASC
                  LIMIT 1
                 """
             ).fetchone()
         return dict(row) if row else None
+
+    def pending_reference(self) -> Optional[Dict[str, Any]]:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM dribbble_references WHERE status IN ('pending', 'accepted') "
+                "ORDER BY relevance DESC, discovered_at ASC LIMIT 1"
+            ).fetchone()
+        return dict(row) if row else None
+
+    def review_reference(self, reference_id: str, approved: bool) -> bool:
+        with self.connection() as conn:
+            result = conn.execute(
+                "UPDATE dribbble_references SET status = ? "
+                "WHERE id = ? AND status IN ('pending', 'accepted')",
+                ("approved" if approved else "rejected", reference_id),
+            )
+            return result.rowcount == 1
+
+    def save_review_draft(self, draft_id: str, slot: Optional[str],
+                          reference_id: str, caption: str) -> bool:
+        with self.connection() as conn:
+            row = conn.execute(
+                "INSERT OR IGNORE INTO review_drafts "
+                "(id, slot, reference_id, caption, created_at) VALUES (?, ?, ?, ?, ?)",
+                (draft_id, slot, reference_id, caption, utcnow_iso()),
+            )
+            return row.rowcount == 1
+
+    def set_review_message(self, draft_id: str, message_id: int) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                "UPDATE review_drafts SET admin_message_id = ? WHERE id = ?",
+                (message_id, draft_id),
+            )
+
+    def review_slot_exists(self, slot: str) -> bool:
+        with self.connection() as conn:
+            return conn.execute(
+                "SELECT 1 FROM review_drafts WHERE slot = ?", (slot,)
+            ).fetchone() is not None
+
+    def decide_review_draft(self, draft_id: str, approved: bool) -> bool:
+        with self.connection() as conn:
+            result = conn.execute(
+                "UPDATE review_drafts SET status = ? WHERE id = ? "
+                "AND status = 'pending' AND admin_message_id IS NOT NULL",
+                ("approved" if approved else "rejected", draft_id),
+            )
+            return result.rowcount == 1
 
     def mark_reference_used(self, reference_id: str, when: Optional[str] = None) -> None:
         with self.connection() as conn:
