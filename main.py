@@ -841,18 +841,21 @@ def run_cloud_tick(force_post: bool = False) -> int:
                     force=True,
                     deliver_reddit_kit=True,
                 )
-                posted = True
-                delivery = post_result.get("delivery") or {}
-                reddit_kit = (post_result.get("reddit") or {}).get("status", "unknown")
-                print(
-                    "CLOUD_POST published=true "
-                    f"post_id={post_result.get('post_id')} "
-                    f"slot={slot} media={post_result['media'].id} "
-                    f"delivery={delivery.get('kind')} "
-                    f"message_id={delivery.get('message_id')} "
-                    f"source={post_result.get('source')} "
-                    f"reddit_kit={reddit_kit}"
-                )
+                if post_result.get("skipped"):
+                    print(f"CLOUD_POST skipped={post_result.get('reason')} slot={slot}")
+                else:
+                    posted = True
+                    delivery = post_result.get("delivery") or {}
+                    reddit_kit = (post_result.get("reddit") or {}).get("status", "unknown")
+                    print(
+                        "CLOUD_POST published=true "
+                        f"post_id={post_result.get('post_id')} "
+                        f"slot={slot} media={post_result['media'].id} "
+                        f"delivery={delivery.get('kind')} "
+                        f"message_id={delivery.get('message_id')} "
+                        f"source={post_result.get('source')} "
+                        f"reddit_kit={reddit_kit}"
+                    )
             except Exception as exc:
                 log.exception("Облачная публикация не удалась")
                 print(f"CLOUD_POST_ERROR {exc}")
@@ -958,6 +961,9 @@ class EveningSchedule:
             log.info("Наступает вечерний слот %s", slot)
             try:
                 result = self.poster.publish(slot=slot)
+                if result.get('skipped'):
+                    log.info('Evening post blocked: %s', result.get('reason'))
+                    continue
                 self.notify(
                     "Вечерний пост опубликован в канале.\n"
                     f"Кадр: {result['media'].title}\n"
@@ -1088,9 +1094,12 @@ def run_live() -> int:
                     continue
                 command = text.split()[0].split("@")[0].lower()
                 if command == "/post":
-                    notify("Генерирую и публикую пост в канал…")
+                    notify("Проверяю возможность публикации…")
                     try:
                         result = poster.publish(force=True)
+                        if result.get('skipped'):
+                            notify('Публикация заблокирована: требуется согласование.')
+                            continue
                         notify(
                             "Пост опубликован в канале.\n"
                             f"Кадр: {result['media'].title}\n"
@@ -1124,7 +1133,7 @@ def run_live() -> int:
                 elif command in {"/start", "/help"}:
                     notify(
                         "Yoursanctuary Growth\n\n"
-                        "/post — сразу опубликовать вечерний пост в канал\n"
+                        "/post — проверить доступность публикации\n"
                         "/radar — проверить обсуждения сейчас\n"
                         "/status — статистика\n"
                         "/help — эта справка\n\n"
