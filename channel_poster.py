@@ -11,10 +11,12 @@ import html
 import logging
 import threading
 import json
+import uuid
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
 from ai_client import DeepSeekClient
+from free_editor import FreeEditor
 from content_pipeline import ContentPipeline, MARKETING_ANGLES
 from db import GrowthDB
 from dribbble_scout import DribbbleScout
@@ -259,9 +261,42 @@ class ChannelPoster:
             )
             self.db.set_meta("review_ref_sent:" + ref_id, "1")
             return {"skipped": True, "reason": "reference_pending"}
-        # Existing generation calls DeepSeek. Keep it off until a verified
-        # zero-cost text adapter is installed.
-        return {"skipped": True, "reason": "free_provider_required"}
+        reference = self.db.next_reference()
+        if not reference:
+            return {"skipped": True, "reason": "reference_pending"}
+        angle = self._next_angle()
+        bilingual = ContentPipeline(FreeEditor()).generate(
+            reference, None, self._theme(slot),
+            screen={"state": "feed", "description": SCREEN_DESCRIPTION},
+            angle=angle,
+        )
+        generated = self.media_generator.generate(
+            reference, "photo", db=self.db,
+            slide_text={
+                "ru_headline": bilingual.slide_headline_ru,
+                "ru_subhead": bilingual.slide_subhead_ru,
+                "en_headline": bilingual.slide_headline_en,
+                "en_subhead": bilingual.slide_subhead_en,
+            },
+        )
+        if not generated.quality.get("ok"):
+            return {"skipped": True, "reason": "quality_failed"}
+        caption = bilingual.ru_text
+        if not caption or len(caption) > MAX_CAPTION:
+            return {"skipped": True, "reason": "caption_invalid"}
+        draft_id = uuid.uuid4().hex
+        if not self.db.save_review_draft(draft_id, slot, str(reference["id"]), caption):
+            return {"skipped": True, "reason": "draft_exists"}
+        delivered = self.telegram.send_media_to(
+            self.telegram.admin_chat_id, image_path=generated.image_path,
+            caption=caption, parse_mode="HTML",
+        )
+        message_id = delivered.get("message_id")
+        if not message_id:
+            raise RuntimeError("Telegram draft message ID missing")
+        self.db.set_review_message(draft_id, int(message_id))
+        self._review_buttons("Черновик " + draft_id[:8], "draft", draft_id)
+        return {"skipped": True, "reason": "draft_pending", "draft_id": draft_id}
 
     def handle_review_callback(self, callback: Dict[str, Any]) -> bool:
         data = str(callback.get("data") or "")
