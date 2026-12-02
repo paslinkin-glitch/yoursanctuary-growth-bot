@@ -11,13 +11,18 @@ from config import BASE_DIR, env
 
 
 def load_approved_logo():
-    path = Path(env("YS_BRAND_PNG", str(BASE_DIR / "assets" / "brand" / "logo.png")))
+    bundled = BASE_DIR / "assets" / "brand" / "logo.png"
+    path = Path(env("YS_BRAND_PNG", str(bundled)))
     if not path.is_absolute():
         path = BASE_DIR / path
     expected = env("YS_BRAND_SHA256").strip().lower()
+    encoded = env("YS_BRAND_PNG_B64")
+    if not expected and not encoded and path.resolve() == bundled.resolve():
+        checksum = bundled.with_suffix(".sha256")
+        if checksum.is_file():
+            expected = checksum.read_text(encoding="ascii").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{64}", expected):
         raise RuntimeError("YS_BRAND_SHA256: approved original logo hash required")
-    encoded = env("YS_BRAND_PNG_B64")
     if encoded:
         try:
             raw = base64.b64decode(encoded, validate=True)

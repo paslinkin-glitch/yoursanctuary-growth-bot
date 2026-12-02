@@ -500,9 +500,11 @@ def studio_background_prompt(reference: Dict[str, Any]) -> str:
         return ""
     palette = re.findall(r"#[0-9a-fA-F]{6}\b", str(reference.get("palette") or ""))[:5]
     colours = ", ".join(palette) or "charcoal black, muted warm grey and brown"
+    direction = str(reference.get("image_prompt") or "").strip()[:600]
     return (
         "Photorealistic empty studio background for a portrait editorial photograph. "
         f"Very dark matte wall, subtle natural surface texture and soft diffuse light in {colours}. "
+        f"{direction} "
         "Keep the edges and corners nearly black with an even, unobstructed centre. "
         "The background is an empty surface only. No phones, screens, interfaces, objects, "
         "people, text, lettering, logos or watermarks."

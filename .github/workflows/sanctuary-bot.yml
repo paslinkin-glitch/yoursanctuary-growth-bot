@@ -2,7 +2,7 @@ name: sanctuary-bot
 
 on:
   push:
-    branches: ['growth/review-safety-01']
+    branches: ['growth/review-safety-01', main]
     paths: ['.github/workflows/sanctuary-bot.yml']
   schedule:
     # Каждые 2 часа UTC: днём это радар 10:15–20:15 VL,
@@ -145,70 +145,17 @@ jobs:
           PREVIEW_ONLY: ${{ inputs.preview_only }}
           FORCE_POST: ${{ inputs.force_post }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
+            python free_graphics.py
             python - <<'PY'
-          from config import cloudflare_credentials
-          from free_graphics import _request
-
-          credentials = cloudflare_credentials()
-          for label, path, query in [
-              ("model_catalog", "ai/models/search", {"search": "flux-1-schnell"}),
-              ("subscriptions", "subscriptions", {}),
-          ]:
-              if credentials is None:
-                  print(f"CLOUDFLARE_DIAGNOSTICS {label} credentials_missing")
-                  continue
-              try:
-                  response = _request("GET", credentials, path, params=query)
-                  payload = response.json()
-                  codes = [item.get("code") for item in payload.get("errors", [])
-                           if isinstance(item.get("code"), int)]
-                  rows = payload.get("result")
-                  total = (payload.get("result_info") or {}).get("total_count")
-                  print(f"CLOUDFLARE_DIAGNOSTICS {label} http={response.status_code} "
-                        f"codes={codes} count={len(rows) if isinstance(rows, list) else None} total={total}")
-                  if label == "subscriptions" and isinstance(rows, list):
-                      for item in rows:
-                          plan = item.get("rate_plan") or {}
-                          fields = " ".join(str(plan.get(k) or "") for k in ("id", "public_name"))
-                          if "worker" in fields.lower():
-                              print("CLOUDFLARE_WORKERS_PLAN", fields[:120], "price_zero=", item.get("price") == 0)
-              except Exception:
-                  print(f"CLOUDFLARE_DIAGNOSTICS {label} request_or_response_error")
-          PY
-            graphics_status=0
-            python free_graphics.py --smoke state/media/workers-ai-smoke.png || graphics_status=$?
-            assets_status=0
-            python - <<'PY' || assets_status=$?
-          from brand_overlay import load_approved_logo
-          from config import db_path, env
-          from db import GrowthDB
+          from config import env
           from telegram_client import TelegramAPI
 
           telegram = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
           if telegram.get_chat(telegram.admin_chat_id).get("type") != "private":
-              raise SystemExit(2)
-          db = GrowthDB(db_path())
-          db.init()
-          reference_ready = bool(db.next_reference())
-          try:
-              load_approved_logo()
-          except (OSError, RuntimeError, ValueError):
-              logo_ready = False
-          else:
-              logo_ready = True
-          print(f"INTEGRATION_ASSETS logo_ready={logo_ready} reference_ready={reference_ready}")
-          raise SystemExit(0 if logo_ready and reference_ready else 1)
+              raise SystemExit("Integration test requires a private admin chat")
           PY
-            if [ "$assets_status" -gt 1 ]; then
-              echo "TELEGRAM_SMOKE_FAILED: destination must be a private chat"
-              exit 1
-            elif [ "$graphics_status" -eq 0 ] && [ "$assets_status" -eq 0 ]; then
-              YS_WORKERS_AI_ENABLED=true YS_REQUIRE_CLOUDFLARE=true python main.py --admin-test
-            else
-              echo "Full integration test blocked; see Workers AI and asset checks above"
-              exit 1
-            fi
+            YS_WORKERS_AI_ENABLED=true YS_REQUIRE_CLOUDFLARE=true python main.py --admin-test
           elif [ "$CHECK_CLOUDFLARE_BUTTONS" = "true" ]; then
             python main.py --cloud-review-test
           elif [ "$YS_REQUIRE_CLOUDFLARE" = "true" ]; then

@@ -470,9 +470,10 @@ def _studio_background(composition: int, seed: int, source: Optional[Path] = Non
     if source is None:
         return canvas
     with Image.open(source) as image:
-        texture = ImageOps.fit(image.convert("L"), canvas.size, Image.Resampling.LANCZOS)
-    texture = ImageOps.colorize(texture, (7, 7, 9), (60, 48, 37)).convert("RGBA")
-    return Image.blend(canvas, texture, 0.26)
+        texture = ImageOps.fit(image.convert("RGB"), canvas.size, Image.Resampling.LANCZOS)
+    texture = ImageEnhance.Color(texture).enhance(0.45)
+    texture = ImageEnhance.Brightness(texture).enhance(0.28)
+    return Image.blend(canvas, texture.convert("RGBA"), 0.26)
 
 
 def _finish_studio(canvas: Image.Image, composition: int, seed: int) -> Image.Image:
