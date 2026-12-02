@@ -2,6 +2,7 @@ name: sanctuary-bot
 
 on:
   push:
+    # Run the production tick when this workflow is deployed to main.
     branches: ['growth/review-safety-01', main]
     paths: ['.github/workflows/sanctuary-bot.yml']
   schedule:
