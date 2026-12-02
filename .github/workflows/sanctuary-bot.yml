@@ -1,6 +1,9 @@
 name: sanctuary-bot
 
 on:
+  push:
+    branches: ['growth/review-safety-01']
+    paths: ['.github/workflows/sanctuary-bot.yml']
   schedule:
     # Каждые 2 часа UTC: днём это радар 10:15–20:15 VL,
     # плюс 22:15 (retry Telegram).
@@ -142,7 +145,53 @@ jobs:
           PREVIEW_ONLY: ${{ inputs.preview_only }}
           FORCE_POST: ${{ inputs.force_post }}
         run: |
-          if [ "$CHECK_CLOUDFLARE_BUTTONS" = "true" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            python free_graphics.py --smoke state/media/workers-ai-smoke.png
+            python - <<'PY'
+          from config import env
+          from telegram_client import TelegramAPI
+
+          telegram = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
+          if telegram.get_chat(telegram.admin_chat_id).get("type") != "private":
+              raise SystemExit("TELEGRAM_SMOKE_FAILED: destination must be a private chat")
+          PY
+            if python - <<'PY'
+          from brand_overlay import load_approved_logo
+          from config import db_path
+          from db import GrowthDB
+
+          db = GrowthDB(db_path())
+          db.init()
+          reference_ready = bool(db.next_reference())
+          try:
+              load_approved_logo()
+          except (OSError, RuntimeError, ValueError):
+              logo_ready = False
+          else:
+              logo_ready = True
+          print(f"INTEGRATION_ASSETS logo_ready={logo_ready} reference_ready={reference_ready}")
+          raise SystemExit(0 if logo_ready and reference_ready else 1)
+          PY
+            then
+              YS_WORKERS_AI_ENABLED=true YS_REQUIRE_CLOUDFLARE=true python main.py --admin-test
+            else
+              python - <<'PY'
+          from config import env
+          from telegram_client import TelegramAPI
+
+          telegram = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
+          if telegram.get_chat(telegram.admin_chat_id).get("type") != "private":
+              raise SystemExit("TELEGRAM_SMOKE_FAILED: destination must be a private chat")
+          message = telegram.send_message(
+              telegram.admin_chat_id,
+              "Тестовый черновик YOURSANCTUARY Growth Bot. Cloudflare Workers Free подтвердил генерацию фона FLUX. Полная композиция требует утверждённых материалов.",
+          )
+          if not message.get("message_id"):
+              raise SystemExit("TELEGRAM_SMOKE_FAILED: no message receipt")
+          print("TELEGRAM_SMOKE_OK private text draft")
+          PY
+            fi
+          elif [ "$CHECK_CLOUDFLARE_BUTTONS" = "true" ]; then
             python main.py --cloud-review-test
           elif [ "$YS_REQUIRE_CLOUDFLARE" = "true" ]; then
             if [ "$ADMIN_TEST" = "true" ]; then
