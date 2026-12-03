@@ -49,6 +49,35 @@ def discover_links(soup):
         if HANDLE.fullmatch(h) and h.lower() not in ("share","joinchat","login","proxy"):
             result.append(h.lower())
     return list(dict.fromkeys(result))
+# These are editorial allocation targets, not measured audience demographics.
+QUOTAS={"искусство":4,"фотография":3,"кино":1,"моушн":1,"философия":1}
+TOPICS["философия"]=("эстетик философ созерц внимани смысл искусств", "визуальное эссе о восприятии пространства")
+# Only a contact explicitly advertised for collaboration in the public description.
+def public_contact(desc,h):
+    if desc is None:return None
+    for line in desc.get_text("\n",strip=True).splitlines():
+        if not re.search(r"сотруднич|реклам|контакт|связь|по вопрос|collab|contact|inquir",line,re.I):continue
+        handles=re.findall(r"@([A-Za-z][A-Za-z0-9_]{4,31})|(?:https?://)?t\.me/([A-Za-z][A-Za-z0-9_]{4,31})",line)
+        for a,b in handles:
+            handle=(a or b).lower()
+            if handle!=h.lower():return "https://t.me/"+handle
+    # Telegram may render link text on a separate line, so use explicit contact anchor text.
+    for a in desc.select("a[href]"):
+        if not re.search(r"сотруднич|реклам|контакт|связь|collab|contact",a.get_text(" ",strip=True),re.I):continue
+        u=urlparse(a["href"])
+        h2=u.path.strip("/")
+        if u.hostname=="t.me" and HANDLE.fullmatch(h2) and h2.lower()!=h.lower():return "https://t.me/"+h2
+    return None
+
+def select_rows(rows,limit=10):
+    ranked=sorted(rows,key=lambda r:(r["score"],r["views"] or 0),reverse=True)
+    selected=[]
+    for topic,n in QUOTAS.items():
+        selected.extend([r for r in ranked if r["topic"]==topic][:n])
+    used={r["handle"] for r in selected}
+    selected.extend([r for r in ranked if r["handle"] not in used][:max(0,limit-len(selected))])
+    return sorted(selected[:limit],key=lambda r:r["score"],reverse=True)
+
 def scan(h):
     s=fetch("https://t.me/s/"+h)
     if s is None:return None,[]
@@ -77,13 +106,20 @@ def scan(h):
     topic=max(scores,key=scores.get)
     if scores[topic]<2:return None,[]
     links=discover_links(s)[:12]
-    if not followers or not 200<=followers<=5000 or len(posts)<2:return None,links
+    if not followers or not 200<=followers<=5000 or len(posts)<3 or max(p[0] for p in posts)<now-timedelta(days=14):return None,links
     if any(x in (name+" "+description).lower() for x in ("вакансии","ставки","криптовалют","психотерап","психологическ","психиатр")):return None,links
     words,offer=TOPICS[topic]
     evidence=max(posts,key=lambda p:(sum(w in p[1].lower() for w in words.split()),p[0]))
     if not any(w in evidence[1].lower() for w in words.split()):return None,links
     views=[p[3] for p in posts if p[3] is not None and now-p[0]>=timedelta(hours=24)]
-    return dict(handle=h,title=name[:100],followers=followers,topic=topic,offer=offer,last_post=max(p[0] for p in posts).date().isoformat(),views=round(median(views)) if views else None,view_n=len(views),evidence="https://t.me/"+evidence[2],score=min(scores[topic],30)+len(posts)),links
+    contact=public_contact(desc,h)
+    observed=round(median(views)) if views else None
+    ratio=round(observed/followers*100,1) if observed is not None else None
+    # Prefer concrete visual/editorial fit and reachable contacts; reach is a secondary signal.
+    hits=[w for w in words.split() if w in evidence[1].lower()][:3]
+    excerpt=re.sub(r"\s+"," ",evidence[1]).strip()[:130]
+    score=min(scores[topic],20)+min(len(posts),10)+(12 if contact else 0)+min((ratio or 0)/4,8)
+    return dict(handle=h,title=name[:100],followers=followers,topic=topic,offer=offer,last_post=max(p[0] for p in posts).date().isoformat(),views=observed,view_n=len(views),ratio=ratio,contact=contact,evidence="https://t.me/"+evidence[2],excerpt=excerpt,match=hits,score=round(score,2)),links
 def prepare():
     state=json.loads(STATE.read_text()) if STATE.exists() else {"dates":{},"sent":[],"pool":[]}
     day=datetime.now(ZoneInfo("Europe/Moscow")).date().isoformat()
@@ -98,11 +134,16 @@ def prepare():
         linked=list(dict.fromkeys(h for _,ls in first for h in ls))
         more=[h for h in linked if h not in set(candidates)|excluded][:35]
         second=list(ex.map(scan,more))
-    rows=sorted([r for r,_ in first+second if r],key=lambda r:r["score"],reverse=True)[:10]
+    rows=select_rows([r for r,_ in first+second if r])
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps({"date":day,"checked":len(candidates)+len(more),"rows":rows},ensure_ascii=False,indent=2))
     state["dates"][day]="claimed"
     state["sent"]+= [r["handle"] for r in rows]
+    ledger=state.setdefault("partners",{})
+    for h in state["sent"]:
+        ledger.setdefault(h,{"status":"previously_selected","contacted":None,"placement":None,"joins":None})
+    for row in rows:
+        ledger[row["handle"]]={"status":"selected","selected_date":day,"topic":row["topic"],"title":row["title"],"contact":row["contact"],"evidence":row["evidence"],"contacted":None,"placement":None,"joins":None}
     state["pool"]=list(dict.fromkeys([h for h in pool+linked if h not in set(candidates)|set(more)]+candidates+more))[:500]
     STATE.write_text(json.dumps(state,ensure_ascii=False,indent=2))
     print("SCOUT_PREPARED",len(rows),"CHECKED",len(candidates)+len(more))
@@ -116,10 +157,13 @@ def deliver():
     lines=[f"GROWTH ENGINE · {data['date']}\nПроверено {data['checked']}, отобрано {len(rows)}/10. Только публичные данные."]
     for i,r in enumerate(rows,1):
         views=f"≈{r['views']} просмотров (медиана {r['view_n']} постов)" if r["views"] is not None else "Просмотры не видны"
-        lines.append(f"{i}. {r['title']} — ≈{r['followers']} подписчиков\nhttps://t.me/{r['handle']}\n{r['topic']}; последний пост {r['last_post']}; {views}\nПример: {r['evidence']}\nПредложение: {r['offer']}.")
+        ratio=f" · {r['ratio']}% от подписчиков" if r["ratio"] is not None else ""
+        contact=r["contact"] or "Не найден в публичном описании"
+        reason=", ".join(r["match"])
+        lines.append(f"{i}. {r['title']} — ≈{r['followers']}\nhttps://t.me/{r['handle']}\n{r['topic']} · {r['last_post']} · {views}{ratio}\nКонтакт: {contact}\nПочему подходит: общая тема ({reason}); пересечение аудиторий — гипотеза.\nПример: {r['evidence']}\nИдея: {r['offer']}.")
     # One compact digest plus three tailored draft messages, no external outreach.
-    for r in rows[:3]:
-        lines.append(f"Черновик для {r['title']}:\nЗдравствуйте! Готовим авторские визуальные материалы YOURSANCTUARY. Увидели вашу публикацию {r['evidence']}. Предлагаем обсудить {r['offer']} для вашей аудитории с указанием авторства. Если интересно, пришлём пример для оценки.")
+    for r in sorted(rows,key=lambda r:(bool(r["contact"]),r["score"]),reverse=True)[:3]:
+        lines.append(f"Черновик для {r['title']}:\nЗдравствуйте! Готовим авторские визуальные материалы YOURSANCTUARY. В вашей публикации {r['evidence']} обратили внимание на тему: {', '.join(r['match'])}. Предлагаем обсудить {r['offer']} для вашей аудитории с указанием авторства. Если интересно, пришлём пример для оценки.")
     message="\n\n".join(lines)
     chunks=[];chunk=""
     for line in lines:
@@ -137,5 +181,8 @@ if __name__=="__main__":
     elif sys.argv[-1]=="deliver":deliver()
     elif sys.argv[-1]=="test":
         assert count("4.13K")==4130 and count("1,234")==1234
+        assert public_contact(BeautifulSoup("Сотрудничество: @example_contact","html.parser"),"example")=="https://t.me/example_contact"
+        assert public_contact(BeautifulSoup("Читайте @example_contact","html.parser"),"example") is None
+        assert len(select_rows([{"handle":"one","topic":"кино","score":10,"views":100}]))==1
         print("SCOUT_TEST_OK")
     else:raise SystemExit("prepare/deliver/test")
