@@ -12,7 +12,7 @@ jobs:
   review:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,9 +26,27 @@ jobs:
           git config user.email "sanctuary-bot@users.noreply.github.com"
           python -m py_compile telegram_cadence.py
           python -c 'from telegram_cadence import ANCHOR, slot_for; from datetime import timedelta; assert [slot_for(ANCHOR+timedelta(days=i)) for i in range(5)] == [0,None,1,None,2]'
+      - name: Install image tools
+        run: |
+          python -m playwright install chromium
+          mkdir -p assets/fonts
+          curl -fLsS 'https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf' -o assets/fonts/CormorantGaramond-Regular.ttf
+          curl -fLsS 'https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf' -o assets/fonts/Manrope-Light.ttf
+          pip install fonttools
+          python - <<'PY'
+          from fontTools.ttLib import TTFont
+          from fontTools.varLib.instancer import instantiateVariableFont
+          for path, weight in [('assets/fonts/CormorantGaramond-Regular.ttf', 400), ('assets/fonts/Manrope-Light.ttf', 300)]:
+              font = TTFont(path)
+              instantiateVariableFont(font, {'wght': weight}, inplace=True)
+              font.save(path)
+          PY
       - name: Send one private review draft on due days
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
           YS_PUBLISH_APPROVED: 'false'
+          YS_WORKERS_AI_ENABLED: 'false'
+          YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
+          YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
         run: python telegram_cadence.py
