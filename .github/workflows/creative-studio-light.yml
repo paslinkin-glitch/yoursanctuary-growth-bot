@@ -1,8 +1,5 @@
 name: Creative Studio · LIGHT
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/creative-studio-light.yml']
   workflow_dispatch:
     inputs:
       actions_zero_cost:
@@ -17,11 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   light:
-    if: >-
-      ${{ github.ref == 'refs/heads/main' &&
-          ((github.event_name == 'workflow_dispatch' && inputs.actions_zero_cost) ||
-           (github.event_name == 'push' && github.run_attempt == '1' &&
-            github.event.head_commit.message == 'Launch LIGHT pilot within approved one-dollar budget')) }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.actions_zero_cost }}
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -29,7 +22,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Check Workers Free verification
-        if: github.event_name == 'workflow_dispatch'
         env:
           YS_VERIFIED_WORKERS_FREE_DATE: ${{ vars.YS_VERIFIED_WORKERS_FREE_DATE }}
         run: |
@@ -58,7 +50,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           YS_VERIFIED_WORKERS_FREE_DATE: ${{ vars.YS_VERIFIED_WORKERS_FREE_DATE }}
-          YS_LIGHT_PILOT_BUDGET_USD: ${{ github.event_name == 'push' && '1' || '0' }}
           YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
           YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
         run: python -u -m creative_studio.light render

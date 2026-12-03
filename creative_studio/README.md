@@ -1,5 +1,7 @@
 # Creative Studio · LIGHT
 
+The workflows for future formats are described in [Studio architecture](ARCHITECTURE.md).
+
 LIGHT is a ten-second vertical film with a single natural location. FLUX generates three portrait plates. Gemma ranks the actual plates and locates the light source. Three.js animates the foreground, depth, haze and the light through the scene. A moving mask reveals the Russian title before the original logo appears. The original stereo score follows the light. FFmpeg encodes the Reels MP4.
 
 ## Run LIGHT

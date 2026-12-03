@@ -65,7 +65,7 @@ class WorkersAI:
         # Cloudflare stops inference at its daily quota on the Workers Free plan.
         # This date is set only following a current account-specific billing check.
         today = datetime.now(timezone.utc).date().isoformat()
-        if env("YS_LIGHT_PILOT_BUDGET_USD") != "1" and env("YS_VERIFIED_WORKERS_FREE_DATE") != today:
+        if env("YS_VERIFIED_WORKERS_FREE_DATE") != today:
             raise RuntimeError("Workers Free account verification for the current UTC date is required")
 
     def post(self, path, **kwargs):
