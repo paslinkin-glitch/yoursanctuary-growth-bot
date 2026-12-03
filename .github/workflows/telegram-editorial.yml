@@ -1,0 +1,31 @@
+name: Telegram editorial pilot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/telegram-editorial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sanctuary-bot-cloud
+  cancel-in-progress: false
+jobs:
+  admin-drafts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies and validate
+        run: |
+          pip install -r requirements.txt
+          python -m py_compile telegram_editorial.py
+          python -c 'from telegram_editorial import DRAFTS, preview_messages; assert len(DRAFTS)==7; assert len(preview_messages())==3'
+      - name: Deliver draft pack only to private administrator
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          YS_PUBLISH_APPROVED: 'false'
+        run: python telegram_editorial.py --admin-preview
