@@ -86,9 +86,9 @@ jobs:
         if: ${{ inputs.mode != 'selftest' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          AGNES_FREE_API_KEY: ${{ secrets.AGNES_FREE_API_KEY }}
+          AGNES_FREE_API_KEY: ${{ secrets.AGNES_API_TOKEN }}
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          NOVAI_API_KEY: ${{ secrets.NOVAI_API_KEY }}
+          NOVAI_API_KEY: ${{ secrets.NOVAI_API_TOKEN }}
         run: python -u -m creative_studio.production preflight
       - name: Recover one proven pre-generation rejection
         if: ${{ inputs.mode == 'recover' }}
@@ -108,9 +108,9 @@ jobs:
         if: ${{ (github.event_name == 'schedule' || inputs.mode == 'produce') && vars.YS_ACTIONS_ZERO_COST == 'true' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          AGNES_FREE_API_KEY: ${{ secrets.AGNES_FREE_API_KEY }}
+          AGNES_FREE_API_KEY: ${{ secrets.AGNES_API_TOKEN }}
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          NOVAI_API_KEY: ${{ secrets.NOVAI_API_KEY }}
+          NOVAI_API_KEY: ${{ secrets.NOVAI_API_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
         run: python -u -m creative_studio.production produce
