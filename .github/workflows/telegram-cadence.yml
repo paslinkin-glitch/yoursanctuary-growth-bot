@@ -1,0 +1,34 @@
+name: Telegram editorial cadence
+on:
+  schedule:
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sanctuary-bot-cloud
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -r requirements.txt
+          git config user.name "sanctuary-bot"
+          git config user.email "sanctuary-bot@users.noreply.github.com"
+          python -m py_compile telegram_cadence.py
+          python -c 'from telegram_cadence import ANCHOR, slot_for; from datetime import timedelta; assert [slot_for(ANCHOR+timedelta(days=i)) for i in range(5)] == [0,None,1,None,2]'
+      - name: Send one private review draft on due days
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          YS_PUBLISH_APPROVED: 'false'
+        run: python telegram_cadence.py
