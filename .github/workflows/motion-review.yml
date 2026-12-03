@@ -63,3 +63,5 @@ jobs:
             state/motion-review/*/report.json
           retention-days: 3
           if-no-files-found: ignore
+
+# Retry after correcting FFmpeg fade duration literals.
