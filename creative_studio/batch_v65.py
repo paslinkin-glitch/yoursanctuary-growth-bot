@@ -89,7 +89,13 @@ def panels(ep,folder):
             (folder/"panel-b.png","110","806+200*(1-min(t/2.4,1))","0.45","0.75")]
 
 def source(key,target):
-    if not target.exists():download_scene(BASE+key,target)
+    if not target.exists():
+        tmp=target.with_name(target.stem+".part"+target.suffix)
+        try:
+            download_scene(BASE+key,tmp)
+            tmp.replace(target)
+        finally:
+            tmp.unlink(missing_ok=True)
     return target
 
 def natural_inputs(ep,folder):
@@ -187,7 +193,9 @@ def deliver():
         with path.open("rb") as f:
             result=tg.api_call("sendVideo",{"chat_id":admin,"caption":f"SERIES v65 · {ep['id']}\n{ep['title']} / {ep['phase']}\n{r['source_type']}\nЛичный просмотр; права на публичное использование требуют проверки.",
                         "width":1080,"height":1920,"duration":10,"supports_streaming":"true"},files={"video":(path.name,f,"video/mp4")},timeout=100)
-        if not result.get("message_id") or result.get("chat",{}).get("type")!="private":raise RuntimeError("Delivery unconfirmed")
+        if (not result.get("message_id") or result.get("chat",{}).get("type")!="private"
+                or str(result["chat"].get("id"))!=admin or not result.get("video",{}).get("file_id")):
+            raise RuntimeError("Delivery unconfirmed")
         r["message_id"]=result["message_id"]
         (ROOT/"batch.json").write_text(json.dumps(reports,ensure_ascii=False,indent=2))
         print("BATCH_SENT",ep["id"],result["message_id"],flush=True)
