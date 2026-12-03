@@ -1,0 +1,34 @@
+{
+  "day": "2026-12-03",
+  "item": "ys-prompt-eeefe00e00b595a2b7e3d6a9c6ab0055",
+  "title": "КРЫЛО / WING",
+  "kind": "photo",
+  "budget": {
+    "MAX_DAILY_VIDEO": 1,
+    "MAX_DAILY_PHOTO": 1,
+    "MAX_SPEND_USD": 0.0,
+    "ALLOW_PAID_FALLBACK": false,
+    "AUTO_PUBLISH": false
+  },
+  "providers": [
+    {
+      "id": "hf_zerogpu_flux",
+      "cost_tier": "free",
+      "ok": true,
+      "code": "HF_IMAGE_READY",
+      "detail": "HF_QUOTA_UNVERIFIED",
+      "quota": null,
+      "circuit_open": false
+    }
+  ],
+  "photo": {
+    "source_width": 864,
+    "source_height": 1536,
+    "width": 1080,
+    "height": 1920,
+    "bytes": 116889,
+    "sha256": "f24fbd5c8a8ae5b4537de3438a7f686e9928a12717eff1417bb148e5bf38b578"
+  },
+  "status": "delivered",
+  "telegram_message_id": 109
+}
