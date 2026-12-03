@@ -1423,7 +1423,22 @@ def compose_studio_slide(
     if not screens:
         raise RuntimeError("Нет живых кадров ленты")
     composition = int(composition) % COMPOSITION_COUNT
-    # Rank real frames by the visual quietness and brightness of likely text areas.
+    # Keep the middle half of the frame entirely free of typography.
+    protected = (0, int(HEIGHT * .25), WIDTH, int(HEIGHT * .75))
+    safe = [(84, 64, WIDTH-84, protected[1]-32),
+            (84, protected[3]+32, WIDTH-84, HEIGHT-64)]
+    def exact_font(filename, size):
+        path = FONT_DIR / filename
+        if not path.is_file():
+            raise QualityGateError("Missing approved typeface: " + filename)
+        return ImageFont.truetype(str(path), size)
+
+    def luminance(rgb):
+        values = [v / 255 for v in rgb]
+        linear = [v / 12.92 if v <= .04045 else ((v+.055)/1.055)**2.4 for v in values]
+        return sum(a*b for a,b in zip(linear, (.2126,.7152,.0722)))
+
+    frames = []
     candidates = []
     for item in screens:
         source = Path(item["path"])
@@ -1434,113 +1449,101 @@ def compose_studio_slide(
         if frame.width < 390 or frame.height < 844:
             continue
         photo = ImageOps.fit(frame, (WIDTH, HEIGHT), Image.Resampling.LANCZOS,
-                             centering=(0.5, 0.30))
-        gray = photo.convert("L").resize((216, 270), Image.Resampling.LANCZOS)
-        for xpos in (84, 150):
-            for ypos in (500, 565, 630, 695):
-                area = gray.crop((xpos//5, ypos//5, (WIDTH-84)//5,
-                                  min(250, (ypos+360)//5)))
-                stat = ImageStat.Stat(area)
-                edges = ImageStat.Stat(area.filter(ImageFilter.FIND_EDGES)).mean[0]
-                score = edges * 2.5 + stat.stddev[0] * 0.8 + max(0, stat.mean[0]-70)*0.7
-                candidates.append((score, photo, xpos, ypos, str(source)))
-    if not candidates:
+                             centering=(.5,.30))
+        gray = photo.convert("L")
+        detail = gray.resize((216,270), Image.Resampling.LANCZOS)
+        quality = ImageStat.Stat(detail.filter(ImageFilter.FIND_EDGES)).mean[0]
+        frames.append((quality, photo, str(source)))
+        avg = ImageStat.Stat(photo.resize((32,32))).mean
+        neutral = sum(avg)/3
+        ink = tuple(round(max(198,min(235,225+(v-neutral)*.24))) for v in avg)
+        # Measure actual glyph bounds, not an approximate text origin.
+        draw = ImageDraw.Draw(photo)
+        brand_font = exact_font("Manrope-Light.ttf", 32)
+        title = (headline or ("Природа без декораций" if language=="ru" else "Nature in focus")).strip()
+        for zone_id, (left, top, right, bottom) in enumerate(safe):
+            for align in ("left","right"):
+                for use_sub in (True,False):
+                    for size in (112,104,96):
+                        font = exact_font("CormorantGaramond-Regular.ttf",size)
+                        lines = _wrap(draw,title,font,right-left)
+                        if len(lines)>2:
+                            continue
+                        # Brand and headline form one editorial block in the same
+                        # safe strip. The central photo is untouched.
+                        commands = []
+                        y = top
+                        tracking = 7
+                        brand = "YOURSANCTUARY"
+                        bw = sum(draw.textlength(ch,font=brand_font) for ch in brand)+tracking*(len(brand)-1)
+                        bx = left if align=="left" else right-bw
+                        for ch in brand:
+                            commands.append((int(bx),y,ch,brand_font))
+                            bx += draw.textlength(ch,font=brand_font)+tracking
+                        y += 64
+                        for line in lines:
+                            w = draw.textlength(line,font=font)
+                            x = left if align=="left" else right-w
+                            commands.append((int(x),y,line,font))
+                            y += int(size*1.02)
+                        if use_sub and subhead:
+                            sf = exact_font("Manrope-Light.ttf",34)
+                            sl = _wrap(draw,subhead,sf,right-left)
+                            if len(sl)>1:
+                                continue
+                            y += 12
+                            w=draw.textlength(sl[0],font=sf)
+                            commands.append((int(left if align=="left" else right-w),y,sl[0],sf))
+                        bounds = [draw.textbbox((x,y),s,font=f) for x,y,s,f in commands]
+                        box = (min(t[0] for t in bounds),min(t[1] for t in bounds),
+                               max(t[2] for t in bounds),max(t[3] for t in bounds))
+                        if box[0]<left or box[1]<top or box[2]>right or box[3]>bottom:
+                            continue
+                        # Reject textured areas and bright focal highlights,
+                        # including objects located outside the central strip.
+                        region = gray.crop(box).resize((160,48),Image.Resampling.LANCZOS)
+                        stats = ImageStat.Stat(region)
+                        edge = ImageStat.Stat(region.filter(ImageFilter.FIND_EDGES).crop((2,2,158,46))).mean[0]
+                        if edge>13 or stats.stddev[0]>29:
+                            continue
+                        mask = Image.new("L",photo.size,0)
+                        md = ImageDraw.Draw(mask)
+                        for x,y,s,f in commands:
+                            md.text((x,y),s,font=f,fill=255)
+                        # Contrast measured on actual opaque glyph pixels.
+                        pixels = zip(photo.crop(box).getdata(),mask.crop(box).getdata())
+                        contrasts = []
+                        il = luminance(ink)
+                        for rgb,alpha in pixels:
+                            if alpha>=230:
+                                bg=luminance(rgb)
+                                contrasts.append((max(il,bg)+.05)/(min(il,bg)+.05))
+                        if not contrasts:
+                            continue
+                        contrasts.sort()
+                        p10=contrasts[int(len(contrasts)*.10)]
+                        if p10<4.5:
+                            continue
+                        score=edge*2+stats.stddev[0]+(112-size)*.4+(0 if use_sub else 8)
+                        candidates.append((score,photo,str(source),mask,ink,box,align,p10))
+                        break
+    if not frames:
         raise QualityGateError("Нет подходящего природного кадра")
-    _, canvas, selected_x, selected_y, selected_source = min(candidates, key=lambda v: v[0])
-    draw = ImageDraw.Draw(canvas)
-    margin = selected_x
-    text_width = WIDTH - margin - 84
-    def exact_font(filename, size):
-        path = FONT_DIR / filename
-        if not path.is_file():
-            raise QualityGateError("Missing approved typeface: " + filename)
-        return ImageFont.truetype(str(path), size)
-    def fit_lines(value, filename, start_size, max_lines):
-        for point in range(start_size, 23, -2):
-            font = exact_font(filename, point)
-            lines = _wrap(draw, value, font, text_width)
-            if len(lines) <= max_lines and all(
-                    draw.textlength(line, font=font) <= text_width for line in lines):
-                return font, lines, point
-        raise QualityGateError("Editorial text does not fit")
-    # Preserve the approved light editorial weights, with optical spacing.
-    title_font, title_lines, title_size = fit_lines(
-        headline or ("Природа без декораций" if language == "ru" else "Nature in focus"),
-        "CormorantGaramond-Regular.ttf", 128, 3)
-    sub_font, sub_lines, sub_size = fit_lines(
-        subhead or "", "Manrope-Light.ttf", 34, 2)
-
-    # Sample actual scene hues, then constrain the ink to muted light tones.
-    sample = canvas.resize((32, 32), Image.Resampling.BILINEAR)
-    pixels = [p for p in sample.getdata() if 65 < sum(p) / 3 < 205]
-    if not pixels:
-        pixels = list(sample.getdata())
-    avg = [sum(p[k] for p in pixels) / len(pixels) for k in range(3)]
-    neutral = sum(avg) / 3
-    ink = tuple(int(max(192, min(235, 229 + (v - neutral) * 0.24))) for v in avg)
-    secondary = ink
-
-    brand_font = exact_font("Manrope-Light.ttf", 34)
-    brand = "YOURSANCTUARY"
-    tracking = 8
-    widths = [draw.textlength(ch, font=brand_font) for ch in brand]
-    brand_width = sum(widths) + tracking * (len(brand) - 1)
-    bx = (WIDTH - brand_width) / 2
-    line_step = int(title_size * 1.04)
-    sub_step = sub_size + 12
-    block_height = len(title_lines) * line_step + 40 + len(sub_lines) * sub_step
-    text_y = min(HEIGHT - 115 - block_height, selected_y)
-    if text_y < 480:
-        raise QualityGateError("Headline block exceeds editorial safe area")
-
-    # Local, feathered exposure correction; target bright background peaks,
-    # not merely mean luma. Keep texture in the photograph.
-    mask = Image.new("L", canvas.size, 0)
-    shade = ImageDraw.Draw(mask)
-    for box in [(int(bx)-45, 35, int(bx+brand_width)+45, 170),
-                (margin-55, text_y-45, WIDTH-35, text_y+block_height+65)]:
-        region = canvas.crop(box).convert("L")
-        histogram = region.histogram()
-        count = sum(histogram)
-        running = 0
-        p90 = 255
-        for level, n in enumerate(histogram):
-            running += n
-            if running >= count * 0.90:
-                p90 = level
-                break
-        strength = int(max(0, min(190, 255 * (1 - 83 / max(83, p90)))))
-        if strength:
-            shade.rectangle(box, fill=strength)
-    mask = mask.filter(ImageFilter.GaussianBlur(44))
-    canvas = Image.composite(Image.new("RGB", canvas.size, (12, 13, 13)), canvas, mask)
-
-    # Texture the ink itself, deterministically, without adding noise to nature.
-    text_mask = Image.new("L", canvas.size, 0)
-    td = ImageDraw.Draw(text_mask)
-    for ch, advance in zip(brand, widths):
-        td.text((int(bx), 82), ch, font=brand_font, fill=255)
-        bx += advance + tracking
-    y = text_y
-    for line in title_lines:
-        td.text((margin, y), line, font=title_font, fill=255)
-        y += line_step
-    y += 40
-    sub_mask = Image.new("L", canvas.size, 0)
-    sd = ImageDraw.Draw(sub_mask)
-    for line in sub_lines:
-        sd.text((margin, y), line, font=sub_font, fill=255)
-        y += sub_step
-    if y > HEIGHT - 90:
-        raise QualityGateError("Text exceeds safe area")
-    rng = random.Random(42)
-    grain = Image.frombytes("L", canvas.size, bytes(rng.randint(249, 255) for _ in range(WIDTH * HEIGHT)))
-    canvas = Image.composite(Image.new("RGB", canvas.size, ink), canvas,
-                             ImageChops.multiply(text_mask, grain))
-    canvas = Image.composite(Image.new("RGB", canvas.size, secondary), canvas,
-                             ImageChops.multiply(sub_mask, grain))
-    photo_x, photo_y = 0, 0
-    photo = canvas
+    if candidates:
+        _,canvas,selected_source,mask,ink,text_box,align,contrast=min(candidates,key=lambda t:t[0])
+        rng=random.Random(42)
+        grain=Image.frombytes("L",canvas.size,bytes(rng.randint(249,255) for _ in range(WIDTH*HEIGHT)))
+        canvas=Image.composite(Image.new("RGB",canvas.size,ink),canvas,ImageChops.multiply(mask,grain))
+        mode="editorial"
+    else:
+        # Never force text into a waterfall, horizon or other focal subject.
+        _,canvas,selected_source=max(frames,key=lambda t:t[0])
+        mode="textless"
+        align="none"
+        text_box=None
+        contrast=None
+    photo_x,photo_y=0,0
+    photo=canvas
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     brand_report = None  # No corner logo in this approved direction.
@@ -1552,10 +1555,12 @@ def compose_studio_slide(
         raise
     if brand_report is not None:
         report["brand"] = brand_report
-    report["design"] = "nature-editorial-adaptive-contrast"
+    report["design"] = "nature-editorial-protected-center"
     report["background"] = "none"
-    report["layout"] = {"align": "left", "image_box": [photo_x, photo_y,
-                         photo.width, photo.height], "composition": composition, "source_frame": selected_source, "text_origin": [margin, text_y]}
+    report["layout"] = {"align": align, "image_box": [0,0,WIDTH,HEIGHT],
+                         "composition": composition, "source_frame": selected_source,
+                         "mode": mode, "protected_zone": protected, "text_box": text_box,
+                         "contrast_p10": contrast}
     out_path.with_suffix(".quality.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     if not report["ok"]:
