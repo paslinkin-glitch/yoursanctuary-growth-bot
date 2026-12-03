@@ -5,15 +5,15 @@ import json
 import subprocess
 from pathlib import Path
 
-ROOT = "https://s3.twcstorage.ru/digital-sanctuary/hls/"
+# Exact source IDs and URLs verified in current PWA registries (YS-002).
 SCENES = (
-    ("dream-shadow-01", "Misty Mountains in Sao Vicente"),
-    ("dream-shadow-03", "Glade in Fanal"),
-    ("dream-trickster-04", "Water Splashing Against Rocks"),
-    ("dream-trickster-05", "Calm Waves in a Gulf"),
-    ("dream-path-01", "The Endless Horizon"),
+    ("sc-05", "Dusk Between the Tall Pines", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-05.mp4", 1),
+    ("px-05-5873218", "A rocky river in a forest", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-pexels/px-05-5873218.mp4", 15),
+    ("sc-12", "Waves Break Against Black Cliffs", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-12.mp4", 23),
+    ("px-10-38952301", "Serene lake at sunrise in tranquil forest", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-pexels/px-10-38952301.mp4", 32),
+    ("sc-30", "Sunrise Fills the Wide Valley", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-30.mp4", 55),
 )
-SECONDS = 8
+SECONDS = 7
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 CAPTION = (
     "Черновик · Визуальная история №01\n\n"
@@ -36,96 +36,72 @@ def probe(path):
                            "-show_format", "-of", "json", str(path)], 90).stdout)
 
 
-def download_scene(scene, directory):
-    """Download a single HLS scene using authenticated, read-only S3 operations."""
+def download_scene(url, destination):
+    """Read the exact production MP4; use authorized S3 credentials if required."""
     import os
-    import boto3
-    from botocore.config import Config
-    from pathlib import PurePosixPath
+    import requests
+    from urllib.parse import urlparse, unquote
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname != "s3.twcstorage.ru" or not parsed.path.startswith("/digital-sanctuary/mp4-1080-"):
+        raise RuntimeError("Unexpected source URL")
+    key = unquote(parsed.path[len("/digital-sanctuary/"):])
+    if ".." in key.split("/") or not key.endswith(".mp4"):
+        raise RuntimeError("Invalid source key")
+    with requests.get(url, stream=True, timeout=(10,40), allow_redirects=False) as response:
+        if response.status_code == 200:
+            size = 0
+            with destination.open("wb") as out:
+                for chunk in response.iter_content(262144):
+                    size += len(chunk)
+                    if size > 40_000_000:
+                        raise RuntimeError("Source size limit exceeded")
+                    out.write(chunk)
+            return
+        if response.status_code not in (401,403):
+            raise RuntimeError("Production MP4 HTTP " + str(response.status_code))
     access = os.environ.get("S3_ACCESS_KEY", "").strip()
     secret = os.environ.get("S3_SECRET_KEY", "").strip()
     if not access or not secret:
-        raise RuntimeError("S3 credentials missing from GitHub Actions secrets")
+        raise RuntimeError("MP4 requires authorized S3 credentials; GitHub Secrets missing")
+    import boto3
+    from botocore.config import Config
     client = boto3.client("s3", endpoint_url="https://s3.twcstorage.ru",
                           region_name="ru-1", aws_access_key_id=access,
                           aws_secret_access_key=secret,
                           config=Config(signature_version="s3v4",
-                                        s3={"addressing_style": "path"},
+                                        s3={"addressing_style":"path"},
                                         connect_timeout=10, read_timeout=40,
-                                        retries={"max_attempts": 2}))
-    prefix = "hls/" + scene + "/"
-    directory.mkdir(parents=True, exist_ok=True)
-    total = 0
-    count = 0
-    # Only the selected scene prefix, never list or copy the entire bucket.
-    for page in client.get_paginator("list_objects_v2").paginate(
-            Bucket="digital-sanctuary", Prefix=prefix):
-        for item in page.get("Contents", []):
-            key = item["Key"]
-            if not key.startswith(prefix):
-                raise RuntimeError("Unexpected S3 prefix")
-            relative = key[len(prefix):]
-            if not relative or relative.endswith("/"):
-                continue
-            rel = PurePosixPath(relative)
-            if rel.is_absolute() or ".." in rel.parts:
-                raise RuntimeError("Invalid object path")
-            total += int(item["Size"])
-            count += 1
-            if total > 250_000_000 or count > 500:
-                raise RuntimeError("Scene download exceeds safety limit")
-            dest = directory.joinpath(*rel.parts)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            client.download_file("digital-sanctuary", key, str(dest))
-    master = directory / "master.m3u8"
-    if not master.is_file():
-        raise RuntimeError("Master playlist missing: " + scene)
-    # Reject external playlist references and encrypted HLS rather than trying
-    # to fetch outside the authorized scene directory.
-    import re
-    for playlist in directory.rglob("*.m3u8"):
-        for line in playlist.read_text(encoding="utf-8-sig").splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            if line.startswith("#EXT-X-KEY") and "METHOD=NONE" not in line:
-                raise RuntimeError("Encrypted HLS is not supported")
-            refs = re.findall(r'URI="([^"]+)"', line) if line.startswith("#") else [line]
-            for ref in refs:
-                ref_path = PurePosixPath(ref)
-                if "://" in ref or ref.startswith("/") or ".." in ref_path.parts or "?" in ref:
-                    raise RuntimeError("External or unsafe HLS reference")
-    print("S3_SCENE_READY", scene, count, total, flush=True)
-    return master
+                                        retries={"max_attempts":2}))
+    response = client.get_object(Bucket="digital-sanctuary", Key=key)
+    with response["Body"] as body, destination.open("wb") as out:
+        total = 0
+        for chunk in body.iter_chunks(chunk_size=262144):
+            total += len(chunk)
+            if total > 40_000_000:
+                raise RuntimeError("Source size limit exceeded")
+            out.write(chunk)
 
 
 def build(directory):
     directory.mkdir(parents=True, exist_ok=True)
     parts, report = [], []
-    for index, (scene, title) in enumerate(SCENES):
-        url = ROOT + scene + "/master.m3u8"
-        local_playlist = download_scene(scene, directory / ("hls-" + scene))
+    for index, (scene, title, url, order) in enumerate(SCENES):
         source = directory / f"source-{index:02}.mp4"
-        # Only fetch the selected project-owned storage URLs. Preserve source
-        # streams before normalization and trim away the opening second.
-        run(["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
-             "-protocol_whitelist", "file", "-i", str(local_playlist), "-t", "11",
-             "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy",
-             "-movflags", "+faststart", str(source)], 150)
+        download_scene(url, source)
         meta = probe(source)
         streams = meta["streams"]
         audio = any(s["codec_type"] == "audio" for s in streams)
-        if float(meta["format"]["duration"]) < SECONDS + 1:
+        if float(meta["format"]["duration"]) < SECONDS - 0.15:
             raise RuntimeError("Source too short: " + scene)
         part = directory / f"part-{index:02}.mp4"
         cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
-               "-ss", "1", "-i", str(source)]
+               "-i", str(source)]
         if not audio:
             cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
         cmd += ["-map", "0:v:0", "-map", "0:a:0" if audio else "1:a:0",
                 "-vf", f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},setsar=1,fps={FPS}",
                 "-af", ("loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,"
-                        "afade=t=in:st=0:d=0.25,afade=t=out:st=7.6:d=0.4,apad"
+                        "afade=t=in:st=0:d=0.25,afade=t=out:st=6.6:d=0.4,apad"
                         if audio else "aresample=48000"),
                 "-t", str(SECONDS), "-c:v", "libx264", "-preset", "fast",
                 "-crf", "20", "-maxrate", "5M", "-bufsize", "10M",
@@ -137,7 +113,7 @@ def build(directory):
             raise RuntimeError("Incomplete scene: " + scene)
         parts.append(part)
         report.append({"id": scene, "title": title, "original_audio": audio,
-                       "seconds": SECONDS, "source": url})
+                       "seconds": SECONDS, "source": url, "session_order": order})
         print("SCENE_OK", scene, "original_audio", audio, flush=True)
     playlist = directory / "concat.txt"
     playlist.write_text("".join("file '" + p.name + "'\n" for p in parts), encoding="utf-8")
