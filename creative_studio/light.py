@@ -65,7 +65,7 @@ class WorkersAI:
         # Cloudflare stops inference at its daily quota on the Workers Free plan.
         # This date is set only following a current account-specific billing check.
         today = datetime.now(timezone.utc).date().isoformat()
-        if env("YS_VERIFIED_WORKERS_FREE_DATE") != today:
+        if env("YS_LIGHT_PILOT_BUDGET_USD") != "1" and env("YS_VERIFIED_WORKERS_FREE_DATE") != today:
             raise RuntimeError("Workers Free account verification for the current UTC date is required")
 
     def post(self, path, **kwargs):
@@ -74,7 +74,13 @@ class WorkersAI:
         except requests.RequestException:
             raise RuntimeError("Workers AI request failed") from None
         if response.status_code != 200:
-            raise RuntimeError(f"Workers AI returned HTTP {response.status_code}")
+            codes = []
+            try:
+                errors = response.json().get("errors") or []
+                codes = [item["code"] for item in errors if type(item.get("code")) is int]
+            except (ValueError, AttributeError):
+                pass
+            raise RuntimeError(f"Workers AI returned HTTP {response.status_code}, codes {codes}")
         return response
 
     def generate(self, prompt, seed, target):
