@@ -34,6 +34,11 @@ HF_PARAMS = [
     "width",
 ]
 HF_MIN_QUOTA_SECONDS = 90
+# Exact 9:16 (864/1536 = 0.5625), both sides divisible by 32, and 15% fewer
+# pixels than the Space's own 1024x1536 high-resolution preset, so a ten-second
+# clip fits the Space's 75 s ZeroGPU slice while staying above 720x1280.
+HF_HEIGHT = 1536
+HF_WIDTH = 864
 AGNES_BASE = "https://apihub.agnes-ai.com"
 AGNES_PRICING = "https://wiki.agnes-ai.com/en/docs/pricing.md"
 AGNES_VIDEO = "agnes-video-2.5-flash"
@@ -195,8 +200,8 @@ class HFZeroGPU:
                 False,
                 42,
                 False,
-                1536,
-                864,
+                HF_HEIGHT,
+                HF_WIDTH,
                 api_name="/generate_video",
             )
         except Exception as exc:  # noqa: BLE001 - classify once, never retry

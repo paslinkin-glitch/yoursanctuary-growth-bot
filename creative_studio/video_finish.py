@@ -77,7 +77,7 @@ def source_duration(path: Path) -> float:
     return float(json.loads(result.stdout)["format"]["duration"])
 
 
-def build_filter(title_file: Path, font: Path, logo_height: int) -> str:
+def build_filter(title_file: Path, font: Path) -> str:
     title = (
         "drawtext="
         f"fontfile={font.as_posix()}:"
@@ -87,10 +87,10 @@ def build_filter(title_file: Path, font: Path, logo_height: int) -> str:
         f"alpha='if(lt(t,{TITLE_START}),0,min(1,(t-{TITLE_START})/{TITLE_FADE}))'"
     )
     return (
-        "[1:v]scale=340:-1,format=rgba[logo];"
+        f"[1:v]scale=-1:150,format=rgba,fade=t=in:st={TITLE_START}:d={TITLE_FADE}:alpha=1[logo];"
         "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
         "crop=1080:1920,setsar=1,fps=30,format=yuv420p[base];"
-        "[base][logo]overlay=x=(W-w)/2:y=H-h-300:format=auto[branded];"
+        "[base][logo]overlay=x=(W-w)/2:y=H-h-280:format=auto[branded];"
         f"[branded]{title}[v]"
     )
 
@@ -121,7 +121,7 @@ def finish(
     args += ["-loop", "1", "-i", str(logo)]
     if not has_audio:
         args += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
-    args += ["-filter_complex", build_filter(title_file, font, 340)]
+    args += ["-filter_complex", build_filter(title_file, font)]
     args += ["-map", "[v]"]
     if has_audio:
         args += ["-map", "0:a:0", "-af", "loudnorm=I=-18:TP=-1.5:LRA=9"]
