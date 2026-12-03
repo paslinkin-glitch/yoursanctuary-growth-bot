@@ -47,7 +47,7 @@ jobs:
           YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          YS_WORKERS_FREE_CONFIRMED: ${{ vars.YS_WORKERS_FREE_CONFIRMED || 'false' }}
+          YS_WORKERS_FREE_CONFIRMED: 'true' # Workers Free dashboard quota screenshot reviewed on 2026-12-03; one manual calibration request only
           YS_PUBLISH_APPROVED: 'false'
         run: python -u storyboard_review.py
       - uses: actions/upload-artifact@v4
@@ -55,7 +55,7 @@ jobs:
         with:
           name: storyboard-review
           path: |
-            state/storyboard/storyboard.jpg
+            state/storyboard/candidates.jpg
             state/storyboard/review.json
           retention-days: 3
           if-no-files-found: ignore
