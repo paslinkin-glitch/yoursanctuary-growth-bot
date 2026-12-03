@@ -1423,20 +1423,33 @@ def compose_studio_slide(
     if not screens:
         raise RuntimeError("Нет живых кадров ленты")
     composition = int(composition) % COMPOSITION_COUNT
-    source = Path(screens[0]["path"])
-    if not _frame_acceptable(source):
-        raise QualityGateError("Исходный кадр не прошёл проверку")
-    with Image.open(source) as original:
-        frame = original.convert("RGB")
-    if frame.width < 390 or frame.height < 844:
-        raise QualityGateError("Недостаточное разрешение исходного кадра")
-
-    # Full-bleed photographic editorial; no mockup or artificial scenery.
-    canvas = ImageOps.fit(frame, (WIDTH, HEIGHT), Image.Resampling.LANCZOS,
-                          centering=(0.5, 0.30))
+    # Rank real frames by the visual quietness and brightness of likely text areas.
+    candidates = []
+    for item in screens:
+        source = Path(item["path"])
+        if not _frame_acceptable(source):
+            continue
+        with Image.open(source) as original:
+            frame = original.convert("RGB")
+        if frame.width < 390 or frame.height < 844:
+            continue
+        photo = ImageOps.fit(frame, (WIDTH, HEIGHT), Image.Resampling.LANCZOS,
+                             centering=(0.5, 0.30))
+        gray = photo.convert("L").resize((216, 270), Image.Resampling.LANCZOS)
+        for xpos in (84, 150):
+            for ypos in (500, 565, 630, 695):
+                area = gray.crop((xpos//5, ypos//5, (WIDTH-84)//5,
+                                  min(250, (ypos+360)//5)))
+                stat = ImageStat.Stat(area)
+                edges = ImageStat.Stat(area.filter(ImageFilter.FIND_EDGES)).mean[0]
+                score = edges * 2.5 + stat.stddev[0] * 0.8 + max(0, stat.mean[0]-70)*0.7
+                candidates.append((score, photo, xpos, ypos, str(source)))
+    if not candidates:
+        raise QualityGateError("Нет подходящего природного кадра")
+    _, canvas, selected_x, selected_y, selected_source = min(candidates, key=lambda v: v[0])
     draw = ImageDraw.Draw(canvas)
-    margin = 84
-    text_width = WIDTH - 2 * margin
+    margin = selected_x
+    text_width = WIDTH - margin - 84
     def exact_font(filename, size):
         path = FONT_DIR / filename
         if not path.is_file():
@@ -1464,8 +1477,8 @@ def compose_studio_slide(
         pixels = list(sample.getdata())
     avg = [sum(p[k] for p in pixels) / len(pixels) for k in range(3)]
     neutral = sum(avg) / 3
-    ink = tuple(int(max(192, min(228, 215 + (v - neutral) * 0.28))) for v in avg)
-    secondary = tuple(max(182, v - 7) for v in ink)
+    ink = tuple(int(max(192, min(235, 229 + (v - neutral) * 0.24))) for v in avg)
+    secondary = ink
 
     brand_font = exact_font("Manrope-Light.ttf", 34)
     brand = "YOURSANCTUARY"
@@ -1476,24 +1489,31 @@ def compose_studio_slide(
     line_step = int(title_size * 1.04)
     sub_step = sub_size + 12
     block_height = len(title_lines) * line_step + 40 + len(sub_lines) * sub_step
-    text_y = min(HEIGHT - 115 - block_height, max(545, (HEIGHT - block_height) // 2 + 40))
+    text_y = min(HEIGHT - 115 - block_height, selected_y)
     if text_y < 480:
         raise QualityGateError("Headline block exceeds editorial safe area")
 
-    # Soft localized exposure adjustment only if the type area is too bright.
-    # No visible panel, hard shadow, outline or decorative divider.
+    # Local, feathered exposure correction; target bright background peaks,
+    # not merely mean luma. Keep texture in the photograph.
     mask = Image.new("L", canvas.size, 0)
     shade = ImageDraw.Draw(mask)
-    for box in [(int(bx)-20, 68, int(bx+brand_width)+20, 125),
-                (margin-20, text_y-15, WIDTH-margin+20, text_y+block_height+15)]:
+    for box in [(int(bx)-45, 35, int(bx+brand_width)+45, 170),
+                (margin-55, text_y-45, WIDTH-35, text_y+block_height+65)]:
         region = canvas.crop(box).convert("L")
-        high = region.getextrema()[1]
-        mean = ImageStat.Stat(region).mean[0]
-        strength = int(max(0, min(125, (mean-72)*0.85 + max(0, high-195)*0.5)))
+        histogram = region.histogram()
+        count = sum(histogram)
+        running = 0
+        p90 = 255
+        for level, n in enumerate(histogram):
+            running += n
+            if running >= count * 0.90:
+                p90 = level
+                break
+        strength = int(max(0, min(190, 255 * (1 - 83 / max(83, p90)))))
         if strength:
             shade.rectangle(box, fill=strength)
-    mask = mask.filter(ImageFilter.GaussianBlur(65))
-    canvas = Image.composite(Image.new("RGB", canvas.size, (15, 16, 15)), canvas, mask)
+    mask = mask.filter(ImageFilter.GaussianBlur(44))
+    canvas = Image.composite(Image.new("RGB", canvas.size, (12, 13, 13)), canvas, mask)
 
     # Texture the ink itself, deterministically, without adding noise to nature.
     text_mask = Image.new("L", canvas.size, 0)
@@ -1514,7 +1534,7 @@ def compose_studio_slide(
     if y > HEIGHT - 90:
         raise QualityGateError("Text exceeds safe area")
     rng = random.Random(42)
-    grain = Image.frombytes("L", canvas.size, bytes(rng.randint(225, 250) for _ in range(WIDTH * HEIGHT)))
+    grain = Image.frombytes("L", canvas.size, bytes(rng.randint(249, 255) for _ in range(WIDTH * HEIGHT)))
     canvas = Image.composite(Image.new("RGB", canvas.size, ink), canvas,
                              ImageChops.multiply(text_mask, grain))
     canvas = Image.composite(Image.new("RGB", canvas.size, secondary), canvas,
@@ -1532,10 +1552,10 @@ def compose_studio_slide(
         raise
     if brand_report is not None:
         report["brand"] = brand_report
-    report["design"] = "nature-editorial-muted-ink"
+    report["design"] = "nature-editorial-adaptive-contrast"
     report["background"] = "none"
     report["layout"] = {"align": "left", "image_box": [photo_x, photo_y,
-                         photo.width, photo.height], "composition": composition}
+                         photo.width, photo.height], "composition": composition, "source_frame": selected_source, "text_origin": [margin, text_y]}
     out_path.with_suffix(".quality.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     if not report["ok"]:
