@@ -1,0 +1,30 @@
+name: Creative Studio · read-only provider connectivity
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/provider-connectivity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sanctuary-bot-cloud
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && vars.YS_ACTIONS_ZERO_COST == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Read-only API and quota check
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          AGNES_API_TOKEN: ${{ secrets.AGNES_API_TOKEN }}
+          NOVAI_API_TOKEN: ${{ secrets.NOVAI_API_TOKEN }}
+          Z_AI_API: ${{ secrets.Z_AI_API }}
+        run: |
+          python3 -m py_compile creative_studio/provider_connectivity.py creative_studio/media_providers.py
+          python3 -u -m creative_studio.provider_connectivity
