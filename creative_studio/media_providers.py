@@ -211,7 +211,10 @@ class HFZeroGPU:
             # is an ambiguous outcome and must never trigger a failover.
             if "quota" in message and ("exceed" in message or "remaining" in message):
                 raise Rejected("HF_QUOTA") from None
-            if "401" in message or "unauthorized" in message:
+            if any(
+                marker in message
+                for marker in ("401", "unauthorized", "invalid token", "invalid user token", "authentication")
+            ):
                 raise Rejected("HF_AUTH") from None
             raise Ambiguous("HF_" + type(exc).__name__) from None
 
