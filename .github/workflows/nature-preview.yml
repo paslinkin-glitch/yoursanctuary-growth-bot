@@ -22,6 +22,20 @@ jobs:
           pip install -r requirements.txt
           python -m compileall -q content_pipeline.py studio_compositor.py media_generator.py dribbble_scout.py
           python -m playwright install chromium
+      - name: Install approved open-source typefaces
+        run: |
+          mkdir -p assets/fonts
+          curl -fLsS 'https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf' -o assets/fonts/CormorantGaramond-Regular.ttf
+          curl -fLsS 'https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf' -o assets/fonts/Manrope-Light.ttf
+          pip install fonttools
+          python - <<'PY'
+          from fontTools.ttLib import TTFont
+          from fontTools.varLib.instancer import instantiateVariableFont
+          for path, weight in [('assets/fonts/CormorantGaramond-Regular.ttf', 400), ('assets/fonts/Manrope-Light.ttf', 300)]:
+              font = TTFont(path)
+              instantiateVariableFont(font, {'wght': weight}, inplace=True)
+              font.save(path)
+          PY
       - name: Private preview only
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
