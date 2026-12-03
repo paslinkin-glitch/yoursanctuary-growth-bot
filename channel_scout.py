@@ -91,7 +91,7 @@ def prepare():
         print("SCOUT_ALREADY_CLAIMED");return
     with ThreadPoolExecutor(max_workers=4) as ex:
         directories=list(ex.map(fetch,["https://tgstat.ru/"+c+"?page="+str(p) for c in ("design","art","video") for p in (2,3,4)]))
-        pool=list(dict.fromkeys([h.lower() for h in SEEDS]+state.get("pool",[])+[h for s in directories for h in discover_links(s)]))
+        pool=list(dict.fromkeys(state.get("pool",[])+[h.lower() for h in SEEDS]+[h for s in directories for h in discover_links(s)]))
         excluded=set(state["sent"])
         candidates=[h for h in pool if h not in excluded][:75]
         first=list(ex.map(scan,candidates))
@@ -103,7 +103,7 @@ def prepare():
     OUT.write_text(json.dumps({"date":day,"checked":len(candidates)+len(more),"rows":rows},ensure_ascii=False,indent=2))
     state["dates"][day]="claimed"
     state["sent"]+= [r["handle"] for r in rows]
-    state["pool"]=list(dict.fromkeys(pool+linked))[ -500:]
+    state["pool"]=list(dict.fromkeys([h for h in pool+linked if h not in set(candidates)|set(more)]+candidates+more))[:500]
     STATE.write_text(json.dumps(state,ensure_ascii=False,indent=2))
     print("SCOUT_PREPARED",len(rows),"CHECKED",len(candidates)+len(more))
 def deliver():
