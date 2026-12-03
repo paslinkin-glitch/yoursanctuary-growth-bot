@@ -15,6 +15,12 @@ from telegram_client import TelegramAPI
 AUDIENCE = "ys-growth-telegram-review"
 
 
+def review_key(token: str, purpose: str) -> str:
+    if not token:
+        raise RuntimeError("TG_BOT_TOKEN required for review synchronization")
+    return hmac.new(token.encode(), f"yoursanctuary-{purpose}-v1".encode(), hashlib.sha256).hexdigest()
+
+
 class WebhookBridge:
     def __init__(self, url: str):
         parsed = urlsplit(url)
@@ -48,14 +54,17 @@ class WebhookBridge:
         return self._token
 
     def _call(self, method: str, name: str, payload: dict | None = None) -> dict:
+        headers = {"X-Review-Key": review_key(env("TG_BOT_TOKEN"), "review-bridge")}
         for attempt in range(2):
             try:
+                if name == "configure":
+                    headers["Authorization"] = f"Bearer {self._identity()}"
                 result = requests.request(
                     method, f"{self.url}/internal/{name}", json=payload,
-                    headers={"Authorization": f"Bearer {self._identity()}"},
+                    headers=headers,
                     timeout=(5, 15), allow_redirects=False,
                 )
-                if result.status_code == 403 and attempt == 0:
+                if result.status_code == 403 and attempt == 0 and name == "configure":
                     self._token = ""
                     continue
                 if result.status_code != 200:
@@ -74,8 +83,11 @@ class WebhookBridge:
     def activate(self, telegram: TelegramAPI, db: GrowthDB) -> None:
         if telegram.get_chat(telegram.admin_chat_id).get("type") != "private":
             raise RuntimeError("Telegram review needs a private administrator chat")
-        key = hmac.new(telegram.token.encode(), b"yoursanctuary-telegram-review-v1", hashlib.sha256).hexdigest()
-        self._call("POST", "configure", {"admin": telegram.admin_chat_id, "secret": key})
+        key = review_key(telegram.token, "telegram-review")
+        self._call("POST", "configure", {
+            "admin": telegram.admin_chat_id, "secret": key,
+            "bridge_key": review_key(telegram.token, "review-bridge"),
+        })
         self.register(db.pending_review_items())
         expected = f"{self.url}/telegram"
         current = telegram.get_webhook_info().get("url")

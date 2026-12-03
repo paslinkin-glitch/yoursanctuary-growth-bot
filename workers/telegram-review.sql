@@ -1,7 +1,8 @@
 CREATE TABLE IF NOT EXISTS webhook_config (
   id INTEGER PRIMARY KEY CHECK (id=1),
   admin TEXT NOT NULL,
-  secret TEXT NOT NULL
+  secret TEXT NOT NULL,
+  bridge_key TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS review_items (
