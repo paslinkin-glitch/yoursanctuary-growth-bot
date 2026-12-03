@@ -30,6 +30,7 @@ const shader = new THREE.ShaderMaterial({
     cover: { value: cover },
     focal: { value: new THREE.Vector2(direction.light_x, 1 - direction.light_y) },
     time: { value: 0 },
+    water: { value: direction.id === "waterline" ? 1 : 0 },
   },
   vertexShader: `
     varying vec2 uvFrame;
@@ -41,7 +42,7 @@ const shader = new THREE.ShaderMaterial({
   fragmentShader: `
     uniform sampler2D plate;
     uniform vec2 cover, focal;
-    uniform float time;
+    uniform float time, water;
     varying vec2 uvFrame;
 
     float sourceLuma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
@@ -49,12 +50,16 @@ const shader = new THREE.ShaderMaterial({
 
     void main() {
       vec2 uv = uvFrame;
-      float opening = smoothstep(0., 5.8, time);
+      float opening = smoothstep(0., 2.8, time);
+      float pass = smoothstep(.05, .85, time);
       vec2 target = focal - .5;
       vec2 drift = vec2(.022, -.018) + .035 * target;
       vec2 base = .5 + (uv - .5) * cover / (1.10 + .09 * opening) + cover * drift * opening;
-      vec3 far = texture2D(plate, base).rgb;
-      vec3 near = texture2D(plate, base + cover * vec2(.012, -.009) * opening).rgb;
+      // Local surface movement, not a global photograph wobble.
+      float reflection = water * (1. - smoothstep(.19,.43,uv.y)) * smoothstep(.02,.14,uv.y);
+      vec2 ripple = vec2(sin(uv.y*118. - time*2.8)*.0045 + sin(uv.y*57. + time*1.5)*.002, sin(uv.x*19. + time*1.1)*.0018);
+      vec3 far = texture2D(plate, base + reflection * ripple * cover).rgb;
+      vec3 near = texture2D(plate, base + cover * vec2(.018, -.009) * opening).rgb;
       float edge = max(smoothstep(.12,.47,abs(uv.x-.5)), 1. - smoothstep(.02,.3,uv.y));
       float shadowMask = (1. - smoothstep(.12, .31, sourceLuma(near))) * edge;
       vec3 color = mix(far, near, shadowMask * .85);
@@ -63,14 +68,19 @@ const shader = new THREE.ShaderMaterial({
       float cone = exp(-abs(axis) * 7.) * exp(-length(p * vec2(.85, .44)) * 3.);
       float ray = (exp(-abs(axis-.028)*52.) + .48*exp(-abs(axis+.073)*34.)) * .35;
       float haze = .72 + .28 * sin(19.*uv.y + 8.*uv.x - time*.65) * sin(7.*uv.y + time*.3);
-      color += vec3(.30,.22,.115) * (cone * haze + cone * ray) * (.25 + .75 * opening);
+      // A motivated shaft of light crosses the scene in the first second.
+      float sweep = exp(-abs(axis - mix(-.28,.045,pass))*13.) * exp(-length(p*vec2(.7,.36))*2.);
+      color += vec3(.30,.22,.115) * (cone * haze + cone * ray) * (.45 + .55 * opening);
+      color += vec3(.16,.105,.045) * sweep * (1.-smoothstep(.85,2.6,time));
+      float mist = sin(uv.x*8. + uv.y*21. - time*.8) * sin(uv.x*17. - uv.y*8. + time*.4);
+      color += vec3(.034,.039,.032) * (.5+.5*mist) * cone * (1.-shadowMask);
       color = mix(color * vec3(.87,.93,.98), color * vec3(1.04,1.02,.94), opening);
       float vignette = smoothstep(.16,.71,length((uv-.5)*vec2(.91,1.03)));
-      color *= (1. - .49*vignette) * (.54 + .46*smoothstep(0., 2.9, time));
+      color *= (1. - .49*vignette) * (.82 + .18*smoothstep(0., 1.7, time));
       float lower = 1. - smoothstep(.05, .65, uv.y);
       color *= 1. - .48 * lower;
       color = mix(color, vec3(.044,.063,.054), .57 * smoothstep(7.5,9.8,time));
-      color += (random(gl_FragCoord.xy + floor(time * 30.) * .819) - .5) * .034;
+      color += (random(gl_FragCoord.xy) - .5) * .014;
       gl_FragColor = vec4(color, 1.);
     }
   `,
@@ -112,8 +122,8 @@ window.drawFrame = frame => {
   }
   ctx.globalAlpha = 1;
 
-  const appear = ease(1.7, 4.4, t);
-  const leave = ease(6.4, 7.7, t);
+  const appear = ease(.65, 2.7, t);
+  const leave = ease(6.1, 7.4, t);
   if (appear > 0 && leave < 1) {
     const left = 114;
     const top = 1005;
@@ -134,23 +144,18 @@ window.drawFrame = frame => {
     const title = 'СВЕТ';
     let x = left;
     for (const [index, glyph] of Array.from(title).entries()) {
-      const settle = 1 - ease(1.7 + index * .19, 4.4, t);
+      const settle = 1 - ease(.65 + index * .16, 2.7, t);
       ctx.fillText(glyph, x, 1230 + settle * 60 - leave * 34);
       x += ctx.measureText(glyph).width + 7;
     }
     ctx.restore();
 
-    ctx.globalAlpha = ease(3.0, 4.6, t) * (1 - leave);
-    ctx.fillStyle = '#f1dbb7';
-    ctx.fillRect(left + 8, 1293, 43 * appear, 2);
-    ctx.font = '33px Manrope';
-    trackedText('ВОЗДУХ СТАЛ ТЕПЛЕЕ', left + 72, 1304, 3.6);
     ctx.globalAlpha = 1;
   }
 
   const signature = ease(7.65, 8.85, t);
   if (signature > 0) {
-    const scale = Math.min(76 / logo.image.width, 66 / logo.image.height);
+    const scale = Math.min(94 / logo.image.width, 84 / logo.image.height);
     const logoWidth = logo.image.width * scale;
     const logoHeight = logo.image.height * scale;
     const x = 118;
@@ -162,8 +167,8 @@ window.drawFrame = frame => {
     ctx.globalAlpha = signature;
     ctx.fillStyle = '#f8efdb';
     ctx.drawImage(logo.image, x, y - 39, logoWidth, logoHeight);
-    ctx.font = '29px Manrope';
-    trackedText('YOURSANCTUARY', x + logoWidth + 22, y + 3, 4.7);
+    ctx.font = '43px Manrope';
+    trackedText('YOURSANCTUARY', x + logoWidth + 25, y + 3, 3.2);
     ctx.restore();
   }
   return canvas.toDataURL('image/jpeg', .94).split(',')[1];
