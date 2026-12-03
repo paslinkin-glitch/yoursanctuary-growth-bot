@@ -123,6 +123,7 @@ class HFZeroGPU:
         if profile.get("isPro") is True or str(profile.get("plan", "")).lower() in ("pro", "enterprise"):
             return Health(False, "HF_ACCOUNT_NOT_FREE")
 
+        quota_unverified = False
         try:
             quota = call_json(
                 "GET",
@@ -131,17 +132,26 @@ class HFZeroGPU:
                 timeout=25,
             )
         except Rejected as exc:
-            return Health(False, "HF_QUOTA_UNVERIFIED_" + exc.code)
+            # A valid token without the Billing-read permission cannot read the
+            # quota. The Space itself rejects an exhausted quota before the GPU
+            # task starts, and that rejection is classified as pre-admission, so
+            # production may proceed without this number.
+            if exc.code in ("HTTP_401", "HTTP_403"):
+                quota = {}
+                quota_unverified = True
+            else:
+                return Health(False, "HF_QUOTA_UNVERIFIED_" + exc.code)
         except Ambiguous:
             return Health(False, "HF_QUOTA_UNAVAILABLE")
         remaining = quota.get("remaining")
         base = quota.get("base")
-        if not isinstance(remaining, (int, float)):
+        if remaining is None and not quota_unverified:
             return Health(False, "HF_QUOTA_INVALID")
-        if isinstance(base, (int, float)) and base > 600:
-            return Health(False, "HF_QUOTA_NOT_FREE_TIER", quota=int(remaining))
-        if remaining < HF_MIN_QUOTA_SECONDS:
-            return Health(False, "HF_QUOTA_EXHAUSTED", quota=int(remaining))
+        if isinstance(remaining, (int, float)):
+            if isinstance(base, (int, float)) and base > 600:
+                return Health(False, "HF_QUOTA_NOT_FREE_TIER", quota=int(remaining))
+            if remaining < HF_MIN_QUOTA_SECONDS:
+                return Health(False, "HF_QUOTA_EXHAUSTED", quota=int(remaining))
 
         try:
             space = call_json("GET", f"https://huggingface.co/api/spaces/{HF_SPACE}", timeout=25)
@@ -181,7 +191,12 @@ class HFZeroGPU:
         if not any(isinstance(limit, (int, float)) and limit >= 10.0 for limit in limits):
             return Health(False, "HF_DURATION_CAP")
 
-        return Health(True, "HF_READY", quota=int(remaining))
+        return Health(
+            True,
+            "HF_READY",
+            detail="HF_QUOTA_UNVERIFIED" if quota_unverified else "",
+            quota=int(remaining) if isinstance(remaining, (int, float)) else None,
+        )
 
     def submit(self, brief: dict) -> dict:
         from gradio_client import Client
