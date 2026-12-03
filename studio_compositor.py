@@ -1423,9 +1423,10 @@ def compose_studio_slide(
     if not screens:
         raise RuntimeError("Нет живых кадров ленты")
     composition = int(composition) % COMPOSITION_COUNT
-    # Fixed right-aligned brand and editorial blocks for every image.
+    # Fixed left-aligned brand and editorial blocks for every image.
     protected = (0, int(HEIGHT*.25), WIDTH, int(HEIGHT*.75))
-    right = WIDTH-80
+    left = 80
+    right = WIDTH-84
     def exact_font(filename, size):
         path = FONT_DIR / filename
         if not path.is_file():
@@ -1485,14 +1486,14 @@ def compose_studio_slide(
         draw=ImageDraw.Draw(photo)
         tracking=5
         bw=sum(draw.textlength(ch,font=bf) for ch in brand)+tracking*(len(brand)-1)
-        brand_right=WIDTH-64
-        bx=brand_right-bw
+        logo_x=64
+        bx=logo_x+logo.width+20
+        brand_right=round(bx+bw)+2
         brand_mask=Image.new("L",photo.size,0)
         bd=ImageDraw.Draw(brand_mask)
         for ch in brand:
             bd.text((round(bx),70),ch,font=bf,fill=255)
             bx+=draw.textlength(ch,font=bf)+tracking
-        logo_x=round(brand_right-bw-20-logo.width)
         logo_y=64
         brand_box=(logo_x,64,brand_right, max(logo_y+logo.height,120))
         ok_brand, brand_score=quiet(photo,brand_box)
@@ -1520,17 +1521,17 @@ def compose_studio_slide(
                 y=0
                 for line in lines:
                     bounds=draw.textbbox((0,0),line,font=font)
-                    commands.append((right-bounds[2],y-bounds[1],line,font))
+                    commands.append((left-bounds[0],y-bounds[1],line,font))
                     y+=bounds[3]-bounds[1]+10
                 if subs:
                     y+=10
                     bounds=draw.textbbox((0,0),subs[0],font=sf)
-                    commands.append((right-bounds[2],y-bounds[1],subs[0],sf))
+                    commands.append((left-bounds[0],y-bounds[1],subs[0],sf))
                 boxes=[draw.textbbox((x,y),s,font=f) for x,y,s,f in commands]
                 shift=HEIGHT-108-max(t[3] for t in boxes)
                 box=(min(t[0] for t in boxes),min(t[1] for t in boxes)+shift,
                      max(t[2] for t in boxes),max(t[3] for t in boxes)+shift)
-                if box[0]<84 or box[1]<protected[3]+12 or box[2]>right:
+                if box[0]<left or box[1]<protected[3]+12 or box[2]>right:
                     continue
                 ok, score=quiet(photo,box)
                 if not ok:
@@ -1566,7 +1567,7 @@ def compose_studio_slide(
         brand_box=None
         text_box=None
         contrast_value=None
-    align="right" if mode!="textless" else "none"
+    align="left" if mode!="textless" else "none"
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_path, format="JPEG", quality=96, subsampling=0, optimize=True)
@@ -1577,7 +1578,7 @@ def compose_studio_slide(
         raise
     if brand_report is not None:
         report["brand"] = brand_report
-    report["design"] = "nature-editorial-right-corners"
+    report["design"] = "nature-editorial-left-corners"
     report["background"] = "none"
     report["layout"] = {"align": align, "image_box": [0,0,WIDTH,HEIGHT],
                          "composition": composition, "source_frame": selected_source,
