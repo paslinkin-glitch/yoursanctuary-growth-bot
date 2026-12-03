@@ -256,13 +256,57 @@ def produce() -> int:
     return 0 if report.get("status") == "delivered" else 5
 
 
+def selftest_video() -> int:
+    """Cloud-only checks of FFmpeg finishing and QC on a synthetic fixture.
+
+    The fixture is never delivered and never enters the production claim; it only
+    proves the post-processing chain before a real generation is spent.
+    """
+    import subprocess
+
+    folder = MEDIA / "selftest" / date_today()
+    folder.mkdir(parents=True, exist_ok=True)
+    source = folder / "fixture.mp4"
+    output = folder / "SELFTEST-1080x1920.mp4"
+    make = subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc2=size=864x1536:rate=24:duration=10",
+            "-f", "lavfi", "-i", "sine=frequency=220:duration=10",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", str(source),
+        ],
+        capture_output=True, text=True, timeout=300,
+    )
+    if make.returncode or not source.is_file():
+        log("SELFTEST_FAILED", "FIXTURE")
+        return 5
+    logo_hash = verify_logo(LOGO, LOGO_SHA)
+    finished = finish(source, output, title="КРЫЛО", logo=LOGO, font=FONT, workdir=folder)
+    technical = qc(output)
+    report = {
+        "day": date_today(),
+        "status": "selftest",
+        "logo_sha256": logo_hash,
+        "finish": finished,
+        "qc": technical,
+        "delivery": "none",
+        "claim": "none",
+    }
+    write_report(date_today(), "selftest", report)
+    log("SELFTEST_QC", "PASS" if technical["ok"] else "FAIL", ",".join(technical["failures"]))
+    return 0 if technical["ok"] else 5
+
+
 def main() -> int:
     mode = sys.argv[1] if len(sys.argv) > 1 else "preflight"
     if mode == "preflight":
         return preflight()
     if mode == "produce":
         return produce()
-    raise SystemExit("usage: production.py preflight|produce")
+    if mode == "selftest":
+        return selftest_video()
+    raise SystemExit("usage: production.py preflight|produce|selftest")
 
 
 if __name__ == "__main__":

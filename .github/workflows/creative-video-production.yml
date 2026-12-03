@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'preflight (no generation) or produce'
+        description: 'preflight (no generation), selftest (FFmpeg fixture) or produce'
         type: choice
-        options: [preflight, produce]
+        options: [preflight, selftest, produce]
         default: preflight
         required: true
   schedule:
@@ -75,12 +75,16 @@ jobs:
           python -m creative_studio.video_qc
           ffmpeg -version | head -n 1
       - name: Preflight every provider
+        if: ${{ inputs.mode != 'selftest' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           AGNES_FREE_API_KEY: ${{ secrets.AGNES_FREE_API_KEY }}
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
           NOVAI_API_KEY: ${{ secrets.NOVAI_API_KEY }}
         run: python -u -m creative_studio.production preflight
+      - name: Finish and QC a synthetic fixture
+        if: ${{ inputs.mode == 'selftest' }}
+        run: python -u -m creative_studio.production selftest
       - name: Produce and deliver
         if: ${{ (github.event_name == 'schedule' || inputs.mode == 'produce') && vars.YS_ACTIONS_ZERO_COST == 'true' }}
         env:
