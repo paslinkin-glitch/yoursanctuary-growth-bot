@@ -42,6 +42,9 @@ def fit(im,size,center=(.5,.5)):
 def text_asset(ep,path):
     # Large but not UI-sized: adapt the v65 phase typography to video dimensions.
     im=Image.new("RGBA",(W,270));d=ImageDraw.Draw(im)
+    for y in range(270):
+        alpha=round(145*math.sin(math.pi*y/269)**0.65)
+        d.line((0,y,W,y),fill=(22,23,21,alpha))
     for size in range(124,55,-2):
         f=ImageFont.truetype(str(FONTS/FONT_FILES[ep["phase"]]),size)
         if d.textlength(ep["title"],font=f)<=850:break
@@ -65,6 +68,7 @@ def panels(ep,folder):
     with Image.open(ARCHIVE/ep["plate"]) as source: im=source.convert("RGB")
     bg=ImageEnhance.Brightness(fit(im,(W,H))).enhance(.44)
     bg.save(folder/"background.jpg",quality=92)
+    ImageEnhance.Brightness(fit(im,(W,H))).enhance(.77).save(folder/"final.jpg",quality=93)
     kind=ep["kind"]
     if kind=="aperture":
         # An aperture-like tall image surrounded by the dark exterior.
@@ -116,16 +120,17 @@ def render(ep):
     if "plate" in ep:
         layers=panels(ep,folder)
         still(folder/"background.jpg")
-        filters.append("[0:v]scale=1080:1920,setsar=1,format=yuv420p[base]")
+        filters.append("[0:v]zoompan=z=\'1.03+0.005*on/30\':x=\'iw/2-iw/zoom/2\':y=\'ih/2-ih/zoom/2\':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p[base]")
         last="base"
         for n,(path,x,y,start,duration) in enumerate(layers):
             i=still(path);label=f"layer{n}";out=f"p{n}"
-            filters.append(f"[{i}:v]format=rgba,fade=t=in:st={start}:d={duration}:alpha=1,fade=t=out:st=7.1:d=0.9:alpha=1[{label}]")
+            pw,ph=Image.open(path).size
+            filters.append(f"[{i}:v]zoompan=z=\'1.015+0.0035*on/30\':x=\'iw/2-iw/zoom/2\':y=\'ih/2-ih/zoom/2\':d=1:s={pw}x{ph}:fps=30,format=rgba,fade=t=in:st={start}:d={duration}:alpha=1,fade=t=out:st=7.1:d=0.9:alpha=1[{label}]")
             filters.append(f"[{last}][{label}]overlay=x='{x}':y='{y}':eval=frame:shortest=1[{out}]")
             last=out
         # Remain in the natural image, not a black slide, after the editorial panels.
-        full=still(ARCHIVE/ep["plate"])
-        filters.append(f"[{full}:v]scale=1080:1920,format=rgba,fade=t=in:st=7.0:d=1.1:alpha=1,eq=brightness=-0.18[finalphoto]")
+        full=still(folder/"final.jpg")
+        filters.append(f"[{full}:v]zoompan=z=\'1.04+0.007*on/30\':x=\'iw/2-iw/zoom/2\':y=\'ih/2-ih/zoom/2\':d=1:s=1080x1920:fps=30,format=rgba,fade=t=in:st=7.0:d=1.1:alpha=1[finalphoto]")
         filters.append(f"[{last}][finalphoto]overlay=shortest=1[scene]")
         last="scene"
     else:
@@ -134,14 +139,15 @@ def render(ep):
             inputs.append(p);cmd.extend(["-i",str(p)])
         filters.extend(parts)
     # Reserve the lower area for the title; never cover the primary light source.
-    filters.append(f"[{last}]drawbox=x=0:y=1390:w=iw:h=220:color=0x161715@0.35:t=fill:enable='between(t,1.4,6.8)'[matte]")
+    filters.append(f"[{last}]null[matte]")
     i=still(title)
     filters.append(f"[{i}:v]format=rgba,fade=t=in:st=1.3:d=0.65:alpha=1,fade=t=out:st=6.0:d=0.8:alpha=1[title]")
     filters.append("[matte][title]overlay=x='-95*(1-min(max((t-1.3)/0.9,0),1))':y=1330:shortest=1[titled]")
-    filters.append("[titled]fade=t=out:st=7.8:d=0.7:color=0x161715[dark]")
-    # Use a second scene copy for a deliberate quiet brand end; avoid a pure black final.
-    # Instead of fading the whole frame, use a semi-transparent full frame matte and branding.
-    filters[-1]="[titled]drawbox=x=0:y=0:w=iw:h=ih:color=0x161715@0.52:t=fill:enable='gte(t,8)'[dark]"
+    matte=folder/"end-matte.png"
+    Image.new("RGBA",(W,H),(22,23,21,115)).save(matte)
+    k=still(matte)
+    filters.append(f"[{k}:v]format=rgba,fade=t=in:st=7.8:d=0.75:alpha=1[veil]")
+    filters.append("[titled][veil]overlay=shortest=1[dark]")
     j=still(brand)
     filters.append(f"[{j}:v]format=rgba,fade=t=in:st=8:d=0.75:alpha=1[brand]")
     filters.append("[dark][brand]overlay=x=0:y=1120:shortest=1,setsar=1,fps=30,format=yuv420p[vout]")
