@@ -48,3 +48,5 @@ jobs:
           TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
           YS_REVIEW_WEBHOOK_URL: https://telegram-review.yoursanctuary-growth.workers.dev
         run: python -u -m creative_studio.prompt_review send
+
+# Reconcile founder's WING approval using the authenticated Telegram callback.
