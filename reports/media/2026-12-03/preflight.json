@@ -4,8 +4,8 @@
     {
       "id": "hf_zerogpu_ltx23",
       "cost_tier": "free",
-      "ok": false,
-      "code": "HF_TOKEN_MISSING",
+      "ok": true,
+      "code": "HF_READY",
       "quota": null
     },
     {
