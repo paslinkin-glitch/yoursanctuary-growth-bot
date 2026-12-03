@@ -68,3 +68,5 @@ jobs:
 # Preview revision: muted ink, centered title, no corner logo.
 
 # Preview revision: adaptive frame selection and muted ink contrast.
+
+# Preview revision: protected center and textless fallback.
