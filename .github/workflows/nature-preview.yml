@@ -64,3 +64,5 @@ jobs:
             state/media/*.quality.json
           if-no-files-found: ignore
           retention-days: 3
+
+# Preview revision: muted ink, centered title, no corner logo.
