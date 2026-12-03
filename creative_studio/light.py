@@ -237,8 +237,8 @@ def render_light(directory: Path) -> None:
         metrics = verify_video(attempt / "LIGHT.mp4")
         review = ai.review(attempt / "frames.jpg",
             "Review these six extracted frames in reading order, from one Russian Reels video. Pay attention "
-            "to the actual visible frames. At 5.2s and 6.2s, the large word СВЕТ and smaller ВОЗДУХ СТАЛ ТЕПЛЕЕ "
-            "must be legible and separated from the image. At 9.75s the logo and YOURSANCTUARY must be distinct. "
+            "to the actual visible frames. At 5.2s the single large word СВЕТ "
+            "must be legible; no secondary subtitle. At 9.75s the logo and YOURSANCTUARY must be distinct. "
             "Check the visual continuity, unclipped typography, motivated light and absence of render artifacts. "
             'Return {"pass":true/false,"notes":"short observable reasons"}. Judge only stills, not audio or playback.')
         write_json(attempt / "review.json", review)
