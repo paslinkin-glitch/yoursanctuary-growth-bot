@@ -1,0 +1,49 @@
+name: Creative Studio · ChatGPT prompt approval
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'creative_studio/prompt_inbox/*.json'
+      - '.github/workflows/creative-prompt-review.yml'
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sanctuary-bot-cloud
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install minimal client
+        run: |
+          pip install 'requests>=2.32,<3'
+          python -m py_compile creative_studio/prompt_review.py
+          git config user.name "sanctuary-bot"
+          git config user.email "sanctuary-bot@users.noreply.github.com"
+      - name: Request fresh daily director brief
+        run: |
+          python -m creative_studio.prompt_review request
+          git add -f creative_studio/prompt_requests
+          if ! git diff --cached --quiet; then
+            git commit -m "Request original daily ChatGPT creative brief"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+      - name: Send exact prompt to private administrator
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          YS_REVIEW_WEBHOOK_URL: https://telegram-review.yoursanctuary-growth.workers.dev
+        run: python -u -m creative_studio.prompt_review send
