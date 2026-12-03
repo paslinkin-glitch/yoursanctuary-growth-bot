@@ -48,7 +48,7 @@ AGNES_PRICING = "https://wiki.agnes-ai.com/en/docs/pricing.md"
 AGNES_VIDEO = "agnes-video-2.5-flash"
 ZHIPU_BASE = "https://open.bigmodel.cn/api/paas/v4"
 ARK_BASE = "https://ark.cn-beijing.volces.com/api/v3"
-NOVAI_BASE = env("NOVAI_BASE_URL", "https://api.novai.su/v1")
+NOVAI_BASE = "https://aiapi-pro.com/v1"
 
 
 def _https_host(url: str) -> bool:
@@ -387,33 +387,17 @@ class NovAI:
     def preflight(self, day: str) -> Health:
         if not self.key:
             return Health(False, "NOVAI_KEY_MISSING")
-        if env("YS_NOVAI_CONTRACT_VERIFIED_DATE") != day:
-            return Health(False, "NOVAI_CONTRACT_UNVERIFIED")
-        return Health(True, "NOVAI_READY")
+        # Official free CogVideoX-Flash offers 6s, not the approved 10s output.
+        # Never silently substitute a shorter or watermarked production clip.
+        return Health(False, "NOVAI_FREE_DURATION_6S_NOT_10S")
 
     def submit(self, brief: dict) -> dict:
-        body = {
-            "model": env("NOVAI_VIDEO_MODEL", "cogvideox-flash"),
-            "prompt": _brief_prompt(brief),
-            "duration": 10,
-            "aspect_ratio": "9:16",
-        }
-        data = call_json(
-            "POST",
-            NOVAI_BASE + "/videos/generations",
-            headers={"Authorization": "Bearer " + self.key},
-            body=body,
-            timeout=60,
-        )
-        task_id = data.get("id") or data.get("task_id")
-        if not isinstance(task_id, str) or not task_id:
-            raise Ambiguous("NOVAI_NO_TASK")
-        return {"state": "submitted", "task": {"id": task_id}}
+        raise Rejected("NOVAI_FREE_DURATION_6S_NOT_10S")
 
     def poll(self, task: dict) -> dict:
         data = call_json(
             "GET",
-            f"{NOVAI_BASE}/videos/generations/{task['id']}",
+            f"{NOVAI_BASE}/video/generations/{task['id']}",
             headers={"Authorization": "Bearer " + self.key},
             timeout=45,
         )
