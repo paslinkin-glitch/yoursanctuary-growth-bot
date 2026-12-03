@@ -48,7 +48,7 @@ try {
   encoder = spawn('ffmpeg', [
     '-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', '30',
     '-c:v', 'mjpeg', '-i', 'pipe:0', '-i', wav, '-map', '0:v:0', '-map', '1:a:0',
-    '-t', '10', '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-color_range', 'tv', '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p',
+    '-t', '10', '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-color_range', 'tv', '-c:v', 'libx264', '-preset', 'fast', '-crf', '21', '-maxrate', '9M', '-bufsize', '18M', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '192k', '-af', 'loudnorm=I=-17:TP=-1.5:LRA=8', '-ar', '48000',
     '-movflags', '+faststart', join(out, 'LIGHT.mp4'),
   ], { stdio: ['pipe', 'ignore', 'inherit'] });
