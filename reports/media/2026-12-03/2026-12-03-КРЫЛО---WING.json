@@ -1,0 +1,72 @@
+{
+  "day": "2026-12-03",
+  "item": "ys-prompt-eeefe00e00b595a2b7e3d6a9c6ab0055",
+  "title": "КРЫЛО / WING",
+  "budget": {
+    "MAX_DAILY_VIDEO": 1,
+    "MAX_DAILY_PHOTO": 1,
+    "MAX_SPEND_USD": 0.0,
+    "ALLOW_PAID_FALLBACK": false,
+    "AUTO_PUBLISH": false
+  },
+  "started_at": "2026-12-03T15:04:15+0000",
+  "providers": [
+    {
+      "id": "hf_zerogpu_ltx23",
+      "cost_tier": "free",
+      "ok": true,
+      "code": "HF_READY",
+      "detail": "HF_QUOTA_UNVERIFIED",
+      "quota": null,
+      "circuit_open": false
+    },
+    {
+      "id": "agnes_free",
+      "cost_tier": "free",
+      "ok": false,
+      "code": "AGNES_KEY_MISSING",
+      "detail": "",
+      "quota": null,
+      "circuit_open": false
+    },
+    {
+      "id": "zhipu_cogvideox_flash",
+      "cost_tier": "free",
+      "ok": false,
+      "code": "ZHIPU_KEY_MISSING",
+      "detail": "",
+      "quota": null,
+      "circuit_open": false
+    },
+    {
+      "id": "novai",
+      "cost_tier": "free",
+      "ok": false,
+      "code": "NOVAI_KEY_MISSING",
+      "detail": "",
+      "quota": null,
+      "circuit_open": false
+    },
+    {
+      "id": "byteplus_seedance",
+      "cost_tier": "trial",
+      "ok": false,
+      "code": "PAID_PROVIDER_DISABLED",
+      "detail": "",
+      "quota": null,
+      "circuit_open": false
+    },
+    {
+      "id": "runware",
+      "cost_tier": "paid",
+      "ok": false,
+      "code": "PAID_PROVIDER_DISABLED",
+      "detail": "",
+      "quota": null,
+      "circuit_open": false
+    }
+  ],
+  "max_daily_video": 1,
+  "status": "ambiguous",
+  "code": "HF_NO_FILE"
+}
