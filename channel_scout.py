@@ -164,6 +164,8 @@ def deliver():
     # One compact digest plus three tailored draft messages, no external outreach.
     for r in sorted(rows,key=lambda r:(bool(r["contact"]),r["score"]),reverse=True)[:3]:
         lines.append(f"Черновик для {r['title']}:\nЗдравствуйте! Готовим авторские визуальные материалы YOURSANCTUARY. В вашей публикации {r['evidence']} обратили внимание на тему: {', '.join(r['match'])}. Предлагаем обсудить {r['offer']} для вашей аудитории с указанием авторства. Если интересно, пришлём пример для оценки.")
+    from growth_tracker import report
+    lines.append(report(json.loads(STATE.read_text())))
     message="\n\n".join(lines)
     chunks=[];chunk=""
     for line in lines:
