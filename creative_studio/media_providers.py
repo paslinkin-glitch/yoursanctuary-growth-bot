@@ -115,7 +115,7 @@ class HFZeroGPU:
             return Health(False, "HF_AUTH_UNAVAILABLE")
         if profile.get("type") != "user":
             return Health(False, "HF_ACCOUNT_NOT_PERSONAL")
-        if profile.get("isPro") is not False:
+        if profile.get("isPro") is True or str(profile.get("plan", "")).lower() in ("pro", "enterprise"):
             return Health(False, "HF_ACCOUNT_NOT_FREE")
 
         try:
@@ -130,8 +130,11 @@ class HFZeroGPU:
         except Ambiguous:
             return Health(False, "HF_QUOTA_UNAVAILABLE")
         remaining = quota.get("remaining")
+        base = quota.get("base")
         if not isinstance(remaining, (int, float)):
             return Health(False, "HF_QUOTA_INVALID")
+        if isinstance(base, (int, float)) and base > 600:
+            return Health(False, "HF_QUOTA_NOT_FREE_TIER", quota=int(remaining))
         if remaining < HF_MIN_QUOTA_SECONDS:
             return Health(False, "HF_QUOTA_EXHAUSTED", quota=int(remaining))
 
@@ -198,9 +201,12 @@ class HFZeroGPU:
             )
         except Exception as exc:  # noqa: BLE001 - classify once, never retry
             message = str(exc).lower()
-            if "quota" in message or "gpu task aborted" in message:
+            # Only an explicit quota rejection happens before the GPU task.
+            # "GPU task aborted" may mean the task was killed mid-render, which
+            # is an ambiguous outcome and must never trigger a failover.
+            if "quota" in message and ("exceed" in message or "remaining" in message):
                 raise Rejected("HF_QUOTA") from None
-            if "401" in message or "unauthorized" in message or "token" in message:
+            if "401" in message or "unauthorized" in message:
                 raise Rejected("HF_AUTH") from None
             raise Ambiguous("HF_" + type(exc).__name__) from None
 
