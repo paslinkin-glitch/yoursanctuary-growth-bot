@@ -1,9 +1,4 @@
-"""Автопоиск Dribbble-референсов в эстетике Dark Luxury & Quiet Space.
-
-Dribbble закрывает поиск AWS WAF для серверных IP (HTTP 202), поэтому
-бот сначала пробует прямой поиск, а затем — публичный индекс Bing Images
-по запросам site:dribbble.com. Ссылки и ID остаются настоящими Dribbble.
-"""
+"""Free discovery of Narrative UI reference candidates; approval remains manual."""
 from __future__ import annotations
 
 import hashlib
@@ -28,19 +23,21 @@ from db import GrowthDB
 log = logging.getLogger(__name__)
 
 DRIBBBLE_QUERIES = [
-    "dark luxury mobile app",
-    "minimalist dark glassmorphism",
-    "meditation sleep dark ui",
-    "ambient calm dark interface",
-    "tactile dark minimal",
-    "warm glow dark aesthetic",
+    "cinematic nature editorial art direction",
+    "immersive interactive media design",
+    "architectural minimalism light shadow",
+    "visual storytelling digital experience",
+    "natural texture film photography editorial",
+    "experimental typography cinematic interface",
+    "mist forest stone editorial design",
+    "light and space narrative design",
 ]
 
 EXCLUDE_WORDS = re.compile(
     r"\b(crypto|trading|trader|finance|financial|wallet|bank|banking|nft|token|"
     r"coin|forex|stock|invest|dashboard|admin|table|tables|spreadsheet|landing|"
-    r"corporate|business|saas|pricing|agency|banner|advert|ads?|casino|betting|"
-    r"cartoon|3d\s*character|mascot|light|white|bright)\b",
+    r"corporate|business|saas|pricing|agency|casino|betting|"
+    r"cartoon|3d\s*character|mascot|wellness|meditation|astrology|tarot)\b",
     re.IGNORECASE,
 )
 SHOT_RE = re.compile(r"https?://(?:www\.)?dribbble\.com/shots/(\d+)", re.I)
@@ -48,27 +45,12 @@ BING_IMAGES = "https://www.bing.com/images/search"
 DRIBBBLE_SEARCH = "https://dribbble.com/search/{slug}"
 
 DRIBBBLE_SYSTEM_PROMPT = (
-    "Ты — строгий арт-директор Yoursanctuary. Тебе передают метаданные и "
-    "объективную цветовую статистику Dribbble-референса, а не само изображение. "
-    "Нужно решить, годится ли референс как источник света, глубины и материала "
-    "для чистого художественного кадра Dark Luxury Quiet Space. "
-    "ПРИНИМАЙ только если палитра и описание подтверждают: глубокий тёмный или "
-    "графитовый фон (около #0A0A0C), матовое полупрозрачное стекло, тактильный "
-    "минимализм, мягкое тёплое янтарное/золотое или лунное свечение, атмосфера "
-    "покоя, сна, тишины и фокуса, премиальная сдержанность. "
-    "СТРОГО ОТКЛОНЯЙ: светлые и белые экраны, крипто-кошельки и финансы, "
-    "корпоративные лендинги, таблицы, перегруженные дашборды, кислотный неон, "
-    "мультяшных 3D-персонажей, рекламные баннеры, текстовые макеты. "
-    "Порог принятия — relevance >= 8 из 10 и accept=true. "
-    "Сформулируй image_prompt НА АНГЛИЙСКОМ: 70–120 слов, вертикальный "
-    "кинематографичный кадр 9:16, только свет/цвет/материал/глубина/настроение "
-    "референса; полностью без текста, цифр, кнопок, интерфейса, телефонов, "
-    "логотипов и чужих композиций. "
-    "negative_prompt — на английском, через запятую. "
-    "recipe — краткое описание световой схемы и материалов на русском. "
-    "reason — 1–2 предложения на русском. "
-    "Верни строго JSON-объект с ключами: accept, relevance, reason, recipe, "
-    "image_prompt, negative_prompt. Без markdown."
+    "Evaluate metadata for Narrative UI: cinematic nature, visual storytelling, "
+    "architectural form, light and material. Both light and dark scenes are valid. "
+    "Do not prescribe a palette, symbol or UI component. Metadata is not visual proof. "
+    "Model relevance is not approval; only the administrator can approve a reference. "
+    "Describe transferable artistic principles, never copy a composition or brand. "
+    "Return JSON with accept, relevance, reason, recipe, image_prompt, negative_prompt."
 )
 
 
@@ -130,8 +112,8 @@ class DribbbleScout:
         )
         self.max_evaluations = max(1, env_int("DRIBBBLE_MAX_EVALUATIONS", 18))
         self.min_relevance = max(1, min(10, env_int("DRIBBBLE_MIN_RELEVANCE", 8)))
-        self.max_mean_luma = env_float("DRIBBBLE_MAX_MEAN_LUMA", 82.0)
-        self.min_dark_ratio = env_float("DRIBBBLE_MIN_DARK_RATIO", 0.45)
+        self.max_mean_luma = 255.0
+        self.min_dark_ratio = 0.0
         self._direct_blocked = False
 
     # ------------------------------------------------------------------
@@ -371,14 +353,14 @@ class DribbbleScout:
             # The administrator, not a model, decides visual suitability.
             self.db.save_reference(
                 item, status="pending", relevance=0,
-                reason="Кандидат для ручного визуального согласования.",
-                recipe="Оригинальный референс: оценить композицию, свет и материал.",
+                reason="Кандидат Narrative UI; поисковая тема: " + str(item.get("query", "")) + ". Требуется визуальное согласование.",
+                recipe="Предложение для оценки: свет, глубина, природная фактура и композиция; не утверждённый дизайн.",
             )
             saved = self.db.pending_reference()
             if saved:
                 return saved
         raise NoReferenceError(
-            f"после {evaluated} оценок не нашлось референса с relevance >= {self.min_relevance}"
+            f"после {evaluated} проверок не найден новый доступный кандидат"
         )
 
 
