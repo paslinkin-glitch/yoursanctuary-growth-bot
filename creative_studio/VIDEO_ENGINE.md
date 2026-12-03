@@ -8,8 +8,11 @@ FFmpeg finish → FFprobe QC → private Telegram delivery.
 | Command | Effect |
 | --- | --- |
 | `python -m creative_studio.production preflight` | Checks every adapter. No claim, no generation. |
-| `python -m creative_studio.production produce` | Claims the Moscow day once and produces. |
-| `.github/workflows/creative-video-production.yml` | Cloud runner for both modes (manual or daily 09:00 / 13:00 MSK). |
+| `python -m creative_studio.production produce` | Claims the Moscow day once and produces the film. |
+| `python -m creative_studio.production photo` | One free FLUX.1-schnell photograph, separate daily claim. |
+| `python -m creative_studio.production selftest` | FFmpeg finish + QC on a synthetic fixture, no delivery. |
+| `python -m creative_studio.production recover <reason>` | Clears one proven pre-generation rejection (once per day). |
+| `.github/workflows/creative-video-production.yml` | Cloud runner for all modes (manual or daily 09:00 / 13:00 MSK). |
 
 ## State machine
 
@@ -24,12 +27,16 @@ FFmpeg finish → FFprobe QC → private Telegram delivery.
 
 ## Providers
 
+Video chain:
+
 1. `hf_zerogpu_ltx23` — Lightricks LTX-2.3 on the free personal ZeroGPU quota.
 2. `agnes_free` — Agnes free tier, price page must still show $0.
 3. `zhipu_cogvideox_flash` — CogVideoX-Flash on a verified free account.
 4. `novai` — free daily allowance, contract must be verified.
 5. `byteplus_seedance` — trial credits only: disabled at $0.
 6. `runware` — paid: structurally disabled at $0.
+
+Photo chain: `hf_zerogpu_flux` — FLUX.1-schnell on the same free personal ZeroGPU quota (`/infer`).
 
 The full contract lives in `video_providers.json`.
 
