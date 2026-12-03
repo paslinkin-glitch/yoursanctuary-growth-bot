@@ -1,0 +1,77 @@
+name: Growth Engine · Channel Scout
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/channel-scout.yml']
+  schedule:
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sanctuary-channel-scout
+  cancel-in-progress: false
+jobs:
+  scout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Match editorial publication cadence (Moscow)
+        id: gate
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from datetime import date,datetime
+          from zoneinfo import ZoneInfo
+          import os
+          day=datetime.now(ZoneInfo("Europe/Moscow")).date()
+          delta=(day-date(2026,12,3)).days
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              print("due="+str(delta>=0 and delta%2==0).lower(),file=f)
+          PY
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.due == 'true'
+        with:
+          python-version: '3.11'
+      - name: Install bounded free dependencies and test parser
+        if: steps.gate.outputs.due == 'true'
+        run: |
+          pip install 'requests>=2.32,<3' 'beautifulsoup4>=4.12,<5'
+          python -m py_compile channel_scout.py
+          python channel_scout.py test
+      - name: Collect verified public channels
+        if: steps.gate.outputs.due == 'true'
+        run: |
+          rm -f state/channel-scout-report.json
+          python -u channel_scout.py prepare
+      - name: Persist claim before private send
+        if: steps.gate.outputs.due == 'true'
+        id: claim
+        run: |
+          if [ ! -f state/channel-scout-report.json ]; then
+            echo "send=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f state/channel-scout.json
+          git commit -m "Claim scheduled editorial partner digest"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "send=true" >> "$GITHUB_OUTPUT"
+      - name: Deliver verified list to administrator only
+        if: steps.claim.outputs.send == 'true'
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+        run: python -u channel_scout.py deliver
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.due == 'true'
+        with:
+          name: channel-scout-evidence
+          path: state/channel-scout-report.json
+          retention-days: 3
+          if-no-files-found: ignore
