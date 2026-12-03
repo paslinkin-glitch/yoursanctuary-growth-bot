@@ -22,122 +22,122 @@ MAX_EN_BODY = 650
 # Narrative UI editorial rotation.
 MARKETING_ANGLES = [
     {
-        "key": "narrative_journey",
-        "ru": "Визуальное путешествие",
-        "en": "Visual journey",
-        "ru_headline": "От тьмы к свету",
-        "ru_subhead": "Пространство как повествование",
+        "key": "mountains",
+        "ru": "Горные пейзажи",
+        "en": "Mountain landscapes",
+        "ru_headline": "За линией горизонта",
+        "ru_subhead": "Горный пейзаж",
         "ru_body": [
-            "В основе YOURSANCTUARY — идея визуального путешествия.",
-            "Свет и композиция становятся языком истории."
+            "Горные вершины и открытые горизонты — часть природного мира YOURSANCTUARY.",
+            "Природа в цифровом пространстве."
         ],
-        "en_headline": "From darkness to light",
-        "en_subhead": "Space as storytelling",
+        "en_headline": "Beyond the horizon",
+        "en_subhead": "Mountain landscapes",
         "en_body": [
-            "YOURSANCTUARY is built around the idea of a visual journey.",
-            "Light and composition become a language for storytelling."
+            "Mountain peaks and open horizons are part of the natural imagery of YOURSANCTUARY.",
+            "Nature in a digital space."
         ]
     },
     {
-        "key": "nature_cinema",
-        "ru": "Природа и кинематограф",
-        "en": "Nature and cinema",
-        "ru_headline": "Природа в кадре",
+        "key": "forest",
+        "ru": "Лес",
+        "en": "Forest",
+        "ru_headline": "В глубине леса",
+        "ru_subhead": "Природа в кадре",
+        "ru_body": [
+            "Лес — один из природных мотивов YOURSANCTUARY.",
+            "Фактуры, свет и движение природы."
+        ],
+        "en_headline": "Into the forest",
+        "en_subhead": "Nature in frame",
+        "en_body": [
+            "Forests are among the natural subjects in YOURSANCTUARY.",
+            "Texture, light and movement."
+        ]
+    },
+    {
+        "key": "ocean",
+        "ru": "Океан",
+        "en": "Ocean",
+        "ru_headline": "Там, где движется океан",
+        "ru_subhead": "Вода и горизонт",
+        "ru_body": [
+            "Океан — часть визуального мира YOURSANCTUARY.",
+            "Природные кадры в цифровом пространстве."
+        ],
+        "en_headline": "Where the ocean moves",
+        "en_subhead": "Water and horizon",
+        "en_body": [
+            "The ocean is part of the visual world of YOURSANCTUARY.",
+            "Natural imagery in a digital space."
+        ]
+    },
+    {
+        "key": "mist",
+        "ru": "Туман",
+        "en": "Mist",
+        "ru_headline": "Сквозь туман",
+        "ru_subhead": "Свет и глубина",
+        "ru_body": [
+            "Туман меняет очертания природного пейзажа.",
+            "Один из визуальных мотивов YOURSANCTUARY."
+        ],
+        "en_headline": "Through the mist",
+        "en_subhead": "Light and depth",
+        "en_body": [
+            "Mist changes the contours of a landscape.",
+            "One of the visual motifs of YOURSANCTUARY."
+        ]
+    },
+    {
+        "key": "water",
+        "ru": "Озёра и вода",
+        "en": "Lakes and water",
+        "ru_headline": "Поверхность воды",
+        "ru_subhead": "Природные отражения",
+        "ru_body": [
+            "Вода и отражения — часть природной библиотеки YOURSANCTUARY.",
+            "Кинематографический взгляд на окружающий мир."
+        ],
+        "en_headline": "The surface of water",
+        "en_subhead": "Natural reflections",
+        "en_body": [
+            "Water and reflections are part of the nature library of YOURSANCTUARY.",
+            "A cinematic view of the natural world."
+        ]
+    },
+    {
+        "key": "horizon",
+        "ru": "Горизонт и открытые пространства",
+        "en": "Horizons and open spaces",
+        "ru_headline": "Открытый горизонт",
+        "ru_subhead": "Природа и пространство",
+        "ru_body": [
+            "Открытые пейзажи входят в визуальную библиотеку YOURSANCTUARY.",
+            "Природа становится основой цифрового пространства."
+        ],
+        "en_headline": "An open horizon",
+        "en_subhead": "Nature and space",
+        "en_body": [
+            "Open landscapes feature in the visual library of YOURSANCTUARY.",
+            "Nature forms the basis of a digital space."
+        ]
+    },
+    {
+        "key": "nature",
+        "ru": "Природные кадры",
+        "en": "Natural imagery",
+        "ru_headline": "Природа без декораций",
         "ru_subhead": "Кинематографическая среда",
         "ru_body": [
-            "Природа здесь — не просто тема, а основа художественного языка.",
-            "YOURSANCTUARY объединяет природные образы и кинематограф."
+            "YOURSANCTUARY объединяет природные кадры в цифровом пространстве.",
+            "В центре внимания — изображение."
         ],
-        "en_headline": "Nature in frame",
+        "en_headline": "Nature in focus",
         "en_subhead": "A cinematic environment",
         "en_body": [
-            "Nature is more than a subject in YOURSANCTUARY.",
-            "It is the foundation of a visual language shaped by cinema."
-        ]
-    },
-    {
-        "key": "interactive_media",
-        "ru": "Интерактивные медиа",
-        "en": "Interactive media",
-        "ru_headline": "За пределами изображения",
-        "ru_subhead": "Другой формат цифрового опыта",
-        "ru_body": [
-            "YOURSANCTUARY исследует границу между изображением и взаимодействием.",
-            "В центре концепции — иммерсивное цифровое пространство."
-        ],
-        "en_headline": "Beyond the image",
-        "en_subhead": "A different digital experience",
-        "en_body": [
-            "YOURSANCTUARY explores the boundary between imagery and interaction.",
-            "An immersive digital space is at the heart of the concept."
-        ]
-    },
-    {
-        "key": "light_form",
-        "ru": "Свет и архитектурная форма",
-        "en": "Light and architectural form",
-        "ru_headline": "Архитектура света",
-        "ru_subhead": "Форма как часть истории",
-        "ru_body": [
-            "Свет, геометрия и глубина — составляющие визуальной концепции YOURSANCTUARY.",
-            "Форма может рассказывать историю без лишних слов."
-        ],
-        "en_headline": "The architecture of light",
-        "en_subhead": "Form as part of the story",
-        "en_body": [
-            "Light, geometry and depth shape the visual concept of YOURSANCTUARY.",
-            "Form can tell a story without an explanation."
-        ]
-    },
-    {
-        "key": "visual_storytelling",
-        "ru": "Символическое повествование",
-        "en": "Symbolic storytelling",
-        "ru_headline": "История без объяснений",
-        "ru_subhead": "Образ как язык",
-        "ru_body": [
-            "Природный образ способен стать частью символического повествования.",
-            "На этом принципе строится художественная концепция YOURSANCTUARY."
-        ],
-        "en_headline": "A story beyond words",
-        "en_subhead": "Imagery as a language",
-        "en_body": [
-            "Natural imagery can become part of a symbolic story.",
-            "That principle guides the artistic concept behind YOURSANCTUARY."
-        ]
-    },
-    {
-        "key": "another_perspective",
-        "ru": "Другой взгляд на цифровой мир",
-        "en": "Another perspective on digital media",
-        "ru_headline": "Один экран. Другая перспектива",
-        "ru_subhead": "Природа, кино и цифровая среда",
-        "ru_body": [
-            "Экран может быть не только поверхностью для информации.",
-            "YOURSANCTUARY предлагает исследовать его как иммерсивное пространство."
-        ],
-        "en_headline": "One screen. Another perspective",
-        "en_subhead": "Nature, cinema and digital space",
-        "en_body": [
-            "A screen can be more than a surface for information.",
-            "YOURSANCTUARY explores its potential as an immersive space."
-        ]
-    },
-    {
-        "key": "behind_design",
-        "ru": "Авторская концепция и процесс создания",
-        "en": "Creative concept and design process",
-        "ru_headline": "Когда форма становится историей",
-        "ru_subhead": "Концепция Narrative UI",
-        "ru_body": [
-            "Мы развиваем YOURSANCTUARY вокруг идеи Narrative UI.",
-            "Визуальная драматургия меняется, а управление должно оставаться понятным."
-        ],
-        "en_headline": "When form becomes a story",
-        "en_subhead": "The Narrative UI concept",
-        "en_body": [
-            "We are developing YOURSANCTUARY around the idea of Narrative UI.",
-            "The aim is a changing visual narrative with consistent controls."
+            "YOURSANCTUARY brings natural imagery into a digital space.",
+            "The image takes centre stage."
         ]
     }
 ]
@@ -153,7 +153,7 @@ def angle_at(index: int) -> Dict[str, Any]:
 SYSTEM_PROMPT = """
 Ты — редактор YOURSANCTUARY, международного иммерсивного цифрового пространства,
 объединяющего природу, кинематограф и символическое повествование.
-Narrative UI — согласованное направление разработки, не утверждённая дизайн-система.
+Природа — главный предмет рекламы: горы, лес, океан, туман, вода и горизонт. Narrative UI — внутреннее направление разработки; не упоминай его в публичном тексте. Не приписывай выбранному кадру конкретный природный сюжет без подтверждения.
 Пиши коротко, конкретно, образно, сдержанно. RU и EN — самостоятельные тексты.
 Не позиционируй продукт как медитацию, wellness, терапию, соцсеть или обычную ленту.
 Не обещай улучшение сна, психологические эффекты, конфиденциальность,
@@ -366,19 +366,16 @@ def _clean_slide(value: str, fallback: str, *, max_len: int, cyrillic: bool) -> 
 
 
 def studio_background_prompt(reference: Dict[str, Any]) -> str:
-    """Use only colour cues from the approved reference for the background."""
+    """Photographic supporting background; only approved references."""
     if reference.get("status") != "approved":
         return ""
-    palette = re.findall(r"#[0-9a-fA-F]{6}\b", str(reference.get("palette") or ""))[:5]
-    colours = ", ".join(palette) or "charcoal black, muted warm grey and brown"
-    direction = str(reference.get("image_prompt") or "").strip()[:600]
     return (
-        "Photorealistic empty studio background for a portrait editorial photograph. "
-        f"Very dark matte wall, subtle natural surface texture and soft diffuse light in {colours}. "
-        f"{direction} "
-        "Keep the edges and corners nearly black with an even, unobstructed centre. "
-        "The background is an empty surface only. No phones, screens, interfaces, objects, "
-        "people, text, lettering, logos or watermarks."
+        "Photorealistic restrained editorial photography background, "
+        "subtle natural material, diffuse daylight, believable tonal depth, "
+        "unobstructed composition supporting a real nature image. "
+        "No CGI, game aesthetics, floating devices, glowing rings, neon, "
+        "particles, artificial gradients, plastic surfaces, text, logos, "
+        "phones, screens, people or fabricated user interfaces."
     )
 
 
@@ -398,7 +395,7 @@ class ContentPipeline:
         generated: Any,
         angle: Optional[Dict[str, Any]] = None,
     ) -> BilingualPost:
-        angle = angle or MARKETING_ANGLES[0]
+        angle = MARKETING_ANGLES[-1]  # No verified scene classification at this stage.
         seed = (
             str(reference.get("id") or "")
             + "|"
@@ -437,7 +434,7 @@ class ContentPipeline:
         screen: Optional[Dict[str, Any]] = None,
         angle: Optional[Dict[str, Any]] = None,
     ) -> BilingualPost:
-        angle = angle or MARKETING_ANGLES[0]
+        angle = MARKETING_ANGLES[-1]  # Use neutral copy until scene identity is verified.
         fallback = self._fallback(reference, generated, angle)
         self.last_error = ""
         if not self.deepseek.available:
