@@ -40,8 +40,18 @@ jobs:
         if: steps.gate.outputs.due == 'true'
         run: |
           pip install 'requests>=2.32,<3' 'beautifulsoup4>=4.12,<5'
-          python -m py_compile channel_scout.py
+          python -m py_compile channel_scout.py growth_tracker.py creative_studio/light.py
           python channel_scout.py test
+          node --check creative_studio/motion.mjs
+          node --check creative_studio/render.mjs
+          python - <<'PY'
+          from growth_tracker import summarize, update
+          s={'partners':{'test':{'status':'selected','joins':None}}}
+          assert summarize(s)['attributed_joins'] is None
+          update(s,'test','published',joins=2)
+          assert summarize(s)['attributed_joins']==2
+          print('GROWTH_TRACKER_TEST_OK')
+          PY
       - name: Collect verified public channels
         if: steps.gate.outputs.due == 'true'
         run: |
