@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "verified_public_docs": "2026-12-03",
+  "policy": {
+    "max_video_submissions_per_moscow_day": 1,
+    "max_photo_submissions_per_moscow_day": 1,
+    "max_new_spend_usd": 0,
+    "approved_prompt_required": true,
+    "public_posting": false,
+    "failover": "preflight_only; never submit to a second provider after any generation attempt or ambiguous response",
+    "duration_seconds": 10,
+    "aspect_ratio": "9:16",
+    "require_commercial_rights_before_publication": true
+  },
+  "providers": [
+    {
+      "priority": 1,
+      "id": "agnes",
+      "model": "agnes-video-2.5-flash",
+      "source": "https://wiki.agnes-ai.com/en/docs/pricing.md",
+      "access": "temporary_zero_price_default_account",
+      "status": "adapter_exists_access_unverified",
+      "requirements": [
+        "own free key",
+        "verified zero spending",
+        "format and rights test"
+      ]
+    },
+    {
+      "priority": 2,
+      "id": "novai",
+      "model": "cogvideox-flash",
+      "source": "https://aiapi-pro.com/free/index.html",
+      "access": "published daily free allowance",
+      "status": "candidate_disabled",
+      "requirements": [
+        "own free key",
+        "verify 10s vertical support or separately approve shorter format",
+        "terms",
+        "adapter"
+      ]
+    },
+    {
+      "priority": 3,
+      "id": "bigmodel",
+      "model": "cogvideox-flash",
+      "source": "https://docs.bigmodel.cn/cn/guide/start/pricing.md",
+      "access": "published free model",
+      "status": "candidate_disabled",
+      "shared_model_with": "novai",
+      "requirements": [
+        "own free key",
+        "verify region and availability",
+        "format",
+        "terms",
+        "adapter"
+      ]
+    },
+    {
+      "priority": 4,
+      "id": "runware",
+      "source": "https://runware.ai/startup-program",
+      "access": "conditional grant, not free tariff",
+      "status": "candidate_disabled",
+      "requirements": [
+        "approved grant",
+        "hard zero spend limit",
+        "adapter",
+        "format and terms"
+      ]
+    },
+    {
+      "priority": 5,
+      "id": "wan_local",
+      "model": "Wan2.1",
+      "source": "https://github.com/Wan-Video/Wan2.1",
+      "access": "open weights self-host",
+      "status": "candidate_disabled",
+      "requirements": [
+        "existing GPU",
+        "verified zero additional infrastructure cost",
+        "format and license check",
+        "local worker"
+      ]
+    },
+    {
+      "priority": 6,
+      "id": "ltx_local",
+      "model": "LTX-2.5",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "access": "community license subject to terms",
+      "status": "candidate_disabled",
+      "requirements": [
+        "existing capable GPU",
+        "accept license",
+        "verified zero additional infrastructure cost",
+        "local worker"
+      ]
+    }
+  ]
+}
