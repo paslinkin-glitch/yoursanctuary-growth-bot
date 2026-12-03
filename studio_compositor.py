@@ -1450,46 +1450,80 @@ def compose_studio_slide(
                     draw.textlength(line, font=font) <= text_width for line in lines):
                 return font, lines, point
         raise QualityGateError("Editorial text does not fit")
-    # Purgatorio typography for this approved visual direction.
+    # Preserve the approved light editorial weights, with optical spacing.
     title_font, title_lines, title_size = fit_lines(
         headline or ("Природа без декораций" if language == "ru" else "Nature in focus"),
-        "CormorantGaramond-Regular.ttf", 112, 3)
+        "CormorantGaramond-Regular.ttf", 128, 3)
     sub_font, sub_lines, sub_size = fit_lines(
-        subhead or "", "Manrope-Light.ttf", 32, 2)
-    # The text sits in the middle third, with localized photographic shading
-    # only when necessary. Preserve the underlying nature image.
-    text_y = 420
-    overlay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-    shade = ImageDraw.Draw(overlay)
-    for y in range(280, 1000):
-        alpha = int(105 * max(0, 1 - abs(y - 630) / 350))
-        shade.line((0, y, WIDTH, y), fill=(0, 0, 0, alpha))
-    canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
-    draw = ImageDraw.Draw(canvas)
+        subhead or "", "Manrope-Light.ttf", 34, 2)
+
+    # Sample actual scene hues, then constrain the ink to muted light tones.
+    sample = canvas.resize((32, 32), Image.Resampling.BILINEAR)
+    pixels = [p for p in sample.getdata() if 65 < sum(p) / 3 < 205]
+    if not pixels:
+        pixels = list(sample.getdata())
+    avg = [sum(p[k] for p in pixels) / len(pixels) for k in range(3)]
+    neutral = sum(avg) / 3
+    ink = tuple(int(max(192, min(228, 215 + (v - neutral) * 0.28))) for v in avg)
+    secondary = tuple(max(182, v - 7) for v in ink)
+
     brand_font = exact_font("Manrope-Light.ttf", 34)
     brand = "YOURSANCTUARY"
-    bx = (WIDTH - draw.textlength(brand, font=brand_font)) / 2
-    draw.text((bx, 76), brand, font=brand_font, fill=(248, 246, 238),
-              stroke_width=0)
+    tracking = 8
+    widths = [draw.textlength(ch, font=brand_font) for ch in brand]
+    brand_width = sum(widths) + tracking * (len(brand) - 1)
+    bx = (WIDTH - brand_width) / 2
+    line_step = int(title_size * 1.04)
+    sub_step = sub_size + 12
+    block_height = len(title_lines) * line_step + 40 + len(sub_lines) * sub_step
+    text_y = min(HEIGHT - 115 - block_height, max(545, (HEIGHT - block_height) // 2 + 40))
+    if text_y < 480:
+        raise QualityGateError("Headline block exceeds editorial safe area")
+
+    # Soft localized exposure adjustment only if the type area is too bright.
+    # No visible panel, hard shadow, outline or decorative divider.
+    mask = Image.new("L", canvas.size, 0)
+    shade = ImageDraw.Draw(mask)
+    for box in [(int(bx)-20, 68, int(bx+brand_width)+20, 125),
+                (margin-20, text_y-15, WIDTH-margin+20, text_y+block_height+15)]:
+        region = canvas.crop(box).convert("L")
+        high = region.getextrema()[1]
+        mean = ImageStat.Stat(region).mean[0]
+        strength = int(max(0, min(125, (mean-72)*0.85 + max(0, high-195)*0.5)))
+        if strength:
+            shade.rectangle(box, fill=strength)
+    mask = mask.filter(ImageFilter.GaussianBlur(65))
+    canvas = Image.composite(Image.new("RGB", canvas.size, (15, 16, 15)), canvas, mask)
+
+    # Texture the ink itself, deterministically, without adding noise to nature.
+    text_mask = Image.new("L", canvas.size, 0)
+    td = ImageDraw.Draw(text_mask)
+    for ch, advance in zip(brand, widths):
+        td.text((int(bx), 82), ch, font=brand_font, fill=255)
+        bx += advance + tracking
+    y = text_y
     for line in title_lines:
-        draw.text((margin, text_y), line, font=title_font, fill=(248, 246, 238))
-        text_y += int(title_size * 0.96)
-    text_y += 38
-    draw.line((margin, text_y, margin + 74, text_y), fill=(240, 235, 220), width=2)
-    text_y += 30
+        td.text((margin, y), line, font=title_font, fill=255)
+        y += line_step
+    y += 40
+    sub_mask = Image.new("L", canvas.size, 0)
+    sd = ImageDraw.Draw(sub_mask)
     for line in sub_lines:
-        draw.text((margin, text_y), line, font=sub_font, fill=(248, 246, 238))
-        text_y += sub_size + 10
-    if text_y > HEIGHT - 180:
+        sd.text((margin, y), line, font=sub_font, fill=255)
+        y += sub_step
+    if y > HEIGHT - 90:
         raise QualityGateError("Text exceeds safe area")
+    rng = random.Random(42)
+    grain = Image.frombytes("L", canvas.size, bytes(rng.randint(225, 250) for _ in range(WIDTH * HEIGHT)))
+    canvas = Image.composite(Image.new("RGB", canvas.size, ink), canvas,
+                             ImageChops.multiply(text_mask, grain))
+    canvas = Image.composite(Image.new("RGB", canvas.size, secondary), canvas,
+                             ImageChops.multiply(sub_mask, grain))
     photo_x, photo_y = 0, 0
     photo = canvas
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    brand_report = None
-    if approved_logo is not None:
-        from brand_overlay import apply_brand_overlay
-        canvas, brand_report = apply_brand_overlay(canvas, approved_logo)
+    brand_report = None  # No corner logo in this approved direction.
     canvas.save(out_path, format="JPEG", quality=96, subsampling=0, optimize=True)
     try:
         report = quality_gate(out_path)
@@ -1498,7 +1532,7 @@ def compose_studio_slide(
         raise
     if brand_report is not None:
         report["brand"] = brand_report
-    report["design"] = "nature-first-editorial-preview"
+    report["design"] = "nature-editorial-muted-ink"
     report["background"] = "none"
     report["layout"] = {"align": "left", "image_box": [photo_x, photo_y,
                          photo.width, photo.height], "composition": composition}
