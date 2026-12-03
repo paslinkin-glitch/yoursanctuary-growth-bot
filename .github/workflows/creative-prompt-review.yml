@@ -7,6 +7,7 @@ on:
       - '.github/workflows/creative-prompt-review.yml'
   schedule:
     - cron: '0 8 * * *'
+    - cron: '10 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
