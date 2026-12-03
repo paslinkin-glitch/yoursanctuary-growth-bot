@@ -29,304 +29,20 @@ from telegram_client import TelegramAPI, TelegramError
 
 log = logging.getLogger(__name__)
 
-SITE_LINK = "https://Yoursanctuary"
-DEFAULT_SUBREDDITS_EN = [
-    "r/insomnia",
-    "r/Anxiety",
-    "r/nosurf",
-    "r/Overthinking",
-    "r/digitalminimalism",
-]
-DEFAULT_SUBREDDITS_RU = ["r/rusAskReddit", "r/Pikabu", "r/askKafka", "r/ru_Anime"]
-DEFAULT_SUBREDDITS = DEFAULT_SUBREDDITS_EN + DEFAULT_SUBREDDITS_RU
-DEFAULT_RSS_FEEDS = [
-    "https://habr.com/ru/rss/hubs/health/?fl=ru",
-    "https://www.psychologies.ru/rss/",
-    "https://vc.ru/rss",
-    "https://habr.com/ru/rss/news/?fl=ru",
-]
-DEFAULT_KEYWORDS_RU = [
-    "не могу уснуть",
-    "не могу заснуть",
-    "не спится",
-    "бессонниц",
-    "тревог",
-    "навязчив",
-    "выгора",
-    "устал от телефона",
-    "устала от телефона",
-    "перегруз",
-    "мысли не дают",
-    "мысли крутятся",
-    "голова не выключается",
-    "зависаю в телефоне",
-    "прокрастинац",
-    "паническ",
-]
-WEIGHTS_RU = {
-    "не могу уснуть": 5,
-    "не могу заснуть": 5,
-    "не спится": 4,
-    "бессонниц": 5,
-    "тревог": 4,
-    "навязчив": 5,
-    "выгора": 4,
-    "устал от телефона": 5,
-    "устала от телефона": 5,
-    "перегруз": 3,
-    "мысли не дают": 4,
-    "мысли крутятся": 4,
-    "голова не выключается": 4,
-    "зависаю в телефоне": 4,
-    "прокрастинац": 2,
-    "паническ": 4,
-}
-CORE_KEYWORDS_RU = {
-    "не могу уснуть",
-    "не могу заснуть",
-    "не спится",
-    "бессонниц",
-    "навязчив",
-    "выгора",
-    "устал от телефона",
-    "устала от телефона",
-    "перегруз",
-    "мысли не дают",
-    "мысли крутятся",
-    "голова не выключается",
-    "зависаю в телефоне",
-}
-DEFAULT_KEYWORDS_EN = [
-    "can't sleep",
-    "can’t sleep",
-    "cant sleep",
-    "cannot sleep",
-    "racing thoughts",
-    "overstimulated",
-    "doomscrolling",
-    "burnout",
-    "quiet space",
-    "scrolling before bed",
-    "mind won't stop",
-    "mind won’t stop",
-]
-WEIGHTS_EN = {
-    "can't sleep": 5,
-    "can’t sleep": 5,
-    "cant sleep": 5,
-    "cannot sleep": 4,
-    "racing thoughts": 5,
-    "overstimulated": 4,
-    "doomscrolling": 5,
-    "burnout": 4,
-    "quiet space": 3,
-    "scrolling before bed": 4,
-    "mind won't stop": 4,
-    "mind won’t stop": 4,
-}
-CORE_KEYWORDS_EN = {
-    "can't sleep",
-    "can’t sleep",
-    "cant sleep",
-    "cannot sleep",
-    "racing thoughts",
-    "overstimulated",
-    "doomscrolling",
-    "burnout",
-    "quiet space",
-    "scrolling before bed",
-    "mind won't stop",
-    "mind won’t stop",
-}
-CRISIS_MARKERS = [
-    "суицид",
-    "покончить с собой",
-    "не хочу жить",
-    "хочу умереть",
-    "самоповрежд",
-    "причинить себе вред",
-    "нет смысла жить",
-    "suicide",
-    "kill myself",
-    "end my life",
-    "self-harm",
-    "self harm",
-    "don't want to live",
-    "do not want to live",
-]
-RADAR_SYSTEM_PROMPT = (
-    "Ты — внимательный двуязычный редактор тихого пространства Yoursanctuary. "
-    "Паспорт продукта: Yoursanctuary — цифровое интерактивное убежище, "
-    "закрытая лента коротких атмосферных видео без слов, лайков, комментариев, "
-    "счётчиков и рекламы; пространство чувствует, где человек задержал взгляд, "
-    "и мягко меняет свет, звук и ритм. Дверь закрыта два часа, после сессии "
-    "остаётся уникальная генеративная картина. Это не соцсеть, не трекер сна, "
-    "не медитация с голосом и не курс. "
-    "Оцени, уместно ли в публичной ветке мягко ответить от первого лица, и подготовь "
-    "ответ. Ты не психотерапевт, не ставишь диагнозы и не обещаешь лечение. "
-    "Оцени релевантность 0–10: насколько человеку с бессонницей, тревогой, "
-    "навязчивыми мыслями, перегрузом, выгоранием или усталостью от телефона "
-    "будет уместен тёплый человеческий комментарий. "
-    "Личная история, вопрос или живое обсуждение — да; новости, обзоры и статьи "
-    "СМИ без личного опыта — relevance не выше 4. "
-    "summary_ru — краткое содержание ветки на русском, 1–2 предложения, независимо "
-    "от языка источника. "
-    "Для английской ветки comment — 4–7 предложений на естественном литературном "
-    "английском, от первого лица. СТРОГО без URL, без доменов и без призывов "
-    "«check my profile» или «link in bio». Название Yoursanctuary можно мягко "
-    "упомянуть только если это органично поддерживает человека. "
-    "Для русской ветки comment — 4–7 предложений на живом русском, от первого лица, "
-    "без восклицательных знаков, эмодзи, хэштегов, URL и рекламных штампов. "
-    "В обоих случаях: без токсичной мотивации, без советов «попробуй», "
-    "«сделай», «надо», «просто расслабься», без слов «продуктивность», "
-    "«эффективность», «осознанность», «курс», «лайфхак», без давления, "
-    "без рекламных призывов и без упоминания Reddit или Telegram. "
-    "Поддерживай человека через принятие усталости от шума и советов, "
-    "мягко делясь существованием убежища Yoursanctuary. "
-    "Если в тексте есть угроза жизни, самоповреждение или острая опасность — "
-    "поставь relevance 0 и оставь comment пустым. "
-    "Верни только JSON-объект с ключами relevance, summary_ru, reason, comment. "
-    "Без markdown."
-)
-
-
-SLEEP_REPLY = (
-    "Я узнаю это состояние: вечером голова вдруг решает пересмотреть всё, что не удалось "
-    "закрыть за день, и чем сильнее пытаешься остановиться, тем громче становится. "
-    "Мне помогает не бороться, а дать мыслям место: за полчаса до сна выписать всё "
-    "крутящееся на бумагу, даже если это кажется ерундой. Потом убрать телефон из "
-    "спальни и включить что-то ровное — дождь, шум прибоя, без слов. Не как волшебную "
-    "таблетку, скорее как сигнал, что день закончился. Иногда для этого перехода мне "
-    "хватает трёх минут на Yoursanctuary: там нет ленты, только звук и медленные "
-    "кадры. И если бессонница держится неделями, лучше не оставаться с этим один на "
-    "один и обсудить со специалистом — это не слабость, а забота о себе."
-)
-
-BURNOUT_REPLY = (
-    "Я слышу, как много стоит за этими словами. Когда я выгорал, мне помогало не «взять "
-    "себя в руки», а честно признать: я больше не могу в прежнем темпе, и это не лень. "
-    "Сначала я разрешил себе делать меньше, чем привык, — без объяснений и оправданий. "
-    "Потом выбрал один короткий разговор с человеком, которому доверяю, вместо того "
-    "чтобы держать всё в себе. Если сил нет совсем и это длится долго, стоит поговорить "
-    "со специалистом: сон, еда и ощущение смысла — не те вещи, которые нужно терпеть "
-    "в одиночку. Иногда я просто включаю тихий фон на Yoursanctuary и три минуты "
-    "ничего не делаю. Это не лечит, но даёт маленькую паузу, из которой проще сделать "
-    "следующий шаг."
-)
-
-ANXIETY_REPLY = (
-    "Тревога часто говорит очень уверенно, хотя не обязана быть права. Мне в такие "
-    "моменты помогает не спорить с ней, а вернуться в тело: почувствовать опору под "
-    "ногами, выдохнуть чуть длиннее вдоха, назвать вслух три предмета вокруг. Это не "
-    "решает всё сразу, но возвращает меня из бесконечного прокручивания в текущую "
-    "минуту. Ещё я стараюсь не проверять телефон каждые пять минут и записывать тревоги "
-    "на бумагу: на листе они выглядят менее всесильными. Если это состояние держится "
-    "неделями или мешает спать, пожалуйста, не оставайтесь с ним один на один — "
-    "специалист здесь не роскошь, а помощь. Иногда для передышки я открываю "
-    "Yoursanctuary, где нет ленты и уведомлений, и просто слушаю звук."
-)
-
-GENERIC_REPLY = (
-    "Спасибо, что написали об этом. Иногда самое важное — разрешить себе признать, что "
-    "сейчас тяжело, и не требовать от себя немедленного решения. Мне в похожие вечера "
-    "помогает одно небольшое действие: убрать телефон подальше, приглушить свет и "
-    "посидеть несколько минут в тишине, ничего не анализируя. Не как способ всё "
-    "исправить, а как короткая пауза, после которой легче дышать. Если состояние не "
-    "проходит, стоит поговорить с близким человеком или специалистом. Иногда я включаю "
-    "тихий фон на Yoursanctuary — там нет ленты, только медленные кадры и звук."
-)
-
-EN_SLEEP_REPLY = (
-    "I know this state: the room is quiet, but the mind keeps reopening the day. "
-    "Sometimes trying harder to stop the thoughts only makes them louder. "
-    "What helped me was giving them a place to land: a few lines in a notebook before bed, "
-    "then leaving the phone in another room and putting on something even and wordless. "
-    "Not a cure, just a signal that the day is allowed to end. "
-    "When I need that transition, I sometimes open a small quiet space called Yoursanctuary "
-    "and stay there for a few minutes. If insomnia has been going on for weeks, please do not "
-    "carry it alone; talking to a doctor is care, not weakness."
-)
-
-EN_ANXIETY_REPLY = (
-    "Anxiety can sound very certain, even when it is not. "
-    "What helps me is not arguing with it but returning to the room: feeling my feet on the floor, "
-    "making the exhale a little longer, naming three things I can see. "
-    "It does not solve everything, but it brings me back from the endless loop into the present minute. "
-    "I also try to write the worries down instead of checking my phone every few minutes. "
-    "If this has been going on for weeks or is affecting sleep, please talk to someone you trust "
-    "or a professional. I keep a small quiet place called Yoursanctuary for the moments when "
-    "I need to step out of the noise without being told to relax."
-)
-
-EN_BURNOUT_REPLY = (
-    "I hear how much is behind those words. When I burned out, what helped was not "
-    "pushing myself harder but admitting that I could not keep the same pace. "
-    "I let myself do less without explaining it to everyone, and I chose one short conversation "
-    "with someone I trusted instead of carrying all of it alone. "
-    "If the exhaustion has lasted a long time, a professional conversation is not an overreaction. "
-    "Sometimes I open Yoursanctuary and do nothing for a few minutes; it does not fix the whole "
-    "situation, but it gives me a small pause from which the next step is easier."
-)
-
-EN_GENERIC_REPLY = (
-    "Thank you for saying this out loud. Sometimes the most important thing is to admit that "
-    "it is heavy right now and stop demanding an immediate solution. "
-    "On evenings like this, one small action helps me: put the phone out of reach, lower the light, "
-    "and sit for a few minutes without analysing anything. "
-    "Not as a way to fix everything, but as a short pause that makes it easier to breathe. "
-    "If the feeling does not pass, please talk to someone you trust or to a professional. "
-    "I sometimes spend a few quiet minutes in Yoursanctuary, where there is no feed and no noise."
-)
-
-DEMO_DISCUSSIONS = [
-    {
-        "source": "reddit:rusAskReddit",
-        "source_label": "r/rusAskReddit · демонстрационный пример",
-        "external_id": "demo-insomnia-thoughts",
-        "title": "Как вы боретесь с бесконечным потоком мыслей при засыпании?",
-        "url": "https://www.reddit.com/r/rusAskReddit/comments/1cr9xxr/",
-        "author": "u/demo_author",
-        "body": (
-            "Последние недели не могу уснуть: голова начинает прокручивать разговоры, "
-            "планы и старые ошибки. Чем сильнее стараюсь остановиться, тем хуже. "
-            "Как вы справляетесь с этим?"
-        ),
-        "local_score": 10,
-        "language": "ru",
-    },
-    {
-        "source": "reddit:rusAskReddit",
-        "source_label": "r/rusAskReddit · демонстрационный пример",
-        "external_id": "demo-burnout-teen",
-        "title": "Мне 17 и я жутко устал",
-        "url": "https://www.reddit.com/r/rusAskReddit/comments/1dudwao/",
-        "author": "u/demo_author",
-        "body": (
-            "Учусь, готовлюсь к экзаменам, дома просят помочь, а я просто не могу "
-            "заставить себя что-то делать. Такое чувство, что я выгорел и всех подвожу."
-        ),
-        "local_score": 9,
-        "language": "ru",
-    },
-    {
-        "source": "reddit:insomnia",
-        "source_label": "r/insomnia · демонстрационный пример",
-        "external_id": "1y5s3ij",
-        "title": (
-            "I cant Sleep since one year every Night im awake All Night and i Maybe get "
-            "some 2-3 Hours of Sleep in the day but thats it"
-        ),
-        "url": "https://www.reddit.com/r/insomnia/comments/1y5s3ij/i_cant_sleep_since_one_year_every_night_im_awake/",
-        "author": "u/demo_author",
-        "body": (
-            "I have been awake almost every night for a year. I maybe get two or three "
-            "hours during the day, and I am starting to lose my sanity. I would give "
-            "anything just to sleep. How do you cope when nothing helps?"
-        ),
-        "local_score": 10,
-        "language": "en",
-    },
-]
+SITE_LINK = "https://yoursanctuary.ru/"
+DEFAULT_SUBREDDITS_EN = ["r/MotionDesign", "r/Filmmakers", "r/Filmmaker4Filmmaker"]
+DEFAULT_SUBREDDITS_RU = []
+DEFAULT_SUBREDDITS = DEFAULT_SUBREDDITS_EN
+DEFAULT_RSS_FEEDS = ["https://habr.com/ru/rss/hubs/design/?fl=ru"]
+DEFAULT_KEYWORDS_RU = ["моушн", "кинематограф", "монтаж", "типографика", "цветокоррекция", "звуковой дизайн", "визуальное повествование"]
+DEFAULT_KEYWORDS_EN = ["motion design", "cinematography", "color grading", "sound design", "title sequence", "visual storytelling", "short film", "kinetic typography"]
+WEIGHTS_RU = {s: 4 for s in DEFAULT_KEYWORDS_RU}
+WEIGHTS_EN = {s: 4 for s in DEFAULT_KEYWORDS_EN}
+CORE_KEYWORDS_RU = set(DEFAULT_KEYWORDS_RU)
+CORE_KEYWORDS_EN = set(DEFAULT_KEYWORDS_EN)
+CRISIS_MARKERS = ["суицид", "самоповрежд", "не хочу жить", "хочу умереть", "бессонниц", "депресси", "паническ", "тревожное расстройство", "suicide", "self-harm", "kill myself", "insomnia", "depression", "panic attack", "anxiety disorder"]
+RADAR_SYSTEM_PROMPT = "Research-only editorial opportunities. No promotional comments, no invented testimony."
+DEMO_DISCUSSIONS = []
 
 
 @dataclass
@@ -459,19 +175,15 @@ class RadarWorker:
         self.telegram = telegram
         self.deepseek = deepseek or DeepSeekClient()
         self.dry_run = dry_run
-        self.subreddits_en = env_list(
-            "REDDIT_SUBREDDITS_EN", DEFAULT_SUBREDDITS_EN
-        )
-        self.subreddits_ru = env_list(
-            "REDDIT_SUBREDDITS_RU", DEFAULT_SUBREDDITS_RU
-        )
+        self.subreddits_en = list(DEFAULT_SUBREDDITS_EN)
+        self.subreddits_ru = []
         self.subreddits = list(dict.fromkeys(self.subreddits_en + self.subreddits_ru))
-        self.rss_feeds = env_list("RADAR_RSS_FEEDS", DEFAULT_RSS_FEEDS)
-        self.keywords_en = env_list("RADAR_KEYWORDS_EN", DEFAULT_KEYWORDS_EN)
-        self.keywords_ru = env_list("RADAR_KEYWORDS_RU", DEFAULT_KEYWORDS_RU)
+        self.rss_feeds = list(DEFAULT_RSS_FEEDS)
+        self.keywords_en = list(DEFAULT_KEYWORDS_EN)
+        self.keywords_ru = list(DEFAULT_KEYWORDS_RU)
         self.weights_en = dict(WEIGHTS_EN)
         self.weights_ru = dict(WEIGHTS_RU)
-        self.max_cards = max(1, env_int("RADAR_MAX_CARDS", 4))
+        self.max_cards = 2
         self.max_per_language = max(1, env_int("RADAR_MAX_PER_LANGUAGE", 2))
         self.max_age_hours = env_int("RADAR_MAX_AGE_HOURS", 96)
         self.max_candidates = env_int("RADAR_MAX_CANDIDATES", 16)
@@ -809,7 +521,6 @@ class RadarWorker:
             return []
         strategies = [
             ("praw", self._fetch_reddit_praw),
-            ("arctic", self._fetch_reddit_arctic),
             ("json", self._fetch_reddit_json),
             ("rss", self._fetch_reddit_rss),
         ]
@@ -957,28 +668,14 @@ class RadarWorker:
     # Оценка и ответ
     # ------------------------------------------------------------------
     def _local_reply(self, item: FeedItem) -> str:
-        haystack = f"{item.title} {item.body}".lower()
-        if item.language == "en":
-            if any(word in haystack for word in ["sleep", "insomnia", "awake", "wake"]):
-                return EN_SLEEP_REPLY
-            if any(word in haystack for word in ["burnout", "exhaust", "tired", "overwhelm"]):
-                return EN_BURNOUT_REPLY
-            if any(word in haystack for word in ["anxiety", "anxious", "racing", "thought", "overstim"]):
-                return EN_ANXIETY_REPLY
-            return EN_GENERIC_REPLY
-        if any(word in haystack for word in ["бессон", "уснуть", "заснуть", "не спит"]):
-            return SLEEP_REPLY
-        if any(word in haystack for word in ["выгор", "устал", "нет сил", "перегруз"]):
-            return BURNOUT_REPLY
-        if any(word in haystack for word in ["тревог", "навязчив", "паник", "мысли"]):
-            return ANXIETY_REPLY
-        return GENERIC_REPLY
+        # Editorial research note for the administrator, not a ready-to-post reply.
+        return ("Проверьте правила площадки и контекст. Если уместно, обсудите конкретный "
+                "творческий приём или запросите обратную связь о собственной работе. "
+                "При упоминании YOURSANCTUARY открыто укажите связь с проектом. "
+                "Не вставляйте рекламную ссылку без разрешения.")
 
     def _local_reason(self, item: FeedItem) -> str:
-        if item.matched_keywords:
-            words = ", ".join(item.matched_keywords[:4])
-            return f"В ветке есть темы, близкие к тихому пространству: {words}."
-        return "Тон и тема ветки допускают бережный человеческий ответ."
+        return "Совпадение с редакционными темами: " + ", ".join(item.matched_keywords[:4])
 
     def _local_summary(self, item: FeedItem) -> str:
         if item.language == "en":
@@ -1032,56 +729,10 @@ class RadarWorker:
         return text
 
     def _evaluate(self, item: FeedItem, *, force_local: bool = False) -> Dict[str, Any]:
-        if not self.deepseek.available or force_local:
-            if not self.dry_run and not force_local:
-                raise DeepSeekError("DEEPSEEK_API_KEY не задан")
-            relevance = 9 if item.is_demo else 6
-            return {
-                "relevance": relevance,
-                "summary_ru": self._local_summary(item),
-                "reason": self._local_reason(item),
-                "comment": self._local_reply(item),
-            }
-
-        language_label = "английский" if item.language == "en" else "русский"
-        user_prompt = (
-            f"Язык ветки: {language_label}\n"
-            f"Источник: {item.source_label}\n"
-            f"Заголовок: {item.title}\n"
-            f"Текст: {item.body[:2400]}\n\n"
-            "Оцени уместность и напиши ответ по правилам. "
-            "Верни только JSON: relevance, summary_ru, reason, comment."
-        )
-        raw = self.deepseek.chat(
-            RADAR_SYSTEM_PROMPT,
-            user_prompt,
-            temperature=0.8,
-            max_tokens=950,
-        )
-        data = extract_json_object(raw)
-        relevance_raw = data.get("relevance", data.get("score", 0))
-        match = re.search(r"\d+", str(relevance_raw))
-        relevance = min(10, max(0, int(match.group(0)))) if match else 0
-        reason = _strip_emojis(str(data.get("reason") or "")).strip()
-        reason = reason.replace("!", ".")[:400]
-        summary = self._sanitize_summary(
-            str(data.get("summary_ru") or ""),
-            item,
-        )
-        comment = self._sanitize_comment(str(data.get("comment") or ""), item)
-        if relevance >= 7 and not comment:
-            if self.dry_run:
-                comment = self._local_reply(item)
-            else:
-                raise DeepSeekError("DeepSeek не вернул пригодный комментарий")
-        if not reason:
-            reason = self._local_reason(item)
-        return {
-            "relevance": relevance,
-            "summary_ru": summary,
-            "reason": reason,
-            "comment": comment,
-        }
+        # No paid AI, no fabricated personal experience, no automatic outreach.
+        relevance = min(10, item.local_score + 2) if item.matched_keywords and not item.is_demo else 0
+        return {"relevance": relevance, "summary_ru": self._local_summary(item),
+                "reason": self._local_reason(item), "comment": self._local_reply(item) if relevance >= 7 else ""}
 
     def _demo_item(self, raw: Dict[str, Any]) -> FeedItem:
         now = datetime.now(timezone.utc)
@@ -1177,9 +828,6 @@ class RadarWorker:
     # Рабочий проход
     # ------------------------------------------------------------------
     def scan(self) -> Dict[str, int]:
-        if not self.deepseek.available and not self.dry_run:
-            log.error("Радар не может работать без DEEPSEEK_API_KEY")
-            return {"found": 0, "sent": 0, "skipped": 0}
         if not self._scan_lock.acquire(blocking=False):
             log.info("Радар уже выполняется, пропускаю параллельный запуск")
             return {"found": 0, "sent": 0, "skipped": 0}
@@ -1294,7 +942,7 @@ def format_admin_card(
         f"<b>Заголовок:</b> {safe_title}\n\n"
         f"<b>Ссылка:</b> {safe_url}\n"
         f"<b>Почему подходит:</b> {safe_reason}\n\n"
-        f"<b>Готовый ответ — скопируйте целиком:</b>\n"
+        f"<b>Возможность для ручного продвижения · правила проверить:</b>\n"
         f"<pre>{safe_comment}</pre>"
     )
 
@@ -1316,6 +964,6 @@ def format_console_card(result: Dict[str, Any]) -> str:
         f"Заголовок: {item.title}\n"
         f"Ссылка: {item.url}\n"
         f"Почему подходит: {result['reason']}\n"
-        f"\nГотовый ответ для копирования:\n"
+        f"\nРекомендация для ручной проверки:\n"
         f"{result['comment']}\n"
     )
