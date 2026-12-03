@@ -56,7 +56,8 @@ TOPICS["философия"]=("эстетик философ созерц вни
 def public_contact(desc,h):
     if desc is None:return None
     for line in desc.get_text("\n",strip=True).splitlines():
-        if not re.search(r"сотруднич|реклам|контакт|связь|по вопрос|collab|contact|inquir",line,re.I):continue
+        label=re.sub(r"@[A-Za-z0-9_]+|(?:https?://)?t\.me/[^\s]+|https?://[^\s]+","",line)
+        if not re.search(r"сотруднич|реклам|контакт|связь|по вопрос|collab|contact|inquir",label,re.I):continue
         handles=re.findall(r"@([A-Za-z][A-Za-z0-9_]{4,31})|(?:https?://)?t\.me/([A-Za-z][A-Za-z0-9_]{4,31})",line)
         for a,b in handles:
             handle=(a or b).lower()
