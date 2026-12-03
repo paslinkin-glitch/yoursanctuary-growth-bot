@@ -51,13 +51,19 @@ const shader = new THREE.ShaderMaterial({
     void main() {
       vec2 uv = uvFrame;
       float opening = smoothstep(0., 2.8, time);
+      float closeup = 1. - smoothstep(.85, 2.2, time);
+      float detail = smoothstep(4.1, 5.4, time) * (1. - smoothstep(6.65, 7.65, time));
       float pass = smoothstep(.05, .85, time);
       vec2 target = focal - .5;
       vec2 drift = vec2(.022, -.018) + .035 * target;
-      vec2 base = .5 + (uv - .5) * cover / (1.10 + .09 * opening) + cover * drift * opening;
+      // A close detail opens into the entire scene; a second move approaches the reflection.
+      float zoom = 1.08 + .06 * opening + .67 * closeup + .34 * detail;
+      vec2 center = mix(vec2(.5,.5),vec2(.57,.59),closeup);
+      center = mix(center,vec2(.54,.42),detail);
+      vec2 base = center + (uv - .5) * cover / zoom + cover * drift * opening;
       // Local surface movement, not a global photograph wobble.
-      float reflection = water * (1. - smoothstep(.19,.43,uv.y)) * smoothstep(.02,.14,uv.y);
-      vec2 ripple = vec2(sin(uv.y*118. - time*2.8)*.0045 + sin(uv.y*57. + time*1.5)*.002, sin(uv.x*19. + time*1.1)*.0018);
+      float reflection = water * smoothstep(.24,.32,base.y) * (1. - smoothstep(.56,.62,base.y));
+      vec2 ripple = vec2(sin(base.y*160. - time*3.2)*.007 + sin(base.y*59. + time*1.8)*.003, sin(base.x*22. + time*1.4)*.002);
       vec3 far = texture2D(plate, base + reflection * ripple * cover).rgb;
       vec3 near = texture2D(plate, base + cover * vec2(.018, -.009) * opening).rgb;
       float edge = max(smoothstep(.12,.47,abs(uv.x-.5)), 1. - smoothstep(.02,.3,uv.y));
@@ -69,7 +75,7 @@ const shader = new THREE.ShaderMaterial({
       float ray = (exp(-abs(axis-.028)*52.) + .48*exp(-abs(axis+.073)*34.)) * .35;
       float haze = .72 + .28 * sin(19.*uv.y + 8.*uv.x - time*.65) * sin(7.*uv.y + time*.3);
       // A motivated shaft of light crosses the scene in the first second.
-      float sweep = exp(-abs(axis - mix(-.28,.045,pass))*13.) * exp(-length(p*vec2(.7,.36))*2.);
+      float sweep = exp(-abs(axis - mix(-.28,.045,pass))*11.) * exp(-length(p*vec2(.7,.36))*2.);
       color += vec3(.30,.22,.115) * (cone * haze + cone * ray) * (.45 + .55 * opening);
       color += vec3(.16,.105,.045) * sweep * (1.-smoothstep(.85,2.6,time));
       float mist = sin(uv.x*8. + uv.y*21. - time*.8) * sin(uv.x*17. - uv.y*8. + time*.4);
@@ -122,11 +128,11 @@ window.drawFrame = frame => {
   }
   ctx.globalAlpha = 1;
 
-  const appear = ease(.65, 2.7, t);
-  const leave = ease(6.1, 7.4, t);
+  const appear = ease(1.0, 2.55, t);
+  const leave = ease(4.0, 5.2, t);
   if (appear > 0 && leave < 1) {
     const left = 114;
-    const top = 1005;
+    const top = 975;
     const reveal = 800 * appear;
     ctx.save();
     ctx.beginPath();
@@ -136,7 +142,11 @@ window.drawFrame = frame => {
     ctx.lineTo(left - 30, top + 285);
     ctx.closePath();
     ctx.clip();
-    ctx.globalAlpha = 1 - leave;
+    // An editorial wipe closes the title as the camera approaches its reflection.
+    ctx.beginPath();
+    ctx.rect(left - 30 + 850 * leave, top, 900, 300);
+    ctx.clip();
+    ctx.globalAlpha = 1;
     ctx.fillStyle = '#f8efdb';
     ctx.shadowColor = '#08110d';
     ctx.shadowBlur = 25;
@@ -144,7 +154,7 @@ window.drawFrame = frame => {
     const title = 'СВЕТ';
     let x = left;
     for (const [index, glyph] of Array.from(title).entries()) {
-      const settle = 1 - ease(.65 + index * .16, 2.7, t);
+      const settle = 1 - ease(1.0 + index * .16, 2.55, t);
       ctx.fillText(glyph, x, 1230 + settle * 60 - leave * 34);
       x += ctx.measureText(glyph).width + 7;
     }
@@ -153,16 +163,18 @@ window.drawFrame = frame => {
     ctx.globalAlpha = 1;
   }
 
-  const signature = ease(7.65, 8.85, t);
+  const signature = ease(7.7, 8.65, t);
   if (signature > 0) {
     const scale = Math.min(94 / logo.image.width, 84 / logo.image.height);
     const logoWidth = logo.image.width * scale;
     const logoHeight = logo.image.height * scale;
-    const x = 118;
-    const y = 1260 + 26 * (1 - signature);
+    ctx.font = "43px Manrope";
+    const labelWidth = ctx.measureText("YOURSANCTUARY").width + 3.2 * 13;
+    const x = (width - (logoWidth + 25 + labelWidth)) / 2;
+    const y = 1230 + 20 * (1 - signature);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 1190, width, 75 + 108 * signature);
+    ctx.rect(0, 1150, width, 60 + 110 * signature);
     ctx.clip();
     ctx.globalAlpha = signature;
     ctx.fillStyle = '#f8efdb';
