@@ -36,16 +36,80 @@ def probe(path):
                            "-show_format", "-of", "json", str(path)], 90).stdout)
 
 
+def download_scene(scene, directory):
+    """Download a single HLS scene using authenticated, read-only S3 operations."""
+    import os
+    import boto3
+    from botocore.config import Config
+    from pathlib import PurePosixPath
+    access = os.environ.get("S3_ACCESS_KEY", "").strip()
+    secret = os.environ.get("S3_SECRET_KEY", "").strip()
+    if not access or not secret:
+        raise RuntimeError("S3 credentials missing from GitHub Actions secrets")
+    client = boto3.client("s3", endpoint_url="https://s3.twcstorage.ru",
+                          region_name="ru-1", aws_access_key_id=access,
+                          aws_secret_access_key=secret,
+                          config=Config(signature_version="s3v4",
+                                        s3={"addressing_style": "path"},
+                                        connect_timeout=10, read_timeout=40,
+                                        retries={"max_attempts": 2}))
+    prefix = "hls/" + scene + "/"
+    directory.mkdir(parents=True, exist_ok=True)
+    total = 0
+    count = 0
+    # Only the selected scene prefix, never list or copy the entire bucket.
+    for page in client.get_paginator("list_objects_v2").paginate(
+            Bucket="digital-sanctuary", Prefix=prefix):
+        for item in page.get("Contents", []):
+            key = item["Key"]
+            if not key.startswith(prefix):
+                raise RuntimeError("Unexpected S3 prefix")
+            relative = key[len(prefix):]
+            if not relative or relative.endswith("/"):
+                continue
+            rel = PurePosixPath(relative)
+            if rel.is_absolute() or ".." in rel.parts:
+                raise RuntimeError("Invalid object path")
+            total += int(item["Size"])
+            count += 1
+            if total > 250_000_000 or count > 500:
+                raise RuntimeError("Scene download exceeds safety limit")
+            dest = directory.joinpath(*rel.parts)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            client.download_file("digital-sanctuary", key, str(dest))
+    master = directory / "master.m3u8"
+    if not master.is_file():
+        raise RuntimeError("Master playlist missing: " + scene)
+    # Reject external playlist references and encrypted HLS rather than trying
+    # to fetch outside the authorized scene directory.
+    import re
+    for playlist in directory.rglob("*.m3u8"):
+        for line in playlist.read_text(encoding="utf-8-sig").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith("#EXT-X-KEY") and "METHOD=NONE" not in line:
+                raise RuntimeError("Encrypted HLS is not supported")
+            refs = re.findall(r'URI="([^"]+)"', line) if line.startswith("#") else [line]
+            for ref in refs:
+                ref_path = PurePosixPath(ref)
+                if "://" in ref or ref.startswith("/") or ".." in ref_path.parts or "?" in ref:
+                    raise RuntimeError("External or unsafe HLS reference")
+    print("S3_SCENE_READY", scene, count, total, flush=True)
+    return master
+
+
 def build(directory):
     directory.mkdir(parents=True, exist_ok=True)
     parts, report = [], []
     for index, (scene, title) in enumerate(SCENES):
         url = ROOT + scene + "/master.m3u8"
+        local_playlist = download_scene(scene, directory / ("hls-" + scene))
         source = directory / f"source-{index:02}.mp4"
         # Only fetch the selected project-owned storage URLs. Preserve source
         # streams before normalization and trim away the opening second.
         run(["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
-             "-rw_timeout", "20000000", "-i", url, "-t", "11",
+             "-protocol_whitelist", "file", "-i", str(local_playlist), "-t", "11",
              "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy",
              "-movflags", "+faststart", str(source)], 150)
         meta = probe(source)
