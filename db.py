@@ -151,6 +151,14 @@ CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS webhook_decisions (
+    update_id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    item TEXT NOT NULL,
+    choice TEXT NOT NULL,
+    UNIQUE(kind, item)
+);
 """
 
 
@@ -474,6 +482,50 @@ class GrowthDB:
             return conn.execute(
                 "SELECT 1 FROM review_drafts WHERE slot = ?", (slot,)
             ).fetchone() is not None
+
+    def pending_review_items(self) -> List[tuple[str, str]]:
+        with self.connection() as conn:
+            rows = conn.execute("""
+                SELECT 'ref', id FROM dribbble_references
+                WHERE status IN ('pending','accepted') AND EXISTS (
+                    SELECT 1 FROM meta WHERE key='review_ref_sent:' || dribbble_references.id
+                )
+                UNION ALL
+                SELECT 'draft', id FROM review_drafts WHERE status='pending' AND admin_message_id IS NOT NULL
+                UNION ALL
+                SELECT 'test', substr(key, 13) FROM meta
+                WHERE key GLOB 'review_test:*' AND value='pending'
+            """).fetchall()
+        return [tuple(row) for row in rows]
+
+    def apply_webhook_decision(self, decision: Mapping[str, Any]) -> bool:
+        kind, item, choice = decision["kind"], decision["item"], decision["choice"]
+        if kind not in {"ref", "draft", "test"} or choice not in {"yes", "no"}:
+            raise ValueError("Invalid webhook decision")
+        status = "approved" if choice == "yes" else "rejected"
+        with self.connection() as conn:
+            inserted = conn.execute(
+                "INSERT OR IGNORE INTO webhook_decisions(update_id, kind, item, choice) VALUES(?,?,?,?)",
+                (decision["update_id"], kind, item, choice),
+            )
+            if inserted.rowcount == 0:
+                return False
+            if kind == "ref":
+                updated = conn.execute(
+                    "UPDATE dribbble_references SET status=? WHERE id=? AND status IN ('pending','accepted')",
+                    (status, item),
+                )
+            elif kind == "draft":
+                updated = conn.execute(
+                    "UPDATE review_drafts SET status=? WHERE id=? AND status='pending' AND admin_message_id IS NOT NULL",
+                    (status, item),
+                )
+            else:
+                updated = conn.execute(
+                    "UPDATE meta SET value=? WHERE key=? AND value='pending'",
+                    (choice, "review_test:" + item),
+                )
+            return updated.rowcount == 1
 
     def decide_review_draft(self, draft_id: str, approved: bool) -> bool:
         with self.connection() as conn:

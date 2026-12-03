@@ -3,7 +3,7 @@ name: sanctuary-bot
 on:
   push:
     # Run the production tick when this workflow is deployed to main.
-    branches: ['growth/review-safety-01', main]
+    branches: ['growth/review-safety-01', 'growth/telegram-webhook-fix-001', main]
     paths: ['.github/workflows/sanctuary-bot.yml']
   schedule:
     # Каждые 2 часа UTC: днём это радар 10:15–20:15 VL,
@@ -74,6 +74,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: sanctuary-bot-cloud
@@ -137,6 +138,7 @@ jobs:
           YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
           YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
           YS_PUBLISH_APPROVED: 'false'
+          YS_REVIEW_WEBHOOK_URL: https://telegram-review.yoursanctuary-growth.workers.dev
           CHECK_CLOUDFLARE_BUTTONS: ${{ inputs.check_cloudflare_buttons }}
           CHANNEL_AUDIT: ${{ inputs.channel_audit }}
           ADMIN_SLIDES: ${{ inputs.admin_slides }}
@@ -146,7 +148,23 @@ jobs:
           PREVIEW_ONLY: ${{ inputs.preview_only }}
           FORCE_POST: ${{ inputs.force_post }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
+          if [ "$GITHUB_REF_NAME" = "growth/telegram-webhook-fix-001" ]; then
+            python webhook_bridge.py activate
+            python webhook_bridge.py probe
+            for attempt in {1..25}; do
+              if python webhook_bridge.py sync; then
+                exit 0
+              else
+                status=$?
+                if [ "$status" -ne 2 ]; then
+                  exit "$status"
+                fi
+              fi
+              sleep 8
+            done
+            echo "Waiting for live administrator callbacks"
+            exit 2
+          elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
             python free_graphics.py
             python - <<'PY'
           from config import env

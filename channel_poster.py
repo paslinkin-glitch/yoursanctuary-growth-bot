@@ -227,6 +227,11 @@ class ChannelPoster:
         }
 
     def _review_buttons(self, text: str, prefix: str, item_id: str) -> None:
+        from webhook_bridge import WebhookBridge
+        bridge = WebhookBridge.from_env()
+        if bridge:
+            self.db.persist_cloud_state(env("GITHUB_REF_NAME"))
+            bridge.register([(prefix, item_id)])
         self.telegram.api_call("sendMessage", {
             "chat_id": self.telegram.admin_chat_id,
             "text": text,

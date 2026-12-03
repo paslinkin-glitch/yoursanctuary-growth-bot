@@ -44,6 +44,7 @@ from media_generator import MediaGenerator
 from radar_worker import RadarWorker, format_console_card
 from studio_compositor import COMPOSITION_COUNT
 from telegram_client import TelegramAPI, TelegramError
+from webhook_bridge import WebhookBridge
 
 log = logging.getLogger("yoursanctuary_growth")
 
@@ -569,6 +570,10 @@ def run_admin_test() -> int:
 def run_cloud_review_test() -> int:
     db = GrowthDB(db_path())
     db.init()
+    bridge = WebhookBridge.from_env()
+    if bridge:
+        print("CLOUD_REVIEW_TEST", bridge.sync(db))
+        return 0
     test_id = db.get_meta("cloudflare_test_id")
     if not test_id or validate_live_config():
         print("CLOUD_REVIEW_TEST missing test record or Telegram settings")
@@ -655,7 +660,7 @@ def run_admin_slides(spec: str) -> int:
 
 
 def run_channel_audit() -> int:
-    """Print recent channel posts from getUpdates (read-only diagnostics)."""
+    """Inspect Telegram without changing its delivery mode."""
     setup_logging()
     missing = validate_live_config()
     if missing:
@@ -667,8 +672,9 @@ def run_channel_audit() -> int:
         env("TG_ADMIN_CHAT_ID"),
     )
     try:
-        if telegram.api_call("getWebhookInfo").get("url"):
-            print("CHANNEL_AUDIT webhook_active")
+        hook = telegram.get_webhook_info()
+        if hook.get("url"):
+            print(f"CHANNEL_AUDIT webhook_active pending={hook.get('pending_update_count', 0)}")
             return 0
         updates = telegram.api_call(
             "getUpdates",
@@ -854,8 +860,10 @@ def run_cloud_tick(force_post: bool = False) -> int:
     )
     radar = RadarWorker(db, telegram=telegram, deepseek=deepseek, dry_run=False)
 
-    if not telegram.api_call("getWebhookInfo").get("url"):
-        # Cloud invocations must consume review callbacks even outside post slots.
+    bridge = WebhookBridge.from_env()
+    if bridge:
+        print(f"WEBHOOK_SYNC {bridge.sync(db)}")
+    elif not telegram.get_webhook_info().get("url"):
         stored_offset = db.get_meta("tg_update_offset")
         offset = int(stored_offset) if stored_offset and stored_offset.isdigit() else None
         for update in telegram.get_updates(offset=offset, timeout=0):
@@ -1066,7 +1074,7 @@ def run_live() -> int:
         except Exception as exc:
             log.warning("Не удалось уведомить админа: %s", exc)
 
-    if telegram.api_call("getWebhookInfo").get("url"):
+    if telegram.get_webhook_info().get("url"):
         log.error("Локальный long polling недоступен при активном Telegram webhook")
         return 3
 
