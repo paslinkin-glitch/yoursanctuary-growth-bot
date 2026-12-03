@@ -875,7 +875,7 @@ def run_cloud_tick(force_post: bool = False) -> int:
     print(f"CLOUD_REVIEW published={approved_sent}")
 
     slot = cloud_slot_for(now, day_type, force_post=force_post)
-    tg_due = force_post or (day_type == "active" and 21 <= now.hour <= 22)
+    tg_due = force_post  # Scheduled editorial delivery is handled by telegram-cadence.yml.
     posted = bool(approved_sent)
     if tg_due and slot:
         if db.slot_exists(slot):
