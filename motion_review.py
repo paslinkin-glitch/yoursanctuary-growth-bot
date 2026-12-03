@@ -89,11 +89,11 @@ def make(index):
         mark.save(asset)
         inp=4+len(spec["words"])
         cmd += ["-loop","1","-framerate","30","-i",str(asset)]
-        filters.append(f"[{inp}:v]format=rgba,fade=t=in:st=6.4:d=.65:alpha=1,fade=t=out:st=9.5:d=.5:alpha=1[bmark]")
+        filters.append(f"[{inp}:v]format=rgba,fade=t=in:st=6.4:d=0.65:alpha=1,fade=t=out:st=9.5:d=0.5:alpha=1[bmark]")
         filters.append(f"[{last}][bmark]overlay=x=76:y=1470:enable='between(t,6.4,10)':shortest=1[branded]")
         last="branded"
     filters.append(f"[{last}]format=yuv420p[vout]")
-    filters.append("[3:a]atrim=duration=10,asetpts=PTS-STARTPTS,highpass=f=32,lowpass=f=9000,loudnorm=I=-18:TP=-1.5:LRA=11,aresample=48000,afade=t=in:st=0:d=.5,afade=t=out:st=9:d=1[aout]")
+    filters.append("[3:a]atrim=duration=10,asetpts=PTS-STARTPTS,highpass=f=32,lowpass=f=9000,loudnorm=I=-18:TP=-1.5:LRA=11,aresample=48000,afade=t=in:st=0:d=0.5,afade=t=out:st=9:d=1[aout]")
     output=directory/(spec["name"]+".mp4")
     cmd += ["-filter_complex",";".join(filters),"-map","[vout]","-map","[aout]","-t","10","-c:v","libx264","-threads","2","-preset","fast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-ac","2","-movflags","+faststart",str(output)]
     run(cmd,480)
