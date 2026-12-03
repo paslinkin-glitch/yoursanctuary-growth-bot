@@ -1,29 +1,4 @@
-"""Studio compositor v112 — static 1080x1350 slides with the live Zero Reels feed.
-
-Two jobs live here:
-
-1. ``capture_feed_screens`` drives the real production PWA in a mobile iPhone
-   context (Playwright, 390x844, DPR 3), clears the two-hour door lock
-   (``02:00:00``), switches the app language with a native touch tap, walks the
-   live feed with touch swipes, performs a 1200 ms finger hold (the app's own
-   aura + 2-4 word whisper) and saves untouched Retina frames. Every used frame
-   is remembered in ``state/growth.db`` so the bot never repeats a frame, and
-   the closed door is never captured.
-
-2. ``compose_studio_slide`` builds 1080x1350 (4:5) studio compositions at 4x
-   supersampling in eight distinct light states: evening amber, violet dusk,
-   night sapphire, warm slate, pine fog, terracotta, cold obsidian and midnight
-   indigo. Every state is a deep multi-stop gradient with a symmetric
-   contre-jour glow behind the phone — no photographs, shafts or motes. Eight
-   compositions rotate by index: central monolith, triptych, shifted cascade,
-   macro crop, left-third tilt, diagonal pair, frameless glass screen and lower
-   macro crop. The editorial block is measured by the universal system
-   (``DESIGN_SYSTEM``): symmetric scenes centre their text, asymmetric scenes
-   align to the 88 px grid, and the phone top is pushed below the text block.
-   Screens stay pure live-feed screenshots — no badges, no fake UI.
-   ``quality_gate`` checks size, screen detail, sharpness and clean corners
-   before a slide may be published.
-"""
+"""Live PWA capture and nature-first editorial slide composition."""
 from __future__ import annotations
 
 import hashlib
@@ -1449,83 +1424,77 @@ def compose_studio_slide(
     approved_logo: Any = None,
     background_path: Optional[Path] = None,
 ) -> Any:
-    """Build one 1080x1350 (4:5) slide with the universal design system."""
+    """Build a provisional nature-first editorial slide from a real PWA frame."""
     if not screens:
-        raise RuntimeError("Нет живых кадров ленты для слайда")
+        raise RuntimeError("Нет живых кадров ленты")
     composition = int(composition) % COMPOSITION_COUNT
-    tokens = dict(DESIGN_SYSTEM)
-    if design:
-        tokens.update(design)
-    headline = (headline or "").strip()
-    subhead = (subhead or "").strip()
+    source = Path(screens[0]["path"])
+    if not _frame_acceptable(source):
+        raise QualityGateError("Исходный кадр не прошёл проверку")
+    with Image.open(source) as original:
+        frame = original.convert("RGB")
+    if frame.width < 390 or frame.height < 844:
+        raise QualityGateError("Недостаточное разрешение исходного кадра")
 
-    # Measure first: the phone top is derived from the text block, so the
-    # headline can never collide with any body in any composition.
-    layout = _measure_layout(composition, headline, subhead, tokens)
+    # Neutral editorial surround, not a new approved product design system.
+    # No 3D hardware, perspective, glow, generated landscape or artificial grain.
+    canvas = Image.new("RGB", (WIDTH, HEIGHT), (18, 18, 18))
+    margin = 72
+    photo = ImageOps.contain(frame, (WIDTH - 2 * margin, 960),
+                             Image.Resampling.LANCZOS)
+    photo_x = (WIDTH - photo.width) // 2
+    photo_y = 64
+    canvas.paste(photo, (photo_x, photo_y))
+    draw = ImageDraw.Draw(canvas)
+    text_y = photo_y + photo.height + 32
+    # Reserve the right side for the separately composited approved logo.
+    text_width = WIDTH - 2 * margin - 160
 
-    seed = int(hashlib.sha1(f"{screens[0]['path']}|{composition}".encode("utf-8")).hexdigest()[:8], 16)
-    canvas = _studio_background(composition, seed, background_path)
+    def fit_lines(value, start_size, max_lines):
+        value = (value or "").strip()
+        for point in range(start_size, 21, -2):
+            font = _sans(point)
+            lines = _wrap(draw, value, font, text_width)
+            if len(lines) <= max_lines and all(
+                    _text_width(draw, line, font) <= text_width for line in lines):
+                return font, lines, point
+        raise QualityGateError("Редакционный текст не помещается")
 
-    pool = list(screens)
-    while len(pool) < 3:
-        pool.extend(screens)
+    for value, size, max_lines in ((headline, 48, 2), (subhead, 26, 2)):
+        font, lines, point = fit_lines(value, size, max_lines)
+        for line in lines:
+            bounds = draw.textbbox((margin, text_y), line, font=font)
+            if bounds[2] > margin + text_width or bounds[3] > HEIGHT - 48:
+                raise QualityGateError("Текст выходит за безопасную область")
+            draw.text((margin, text_y), line, font=font, fill=(245, 245, 240))
+            text_y += max(point + 8, bounds[3] - text_y + 8)
+        text_y += 8
 
-    # Compositions with depth put the most atmospheric (brightest) frame
-    # behind, so a near-black frame never turns into a dead grey slab.
-    if composition in (1, 2, 5) and len(pool) >= 3:
-        rest = sorted(pool[1:], key=_luma, reverse=True)
-        pool = [pool[0], *rest]
-
-    if composition == 0:
-        canvas = _scene_center(canvas, pool, layout)
-    elif composition == 1:
-        canvas = _scene_triptych(canvas, pool, layout)
-    elif composition == 2:
-        canvas = _scene_cascade(canvas, pool, layout)
-    elif composition == 3:
-        canvas = _scene_macro(canvas, pool, layout)
-    elif composition == 4:
-        canvas = _scene_left(canvas, pool, layout)
-    elif composition == 5:
-        canvas = _scene_diagonal(canvas, pool, layout)
-    elif composition == 6:
-        canvas = _scene_glass(canvas, pool, layout)
-    else:
-        canvas = _scene_lower_macro(canvas, pool, layout)
-
-    # The studio light must breathe: a light vignette only.
-    canvas = _vignette(canvas, 0.28)
-    # Corners stay in deep shadow for the clean-perimeter gate.
-    canvas = _corner_shade(canvas)
-    canvas = _draw_editorial(canvas, layout)
-    canvas = _grain(canvas, 0.05)
-    final = canvas.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    final = ImageEnhance.Sharpness(final).enhance(1.06)
-    final = ImageEnhance.Contrast(final).enhance(1.02)
+    out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     brand_report = None
     if approved_logo is not None:
         from brand_overlay import apply_brand_overlay
-        final, brand_report = apply_brand_overlay(final, approved_logo)
-    final.save(out_path, format="JPEG", quality=96, subsampling=0, optimize=True)
-
-    report = quality_gate(out_path)
+        canvas, brand_report = apply_brand_overlay(canvas, approved_logo)
+        if brand_report["box"][0] < margin + text_width:
+            raise QualityGateError("Логотип пересекает колонку текста")
+    canvas.save(out_path, format="JPEG", quality=96, subsampling=0, optimize=True)
+    try:
+        report = quality_gate(out_path)
+    except QualityGateError:
+        out_path.unlink(missing_ok=True)
+        raise
     if brand_report is not None:
         report["brand"] = brand_report
-    report["design"] = tokens["name"]
-    report["background"] = "cloudflare" if background_path is not None else "local"
-    report["layout"] = layout.report()
-    try:
-        out_path.with_suffix(".quality.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-    except OSError:
-        pass
+    report["design"] = "nature-first-editorial-preview"
+    report["background"] = "none"
+    report["layout"] = {"align": "left", "image_box": [photo_x, photo_y,
+                         photo.width, photo.height], "composition": composition}
+    out_path.with_suffix(".quality.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     if not report["ok"]:
-        raise QualityGateError(
-            f"Quality Gate: {', '.join(report['problems'])} ({out_path.name})"
-        )
+        out_path.unlink(missing_ok=True)
+        raise QualityGateError("Quality Gate: " + ", ".join(report["problems"]))
     return (out_path, report) if return_report else out_path
 
 
