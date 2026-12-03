@@ -28,12 +28,14 @@ jobs:
           command -v ffprobe
           ffmpeg -version
           ffprobe -version
-          pip install 'requests>=2.31,<3'
+          pip install 'requests>=2.31,<3' 'boto3>=1.35,<2'
           python -m py_compile video_story.py
       - name: Assemble and deliver private video draft
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
           YS_PUBLISH_APPROVED: 'false'
         run: python -u video_story.py --admin-preview
       - uses: actions/upload-artifact@v4
