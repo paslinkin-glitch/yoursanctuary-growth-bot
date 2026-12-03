@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-03",
+  "director": "ChatGPT",
+  "revision": 3,
+  "rejected_brief": "2026-12-03-r02.json",
+  "rejected_item": "ys-prompt-242bc8e8ed192dfb919cebf492745561",
+  "reason": "Founder rejected; reason not provided. Do not invent feedback.",
+  "deliverables": {
+    "photo": 1,
+    "video": 1
+  },
+  "duration_seconds": 10,
+  "aspect_ratio": "9:16",
+  "requires_telegram_approval": true,
+  "additional_spend_authorized": false
+}
