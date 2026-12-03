@@ -1,8 +1,6 @@
-name: Creative Studio · Batch v65
+name: Creative Studio · Batch v65 (retired)
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/creative-studio-batch-v65.yml']
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
@@ -11,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   batch:
-    if: github.run_attempt == 1
+    if: ${{ false }} # Retired: founder rejected the still-image slideshow approach.
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     steps:
