@@ -40,7 +40,8 @@ jobs:
         if: steps.gate.outputs.due == 'true'
         run: |
           pip install 'requests>=2.32,<3' 'beautifulsoup4>=4.12,<5'
-          python -m py_compile channel_scout.py growth_tracker.py creative_studio/light.py
+          python -m py_compile channel_scout.py growth_tracker.py creative_studio/light.py channel_metrics.py
+          python channel_metrics.py test
           python channel_scout.py test
           node --check creative_studio/motion.mjs
           node --check creative_studio/render.mjs
@@ -52,6 +53,36 @@ jobs:
           assert summarize(s)['attributed_joins']==2
           print('GROWTH_TRACKER_TEST_OK')
           PY
+      - name: Measure real subscriber count
+        if: steps.gate.outputs.due == 'true'
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
+        run: |
+          rm -f state/channel-growth-report.json
+          python -u channel_metrics.py prepare
+      - name: Persist subscriber snapshot
+        if: steps.gate.outputs.due == 'true'
+        id: metrics
+        run: |
+          if [ ! -f state/channel-growth-report.json ]; then
+            echo "send=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f state/channel-growth-metrics.json
+          git commit -m "Record scheduled Telegram channel member count"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "send=true" >> "$GITHUB_OUTPUT"
+      - name: Deliver actual growth report privately
+        if: steps.metrics.outputs.send == 'true'
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+        run: python -u channel_metrics.py deliver
       - name: Collect verified public channels
         if: steps.gate.outputs.due == 'true'
         run: |
