@@ -1,0 +1,13 @@
+{
+  "director": "ChatGPT",
+  "date": "2026-12-03",
+  "duration_seconds": 10,
+  "aspect_ratio": "9:16",
+  "title": "КРЫЛО / WING",
+  "concept_ru": "Три монтажных плана одного события: белая птица взлетает из тёмного леса. Не обзор природы, а короткая визуальная история с действием, монтажом по движению и выразительным типографическим финалом. От графита Inferno к молочному свету Paradiso.",
+  "video_prompt_en": "Create a ten-second vertical 9:16 luxury editorial short film with three coherent shots of the same white egret at the edge of a dark woodland clearing. 0–2.5s: tight side profile of the bird against charcoal foliage, feathers visibly lifting as it crouches and opens its wings immediately. 2.5–6s: match cut on the upward wing stroke to a medium tracking shot, the egret launches naturally and flies across the clearing, anatomically correct wingbeats and realistic momentum. 6–10s: cut on the same direction of motion to a wider locked-off shot, the bird crosses a pale overcast sky above a dark treeline and exits frame left, leaving a striking negative-space composition. Maintain identical bird markings, weather and screen direction throughout. Sophisticated restrained graphite, muted olive and ivory color grade, natural soft light, realistic feather detail, subtle film grain, precise exposure, elegant editorial framing. No text or logos in generated footage.",
+  "negative_prompt_en": "Still photo animation, slideshow, artificial parallax, bird morphing, extra wings, broken anatomy, inconsistent bird markings, reversed screen direction, fake slow motion, excessive bloom, flashing, text, watermark, logo.",
+  "shot_plan_ru": "0–2,5 с: раскрытие крыльев; 2,5–6 с: склейка по взмаху и взлёт; 6–10 с: общий план, птица покидает кадр. После выхода птицы — лаконичный титр «КРЫЛО» Manrope 300 с плавным появлением за 0,4 с и оригинальный логотип v65. Без рамок, вставок и затемнения всего кадра.",
+  "sound_ru": "Шорох перьев, естественный взмах крыльев как монтажный акцент, тихий лесной фон. Один мягкий музыкальный тон после взлёта; только оригинальный или лицензированный звук.",
+  "photo_prompt_en": "Original vertical editorial photograph of a white egret with wings half-open against deep charcoal woodland, asymmetric composition with sculptural feather detail and pale negative space, natural soft overcast light, restrained ivory and muted olive palette, fine photographic grain, no text or logos. Independent still photograph, not a video frame."
+}
