@@ -34,8 +34,8 @@ jobs:
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY || secrets.AWS_ACCESS_KEY_ID }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY || secrets.AWS_SECRET_ACCESS_KEY }}
           YS_PUBLISH_APPROVED: 'false'
         run: python -u video_story.py --admin-preview
       - uses: actions/upload-artifact@v4
@@ -47,3 +47,5 @@ jobs:
             state/video-pilot/report.json
           if-no-files-found: ignore
           retention-days: 3
+
+# Pilot: verified YS-002 production MP4 registry; five scenes, 35 seconds.
