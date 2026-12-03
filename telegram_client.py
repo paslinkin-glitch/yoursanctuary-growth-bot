@@ -53,7 +53,7 @@ class TelegramAPI:
         url = f"{self.base_url}/{method}"
         last_error = ""
         # Never retry an ambiguous write: Telegram has no send idempotency key.
-        attempts = 1 if method in {"sendPhoto", "sendMessage", "copyMessage", "sendVideo", "sendMediaGroup"} else 3
+        attempts = 1 if method in {"sendPhoto", "sendMessage", "copyMessage", "sendVideo", "sendMediaGroup", "createChatInviteLink"} else 3
         for attempt in range(attempts):
             try:
                 response = self.session.post(
