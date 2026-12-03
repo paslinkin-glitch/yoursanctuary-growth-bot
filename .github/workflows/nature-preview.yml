@@ -1,0 +1,52 @@
+name: Nature editorial private preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nature-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sanctuary-bot-cloud
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -r requirements.txt
+          python -m compileall -q content_pipeline.py studio_compositor.py media_generator.py dribbble_scout.py
+          python -m playwright install chromium
+      - name: Private preview only
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
+          YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
+          YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
+          YS_PUBLISH_APPROVED: 'false'
+          YS_WORKERS_AI_ENABLED: 'false'
+          YS_REQUIRE_CLOUDFLARE: 'false'
+        run: |
+          python - <<'PY'
+          from config import env
+          from telegram_client import TelegramAPI
+          t = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
+          if t.get_chat(t.admin_chat_id).get("type") != "private":
+              raise SystemExit("Private administrator chat required")
+          PY
+          python main.py --admin-test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nature-editorial-preview
+          path: |
+            state/media/*.jpg
+            state/media/*.quality.json
+          if-no-files-found: ignore
+          retention-days: 3
