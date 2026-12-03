@@ -1,115 +1,105 @@
 {
-  "version": 2,
+  "version": 3,
   "verified_public_docs": "2026-12-03",
   "policy": {
     "max_video_submissions_per_moscow_day": 1,
     "max_photo_submissions_per_moscow_day": 1,
     "max_new_spend_usd": 0,
+    "allow_paid_fallback": false,
+    "auto_publish": false,
     "approved_prompt_required": true,
-    "public_posting": false,
-    "failover": "preflight_only; never submit to a second provider after any generation attempt or ambiguous response",
+    "failover": "only on an explicit pre-admission rejection (401/403/404/422/quota/model/contract); never after a timeout, 429, 5xx or an unknown outcome",
+    "resubmit_after_ambiguous_response": false,
     "duration_seconds": 10,
     "aspect_ratio": "9:16",
+    "output": "1080x1920, 30 fps, H.264 high, yuv420p, AAC 48 kHz stereo, +faststart, <= 50 MB",
     "require_commercial_rights_before_publication": true
   },
-  "providers": [
+  "chain": [
     {
       "priority": 1,
-      "id": "agnes",
-      "model": "agnes-video-2.5-flash",
-      "source": "https://wiki.agnes-ai.com/en/docs/pricing.md",
-      "access": "temporary_zero_price_default_account",
-      "status": "adapter_exists_access_unverified",
-      "requirements": [
-        "own free key",
-        "verified zero spending",
-        "format and rights test"
-      ]
+      "id": "hf_zerogpu_ltx23",
+      "adapter": "creative_studio/media_providers.py::HFZeroGPU",
+      "model": "LTX-2.3 Distilled 22B",
+      "source": "https://huggingface.co/spaces/Lightricks/LTX-2-3",
+      "access": "free personal ZeroGPU quota (300 s/day), no payment method",
+      "cost_usd_per_run": 0,
+      "status": "primary",
+      "preflight": [
+        "HF_TOKEN present",
+        "account type user and isPro false",
+        "GET /api/spaces/zero-gpu/quota remaining >= 90 s",
+        "Space runtime RUNNING on zero GPU",
+        "/generate_video contract unchanged and duration max 10 s"
+      ],
+      "generation": "10 s, 864x1536 (exact 9:16), native audio, synchronous result"
     },
     {
       "priority": 2,
-      "id": "novai",
-      "model": "cogvideox-flash",
-      "source": "https://aiapi-pro.com/free/index.html",
-      "access": "published daily free allowance",
-      "status": "candidate_disabled",
-      "requirements": [
-        "own free key",
-        "verify 10s vertical support or separately approve shorter format",
-        "terms",
-        "adapter"
+      "id": "agnes_free",
+      "adapter": "creative_studio/media_providers.py::AgnesFree",
+      "model": "agnes-video-2.5-flash",
+      "source": "https://wiki.agnes-ai.com/en/docs/pricing.md",
+      "access": "temporary zero-price default account",
+      "cost_usd_per_run": 0,
+      "status": "gated",
+      "preflight": [
+        "own free key in AGNES_FREE_API_KEY",
+        "YS_AGNES_ZERO_SPEND_VERIFIED_DATE equals today in Moscow",
+        "pricing page still shows 2K image $0 and 720P video $0/second",
+        "GitHub Actions zero-cost confirmation"
       ]
     },
     {
       "priority": 3,
-      "id": "bigmodel",
+      "id": "zhipu_cogvideox_flash",
+      "adapter": "creative_studio/media_providers.py::ZhipuFlash",
       "model": "cogvideox-flash",
-      "source": "https://docs.bigmodel.cn/cn/guide/start/pricing.md",
-      "access": "published free model",
-      "status": "candidate_disabled",
-      "shared_model_with": "novai",
-      "requirements": [
-        "own free key",
-        "verify region and availability",
-        "format",
-        "terms",
-        "adapter"
+      "source": "https://open.bigmodel.cn/dev/api/videomodel/cogvideox",
+      "access": "published free model on a verified free account",
+      "cost_usd_per_run": 0,
+      "status": "gated",
+      "preflight": [
+        "own key in ZHIPU_API_KEY",
+        "YS_ZHIPU_ZERO_SPEND_VERIFIED_DATE equals today in Moscow",
+        "account has no payment method"
       ]
     },
     {
       "priority": 4,
-      "id": "runware",
-      "source": "https://runware.ai/startup-program",
-      "access": "conditional grant, not free tariff",
-      "status": "candidate_disabled",
-      "requirements": [
-        "approved grant",
-        "hard zero spend limit",
-        "adapter",
-        "format and terms"
+      "id": "novai",
+      "adapter": "creative_studio/media_providers.py::NovAI",
+      "model": "cogvideox-flash",
+      "source": "https://aiapi-pro.com/free/index.html",
+      "access": "published daily free allowance",
+      "cost_usd_per_run": 0,
+      "status": "gated",
+      "preflight": [
+        "own key in NOVAI_API_KEY",
+        "YS_NOVAI_CONTRACT_VERIFIED_DATE equals today in Moscow",
+        "endpoint contract and 9:16 support verified"
       ]
     },
     {
       "priority": 5,
-      "id": "wan_local",
-      "model": "Wan2.1",
-      "source": "https://github.com/Wan-Video/Wan2.1",
-      "access": "open weights self-host",
-      "status": "candidate_disabled",
-      "requirements": [
-        "existing GPU",
-        "verified zero additional infrastructure cost",
-        "format and license check",
-        "local worker"
-      ]
+      "id": "byteplus_seedance",
+      "adapter": "creative_studio/media_providers.py::BytePlusSeedance",
+      "model": "seedance-1-0-pro",
+      "source": "https://www.byteplus.com/en/product/modelark",
+      "access": "conditional new-user trial credits",
+      "cost_usd_per_run": 0,
+      "status": "disabled",
+      "reason": "trial credit is not a recurring $0 plan; enabled only with an explicit owner decision"
     },
     {
       "priority": 6,
-      "id": "ltx_local",
-      "model": "LTX-2.5",
-      "source": "https://huggingface.co/Lightricks/LTX-2.5",
-      "access": "community license subject to terms",
-      "status": "candidate_disabled",
-      "requirements": [
-        "existing capable GPU",
-        "accept license",
-        "verified zero additional infrastructure cost",
-        "local worker"
-      ]
-    },
-    {
-      "priority": 7,
-      "id": "byteplus",
-      "model": "seedance-1-0-pro-250528",
-      "source": "https://www.byteplus.com/en/product/modelark",
-      "access": "conditional_new_user_trial",
-      "status": "candidate_disabled",
-      "requirements": [
-        "own trial account and key",
-        "verify remaining free video quota and no billing",
-        "verify 10s vertical support and rights",
-        "adapter and authenticated preflight"
-      ]
+      "id": "runware",
+      "adapter": "creative_studio/media_providers.py::Runware",
+      "source": "https://runware.ai/pricing",
+      "access": "paid per generation",
+      "cost_usd_per_run": 1,
+      "status": "disabled",
+      "reason": "paid provider is structurally refused while MAX_SPEND_USD is 0"
     }
   ]
 }
