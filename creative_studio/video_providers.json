@@ -32,7 +32,7 @@
         "Space runtime RUNNING on zero GPU",
         "/generate_video contract unchanged and duration max 10 s"
       ],
-      "generation": "10 s, 864x1536 (exact 9:16), native audio, synchronous result"
+      "generation": "10 s, 832x1472 (both multiples of the required 64), native audio, synchronous result"
     },
     {
       "priority": 2,

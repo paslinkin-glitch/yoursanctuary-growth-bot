@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'preflight (no generation), selftest (FFmpeg fixture) or produce'
+        description: 'preflight, selftest, produce, or recover a pre-generation rejection'
         type: choice
-        options: [preflight, selftest, produce]
+        options: [preflight, selftest, produce, recover]
         default: preflight
         required: true
   schedule:
@@ -82,6 +82,9 @@ jobs:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
           NOVAI_API_KEY: ${{ secrets.NOVAI_API_KEY }}
         run: python -u -m creative_studio.production preflight
+      - name: Recover one proven pre-generation rejection
+        if: ${{ inputs.mode == 'recover' }}
+        run: python -u -m creative_studio.production recover "resolution divisor 64 verified in LTX-2 source"
       - name: Finish and QC a synthetic fixture
         if: ${{ inputs.mode == 'selftest' }}
         run: python -u -m creative_studio.production selftest

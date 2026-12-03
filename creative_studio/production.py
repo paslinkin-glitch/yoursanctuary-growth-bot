@@ -271,7 +271,7 @@ def selftest_video() -> int:
     make = subprocess.run(
         [
             "ffmpeg", "-v", "error", "-y",
-            "-f", "lavfi", "-i", "testsrc2=size=864x1536:rate=24:duration=10",
+            "-f", "lavfi", "-i", "testsrc2=size=832x1472:rate=24:duration=10",
             "-f", "lavfi", "-i", "sine=frequency=220:duration=10",
             "-c:v", "libx264", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", str(source),
@@ -298,6 +298,48 @@ def selftest_video() -> int:
     return 0 if technical["ok"] else 5
 
 
+DEFINITE_PREGENERATION_CODES = ("HF_NO_FILE", "HF_EMPTY_RESULT", "HF_RESOLUTION_INVALID")
+
+
+def recover(reason: str) -> int:
+    """Clear one claim that ended in a proven pre-generation provider rejection.
+
+    Only allowed when no task id exists, no media was produced and the day has
+    not been recovered before. The archived claim keeps the audit trail.
+    """
+    if env("GITHUB_REF_NAME") != "main":
+        log("RECOVER_BLOCKED", "NOT_MAIN")
+        return 3
+    day = date_today()
+    db = GrowthDB(db_path())
+    db.init()
+    router = Router(db, default_chain(), max_spend=BUDGET["MAX_SPEND_USD"])
+    state = router.load(day, "video")
+    if not state:
+        log("RECOVER_NOTHING", day)
+        return 0
+    if state.get("task") or state.get("status") in (
+        "submitted",
+        "generated",
+        "delivery_claimed",
+        "delivered",
+    ):
+        log("RECOVER_REFUSED", "TASK_OR_MEDIA_EXISTS", state.get("status"))
+        return 3
+    if state.get("last_code") not in DEFINITE_PREGENERATION_CODES:
+        log("RECOVER_REFUSED", "NOT_PREGENERATION", state.get("last_code"))
+        return 3
+    archive_key = f"media_claim_archive:{day}:video"
+    if db.get_meta(archive_key):
+        log("RECOVER_REFUSED", "ALREADY_RECOVERED_TODAY")
+        return 3
+    db.set_meta(archive_key, json.dumps(state, ensure_ascii=False, sort_keys=True))
+    db.set_meta(router.key(day, "video"), "")
+    db.persist_cloud_state("main")
+    log("RECOVERED", state.get("last_code"), "reason=" + reason)
+    return 0
+
+
 def main() -> int:
     mode = sys.argv[1] if len(sys.argv) > 1 else "preflight"
     if mode == "preflight":
@@ -306,7 +348,9 @@ def main() -> int:
         return produce()
     if mode == "selftest":
         return selftest_video()
-    raise SystemExit("usage: production.py preflight|produce|selftest")
+    if mode == "recover":
+        return recover(" ".join(sys.argv[2:]) or "unspecified")
+    raise SystemExit("usage: production.py preflight|produce|selftest|recover")
 
 
 if __name__ == "__main__":

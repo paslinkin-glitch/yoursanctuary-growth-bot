@@ -34,11 +34,12 @@ HF_PARAMS = [
     "width",
 ]
 HF_MIN_QUOTA_SECONDS = 90
-# Exact 9:16 (864/1536 = 0.5625), both sides divisible by 32, and 15% fewer
-# pixels than the Space's own 1024x1536 high-resolution preset, so a ten-second
-# clip fits the Space's 75 s ZeroGPU slice while staying above 720x1280.
-HF_HEIGHT = 1536
-HF_WIDTH = 864
+# LTX-2's distilled two-stage pipeline asserts height % 64 == 0 and
+# width % 64 == 0. 832x1472 keeps a 0.565 aspect (a 5 px crop to exact 9:16 at
+# 1080x1920) and stays above the accepted 720x1280 source floor while using
+# 22% fewer pixels than the Space's own 1024x1536 preset.
+HF_HEIGHT = 1472
+HF_WIDTH = 832
 AGNES_BASE = "https://apihub.agnes-ai.com"
 AGNES_PRICING = "https://wiki.agnes-ai.com/en/docs/pricing.md"
 AGNES_VIDEO = "agnes-video-2.5-flash"
@@ -110,6 +111,8 @@ class HFZeroGPU:
     def preflight(self, day: str) -> Health:
         if not self.token:
             return Health(False, "HF_TOKEN_MISSING")
+        if HF_HEIGHT % 64 or HF_WIDTH % 64:
+            return Health(False, "HF_RESOLUTION_INVALID")
         try:
             profile = call_json(
                 "GET", "https://huggingface.co/api/whoami-v2", headers=self._headers(), timeout=25
@@ -236,6 +239,11 @@ class HFZeroGPU:
         value = result[0] if isinstance(result, (tuple, list)) and result else result
         if isinstance(value, dict):
             value = value.get("video") or value.get("path")
+        if value is None:
+            # The Space converts any internal exception into (None, seed) and a
+            # successful render always returns a file path, so this is a
+            # definite provider failure with no media to duplicate.
+            raise Rejected("HF_EMPTY_RESULT") from None
         if not isinstance(value, str) or not Path(value).is_file():
             raise Ambiguous("HF_NO_FILE")
         size = Path(value).stat().st_size
