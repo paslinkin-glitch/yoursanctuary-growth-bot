@@ -93,12 +93,15 @@ def vision(path, calibration=False):
     try:
         r=requests.post(f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions",
                         headers={"Authorization":"Bearer "+token},json={
-                            "model":MODEL,"max_tokens":450,"temperature":0.2,
+                            "model":MODEL,"max_completion_tokens":1200,"temperature":0.2,
+                            "chat_template_kwargs":{"enable_thinking":False},
                             "messages":[{"role":"user","content":[{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":uri}}]}]},
                         timeout=(10,60))
         if r.status_code!=200:
             return {"status":"unavailable","http_status":r.status_code}
-        result=r.json()["choices"][0]["message"]["content"]
+        choice=r.json()["choices"][0]
+        result=choice["message"].get("content")
+        print("VISION_FINISH",choice.get("finish_reason","unknown"),flush=True)
         if not isinstance(result,str) or not result.strip():
             return {"status":"unavailable","reason":"empty response"}
         return {"status":"ok","model":MODEL,"review":result[:700]}
