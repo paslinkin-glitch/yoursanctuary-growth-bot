@@ -915,7 +915,8 @@ def run_cloud_tick(force_post: bool = False) -> int:
         reason = "quiet_day" if day_type == "quiet" else "outside_window"
         print(f"CLOUD_POST skipped={reason}")
 
-    radar_due = day_type == "active" and 10 <= now.hour < 22
+    # Two editorial opportunity reviews weekly, 13:15 Moscow (20:15 Vladivostok).
+    radar_due = now.weekday() in (1, 4) and now.hour == 20
     if radar_due:
         try:
             stats = radar.scan()
