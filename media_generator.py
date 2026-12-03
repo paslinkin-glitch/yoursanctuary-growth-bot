@@ -1,17 +1,4 @@
-"""Статичные студийные слайды 1080x1350 (4:5) из живых кадров ленты.
-
-Никаких MP4, слайдшоу и нейросетевых «волн»: экран внутри iPhone — это
-настоящий Retina-скриншот https://yoursanctuary.ru, снятый Playwright в
-мобильном контексте iPhone (390x844, DPR 3) после свайпов и сенсорного
-удержания. Фон — одно из шести реальных студийных фото из ``assets/scenes``,
-программно тонированное в #070709 / #D6C7B2. Композицию собирает
-``studio_compositor`` с четырёхкратным суперсэмплингом и Quality Gate.
-
-Слайд подчиняется универсальной дизайн-системе Spatial Editorial 2026
-(``DESIGN_SYSTEM``): 4× антиалиасинг, адаптивная сетка 88 px, оптический
-баланс симметричных и асимметричных сцен, ритм 64/1.12/26/56 px,
-моноширинные колонтитулы с трекингом +18% и глубина планов 100% / 82%.
-"""
+"""Nature-first editorial slides using real PWA screenshots."""
 from __future__ import annotations
 
 import logging
@@ -20,10 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from config import BASE_DIR, env_bool
-from content_pipeline import studio_background_prompt
+from config import BASE_DIR
 from db import GrowthDB
-from free_graphics import generate_image
 from studio_compositor import (
     COMPOSITION_COUNT,
     DESIGN_SYSTEM,
@@ -128,13 +113,7 @@ class MediaGenerator:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         ru_path = self.media_dir / f"{stamp}-{ref_id}-zero-reels-ru.jpg"
         en_path = self.media_dir / f"{stamp}-{ref_id}-zero-reels-en.jpg"
-        prompt = studio_background_prompt(reference)
-        background = None
-        if env_bool("YS_WORKERS_AI_ENABLED"):
-            background = generate_image(prompt, ru_path.with_suffix(".background.png"))
-        required = env_bool("YS_REQUIRE_CLOUDFLARE")
-        if required and background is None:
-            raise RuntimeError("Workers AI did not return a valid background")
+        # This editorial format uses the actual live frame; no AI background.
 
         def compose_pair(source):
             reports = []
@@ -154,14 +133,7 @@ class MediaGenerator:
                 reports.append(report)
             return reports[0]
 
-        try:
-            ru_report = compose_pair(background)
-        except QualityGateError:
-            if background is None or required:
-                raise
-            log.warning("Workers AI slide failed Quality Gate; using local background")
-            background = None
-            ru_report = compose_pair(background)
+        ru_report = compose_pair(None)
         log.info(
             "Zero Reels готов: design=%s composition=%s align=%s swipes=%s luma=%s sharpness=%s",
             ru_report.get("design"),
@@ -174,13 +146,12 @@ class MediaGenerator:
         return GeneratedMedia(
             reference_id=ref_id,
             kind="photo",
-            provider=("playwright:live-feed+cloudflare:flux-1-schnell" if background
-                      else "playwright:live-feed+local-studio"),
+            provider="playwright:live-feed+editorial",
             image_path=str(ru_path),
             width=WIDTH,
             height=HEIGHT,
             secondary_image_path=str(en_path),
-            prompt=prompt if background else "",
+            prompt="",
             screen_state="feed",
             screen_description=feed["description"],
             screen_ru_path=feed["ru"][0]["path"],
