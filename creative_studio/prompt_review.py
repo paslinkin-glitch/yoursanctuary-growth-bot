@@ -53,7 +53,7 @@ def review_message(brief):
             "\n\n"+brief["concept_ru"]+"\n\nVIDEO PROMPT (точный текст):\n"+brief["video_prompt_en"]+
             "\n\nNEGATIVE:\n"+brief["negative_prompt_en"]+
             "\n\nМонтаж:\n"+brief["shot_plan_ru"]+"\n\nЗвук:\n"+brief["sound_ru"]+
-            "\n\nОдобрение разрешает использовать эту версию промта, но не платные запросы или публикацию.")
+            "\n\nОдобрение разрешает использовать эту версию видеопромта, но не платные запросы или публикацию.")
 
 def send():
     if env("GITHUB_REF_NAME")!="main":raise RuntimeError("main only")
@@ -65,7 +65,14 @@ def send():
     db=GrowthDB(db_path());db.init()
     # Existing sync writes metadata and acknowledges durable decisions. No new endpoint needed.
     bridge.sync(db)
-    for path in sorted(INBOX.glob(date_today()+"-r*.json"))[-1:]:
+    paths=sorted(INBOX.glob(date_today()+"-r*.json"))
+    for previous in paths[:-1]:
+        _,previous_item=load_brief(previous)
+        decision=db.get_meta("review_test:"+previous_item)
+        print("PREVIOUS_PROMPT_DECISION",previous.stem,decision,flush=True)
+        if decision not in ("no",None):
+            raise RuntimeError("Previous reviewed prompt is not rejected; no replacement sent")
+    for path in paths[-1:]:
         brief,item=load_brief(path)
         key="review_test:"+item
         if db.get_meta(key):
@@ -89,7 +96,11 @@ def send():
 
 def approved(path):
     """The future video consumer must call this before any generation."""
-    brief,item=load_brief(Path(path))
+    path=Path(path)
+    brief,item=load_brief(path)
+    latest=sorted(INBOX.glob(brief["date"]+"-r*.json"))
+    if not latest or latest[-1].resolve()!=path.resolve():
+        raise RuntimeError("Superseded prompt cannot be used")
     db=GrowthDB(db_path());db.init()
     if db.get_meta("review_test:"+item)!="yes":
         raise RuntimeError("Exact video prompt has not been approved")
