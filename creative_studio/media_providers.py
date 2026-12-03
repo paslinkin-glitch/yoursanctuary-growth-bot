@@ -40,6 +40,9 @@ HF_MIN_QUOTA_SECONDS = 90
 # 22% fewer pixels than the Space's own 1024x1536 preset.
 HF_HEIGHT = 1472
 HF_WIDTH = 832
+HF_IMAGE_SPACE = "black-forest-labs/FLUX.1-schnell"
+HF_IMAGE_SPACE_SLUG = "black-forest-labs-flux-1-schnell"
+HF_IMAGE_PARAMS = ["prompt", "seed", "randomize_seed", "width", "height", "num_inference_steps"]
 AGNES_BASE = "https://apihub.agnes-ai.com"
 AGNES_PRICING = "https://wiki.agnes-ai.com/en/docs/pricing.md"
 AGNES_VIDEO = "agnes-video-2.5-flash"
@@ -456,13 +459,140 @@ class Runware:
         return {"state": "failed", "code": "PAID_PROVIDER_DISABLED"}
 
 
+class HFImage:
+    """Official FLUX.1-schnell Space on the same free personal ZeroGPU quota."""
+
+    id = "hf_zerogpu_flux"
+    kind = "photo"
+    cost_tier = "free"
+
+    def __init__(self) -> None:
+        self.token = env("HF_TOKEN")
+
+    def _headers(self) -> dict:
+        return {"Authorization": "Bearer " + self.token}
+
+    def preflight(self, day: str) -> Health:
+        if not self.token:
+            return Health(False, "HF_TOKEN_MISSING")
+        try:
+            profile = call_json(
+                "GET", "https://huggingface.co/api/whoami-v2", headers=self._headers(), timeout=25
+            )
+        except Rejected as exc:
+            return Health(False, "HF_AUTH_" + exc.code)
+        except Ambiguous:
+            return Health(False, "HF_AUTH_UNAVAILABLE")
+        if profile.get("type") != "user":
+            return Health(False, "HF_ACCOUNT_NOT_PERSONAL")
+        if profile.get("isPro") is True or str(profile.get("plan", "")).lower() in ("pro", "enterprise"):
+            return Health(False, "HF_ACCOUNT_NOT_FREE")
+
+        quota_unverified = False
+        try:
+            quota = call_json(
+                "GET",
+                "https://huggingface.co/api/spaces/zero-gpu/quota",
+                headers=self._headers(),
+                timeout=25,
+            )
+        except Rejected as exc:
+            if exc.code in ("HTTP_401", "HTTP_403"):
+                quota = {}
+                quota_unverified = True
+            else:
+                return Health(False, "HF_QUOTA_UNVERIFIED_" + exc.code)
+        except Ambiguous:
+            return Health(False, "HF_QUOTA_UNAVAILABLE")
+        remaining = quota.get("remaining")
+        if isinstance(remaining, (int, float)) and remaining < 70:
+            return Health(False, "HF_QUOTA_EXHAUSTED", quota=int(remaining))
+        if remaining is None and not quota_unverified:
+            return Health(False, "HF_QUOTA_INVALID")
+
+        try:
+            space = call_json(
+                "GET", f"https://huggingface.co/api/spaces/{HF_IMAGE_SPACE}", timeout=25
+            )
+        except (Rejected, Ambiguous):
+            return Health(False, "HF_SPACE_UNAVAILABLE")
+        runtime = space.get("runtime") or {}
+        if runtime.get("stage") != "RUNNING":
+            return Health(False, "HF_SPACE_NOT_RUNNING")
+        if "zero" not in str((runtime.get("hardware") or {}).get("current", "")):
+            return Health(False, "HF_SPACE_NOT_ZEROGPU")
+
+        try:
+            info = call_json(
+                "GET",
+                f"https://{HF_IMAGE_SPACE_SLUG}.hf.space/gradio_api/info",
+                timeout=30,
+            )
+        except (Rejected, Ambiguous):
+            return Health(False, "HF_API_UNAVAILABLE")
+        endpoint = (info.get("named_endpoints") or {}).get("/infer") or {}
+        names = [p.get("parameter_name") for p in endpoint.get("parameters") or []]
+        if names != HF_IMAGE_PARAMS:
+            return Health(False, "HF_IMAGE_CONTRACT_CHANGED")
+        return Health(
+            True,
+            "HF_IMAGE_READY",
+            detail="HF_QUOTA_UNVERIFIED" if quota_unverified else "",
+            quota=int(remaining) if isinstance(remaining, (int, float)) else None,
+        )
+
+    def submit(self, brief: dict) -> dict:
+        from gradio_client import Client
+
+        try:
+            client = Client(
+                HF_IMAGE_SPACE,
+                token=self.token,
+                verbose=False,
+                httpx_kwargs={"timeout": 600.0},
+            )
+            result = client.predict(
+                brief["photo_prompt_en"].strip(),
+                42,
+                False,
+                864,
+                1536,
+                4,
+                api_name="/infer",
+            )
+        except Exception as exc:  # noqa: BLE001
+            message = str(exc).lower()
+            if "quota" in message and ("exceed" in message or "remaining" in message):
+                raise Rejected("HF_IMAGE_QUOTA") from None
+            if any(marker in message for marker in ("401", "unauthorized", "invalid token")):
+                raise Rejected("HF_IMAGE_AUTH") from None
+            raise Ambiguous("HF_IMAGE_" + type(exc).__name__) from None
+
+        value = result[0] if isinstance(result, (tuple, list)) and result else result
+        if isinstance(value, dict):
+            value = value.get("path") or value.get("image")
+        if value is None:
+            raise Rejected("HF_IMAGE_EMPTY_RESULT") from None
+        if not isinstance(value, str) or not Path(value).is_file():
+            raise Ambiguous("HF_IMAGE_NO_FILE")
+        size = Path(value).stat().st_size
+        if size <= 0 or size > 40_000_000:
+            raise Ambiguous("HF_IMAGE_BAD_SIZE")
+        return {"state": "generated", "path": value, "task": {"space": HF_IMAGE_SPACE, "bytes": size}}
+
+
 def default_chain() -> list:
     return [HFZeroGPU(), AgnesFree(), ZhipuFlash(), NovAI(), BytePlusSeedance(), Runware()]
 
 
-def diagnostics() -> list[dict]:
+def photo_chain() -> list:
+    return [HFImage()]
+
+
+def diagnostics(kind: str = "video") -> list[dict]:
+    chain = photo_chain() if kind == "photo" else default_chain()
     rows = []
-    for adapter in default_chain():
+    for adapter in chain:
         day = time.strftime("%Y-%m-%d")
         try:
             health = adapter.preflight(day)
@@ -486,6 +616,7 @@ def self_test() -> None:
     os.environ.pop("ZHIPU_API_KEY", None)
     os.environ.pop("NOVAI_API_KEY", None)
     assert HFZeroGPU().preflight("2026-12-03").code == "HF_TOKEN_MISSING"
+    assert HFImage().preflight("2026-12-03").code == "HF_TOKEN_MISSING"
     assert AgnesFree().preflight("2026-12-03").code == "AGNES_KEY_MISSING"
     assert ZhipuFlash().preflight("2026-12-03").code == "ZHIPU_KEY_MISSING"
     assert NovAI().preflight("2026-12-03").code == "NOVAI_KEY_MISSING"

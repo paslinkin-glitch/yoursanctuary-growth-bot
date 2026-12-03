@@ -17,7 +17,7 @@ from config import env, db_path
 from db import GrowthDB
 from telegram_client import TelegramAPI
 from creative_studio.free_media import approved_today, download
-from creative_studio.media_providers import default_chain
+from creative_studio.media_providers import default_chain, photo_chain
 from creative_studio.media_router import BUDGET, Router
 from creative_studio.prompt_review import date_today
 from creative_studio.video_finish import finish, verify_logo
@@ -136,8 +136,13 @@ def produce() -> int:
     try:
         state = router.start(day, "video", item, brief)
     except LookupError as exc:
-        log("PRODUCTION_BLOCKED", str(exc))
-        report.update(status="blocked", code=str(exc))
+        code = str(exc)
+        log("PRODUCTION_BLOCKED", code)
+        if code == "ALREADY_DELIVERED":
+            report.update(status="already_delivered", code=code)
+            write_report(day, stem, report)
+            return 0
+        report.update(status="blocked", code=code)
         write_report(day, stem, report)
         return 3
     except Exception as exc:  # noqa: BLE001 - ambiguous submission is final
@@ -235,7 +240,13 @@ def produce() -> int:
                 or str(result.get("chat", {}).get("id")) != admin
             ):
                 raise RuntimeError("DELIVERY_UNCONFIRMED")
-            state = router.mark(state, "delivered", message_id=result["message_id"])
+            state = router.mark(
+                state,
+                "delivered",
+                message_id=result["message_id"],
+                sha256=finished["sha256"],
+                output_path=str(output.relative_to(ROOT)),
+            )
             report.update(status="delivered", telegram_message_id=result["message_id"])
             log("DELIVERED", result["message_id"], finished["sha256"])
         else:
@@ -340,17 +351,152 @@ def recover(reason: str) -> int:
     return 0
 
 
+def finish_photo(source: Path, output: Path) -> dict:
+    from PIL import Image, ImageOps
+
+    with Image.open(source) as image:
+        image = ImageOps.exif_transpose(image)
+        image.load()
+        width, height = image.size
+        if width < 700 or height < 1200:
+            raise RuntimeError("PHOTO_TOO_SMALL")
+        if abs(width / height - 9 / 16) > 0.04:
+            raise RuntimeError("PHOTO_ASPECT")
+        target = 9 / 16
+        if width / height > target:
+            new_width = int(height * target)
+            left = (width - new_width) // 2
+            image = image.crop((left, 0, left + new_width, height))
+        else:
+            new_height = int(width / target)
+            top = (height - new_height) // 2
+            image = image.crop((0, top, width, top + new_height))
+        image = image.convert("RGB").resize((1080, 1920), Image.LANCZOS)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        image.save(output, "JPEG", quality=92, optimize=True)
+    return {
+        "source_width": width,
+        "source_height": height,
+        "width": 1080,
+        "height": 1920,
+        "bytes": output.stat().st_size,
+        "sha256": __import__("hashlib").sha256(output.read_bytes()).hexdigest(),
+    }
+
+
+def produce_photo() -> int:
+    if env("GITHUB_REF_NAME") != "main":
+        log("PHOTO_BLOCKED", "NOT_MAIN")
+        return 3
+    ok, code = budget_ok()
+    if not ok:
+        log("PHOTO_BLOCKED", code)
+        return 3
+
+    day = date_today()
+    selected = approved_today(day)
+    if not selected:
+        log("PHOTO_WAITING_FOR_APPROVAL", day)
+        return 0
+    brief, item = selected
+    stem = ("".join(c if c.isalnum() or c in "-_" else "-" for c in brief.get("date", day) + "-photo"))[:60]
+    log("PHOTO_BRIEF", item)
+
+    db = GrowthDB(db_path())
+    db.init()
+    if db.get_meta("creative_free_media:" + day + ":photo"):
+        log("PHOTO_BLOCKED", "LEGACY_DAILY_CLAIM_PRESENT")
+        return 3
+
+    router = Router(db, photo_chain(), max_spend=BUDGET["MAX_SPEND_USD"])
+    report = {
+        "day": day,
+        "item": item,
+        "title": brief.get("title", ""),
+        "kind": "photo",
+        "budget": BUDGET,
+        "providers": router.diagnostics("photo"),
+    }
+    try:
+        state = router.start(day, "photo", item, brief)
+    except LookupError as exc:
+        code = str(exc)
+        log("PHOTO_BLOCKED", code)
+        report.update(status="already_delivered" if code == "ALREADY_DELIVERED" else "blocked", code=code)
+        write_report(day, stem, report)
+        return 0 if code == "ALREADY_DELIVERED" else 3
+    except Exception as exc:  # noqa: BLE001
+        log("PHOTO_AMBIGUOUS", type(exc).__name__, getattr(exc, "code", ""))
+        report.update(status="ambiguous", code=getattr(exc, "code", type(exc).__name__))
+        write_report(day, stem, report)
+        return 4
+
+    if state.get("status") != "generated":
+        report.update(status="failed", code=state.get("last_code"))
+        write_report(day, stem, report)
+        return 4
+
+    workdir = Path(tempfile.mkdtemp(prefix="ys-photo-"))
+    try:
+        source = resolve_source(state, workdir)
+        folder = MEDIA / day / stem
+        folder.mkdir(parents=True, exist_ok=True)
+        output = folder / "YOURSANCTUARY-WING-photo-1080x1920.jpg"
+        technical = finish_photo(source, output)
+        report["photo"] = technical
+
+        tg = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
+        admin = tg.admin_chat_id
+        if not admin.isdecimal() or tg.get_chat(admin).get("type") != "private":
+            raise RuntimeError("PRIVATE_ADMIN_REQUIRED")
+
+        state = router.mark(state, "delivery_claimed")
+        with output.open("rb") as file:
+            result = tg.api_call(
+                "sendPhoto",
+                {
+                    "chat_id": admin,
+                    "caption": brief.get("title", "")
+                    + "\n1080×1920 · JPEG · $0\nХудожественная оценка за вами.",
+                },
+                files={"photo": (output.name, file, "image/jpeg")},
+                timeout=120,
+            )
+        if (
+            not result.get("message_id")
+            or not result.get("photo")
+            or str(result.get("chat", {}).get("id")) != admin
+        ):
+            raise RuntimeError("PHOTO_DELIVERY_UNCONFIRMED")
+        state = router.mark(
+            state,
+            "delivered",
+            message_id=result["message_id"],
+            sha256=technical["sha256"],
+            output_path=str(output.relative_to(ROOT)),
+        )
+        report.update(status="delivered", telegram_message_id=result["message_id"])
+        log("PHOTO_DELIVERED", result["message_id"], technical["sha256"])
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    write_report(day, stem, report)
+    return 0
+
+
 def main() -> int:
     mode = sys.argv[1] if len(sys.argv) > 1 else "preflight"
     if mode == "preflight":
         return preflight()
     if mode == "produce":
         return produce()
+    if mode == "photo":
+        return produce_photo()
     if mode == "selftest":
         return selftest_video()
     if mode == "recover":
         return recover(" ".join(sys.argv[2:]) or "unspecified")
-    raise SystemExit("usage: production.py preflight|produce|selftest|recover")
+    raise SystemExit("usage: production.py preflight|produce|photo|selftest|recover")
 
 
 if __name__ == "__main__":

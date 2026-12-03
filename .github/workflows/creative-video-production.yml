@@ -8,7 +8,7 @@ on:
       mode:
         description: 'preflight, selftest, produce, or recover a pre-generation rejection'
         type: choice
-        options: [preflight, selftest, produce, recover]
+        options: [preflight, selftest, produce, photo, recover]
         default: preflight
         required: true
   schedule:
@@ -96,6 +96,14 @@ jobs:
       - name: Finish and QC a synthetic fixture
         if: ${{ inputs.mode == 'selftest' }}
         run: python -u -m creative_studio.production selftest
+      - name: Produce and deliver photo
+        continue-on-error: true
+        if: ${{ (github.event_name == 'schedule' || inputs.mode == 'produce' || inputs.mode == 'photo') && vars.YS_ACTIONS_ZERO_COST == 'true' }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+        run: python -u -m creative_studio.production photo
       - name: Produce and deliver
         if: ${{ (github.event_name == 'schedule' || inputs.mode == 'produce') && vars.YS_ACTIONS_ZERO_COST == 'true' }}
         env:
