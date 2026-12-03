@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "verified_public_docs": "2026-12-03",
   "policy": {
     "max_video_submissions_per_moscow_day": 1,
@@ -95,6 +95,20 @@
         "accept license",
         "verified zero additional infrastructure cost",
         "local worker"
+      ]
+    },
+    {
+      "priority": 7,
+      "id": "byteplus",
+      "model": "seedance-1-0-pro-250528",
+      "source": "https://www.byteplus.com/en/product/modelark",
+      "access": "conditional_new_user_trial",
+      "status": "candidate_disabled",
+      "requirements": [
+        "own trial account and key",
+        "verify remaining free video quota and no billing",
+        "verify 10s vertical support and rights",
+        "adapter and authenticated preflight"
       ]
     }
   ]
