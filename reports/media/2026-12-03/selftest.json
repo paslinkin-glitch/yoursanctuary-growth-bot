@@ -5,11 +5,11 @@
   "finish": {
     "source_duration": 10.0,
     "source_audio": true,
-    "output_bytes": 8342971,
+    "output_bytes": 8310178,
     "encode_attempts": 1,
     "title": "КРЫЛО",
     "title_start": 7.2,
-    "sha256": "2d66659bd8df7d41ef48e98324ead2ba54e8604ce60c96cbe910ed55a898919e"
+    "sha256": "817add5465ae5f20eec732eb39d8891d4335d6cc305b00105087ec2c42d08654"
   },
   "qc": {
     "ok": true,
@@ -23,7 +23,7 @@
       {
         "code": "SIZE_UNDER_50MB",
         "ok": true,
-        "value": 8342971
+        "value": 8310178
       },
       {
         "code": "DURATION_10S",
@@ -97,7 +97,7 @@
       "audio_codec": "aac",
       "audio_sample_rate": 48000,
       "audio_channels": 2,
-      "bytes": 8342971,
+      "bytes": 8310178,
       "faststart": true,
       "nb_frames": 300
     }
