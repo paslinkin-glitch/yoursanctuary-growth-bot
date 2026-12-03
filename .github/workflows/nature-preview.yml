@@ -66,3 +66,5 @@ jobs:
           retention-days: 3
 
 # Preview revision: muted ink, centered title, no corner logo.
+
+# Preview revision: adaptive frame selection and muted ink contrast.
