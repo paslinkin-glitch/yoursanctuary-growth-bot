@@ -1,0 +1,63 @@
+name: Creative Studio · LIGHT v2 reuse
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/creative-studio-light-v2.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: creative-studio-light-v2-once
+  cancel-in-progress: false
+jobs:
+  light-v2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    if: github.run_attempt == 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: LIGHT
+          run-id: 47059166050
+          github-token: ${{ github.token }}
+          path: state/creative-studio/light-original
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install existing render stack
+        run: |
+          npm ci --prefix creative_studio
+          npm exec --prefix creative_studio -- playwright-core install --with-deps chromium --only-shell
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          fi
+          pip install -r requirements.txt
+          curl -fLsS 'https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf' -o assets/fonts/Manrope.ttf
+          python -m py_compile creative_studio/light_v2.py
+          node --check creative_studio/motion.mjs
+      - name: Render existing plate without new AI inference
+        env:
+          YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
+          YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
+        run: python -u -m creative_studio.light_v2 render
+      - name: Deliver technically validated revision privately
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+        run: python -u -m creative_studio.light_v2 send
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: LIGHT-v2
+          path: |
+            state/creative-studio/light-v2/LIGHT.mp4
+            state/creative-studio/light-v2/v2-frames.jpg
+            state/creative-studio/light-v2/report.json
+          if-no-files-found: ignore
+          retention-days: 2
