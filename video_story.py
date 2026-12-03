@@ -8,19 +8,21 @@ from pathlib import Path
 # Exact source IDs and URLs verified in current PWA registries (YS-002).
 SCENES = (
     ("sc-05", "Dusk Between the Tall Pines", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-05.mp4", 1),
-    ("px-05-5873218", "A rocky river in a forest", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-pexels/px-05-5873218.mp4", 15),
-    ("sc-12", "Waves Break Against Black Cliffs", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-12.mp4", 23),
-    ("px-10-38952301", "Serene lake at sunrise in tranquil forest", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-pexels/px-10-38952301.mp4", 32),
-    ("sc-30", "Sunrise Fills the Wide Valley", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-30.mp4", 55),
+    ("sc-10", "Dark Trunks in the Silent Forest", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-10.mp4", 3),
+    ("sc-09", "Moss Keeps the Dark Forest Quiet", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-09.mp4", 5),
+    ("sc-02", "Low Fog Under Dark Pines", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-02.mp4", 8),
+    ("sc-16", "Light Cuts Through the Dark Canopy", "https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-new/sc-16.mp4", 12),
 )
 SECONDS = 7
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
+FADE = 0.6
+DURATION = len(SCENES)*SECONDS - (len(SCENES)-1)*FADE
+SCORE = "https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/part1-entry.m4a"
 CAPTION = (
-    "Черновик · Визуальная история №01\n\n"
-    "За горизонтом\n\n"
-    "Сначала всё скрыто туманом. Потом пространство обретает движение. "
-    "И наконец остаётся только горизонт.\n\n"
-    "YOURSANCTUARY"
+    "Сумерки между деревьями\n\n"
+    "Туман движется между стволами. Свет на мгновение проступает сквозь ветви. "
+    "Лес остаётся лесом.\n\n"
+    "YOURSANCTUARY · визуальная история 01"
 )
 
 
@@ -42,10 +44,10 @@ def download_scene(url, destination):
     import requests
     from urllib.parse import urlparse, unquote
     parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname != "s3.twcstorage.ru" or not parsed.path.startswith("/digital-sanctuary/mp4-1080-"):
+    if parsed.scheme != "https" or parsed.hostname != "s3.twcstorage.ru" or not parsed.path.startswith(("/digital-sanctuary/mp4-1080-", "/digital-sanctuary/audio-score-v1/")):
         raise RuntimeError("Unexpected source URL")
     key = unquote(parsed.path[len("/digital-sanctuary/"):])
-    if ".." in key.split("/") or not key.endswith(".mp4"):
+    if ".." in key.split("/") or not key.endswith((".mp4", ".m4a")):
         raise RuntimeError("Invalid source key")
     with requests.get(url, stream=True, timeout=(10,40), allow_redirects=False) as response:
         if response.status_code == 200:
@@ -89,44 +91,48 @@ def build(directory):
         source = directory / f"source-{index:02}.mp4"
         download_scene(url, source)
         meta = probe(source)
-        streams = meta["streams"]
-        audio = any(s["codec_type"] == "audio" for s in streams)
         if float(meta["format"]["duration"]) < SECONDS - 0.15:
             raise RuntimeError("Source too short: " + scene)
-        part = directory / f"part-{index:02}.mp4"
-        cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
-               "-i", str(source)]
-        if not audio:
-            cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
-        cmd += ["-map", "0:v:0", "-map", "0:a:0" if audio else "1:a:0",
-                "-vf", f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},setsar=1,fps={FPS}",
-                "-af", ("loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,"
-                        "afade=t=in:st=0:d=0.25,afade=t=out:st=6.6:d=0.4,apad"
-                        if audio else "aresample=48000"),
-                "-t", str(SECONDS), "-c:v", "libx264", "-preset", "fast",
-                "-crf", "20", "-maxrate", "5M", "-bufsize", "10M",
-                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
-                "-ar", "48000", "-ac", "2", "-movflags", "+faststart", str(part)]
-        run(cmd, 180)
-        part_meta = probe(part)
-        if abs(float(part_meta["format"]["duration"])-SECONDS) > .2:
-            raise RuntimeError("Incomplete scene: " + scene)
-        parts.append(part)
-        report.append({"id": scene, "title": title, "original_audio": audio,
-                       "seconds": SECONDS, "source": url, "session_order": order})
-        print("SCENE_OK", scene, "original_audio", audio, flush=True)
-    playlist = directory / "concat.txt"
-    playlist.write_text("".join("file '" + p.name + "'\n" for p in parts), encoding="utf-8")
+        parts.append(source)
+        report.append({"id":scene,"title":title,"session_order":order,"source":url})
+    score = directory / "score.m4a"
+    download_scene(SCORE, score)
+    if not any(s["codec_type"] == "audio" for s in probe(score)["streams"]):
+        raise RuntimeError("Original project score contains no audio")
     output = directory / "YS-visual-story-01.mp4"
-    run(["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
-         "-f", "concat", "-safe", "1", "-i", str(playlist),
-         "-c", "copy", "-movflags", "+faststart", str(output)])
+    cmd = ["ffmpeg","-hide_banner","-nostdin","-y","-loglevel","error",
+           "-filter_complex_threads","2"]
+    for part in parts:
+        cmd += ["-threads","2","-i",str(part)]
+    cmd += ["-stream_loop","-1","-i",str(score)]
+    filters = []
+    for i in range(len(parts)):
+        filters.append(f"[{i}:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},setsar=1,fps={FPS},format=yuv420p,settb=1/30,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=0.15,trim=duration={SECONDS}[v{i}]")
+    last = "v0"
+    for i in range(1,len(parts)):
+        label = f"x{i}"
+        filters.append(f"[{last}][v{i}]xfade=transition=fade:duration={FADE}:offset={i*(SECONDS-FADE):.3f}[{label}]")
+        last = label
+    filters.append(f"[{last}]fade=t=out:st={DURATION-.5:.3f}:d=0.5[vout]")
+    filters.append(f"[{len(parts)}:a]atrim=duration={DURATION:.3f},asetpts=PTS-STARTPTS,highpass=f=32,lowpass=f=9000,loudnorm=I=-18:TP=-1.5:LRA=11,aresample=48000,afade=t=in:st=0:d=1.25,afade=t=out:st={DURATION-2:.3f}:d=2[aout]")
+    cmd += ["-filter_complex",";".join(filters),"-map","[vout]","-map","[aout]",
+            "-t",str(DURATION),"-c:v","libx264","-threads","2","-preset","fast","-crf","20",
+            "-maxrate","5M","-bufsize","10M","-pix_fmt","yuv420p",
+            "-c:a","aac","-b:a","192k","-ar","48000","-ac","2",
+            "-movflags","+faststart",str(output)]
+    run(cmd,480)
+    audio_check = run(["ffmpeg","-hide_banner","-nostdin","-v","info","-i",str(output),
+                       "-vn","-af","volumedetect,silencedetect=noise=-50dB:d=3","-f","null","-"],90)
+    import re
+    peak = re.search(r"max_volume:\s*(-?[\d.]+) dB",audio_check.stderr)
+    if not peak or float(peak.group(1)) < -35 or "silence_start:" in audio_check.stderr:
+        raise RuntimeError("Audio gate: missing or extended silent score")
     meta = probe(output)
     video = next(s for s in meta["streams"] if s["codec_type"] == "video")
     duration = float(meta["format"]["duration"])
     if (video["width"], video["height"], video["codec_name"]) != (WIDTH, HEIGHT, "h264"):
         raise RuntimeError("Unexpected output video format")
-    if abs(duration - len(SCENES)*SECONDS) > .5 or output.stat().st_size > 45_000_000:
+    if abs(duration - DURATION) > .5 or output.stat().st_size > 45_000_000:
         raise RuntimeError("Output duration or upload size invalid")
     # Decode the whole output; flag extended black or frozen intervals.
     check = run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "info", "-xerror",
@@ -138,7 +144,7 @@ def build(directory):
     (directory / "report.json").write_text(json.dumps(
         {"duration": duration, "bytes": output.stat().st_size, "scenes": report,
          "warnings": warnings, "publication_rights": "not verified; private review only",
-         "audio_policy": "source audio where present, silence otherwise; no external music"},
+         "audio_policy": "continuous original project score part1-entry, private review only", "score": SCORE, "crossfade_seconds": FADE},
         ensure_ascii=False, indent=2), encoding="utf-8")
     if warnings:
         raise RuntimeError("Quality gate flagged possible black/frozen video: " + "; ".join(warnings))
@@ -159,12 +165,11 @@ def main():
         raise RuntimeError("Private administrator chat required")
     output, scenes = build(Path("state/video-pilot"))
     caption = CAPTION
-    if not all(s["original_audio"] for s in scenes):
-        caption += "\n\nТест: в части исходников нет звука. Музыка не добавлена."
+
     with output.open("rb") as video:
         message = telegram.api_call("sendVideo", {
             "chat_id": admin, "caption": caption, "supports_streaming": "true",
-            "duration": len(SCENES)*SECONDS, "width": WIDTH, "height": HEIGHT
+            "duration": round(DURATION), "width": WIDTH, "height": HEIGHT
         }, files={"video": (output.name, video, "video/mp4")}, timeout=150)
     if not message or not message.get("message_id"):
         raise RuntimeError("Missing Telegram message ID")
