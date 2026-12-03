@@ -59,3 +59,5 @@ jobs:
             state/storyboard/review.json
           retention-days: 3
           if-no-files-found: ignore
+
+# Retry bounded cloud vision after explicit non-thinking configuration.
