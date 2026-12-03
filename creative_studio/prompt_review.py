@@ -5,7 +5,8 @@ This is not a publication draft. Never activate or alter the live webhook.
 import hashlib
 import json
 import re
-from datetime import datetime
+import subprocess
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from config import env, db_path
@@ -15,6 +16,7 @@ from webhook_bridge import WebhookBridge
 
 INBOX=Path("creative_studio/prompt_inbox")
 REQUESTS=Path("creative_studio/prompt_requests")
+DECISIONS=Path("creative_studio/prompt_decisions")
 TZ=ZoneInfo("Europe/Moscow")
 REQUIRED=("title","concept_ru","video_prompt_en","negative_prompt_en","shot_plan_ru","sound_ru","photo_prompt_en")
 LIMITS={"title":100,"concept_ru":550,"video_prompt_en":1700,"negative_prompt_en":500,"shot_plan_ru":750,"sound_ru":400,"photo_prompt_en":1200}
@@ -55,6 +57,60 @@ def review_message(brief):
             "\n\nМонтаж:\n"+brief["shot_plan_ru"]+"\n\nЗвук:\n"+brief["sound_ru"]+
             "\n\nОдобрение разрешает использовать эту версию видеопромта, но не платные запросы или публикацию.")
 
+def commit_queue_files(files):
+    if not files:return
+    names=[str(p) for p in files]
+    subprocess.run(["git","add","-f","--",*names],check=True)
+    if subprocess.run(["git","diff","--cached","--quiet","--",*names]).returncode==1:
+        subprocess.run(["git","commit","-m","Record creative review decision and revision request","--",*names],check=True)
+        subprocess.run(["git","pull","--rebase","origin","main"],check=True)
+        subprocess.run(["git","push","origin","HEAD:main"],check=True)
+
+def process_decisions(db,tg,admin):
+    """Persist real webhook decisions, request one replacement, acknowledge privately."""
+    days=[(datetime.now(TZ).date()-timedelta(days=i)).isoformat() for i in (0,1)]
+    DECISIONS.mkdir(parents=True,exist_ok=True)
+    REQUESTS.mkdir(parents=True,exist_ok=True)
+    for day in days:
+        paths=sorted(INBOX.glob(day+"-r*.json"))
+        for path in paths:
+            brief,item=load_brief(path)
+            choice=db.get_meta("review_test:"+item)
+            if choice not in ("yes","no"):continue
+            if not db.get_meta("creative_prompt_message:"+item):continue
+            receipt=DECISIONS/(path.stem+".json")
+            changes=[]
+            if not receipt.exists():
+                receipt.write_text(json.dumps({"brief":path.name,"item":item,"decision":choice,
+                    "recorded_at":datetime.now(TZ).isoformat()},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+                changes.append(receipt)
+            replacement=None
+            if choice=="no" and path==paths[-1] and day==date_today():
+                revision=int(path.stem.rsplit("-r",1)[1])+1
+                replacement=REQUESTS/(day+"-r"+str(revision).zfill(2)+".json")
+                if not replacement.exists():
+                    replacement.write_text(json.dumps({"date":day,"director":"ChatGPT",
+                        "revision":revision,"rejected_brief":path.name,"rejected_item":item,
+                        "reason":"Founder rejected; reason not provided. Do not invent feedback.",
+                        "deliverables":{"photo":1,"video":1},"duration_seconds":10,"aspect_ratio":"9:16",
+                        "requires_telegram_approval":True,"additional_spend_authorized":False},
+                        ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+                    changes.append(replacement)
+            commit_queue_files(changes)
+            key="creative_prompt_ack:"+item
+            if db.get_meta(key):continue
+            # Claim before sending to avoid duplicate messages on ambiguous Telegram responses.
+            db.set_meta(key,"claimed")
+            db.persist_cloud_state("main")
+            text=("Отклонение сохранено: "+brief["title"]+". Генерация этого промта запрещена."
+                  if choice=="no" else "Утверждение сохранено: "+brief["title"]+". Промт разрешён к производству; видеогенератор пока не подключён.")
+            if replacement:text+="\nНовый режиссёрский промт запрошен у ChatGPT."
+            result=tg.send_message(admin,text)
+            if not result.get("message_id"):raise RuntimeError("Decision acknowledgement unconfirmed")
+            db.set_meta(key,"sent:"+str(result["message_id"]))
+            db.persist_cloud_state("main")
+            print("CREATIVE_DECISION_ACK",path.stem,choice,result["message_id"],flush=True)
+
 def send():
     if env("GITHUB_REF_NAME")!="main":raise RuntimeError("main only")
     admin=env("TG_ADMIN_CHAT_ID");tg=TelegramAPI(env("TG_BOT_TOKEN"),"",admin)
@@ -65,12 +121,13 @@ def send():
     db=GrowthDB(db_path());db.init()
     # Existing sync writes metadata and acknowledges durable decisions. No new endpoint needed.
     bridge.sync(db)
+    process_decisions(db,tg,admin)
     paths=sorted(INBOX.glob(date_today()+"-r*.json"))
     for previous in paths[:-1]:
         _,previous_item=load_brief(previous)
         decision=db.get_meta("review_test:"+previous_item)
         print("PREVIOUS_PROMPT_DECISION",previous.stem,decision,flush=True)
-        if decision not in ("no",None):
+        if decision != "no":
             raise RuntimeError("Previous reviewed prompt is not rejected; no replacement sent")
     for path in paths[-1:]:
         brief,item=load_brief(path)
