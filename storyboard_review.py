@@ -63,7 +63,7 @@ def board():
     canvas.save(path,quality=94,subsampling=0)
     return path
 
-def vision(path):
+def vision(path, calibration=False):
     # Explicitly one bounded request; do not upgrade plans or retry on failure.
     creds=cloudflare_credentials()
     if not creds:
@@ -81,6 +81,15 @@ def vision(path):
             "Сравни цвет, свет, фактуру и композицию соседних сцен. Оцени читаемость титров и логотипа. "
             "Укажи конкретные несоответствия и максимум три исправления. "
             "Не утверждай, что видел движение или слышал музыку. Не одобряй публикацию. Ответ по-русски, до 550 символов.")
+    if calibration:
+        prompt=("Ты арт-директор кинематографического motion-дизайна YOURSANCTUARY. "
+                "На листе восемь реальных кадров с ID. Выбери максимум два визуально совместимых "
+                "кадра по сезону, свету, палитре, масштабу и направлению композиции. "
+                "Если нет сильной пары, выбери один. Не подбирай по названию. "
+                "Предложи одну выразительную дизайнерскую идею на 10 секунд: "
+                "композиция, форма маски, ритм, иерархия титров и конкретные таймкоды. "
+                "Не утверждай, что видел движение или слышал музыку. Не утверждай новый референс. "
+                "Ответ по-русски до 650 символов, сначала ID и причина выбора.")
     try:
         r=requests.post(f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions",
                         headers={"Authorization":"Bearer "+token},json={
@@ -96,22 +105,44 @@ def vision(path):
     except Exception as exc:
         return {"status":"unavailable","reason":type(exc).__name__}
 
+def calibration_board():
+    """Actual candidate frames for art direction BEFORE selecting the edit."""
+    OUT.mkdir(parents=True,exist_ok=True)
+    ids=["sc-02","sc-05","sc-06","sc-08","sc-09","sc-10","sc-16","sc-21"]
+    sheet=Image.new("RGB",(1200,840),(22,25,23))
+    for i,clip in enumerate(ids):
+        src=OUT/(clip+".mp4")
+        download_scene(BASE+clip+".mp4",src)
+        frame=OUT/(clip+".jpg")
+        run(["ffmpeg","-hide_banner","-nostdin","-y","-loglevel","error","-ss","3","-i",str(src),"-frames:v","1","-vf","scale=270:480",str(frame)],60)
+        with Image.open(frame) as im:
+            shot=ImageOps.fit(im.convert("RGB"),(216,384),Image.Resampling.LANCZOS)
+        x=42+(i%4)*290
+        y=8+(i//4)*420
+        sheet.paste(shot,(x,y))
+        ImageDraw.Draw(sheet).text((x,y+386),clip,font=font(SANS,22),fill=(222,220,208))
+    path=OUT/"candidates.jpg"
+    sheet.save(path,quality=92)
+    return path
+
+
 def main():
     admin=env("TG_ADMIN_CHAT_ID")
     tg=TelegramAPI(env("TG_BOT_TOKEN"),"",admin)
     if not admin or tg.get_chat(admin).get("type")!="private":
         raise RuntimeError("Private administrator required")
-    path=board()
-    review=vision(path)
-    (OUT/"review.json").write_text(json.dumps({"beats":BEATS,"cloud_review":review,"approval":"pending","video_rendered":False},ensure_ascii=False,indent=2),encoding="utf-8")
-    caption=("Раскадровка · Между деревьями\n10 секунд, 2 исходные сцены.\n"
-             "Титры через маску, согласованный переход по вертикалям, непрерывная музыка. "
-             "Это неподвижные контрольные кадры, не готовое видео.\n\n")
-    caption+=("AI-проверка: "+review["review"][:650] if review["status"]=="ok" else "Облачная AI-проверка не выполнена: "+str(review.get("reason",review.get("http_status",""))))
+    path=calibration_board()
+    review=vision(path,calibration=True)
+    (OUT/"review.json").write_text(json.dumps({"cloud_review":review,"approval":"pending","video_rendered":False},ensure_ascii=False,indent=2),encoding="utf-8")
+    if review["status"]!="ok":
+        print("AI_REVIEW_UNAVAILABLE",review.get("http_status",review.get("reason","unknown")),flush=True)
+        raise RuntimeError("Cloud art-direction test did not return a valid response; no draft sent")
+    caption="AI-арт-дирекция · тест выбора кадров\n\n"+review["review"][:700]+"\n\nНе ролик. Решение требует художественной проверки."
     result=tg.send_media_to(admin,str(path),caption=caption)
     if not result.get("message_id"):
-        raise RuntimeError("Unconfirmed storyboard delivery")
-    print("STORYBOARD_SENT",result["message_id"],"AI_REVIEW",review["status"],flush=True)
+        raise RuntimeError("Unconfirmed art-direction delivery")
+    print("ART_DIRECTION_SENT",result["message_id"],"AI_REVIEW",review["status"],flush=True)
+
 
 if __name__=="__main__":
     main()
