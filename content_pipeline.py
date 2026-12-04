@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import html
 import logging
 import re
@@ -128,17 +129,17 @@ MARKETING_ANGLES = [
         "key": "nature",
         "ru": "Природные кадры",
         "en": "Natural imagery",
-        "ru_headline": "Природа без декораций",
-        "ru_subhead": "Кинематографическая среда",
+        "ru_headline": "От сумрака к простору",
+        "ru_subhead": "Путь через природу",
         "ru_body": [
-            "YOURSANCTUARY объединяет природные кадры в цифровом пространстве.",
-            "В центре внимания — изображение."
+            "В основе новой истории YOURSANCTUARY — движение от сумрака к простору.",
+            "Природа, свет и вода складываются в один путь."
         ],
-        "en_headline": "Nature in focus",
-        "en_subhead": "A cinematic environment",
+        "en_headline": "From shadow to open space",
+        "en_subhead": "A journey through nature",
         "en_body": [
-            "YOURSANCTUARY brings natural imagery into a digital space.",
-            "The image takes centre stage."
+            "The new YOURSANCTUARY story traces a path from shadow to open space.",
+            "Nature, light and water form one journey."
         ]
     }
 ]
@@ -154,7 +155,7 @@ def angle_at(index: int) -> Dict[str, Any]:
 SYSTEM_PROMPT = """
 Ты — редактор YOURSANCTUARY, международного иммерсивного цифрового пространства,
 объединяющего природу, кинематограф и символическое повествование.
-Природа — главный предмет рекламы: горы, лес, океан, туман, вода и горизонт. Narrative UI — внутреннее направление разработки; не упоминай его в публичном тексте. Не приписывай выбранному кадру конкретный природный сюжет без подтверждения.
+Главный предмет редакции — единый путь из сумрака к простору и взаимодействие с природой по PATH_20.json. Narrative UI, Юнг и Данте — внутренний художественный язык. Не приписывай кадру сюжет без подтверждения; 20 сцен, жесты и финал относятся к документированной тестовой ленте, а не подтверждённому релизу. Не обещай доступность этих функций на основном сайте.
 Пиши коротко, конкретно, образно, сдержанно. RU и EN — самостоятельные тексты.
 Не позиционируй продукт как медитацию, wellness, терапию, соцсеть или обычную ленту.
 Не обещай улучшение сна, психологические эффекты, конфиденциальность,
@@ -442,6 +443,10 @@ class ContentPipeline:
         if not standard.strip():
             raise RuntimeError("Canonical art-direction standard is empty")
         log.info("Art-direction standard sha256=%s", hashlib.sha256(standard.encode("utf-8")).hexdigest())
+        journey_path = standard_path.parent / "PATH_20.json"
+        journey = json.loads(journey_path.read_text(encoding="utf-8"))
+        if journey.get("scene_count") != 20 or len(journey.get("episodes", [])) != 8:
+            raise RuntimeError("Invalid canonical 20-scene journey")
         fallback = self._fallback(reference, generated, angle)
         self.last_error = ""
         if not self.deepseek.available:
@@ -452,7 +457,7 @@ class ContentPipeline:
             or "A live product frame; visual details not verified."
         )
         user_prompt = (
-            "Редакционный контекст: Narrative UI. Не используй старые wellness-темы.\n"
+            "Редакционный контекст: путь из 20 сцен, тестовая версия. Не используй старые wellness-темы.\n"
             f"Маркетинговый угол: {angle['ru']}\n"
             f"Английское описание угла: {angle['en']}\n"
             f"Референс: {reference.get('url', '')}\n"
@@ -470,7 +475,7 @@ class ContentPipeline:
         )
         try:
             raw = self.deepseek.chat(
-                SYSTEM_PROMPT + "\n\nCurrent canonical social art direction (apply only to relevant editorial copy; preserve factual and safety constraints):\n" + standard,
+                SYSTEM_PROMPT + "\n\nCurrent canonical social art direction (apply only to relevant editorial copy; preserve factual and safety constraints):\n" + standard + "\n\nCanonical test-journey specification (do not claim production availability):\n" + json.dumps(journey, ensure_ascii=False),
                 user_prompt,
                 temperature=0.9,
                 max_tokens=1400,
