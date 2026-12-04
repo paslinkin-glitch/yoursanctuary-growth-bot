@@ -39,7 +39,7 @@ jobs:
           8265826da1a41c33ac60565b0dca35bc50c844448a9617a63695f54b935f2b24  20.mp4
           b20b7d9626dd956b2c5e558692ad328b1f19e3275e2782db4fa07670d83f35e0  fonts/cormorant.ttf
           3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6  fonts/manrope.ttf
-          441fab3f80a8b3edae043c1d7c3aced8de84f39bea6bfeddfc8f3ce2782d9324  score.mjs
+          0bd4ac46d2d4e5ef858f8cf6b141e20ff54cdc0e9ff2ecdf246e3e1c0d1277a9  score.mjs
           b0455c33c881ed911425a1e991250f21aa04b9b12bee2c2bb343bdef9e933082  logo.png
           ASSETS
           if ! command -v magick >/dev/null; then
