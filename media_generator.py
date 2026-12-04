@@ -118,7 +118,7 @@ class MediaGenerator:
         def compose_pair(source):
             reports = []
             for language, path in (("ru", ru_path), ("en", en_path)):
-                if slide_text.get("format") == "product" or reference.get("format") == "product":
+                if (slide_text.get("format") or reference.get("format") or "product") == "product":
                     from creative_studio.editorial_product import compose
                     from studio_compositor import quality_gate
                     design_report = compose(
