@@ -1,0 +1,13 @@
+{
+  "director": "ChatGPT",
+  "date": "2026-12-05",
+  "duration_seconds": 10,
+  "aspect_ratio": "9:16",
+  "title": "ЛИНИЯ ИНЕЯ / FROSTLINE",
+  "concept_ru": "Самостоятельная кинематографическая миниатюра о переходе от неподвижности к движению, созвучная эпизодам 14–16 PATH_20. На границе инея и открытой воды медленно отделяется тонкая ледяная пластинка и уходит по течению. Камера остаётся у берега: движение раскрывает пространство без демонстрации приложения.",
+  "video_prompt_en": "Create an independent cinematic nature short, not a product demonstration. A thin translucent ice fragment rests against a frost-covered riverbank at dawn. Begin with a close view of its crystalline edge and the moving water beneath. The current gently releases the fragment; follow its drift with a restrained lateral camera move, then let it leave the frame as the river continues beyond it. Preserve physical continuity, plausible ice thickness, water refraction and natural current. The final moving image carries the separately composited Russian line «Течение продолжается» and original brand signature in post, not generated lettering. Follow the current canonical brand standard.",
+  "negative_prompt_en": "Synthetic app interface, device mockups, generated lettering or logo, animated still substitute, implausible ice physics, duplicated ice fragments, abrupt camera acceleration, artificial particles, exaggerated lens effects, recycled rejected footage.",
+  "shot_plan_ru": "0–2 с: кристаллическая кромка льда, течение под ней. 2–5 с: пластинка отделяется от берега, камера следует за ней. 5–8 с: расширение плана по движению воды, пластинка выходит из кадра. 8–10 с: река продолжает движение; «Течение продолжается», оригинальная подпись бренда отдельным слоем.",
+  "sound_ru": "Тихое течение и едва слышный хруст льда; оригинальный студийный звук либо проверенная запись с разрешёнными правами. Без музыки Скотта Бакли в рекламном экспорте без отдельной проверки.",
+  "photo_prompt_en": "Companion editorial photograph: a single translucent ice fragment just separated from a frost-covered riverbank, with a narrow ribbon of moving water creating a diagonal through the composition. Capture a plausible natural moment with fine crystalline texture and subtle depth. Leave intentional negative space for separately composited Russian copy and the original brand signature. No device, no app interface, no generated text. Follow the current canonical brand standard."
+}
