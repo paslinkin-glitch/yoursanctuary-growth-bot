@@ -118,6 +118,21 @@ class MediaGenerator:
         def compose_pair(source):
             reports = []
             for language, path in (("ru", ru_path), ("en", en_path)):
+                if slide_text.get("format") == "product" or reference.get("format") == "product":
+                    from creative_studio.editorial_product import compose
+                    from studio_compositor import quality_gate
+                    design_report = compose(
+                        screens=feed[language], out_path=path,
+                        headline=str(slide_text.get(f"{language}_headline") or ""),
+                        language=language, approved_logo=approved_logo, composition=composition,
+                    )
+                    report = quality_gate(path)
+                    report.update(design_report)
+                    if not report["ok"]:
+                        path.unlink(missing_ok=True)
+                        raise QualityGateError("Editorial product: " + ", ".join(report["problems"]))
+                    reports.append(report)
+                    continue
                 _, report = compose_studio_slide(
                     screens=feed[language],
                     out_path=path,
