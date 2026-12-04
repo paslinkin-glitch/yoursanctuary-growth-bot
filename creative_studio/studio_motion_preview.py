@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from brand_overlay import load_approved_logo
 from config import env
 from creative_studio.editorial_product import standard
-from creative_studio.live_product_capture import ORIGIN,CHECK,PLAYING,snapshot
+from creative_studio.live_product_capture import ORIGIN,CHECK,PLAYING,snapshot,verify_story,JOURNEY
 from creative_studio.studio_mockup import candidate,licensed_asset
 from studio_compositor import _touch_swipe
 
@@ -26,9 +26,9 @@ SOURCE="""() => {
  const v=videos.find(v=>v.classList.contains('is-current'))||videos.find(v=>v.id==='playerCurrent')||videos[0];
  if(!v)throw Error('No active video');
  const key=u=>{try{return new URL(u,location.href).pathname.split('/').pop()}catch{return ''}};
- const clips=[...(window.VIDEOS_DATA||[]),...(window.VIDEOS_PEXELS||[]),...(window.VIDEOS_PEXELS_DATA||[]),...(window.VIDEOS_UNIFIED||[])];
+ const clips=window.VIDEOS_STORYBOARD||[];
  const clip=clips.find(s=>[s.url,s.url1080,s.url720].filter(Boolean).some(u=>key(u)===key(v.currentSrc)));
- return {playing:v.currentSrc,url:clip?.url1080||v.currentSrc,license:clip?.license||'',sourcePage:clip?.sourcePage||'',time:v.currentTime};
+ if(!clip)throw Error('Active scene not in 20-scene storyboard'); return {playing:v.currentSrc,url:clip.url1080||v.currentSrc,license:clip.license||'',sourcePage:clip.sourcePage||'',scene:clip.order||Number(clip.id.replace('story-','')),time:v.currentTime};
 }"""
 
 def run(*args,timeout=200):
@@ -44,7 +44,7 @@ def check(page):
     if state["obsolete"] or state["locked"] or state["maintenance"]:
         print("LIVE_CAPTURE_BLOCKED",json.dumps(state),flush=True)
         raise RuntimeError("Current live UI failed the unmodified-screen gate")
-    if urlsplit(page.url).hostname!="yoursanctuary.ru":raise RuntimeError("Unexpected capture origin")
+    verify_story(page)
 
 def open_context(browser,record):
     opts=dict(viewport={"width":440,"height":956},device_scale_factor=2,is_mobile=True,has_touch=True,locale="ru-RU",service_workers="block")
@@ -170,6 +170,9 @@ def main():
     if hashlib.sha256(a.read_bytes()).digest()==hashlib.sha256(b.read_bytes()).digest():raise RuntimeError("Repeated scene media")
     metadata["counts"]={"screen":frames(OUT/"screen.mp4","screen",120,1600),"a":frames(a,"a",90,1920),"b":frames(b,"b",110,1920)}
     metadata["standard_sha256"]=revision
+    metadata["story_route"]="test-20"
+    metadata["pwa_commit"]=JOURNEY["pwa_commit"]
+    metadata["soundtrack"]="original promotional preview score, not Scott Buckley in-app score"
     logo,_=load_approved_logo();logo.save(OUT/"logo.png")
     for name,source in (("sans.ttf","Manrope-Light.ttf"),("serif.ttf","CormorantGaramond-Regular.ttf")):
         shutil.copyfile(ROOT/"assets/fonts"/source,OUT/name)
