@@ -6,6 +6,7 @@ import html
 import logging
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ai_client import DeepSeekClient, DeepSeekError, extract_json_object
@@ -435,6 +436,12 @@ class ContentPipeline:
         angle: Optional[Dict[str, Any]] = None,
     ) -> BilingualPost:
         angle = MARKETING_ANGLES[-1]  # Use neutral copy until scene identity is verified.
+        # Read the current checked-out main standard on every new editorial draft.
+        standard_path = Path(__file__).resolve().parent / "creative_studio" / "BRAND_V65.md"
+        standard = standard_path.read_text(encoding="utf-8")
+        if not standard.strip():
+            raise RuntimeError("Canonical art-direction standard is empty")
+        log.info("Art-direction standard sha256=%s", hashlib.sha256(standard.encode("utf-8")).hexdigest())
         fallback = self._fallback(reference, generated, angle)
         self.last_error = ""
         if not self.deepseek.available:
@@ -463,7 +470,7 @@ class ContentPipeline:
         )
         try:
             raw = self.deepseek.chat(
-                SYSTEM_PROMPT,
+                SYSTEM_PROMPT + "\n\nCurrent canonical social art direction (apply only to relevant editorial copy; preserve factual and safety constraints):\n" + standard,
                 user_prompt,
                 temperature=0.9,
                 max_tokens=1400,
