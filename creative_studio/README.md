@@ -16,11 +16,14 @@ For local testing with no external calls, put `plate.jpg`, the approved `logo.pn
 
 ## Editorial product / Slow Luxury Tech — private pilot
 
-The existing photo generator routes explicitly marked product briefs (`slide_text.format=product` or `reference.format=product`) to the new 1080×1350 compositor. All other editorial stories keep their existing renderer. The product compositor requires actual live captures and the original verified logo. It intentionally uses frameless screens until an authentic, licensed iPhone 16 Pro Max mockup is available.
+The existing photo generator routes explicitly marked product briefs (`slide_text.format=product` or `reference.format=product`) to the new 1080×1350 compositor. All other editorial stories keep their existing renderer. The product compositor requires actual live captures and the original verified logo. It uses a third-party iPhone 16 Pro Max PNG from Mobile FIRST, with the screen aperture computed from actual transparency.
 
 Offline motion preview (requires installed FFmpeg/ffprobe, Pillow and existing approved brand assets):
 
     python -m creative_studio.editorial_product SOURCE.mp4 OUTPUT.mp4 --rights-verified --height 1920
     python -m creative_studio.editorial_product SOURCE.mp4 OUTPUT-feed.mp4 --rights-verified --height 1350
 
-Use a genuine portrait PWA video with at least six seconds of usable motion. The rights flag must only be supplied after checking footage and audio permissions. No external generation or paid APIs. Source audio is retained if present; no synthetic substitute. The pilot uses a screen-only reveal and straight cuts, not a licensed device model or animated title mask yet. Motion runs locally and never sends or publishes automatically. The private preview must pass both technical and human visual review. Existing prompt approval and delivery workflows remain unchanged. This is an opt-in implementation, not a claim of completed production integration or a verified Telegram delivery.
+Use a genuine portrait PWA video with at least six seconds of usable motion. The rights flag must only be supplied after checking footage and audio permissions. No external generation or paid APIs. Source audio is retained if present; no synthetic substitute. The pilot uses a flat licensed device PNG for its reveal and straight cuts; it is not a 3D device model and does not yet implement an animated title mask. Motion runs locally and never sends or publishes automatically. The private preview must pass both technical and human visual review. Existing prompt approval and delivery workflows remain unchanged. This is an opt-in implementation, not a claim of completed production integration or a verified Telegram delivery.
+
+### Device asset
+Source and license: https://www.webmobilefirst.com/mockups/apple-iphone-16-pro-max-2024/ . Free standard PNG (388×800); commercial use of composed visuals permitted, standalone redistribution prohibited. Download at render time only; do not commit the original PNG. Fail closed on unavailable source or invalid alpha/geometry. Do not upscale the free frame beyond native dimensions. Figma Community asset could not be verified. This third-party representation is not an official Apple asset or endorsement. A visual test of the actual downloaded PNG and both render paths is still required. No cost increase authorized.
