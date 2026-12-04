@@ -48,7 +48,7 @@ def check(page):
 
 def open_context(browser,record):
     opts=dict(viewport={"width":440,"height":956},device_scale_factor=2,is_mobile=True,has_touch=True,locale="ru-RU",service_workers="block")
-    if record:opts.update(record_video_dir=str(OUT/"recordings"),record_video_size={"width":880,"height":1912})
+    if record:opts.update(record_video_dir=str(OUT/"recordings"),record_video_size={"width":440,"height":956})
     c=browser.new_context(**opts);page=c.new_page()
     page.goto(ORIGIN,wait_until="domcontentloaded",timeout=60000)
     page.wait_for_timeout(1800)
