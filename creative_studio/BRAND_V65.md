@@ -72,3 +72,7 @@ Read PATH_20.json before every new brief, copy draft, capture or motion render. 
 ## Owner instruction — Canva and Figma
 
 The owner has connected Canva and Figma to ChatGPT and requests their use when preparing motion-design videos. Use Figma for the editable visual system, storyboard, keyframes, product layouts and typography; use Canva for suitable design composition, media preparation and motion/video editing where connected capabilities permit. Use the existing Three.js/FFmpeg render pipeline for precise animation, encoding and technical QC as needed. Verify actual connector capability, asset rights, authentic UI and visual output; do not claim a Canva/Figma export or edit that was not performed. No paid upgrades, no additional spend, and no public publication without separate owner authorization. Preserve the approved PATH_20 narrative and quality gates.
+
+## Owner rejection — Water V6 reel
+
+The owner rejected `YOURSANCTUARY_Water_Reel.mp4` from GitHub Actions run 47294696965 (Telegram video message 119) because it did not match the approved visual references. Exclude that reel and its landscape-only cut from reuse, publication and repeat delivery. The next product treatment should follow the approved warm studio direction, with authentic current UI playback, realistic dark titanium hardware and a deliberate transition through the hero screen into the scene. This decision concerns the video.
