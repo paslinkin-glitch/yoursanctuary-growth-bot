@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from config import BASE_DIR
+from config import BASE_DIR, env
 from db import GrowthDB
 from studio_compositor import (
     COMPOSITION_COUNT,
@@ -105,12 +105,20 @@ class MediaGenerator:
         else:
             composition = db.next_studio_composition(COMPOSITION_COUNT)
 
-        feed = capture_feed_screens(
-            reference_id=ref_id,
-            media_dir=self.media_dir,
-            db=db,
-        )
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        product = (slide_text.get("format") or reference.get("format") or "product") == "product"
+        if product:
+            from creative_studio.live_product_capture import capture
+            from creative_studio.studio_mockup import licensed_asset
+            manifest = env("YS_STUDIO_DEVICE_MANIFEST")
+            if not manifest:
+                raise QualityGateError("Product preview: licensed device manifest unavailable; use internal studio_preview test")
+            asset = licensed_asset(manifest)
+            feed = {language: capture(self.media_dir / f"{stamp}-{ref_id}-{language}-story20", language)
+                    for language in ("ru", "en")}
+            feed.update({"swipes": 0, "description": "Authentic entry and player from pinned 20-scene TEST route; not production release", "captions": []})
+        else:
+            feed = capture_feed_screens(reference_id=ref_id, media_dir=self.media_dir, db=db)
         ru_path = self.media_dir / f"{stamp}-{ref_id}-zero-reels-ru.jpg"
         en_path = self.media_dir / f"{stamp}-{ref_id}-zero-reels-en.jpg"
         # This editorial format uses the actual live frame; no AI background.
@@ -118,13 +126,13 @@ class MediaGenerator:
         def compose_pair(source):
             reports = []
             for language, path in (("ru", ru_path), ("en", en_path)):
-                if (slide_text.get("format") or reference.get("format") or "product") == "product":
-                    from creative_studio.editorial_product import compose
+                if product:
+                    from creative_studio.studio_mockup import render
                     from studio_compositor import quality_gate
-                    design_report = compose(
-                        screens=feed[language], out_path=path,
+                    design_report = render(
+                        screens=feed[language], output=path,
                         headline=str(slide_text.get(f"{language}_headline") or ""),
-                        language=language, approved_logo=approved_logo, composition=composition,
+                        language=language, approved_logo=approved_logo, asset=asset,
                     )
                     report = quality_gate(path)
                     report.update(design_report)
@@ -149,6 +157,7 @@ class MediaGenerator:
             return reports[0]
 
         ru_report = compose_pair(None)
+        ru_report.update({"internal_only": True, "route": "test-20", "artistic_review": "pending"})
         log.info(
             "Zero Reels готов: design=%s composition=%s align=%s swipes=%s luma=%s sharpness=%s",
             ru_report.get("design"),
@@ -161,7 +170,7 @@ class MediaGenerator:
         return GeneratedMedia(
             reference_id=ref_id,
             kind="photo",
-            provider="playwright:live-feed+editorial",
+            provider="playwright:story20-test+editorial",
             image_path=str(ru_path),
             width=WIDTH,
             height=HEIGHT,
