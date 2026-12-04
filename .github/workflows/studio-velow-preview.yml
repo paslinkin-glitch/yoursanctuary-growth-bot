@@ -76,7 +76,8 @@ jobs:
                       manifest.write_text(chr(10).join(lines)+chr(10))
                       run("ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",str(manifest),"-t","4","-vf","fps=30","-an","-c:v","libx264","-pix_fmt","yuv420p",str(OUT/"screen.mp4"))
                       c.close()
-          """.replace(chr(10)+"            ",chr(10)+"  ") + src[end:]
+          """ + src[end:]
+          compile(src, str(py), "exec")
           py.write_text(src)
           js = Path("creative_studio/studio_motion_scene.mjs")
           src = js.read_text()
