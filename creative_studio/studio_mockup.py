@@ -89,12 +89,13 @@ def render(screens,output,headline,language,approved_logo,asset):
     """Only captures with matching provenance are accepted. Never retouch UI."""
     from playwright.sync_api import sync_playwright
     from creative_studio.editorial_product import standard
+    from creative_studio.live_product_capture import ORIGIN, JOURNEY
     revision=standard()
     if len(screens)!=2 or [s.get("role") for s in screens]!=["entry","player"]:
         raise ValueError("Fresh entry and player captures required")
     for s in screens:
         p=Path(s["path"])
-        if s.get("origin")!="https://yoursanctuary.ru/" or s.get("obsolete_counter") is not False or s.get("sha256")!=hashlib.sha256(p.read_bytes()).hexdigest():
+        if s.get("origin")!=ORIGIN or s.get("pwa_commit")!=JOURNEY["pwa_commit"] or s.get("route")!="test-20" or s.get("obsolete_counter") is not False or s.get("sha256")!=hashlib.sha256(p.read_bytes()).hexdigest():
             raise RuntimeError("Unverified or obsolete screen capture")
     if screens[0]["sha256"]==screens[1]["sha256"]:raise ValueError("Duplicate capture")
     output=Path(output).resolve();output.parent.mkdir(parents=True,exist_ok=True)
