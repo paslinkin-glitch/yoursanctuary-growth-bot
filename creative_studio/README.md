@@ -13,3 +13,14 @@ The film uses three FLUX 2 calls and up to three Gemma calls. Requests have a ti
 The report includes the selected image, technical checks, visual review of the contact sheet and video SHA-256. Review stills and play the MP4 with sound to verify the final edit. The workflow targets only the configured private administrator conversation.
 
 For local testing with no external calls, put `plate.jpg`, the approved `logo.png` and a `direction.json` with normalized `light_x` and `light_y` in a local render directory. Install dependencies with `npm ci --prefix creative_studio` and `npm exec --prefix creative_studio -- playwright-core install --with-deps chromium --only-shell`. Save Manrope from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/manrope) as `assets/fonts/Manrope.ttf`. Run `node creative_studio/render.mjs DIR` and then `python -m creative_studio.light verify DIR/LIGHT.mp4`.
+
+## Editorial product / Slow Luxury Tech — private pilot
+
+The existing photo generator routes explicitly marked product briefs (`slide_text.format=product` or `reference.format=product`) to the new 1080×1350 compositor. All other editorial stories keep their existing renderer. The product compositor requires actual live captures and the original verified logo. It intentionally uses frameless screens until an authentic, licensed iPhone 16 Pro Max mockup is available.
+
+Offline motion preview (requires installed FFmpeg/ffprobe, Pillow and existing approved brand assets):
+
+    python -m creative_studio.editorial_product SOURCE.mp4 OUTPUT.mp4 --rights-verified --height 1920
+    python -m creative_studio.editorial_product SOURCE.mp4 OUTPUT-feed.mp4 --rights-verified --height 1350
+
+Use a genuine portrait PWA video with at least six seconds of usable motion. The rights flag must only be supplied after checking footage and audio permissions. No external generation or paid APIs. Source audio is retained if present; no synthetic substitute. The pilot uses a screen-only reveal and straight cuts, not a licensed device model or animated title mask yet. Motion runs locally and never sends or publishes automatically. The private preview must pass both technical and human visual review. Existing prompt approval and delivery workflows remain unchanged. This is an opt-in implementation, not a claim of completed production integration or a verified Telegram delivery.
