@@ -53,20 +53,19 @@ def brand(canvas, approved, y=64):
     return digest
 
 def screen(canvas, src, x, y, width, height):
+    from creative_studio.device_frame import composite
     with Image.open(src) as image:
         image.load()
         if image.width < 390 or image.height < 800 or image.height/image.width < 1.6:
             raise ValueError("Original vertical screen required")
-        # Preserve entire screen, never retouch or recreate the UI.
-        image = ImageOps.contain(image.convert("RGB"),(width,height),Image.Resampling.LANCZOS)
-    w,h=image.size
-    mask=Image.new("L",(w,h),0)
-    ImageDraw.Draw(mask).rounded_rectangle((0,0,w-1,h-1),radius=max(8,round(w*.055)),fill=255)
+        layer, digest = composite(image,width,height)
+    w,h=layer.size
+    mask=layer.getchannel("A")
     shadow=Image.new("L",canvas.size,0)
     shadow.paste(mask,(x+6,y+14))
     shadow=shadow.filter(ImageFilter.GaussianBlur(16)).point(lambda p: p//5)
     canvas.paste(INK,(0,0,canvas.width,canvas.height),shadow)
-    canvas.paste(image,(x,y),mask)
+    canvas.paste(layer,(x,y),mask)
     return [x,y,x+w,y+h]
 
 def compose(screens,out_path,headline,language,approved_logo,composition=0):
@@ -79,8 +78,7 @@ def compose(screens,out_path,headline,language,approved_logo,composition=0):
     end=text_fit(d,headline,(64,170),950,start=72,minimum=40)
     if end>360:
         raise ValueError("Headline exceeds safe space")
-    # Asymmetric editorial composition, intentionally screen-only until an
-    # authenticated iPhone 16 Pro Max mockup asset is supplied.
+    # Licensed original device frame, no generated hardware.
     d.rectangle((64,375,1016,1170),fill=OLIVE)
     sources=[Path(s["path"]) for s in screens]
     boxes=[]
@@ -95,7 +93,7 @@ def compose(screens,out_path,headline,language,approved_logo,composition=0):
     canvas.save(out_path,"JPEG",quality=96,subsampling=0)
     return {"design":"editorial-luxury-tech-zero-ui","brand":{"sha256":digest,"source":"approved_png"},
             "layout":{"align":"left","composition":composition,"screen_boxes":boxes,
-            "source_frames":[str(p) for p in sources[:2]],"device":"screen-only"}}
+            "source_frames":[str(p) for p in sources[:2]],"device":"iPhone 16 Pro Max (Mobile FIRST)"}}
 
 def run(*args):
     return subprocess.check_output(args,stderr=subprocess.STDOUT,text=True,timeout=240)
@@ -105,7 +103,7 @@ def probe(path):
 
 def motion(source,output,headline,*,height=1920,rights_verified=False):
     """Local preview only, using a real, rights-cleared 8+ second vertical clip.
-    2–5 s screen-only reveal, 5–8 s immersive footage. No invented device.
+    2–5 s licensed device reveal, 5–8 s immersive footage.
     Original sound if present; no replacement audio or generated lettering.
     """
     if not rights_verified:
@@ -137,17 +135,21 @@ def motion(source,output,headline,*,height=1920,rights_verified=False):
         # three-second full-bleed real footage, two-second brand end card.
         # Smooth entry is position-based; source pixels remain unmodified
         # apart from resizing/cropping for aspect ratio.
-        reveal_w=480
-        reveal_h=round(reveal_w*v["height"]/v["width"]/2)*2
-        if reveal_h>height-150:
-            reveal_h=height-150
-            reveal_w=round(reveal_h*v["width"]/v["height"]/2)*2
+        from creative_studio.device_frame import motion_plate
+        (reveal_w,reveal_h),box,frame_digest=motion_plate(temp/"device.png",388,height-150,PAPER)
+        left,top,right,bottom=box
+        # Even aperture dimensions for the H.264 filter chain.
+        aw=(right-left)//2*2
+        ah=(bottom-top)//2*2
+        print("DEVICE_FRAME_SHA256",frame_digest)
         base=f"scale=1080:{height}:force_original_aspect_ratio=increase,crop=1080:{height},setsar=1,fps=30,format=yuv420p"
         graph=(
             "[0:v]fps=30,setsar=1,split=2[sv][fv];"
-            f"[sv]trim=duration=3,setpts=PTS-STARTPTS,scale={reveal_w}:{reveal_h}[screen];"
+            f"[sv]trim=duration=3,setpts=PTS-STARTPTS,scale={aw}:{ah}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={aw}:{ah}:(ow-iw)/2:(oh-ih)/2:color=0x161715,pad={reveal_w}:{reveal_h}:{left}:{top}:color=0xFAF8F4[screen];"
+            "[3:v]trim=duration=3,setpts=PTS-STARTPTS,format=rgba[device];"
+            "[screen][device]overlay=shortest=1:format=auto[framed];"
             f"color=c=0xFAF8F4:s=1080x{height}:r=30:d=3[bg];"
-            f"[bg][screen]overlay=x='(W-w)/2':y='(H-h)/2+160*pow(max(0,1-t),3)':shortest=1,format=yuv420p[reveal];"
+            f"[bg][framed]overlay=x='(W-w)/2':y='(H-h)/2+160*pow(max(0,1-t),3)':shortest=1,format=yuv420p[reveal];"
             f"[fv]trim=start=3:end=6,setpts=PTS-STARTPTS,{base}[full];"
             "[1:v]fps=30,setsar=1,trim=duration=2,setpts=PTS-STARTPTS,format=yuv420p[intro];"
             "[2:v]fps=30,setsar=1,trim=duration=2,setpts=PTS-STARTPTS,format=yuv420p[end];"
@@ -156,6 +158,7 @@ def motion(source,output,headline,*,height=1920,rights_verified=False):
         cmd=["ffmpeg","-hide_banner","-loglevel","error","-y","-i",str(source),
              "-loop","1","-framerate","30","-i",str(temp/"intro.png"),
              "-loop","1","-framerate","30","-i",str(temp/"end.png"),
+             "-loop","1","-framerate","30","-i",str(temp/"device.png"),
              "-filter_complex_threads","1","-filter_complex",graph,"-map","[out]"]
         if audio:
             cmd+=["-map","0:a:0","-af","atrim=duration=6,asetpts=PTS-STARTPTS,adelay=2000:all=1,apad,afade=t=in:st=2:d=0.3,afade=t=out:st=7.5:d=0.5","-c:a","aac","-b:a","160k"]
