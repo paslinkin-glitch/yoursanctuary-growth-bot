@@ -14,7 +14,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFo
 
 log = logging.getLogger(__name__)
 
-SITE_URL = "https://yoursanctuary.ru"
+from creative_studio.live_product_capture import ORIGIN as SITE_URL, verify_story, CHECK as STORY_UI_CHECK
 WIDTH = 1080
 HEIGHT = 1350
 # Universal anti-aliasing pipeline: every phone body and every rotated layer is
@@ -1736,6 +1736,7 @@ def _capture_language(
     out: List[Dict[str, Any]] = []
     try:
         page.goto(SITE_URL, wait_until="domcontentloaded", timeout=90000)
+        verify_story(page)
         page.wait_for_timeout(2600)
 
         body_text = page.locator("body").inner_text(timeout=6000).lower()
@@ -1764,7 +1765,11 @@ def _capture_language(
             page.wait_for_timeout(2200)
 
         client = context.new_cdp_session(page)
-        _touch_swipe(client, page, 720, 240, settle=2600)
+        entry = page.locator("#enterBtn").first
+        if not entry.is_visible():
+            raise RuntimeError("Test route entry unavailable")
+        entry.tap(timeout=10000)
+        page.wait_for_timeout(2600)
         try:
             page.wait_for_function(
                 "() => [...document.querySelectorAll('video.is-current')].some(v => v.readyState >= 2)",
@@ -1806,6 +1811,9 @@ def _capture_language(
                     "Следующий запуск сбросит localStorage и начнёт заново."
                 )
             shot_path = media_dir / f"feed-{language}-{reference_id}-{len(out) + 1}.png"
+            verify_story(page)
+            if page.evaluate(STORY_UI_CHECK)["obsolete"]:
+                raise RuntimeError("Obsolete counter in test-route capture")
             page.screenshot(path=str(shot_path), full_page=False)
             if page.locator("#entry-lock").is_visible():
                 shot_path.unlink(missing_ok=True)
