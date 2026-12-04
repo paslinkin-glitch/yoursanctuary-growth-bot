@@ -1,0 +1,36 @@
+name: YOURSANCTUARY · private pair 04 Dec
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/private-pair-20261204.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sanctuary-bot-cloud
+  cancel-in-progress: false
+jobs:
+  private_pair:
+    if: github.run_attempt == 1 && github.event.created == false && vars.YS_ACTIONS_ZERO_COST == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m playwright install chromium
+          command -v ffmpeg
+          command -v ffprobe
+          python -m py_compile creative_studio/private_pair_20261204.py
+      - name: Render and deliver exactly one private pair
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
+          YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
+          YS_ACTIONS_ZERO_COST: ${{ vars.YS_ACTIONS_ZERO_COST }}
+          PYTHONUNBUFFERED: '1'
+        run: python -m creative_studio.private_pair_20261204
