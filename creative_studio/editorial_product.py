@@ -1,99 +1,68 @@
-"""Deterministic Editorial Luxury Tech / Slow Luxury Tech, private preview.
-Real capture/video inputs only. No AI, network, publishing or fabricated device.
+"""Browser-rendered social product artwork and real-motion previews.
+No fabricated device, no external network, no automatic publication.
 """
 from pathlib import Path
+import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
-from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
+from PIL import Image
 from brand_overlay import load_approved_logo
 
 ROOT = Path(__file__).resolve().parents[1]
-PAPER = "#FAF8F4"
-INK = "#2A2C28"
-OLIVE = "#595D46"
-VOID = "#161715"
+STUDIO = Path(__file__).resolve().parent
 
-def font(size):
-    path = ROOT / "assets/fonts/Manrope-Light.ttf"
-    if not path.is_file():
-        raise RuntimeError("Approved Manrope font missing")
-    return ImageFont.truetype(str(path), size)
+def standard():
+    raw=(STUDIO/"BRAND_V65.md").read_bytes()
+    if not raw.strip(): raise RuntimeError("Canonical art direction missing")
+    return hashlib.sha256(raw).hexdigest()
 
-def text_fit(draw, text, xy, max_width, start=76, minimum=30, fill=INK):
-    text = " ".join(str(text).split())
-    if not text:
-        raise ValueError("Empty headline")
-    for size in range(start, minimum-1, -2):
-        f = font(size)
-        lines = [""]
-        for word in text.split():
-            candidate = (lines[-1]+" "+word).strip()
-            if draw.textlength(candidate, font=f) <= max_width:
-                lines[-1] = candidate
-            else:
-                lines.append(word)
-        if len(lines) <= 2 and all(draw.textlength(s,font=f) <= max_width for s in lines):
-            y = xy[1]
-            for line in lines:
-                draw.text((xy[0],y),line,font=f,fill=fill,anchor="lt")
-                y += round(size*1.18)
-            return y
-    raise ValueError("Headline cannot fit two lines")
-
-def brand(canvas, approved, y=64):
-    logo, digest = approved
-    logo = logo.copy().convert("RGBA")
-    logo.thumbnail((44,44), Image.Resampling.LANCZOS)
-    # Keep the original logo pixels. Dark field works with the light brand asset.
-    d = ImageDraw.Draw(canvas)
-    d.rounded_rectangle((64,y,124,y+60),radius=12,fill=VOID)
-    canvas.paste(logo,(94-logo.width//2,y+30-logo.height//2),logo)
-    d.text((142,y+30),"YOURSANCTUARY",font=font(26),fill=INK,anchor="lm")
+def prepare(directory,approved):
+    logo,digest=approved
+    logo.save(directory/"logo.png")
+    shutil.copyfile(ROOT/"assets/fonts/Manrope-Light.ttf",directory/"manrope.ttf")
     return digest
 
-def screen(canvas, src, x, y, width, height):
-    from creative_studio.device_frame import composite
-    with Image.open(src) as image:
-        image.load()
-        if image.width < 390 or image.height < 800 or image.height/image.width < 1.6:
-            raise ValueError("Original vertical screen required")
-        layer, digest = composite(image,width,height)
-    w,h=layer.size
-    mask=layer.getchannel("A")
-    shadow=Image.new("L",canvas.size,0)
-    shadow.paste(mask,(x+6,y+14))
-    shadow=shadow.filter(ImageFilter.GaussianBlur(16)).point(lambda p: p//5)
-    canvas.paste(INK,(0,0,canvas.width,canvas.height),shadow)
-    canvas.paste(layer,(x,y),mask)
-    return [x,y,x+w,y+h]
-
 def compose(screens,out_path,headline,language,approved_logo,composition=0):
+    """Actual UI screenshot artwork; these are unframed screens, not phone mockups."""
+    from playwright.sync_api import sync_playwright
+    revision=standard()
     if approved_logo is None or not screens:
         raise ValueError("Real screenshots and approved logo required")
-    canvas=Image.new("RGB",(1080,1350),PAPER)
-    d=ImageDraw.Draw(canvas)
-    digest=brand(canvas,approved_logo)
-    headline=headline or ("Войти в тишину" if language=="ru" else "Enter the quiet")
-    end=text_fit(d,headline,(64,170),950,start=72,minimum=40)
-    if end>360:
-        raise ValueError("Headline exceeds safe space")
-    # Licensed original device frame, no generated hardware.
-    d.rectangle((64,375,1016,1170),fill=OLIVE)
-    sources=[Path(s["path"]) for s in screens]
-    boxes=[]
-    if len(sources)>1:
-        boxes.append(screen(canvas,sources[1],598,415,370,700))
-    boxes.append(screen(canvas,sources[0],112,400,460,745))
-    d=ImageDraw.Draw(canvas)
-    d.text((64,1256),"yoursanctuary.ru",font=font(30),fill=INK,anchor="lm")
-    d.text((1016,1256),"DIGITAL EXPERIENCE",font=font(20),fill=INK,anchor="rm")
-    out_path=Path(out_path)
+    sources=[Path(item["path"]) for item in screens[:2]]
+    for source in sources:
+        with Image.open(source) as im:
+            im.verify()
+        with Image.open(source) as im:
+            if im.width<390 or im.height<800 or im.height/im.width<1.6:
+                raise ValueError("Original portrait capture required")
+    if len(sources)==2 and sources[0].read_bytes()==sources[1].read_bytes():
+        sources=sources[:1]
+    out_path=Path(out_path).resolve()
     out_path.parent.mkdir(parents=True,exist_ok=True)
-    canvas.save(out_path,"JPEG",quality=96,subsampling=0)
-    return {"design":"editorial-luxury-tech-zero-ui","brand":{"sha256":digest,"source":"approved_png"},
-            "layout":{"align":"left","composition":composition,"screen_boxes":boxes,
-            "source_frames":[str(p) for p in sources[:2]],"device":"iPhone 16 Pro Max (Mobile FIRST)"}}
+    with tempfile.TemporaryDirectory() as folder:
+        temp=Path(folder)
+        digest=prepare(temp,approved_logo)
+        shutil.copyfile(STUDIO/"browser_product.html",temp/"index.html")
+        for name,source in zip(("hero.png","support.png"),sources if len(sources)==2 else sources*2):
+            with Image.open(source) as im:
+                im.convert("RGB").save(temp/name)
+        with sync_playwright() as p:
+            browser=p.chromium.launch(headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+            try:
+                page=browser.new_page(viewport={"width":1080,"height":1350},device_scale_factor=1)
+                page.goto((temp/"index.html").as_uri(),wait_until="load")
+                boxes=page.evaluate("args => window.configure(args)",{"headline":headline or ("Войти в тишину" if language=="ru" else "Enter the quiet"),"composition":int(composition),"single":len(sources)==1})
+                page.screenshot(path=str(out_path),type="jpeg",quality=96)
+            finally:
+                browser.close()
+    with Image.open(out_path) as im:
+        if im.size!=(1080,1350): raise RuntimeError("Unexpected photo format")
+    return {"design":"browser-editorial-product-v2","brand":{"sha256":digest,"source":"approved_png"},
+            "standard_sha256":revision,"layout":{"align":"left","composition":composition,"screen_boxes":boxes,
+            "source_frames":[str(p) for p in sources],"device":"none — authentic unframed UI artwork"},
+            "artistic_review":"pending"}
 
 def run(*args):
     return subprocess.check_output(args,stderr=subprocess.STDOUT,text=True,timeout=240)
@@ -101,86 +70,68 @@ def run(*args):
 def probe(path):
     return json.loads(run("ffprobe","-v","error","-show_format","-show_streams","-of","json",str(path)))
 
-def motion(source,output,headline,*,height=1920,rights_verified=False):
-    """Local preview only, using a real, rights-cleared 8+ second vertical clip.
-    2–5 s licensed device reveal, 5–8 s immersive footage.
-    Original sound if present; no replacement audio or generated lettering.
-    """
-    if not rights_verified:
-        raise ValueError("Source and audio rights must be verified")
-    if height not in (1350,1920):
-        raise ValueError("Expected 4:5 or 9:16")
-    source=Path(source).resolve()
-    output=Path(output).resolve()
-    if not source.is_file() or source==output or output.suffix.lower()!=".mp4":
-        raise ValueError("Invalid source/output")
-    info=probe(source)
-    v=next(s for s in info["streams"] if s["codec_type"]=="video")
-    if v["height"]/v["width"]<1.5 or float(info["format"]["duration"])<6:
-        raise ValueError("At least six seconds of real portrait video required")
-    audio=any(s["codec_type"]=="audio" for s in info["streams"])
+def motion(source,output,headline,*,secondary=None,height=1920,rights_verified=False):
+    """Preview only. First input is genuine screen recording, second real scene footage."""
+    from playwright.sync_api import sync_playwright
+    standard()
+    if not rights_verified or secondary is None:
+        raise ValueError("Two distinct rights-cleared sources required: live screen recording and scene footage")
+    if height!=1920: raise ValueError("Motion v2 is vertical 9:16")
+    source=Path(source).resolve(); secondary=Path(secondary).resolve(); output=Path(output).resolve()
+    if source==secondary or output in (source,secondary) or output.suffix.lower()!=".mp4":
+        raise ValueError("Distinct real sources and MP4 output required")
+    if hashlib.sha256(source.read_bytes()).digest()==hashlib.sha256(secondary.read_bytes()).digest():
+        raise ValueError("Repeated source")
+    for clip in (source,secondary):
+        p=probe(clip)
+        v=next(x for x in p["streams"] if x["codec_type"]=="video")
+        if v["height"]/v["width"]<1.5 or float(p["format"]["duration"])<3.2:
+            raise ValueError("Each source must contain at least 3.2 seconds of portrait motion")
     output.parent.mkdir(parents=True,exist_ok=True)
-    approved=load_approved_logo()
     with tempfile.TemporaryDirectory() as folder:
         temp=Path(folder)
-        intro=Image.new("RGB",(1080,height),PAPER)
-        brand(intro,approved,y=round(height*.11))
-        text_fit(ImageDraw.Draw(intro),headline,(86,round(height*.37)),900,start=92,minimum=48)
-        intro.save(temp/"intro.png")
-        end=Image.new("RGB",(1080,height),PAPER)
-        brand(end,approved,y=height//2-80)
-        ImageDraw.Draw(end).text((142,height//2+40),"yoursanctuary.ru",font=font(32),fill=INK)
-        end.save(temp/"end.png")
-        # Two-second typographic title, three-second moving screen reveal,
-        # three-second full-bleed real footage, two-second brand end card.
-        # Smooth entry is position-based; source pixels remain unmodified
-        # apart from resizing/cropping for aspect ratio.
-        from creative_studio.device_frame import motion_plate
-        (reveal_w,reveal_h),box,frame_digest=motion_plate(temp/"device.png",388,height-150,PAPER)
-        left,top,right,bottom=box
-        # Even aperture dimensions for the H.264 filter chain.
-        aw=(right-left)//2*2
-        ah=(bottom-top)//2*2
-        print("DEVICE_FRAME_SHA256",frame_digest)
-        base=f"scale=1080:{height}:force_original_aspect_ratio=increase,crop=1080:{height},setsar=1,fps=30,format=yuv420p"
+        prepare(temp,load_approved_logo())
+        (temp/"motion.html").write_text("""<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:M;src:url(manrope.ttf)}*{box-sizing:border-box}body{margin:0;width:1080px;height:1920px;background:radial-gradient(ellipse at 65% 50%,#c7c9bd,#faf8f4 76%);font-family:M;color:#2a2c28}main{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:38px}img{width:64px;height:64px;object-fit:contain;padding:8px;background:#161715;border-radius:12px}h1{font-size:74px;font-weight:400;text-align:center;max-width:900px;line-height:1.13;letter-spacing:-2px;margin:0}p{font-size:28px;margin:0}body.end h1{font-size:43px;letter-spacing:1px}body:not(.end) p{display:none}</style><main><img src=logo.png><h1></h1><p>yoursanctuary.ru</p></main>""",encoding="utf-8")
+        with sync_playwright() as p:
+            browser=p.chromium.launch(headless=True,args=["--no-sandbox"])
+            try:
+                page=browser.new_page(viewport={"width":1080,"height":1920})
+                page.goto((temp/"motion.html").as_uri(),wait_until="load")
+                page.evaluate("async t=>{document.querySelector('h1').textContent=t;await document.fonts.ready;await document.querySelector('img').decode()}",headline or "Войти в тишину")
+                page.screenshot(path=str(temp/"intro.png"))
+                page.evaluate("()=>{document.body.classList.add('end');document.querySelector('h1').textContent='YOURSANCTUARY'}")
+                page.screenshot(path=str(temp/"end.png"))
+            finally:
+                browser.close()
+        score=temp/"score.wav"
+        run("node","--input-type=module","-e","import {composeScore} from "+json.dumps((STUDIO/"score.mjs").as_uri())+"; await composeScore(process.argv[1]);",str(score))
+        base="fps=30,setsar=1,format=yuv420p"
         graph=(
-            "[0:v]fps=30,setsar=1,split=2[sv][fv];"
-            f"[sv]trim=duration=3,setpts=PTS-STARTPTS,scale={aw}:{ah}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={aw}:{ah}:(ow-iw)/2:(oh-ih)/2:color=0x161715,pad={reveal_w}:{reveal_h}:{left}:{top}:color=0xFAF8F4[screen];"
-            "[3:v]trim=duration=3,setpts=PTS-STARTPTS,format=rgba[device];"
-            "[screen][device]overlay=shortest=1:format=auto[framed];"
-            f"color=c=0xFAF8F4:s=1080x{height}:r=30:d=3[bg];"
-            f"[bg][framed]overlay=x='(W-w)/2':y='(H-h)/2+160*pow(max(0,1-t),3)':shortest=1,format=yuv420p[reveal];"
-            f"[fv]trim=start=3:end=6,setpts=PTS-STARTPTS,{base}[full];"
-            "[1:v]fps=30,setsar=1,trim=duration=2,setpts=PTS-STARTPTS,format=yuv420p[intro];"
-            "[2:v]fps=30,setsar=1,trim=duration=2,setpts=PTS-STARTPTS,format=yuv420p[end];"
-            "[intro][reveal][full][end]concat=n=4:v=1:a=0[out]"
+          "[0:v]trim=duration=2,setpts=PTS-STARTPTS,"+base+",fade=t=in:st=0:d=0.35[intro];"
+          "[1:v]trim=duration=3,setpts=PTS-STARTPTS,fps=30,scale=600:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=600:1280:(ow-iw)/2:(oh-ih)/2:color=0x161715,setsar=1[screen];"
+          "color=c=0xF1EDE3:s=1080x1920:r=30:d=3[bg];"
+          "[bg][screen]overlay=x='(W-w)/2':y='(H-h)/2+140*pow(max(0,1-t),3)':shortest=1,format=yuv420p[reveal];"
+          "[2:v]trim=duration=3,setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"+base+",fade=t=in:st=0:d=0.25[scene];"
+          "[3:v]trim=duration=2,setpts=PTS-STARTPTS,"+base+"[end];"
+          "[intro][reveal][scene][end]concat=n=4:v=1:a=0[out]"
         )
-        cmd=["ffmpeg","-hide_banner","-loglevel","error","-y","-i",str(source),
-             "-loop","1","-framerate","30","-i",str(temp/"intro.png"),
-             "-loop","1","-framerate","30","-i",str(temp/"end.png"),
-             "-loop","1","-framerate","30","-i",str(temp/"device.png"),
-             "-filter_complex_threads","1","-filter_complex",graph,"-map","[out]"]
-        if audio:
-            cmd+=["-map","0:a:0","-af","atrim=duration=6,asetpts=PTS-STARTPTS,adelay=2000:all=1,apad,afade=t=in:st=2:d=0.3,afade=t=out:st=7.5:d=0.5","-c:a","aac","-b:a","160k"]
-        else:
-            cmd+=["-an"]
-        cmd+=["-t","10","-r","30","-c:v","libx264","-preset","fast","-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",str(output)]
-        run(*cmd)
-    check=probe(output)
-    stream=next(s for s in check["streams"] if s["codec_type"]=="video")
-    if (stream["width"],stream["height"])!=(1080,height) or stream["r_frame_rate"]!="30/1" or abs(float(check["format"]["duration"])-10)>.05:
-        output.unlink(missing_ok=True)
-        raise RuntimeError("Motion quality gate failed")
+        run("ffmpeg","-v","error","-y","-loop","1","-framerate","30","-i",str(temp/"intro.png"),
+            "-i",str(source),"-i",str(secondary),"-loop","1","-framerate","30","-i",str(temp/"end.png"),"-i",str(score),
+            "-filter_complex_threads","1","-filter_complex",graph,"-map","[out]","-map","4:a:0","-t","10",
+            "-c:v","libx264","-preset","fast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",
+            "-af","loudnorm=I=-17:TP=-1.5:LRA=8","-movflags","+faststart",str(output))
+    info=probe(output)
+    v=next(s for s in info["streams"] if s["codec_type"]=="video")
+    a=next(s for s in info["streams"] if s["codec_type"]=="audio")
+    if (v["width"],v["height"],v["r_frame_rate"])!=(1080,1920,"30/1") or abs(float(info["format"]["duration"])-10)>.06 or a["codec_name"]!="aac":
+        output.unlink(missing_ok=True);raise RuntimeError("Motion quality gate failed")
     run("ffmpeg","-v","error","-xerror","-i",str(output),"-f","null","-")
-    print("PRIVATE_PREVIEW_RENDERED",output)
+    print("INTERNAL_DRAFT_RENDERED; ARTISTIC_REVIEW_REQUIRED",output)
 
 if __name__=="__main__":
     import argparse
     p=argparse.ArgumentParser()
-    p.add_argument("source")
-    p.add_argument("output")
-    p.add_argument("--headline",default="Войти в тишину")
-    p.add_argument("--height",type=int,choices=[1350,1920],default=1920)
-    p.add_argument("--rights-verified",action="store_true")
-    a=p.parse_args()
-    motion(a.source,a.output,a.headline,height=a.height,rights_verified=a.rights_verified)
+    p.add_argument("source");p.add_argument("output");p.add_argument("--secondary",required=True)
+    p.add_argument("--headline",default="Войти в тишину");p.add_argument("--rights-verified",action="store_true")
+    a=p.parse_args();motion(a.source,a.output,a.headline,secondary=a.secondary,rights_verified=a.rights_verified)
