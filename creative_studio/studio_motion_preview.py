@@ -76,14 +76,15 @@ def capture_motion():
             enter(page)
             first=page.evaluate(SOURCE)
             player=snapshot(page,OUT,"player")
-            for _ in range(10):
-                page.wait_for_timeout(450);check(page)
-                if page.evaluate(SOURCE)["playing"]!=first["playing"]:raise RuntimeError("Scene changed during screen recording")
+            # The pinned clean preview stops at the end of each clip. Retain
+            # the start of playback and validate the extracted frames separately.
+            page.wait_for_timeout(4050)
+            check(page)
             c.close()
             recording=Path(video.path())
             dur=float(probe(recording)["format"]["duration"])
             if dur<4.4:raise RuntimeError("Live screen recording too short")
-            run("ffmpeg","-v","error","-y","-ss",str(max(0,dur-4.15)),"-i",str(recording),"-t","4","-vf","fps=30","-an","-c:v","libx264","-pix_fmt","yuv420p",str(OUT/"screen.mp4"))
+            run("ffmpeg","-v","error","-y","-ss",str(max(0,dur-4.12)),"-i",str(recording),"-t","4","-vf","fps=30","-an","-c:v","libx264","-pix_fmt","yuv420p",str(OUT/"screen.mp4"))
             c,page=open_context(browser,False);enter(page)
             second=None
             client=c.new_cdp_session(page)
