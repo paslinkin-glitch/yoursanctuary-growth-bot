@@ -43,10 +43,39 @@ jobs:
           python -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/pwa" >"$RUNNER_TEMP/pwa-server.log" 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           curl -fsS --retry 4 --retry-connrefused http://127.0.0.1:8765/index.html -o /dev/null
+          # A single genuine screen moves from the entry state into active playback.
+          python - <<'EDIT'
+          from pathlib import Path
+          py = Path("creative_studio/studio_motion_preview.py")
+          src = py.read_text()
+          assert "device_scale_factor=2" in src
+          py.write_text(src.replace("device_scale_factor=2", "device_scale_factor=1 if record else 2", 1))
+          js = Path("creative_studio/studio_motion_scene.mjs")
+          src = js.read_text()
+          start = src.index("   const play=await seq('screen'")
+          end = src.index("   renderer.render(scene,camera);", start)
+          src = src[:start] + """   const playing = t >= 2.18;
+             const panel = playing ? await seq('screen',(t-2.18)*30) : entry;
+             devicePaint(hero,panel);
+             place(hero,mix(34,0,push),mix(-170,0,push),mix(mix(1080,1170,he),2180,push),0,0,he);
+             shadowPlace(s1,24,-735,550,106,he*(1-push)*.55);
+          """ + src[end:]
+          js.write_text(src)
+          EDIT
           python - <<'PY'
           from urllib.parse import urlsplit
+          from PIL import Image, ImageDraw
           from creative_studio import live_product_capture as capture
           from creative_studio import studio_motion_preview as motion
+
+          def original_screen_panel():
+              size = (736, 1600)
+              frame = Image.new("RGBA", size)
+              aperture = Image.new("L", size)
+              ImageDraw.Draw(aperture).rounded_rectangle((0, 0, size[0]-1, size[1]-1), radius=42, fill=255)
+              return frame, aperture, aperture.getbbox(), {"source":"original frameless screen composition"}
+
+          motion.candidate = original_screen_panel
 
           query = urlsplit(capture.ORIGIN).query
           capture.ORIGIN = motion.ORIGIN = f"http://127.0.0.1:8765/index.html?{query}"
