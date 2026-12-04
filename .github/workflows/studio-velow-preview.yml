@@ -28,7 +28,7 @@ jobs:
           python -m py_compile creative_studio/studio_motion_preview.py
           node --check creative_studio/studio_motion_render.mjs
           node --check creative_studio/studio_motion_scene.mjs
-      - name: Render and validate the internal motion preview
+      - name: Render and inspect the full-screen playback preview
         env:
           YS_ACTIONS_ZERO_COST: ${{ vars.YS_ACTIONS_ZERO_COST }}
           YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
