@@ -49,7 +49,35 @@ jobs:
           py = Path("creative_studio/studio_motion_preview.py")
           src = py.read_text()
           assert "device_scale_factor=2" in src
-          py.write_text(src.replace("device_scale_factor=2", "device_scale_factor=1 if record else 2", 1))
+          start = src.index("            c,page=open_context(browser,True)")
+          end = src.index("            c,page=open_context(browser,False);enter(page)", start)
+          src = src[:start] + """            c,page=open_context(browser,False)
+                      entry=snapshot(page,OUT,"entry")
+                      enter(page)
+                      first=page.evaluate(SOURCE)
+                      player=snapshot(page,OUT,"player")
+                      live=OUT/"live"
+                      live.mkdir(exist_ok=True)
+                      clock=__import__("time").monotonic
+                      started=clock()
+                      marks=[]
+                      while clock()-started < 3.8:
+                          marks.append(clock()-started)
+                          page.screenshot(path=str(live/f"{len(marks):03}.jpg"),type="jpeg",quality=88,scale="device")
+                          page.wait_for_timeout(24)
+                      if len(marks)<25:
+                          raise RuntimeError(f"Insufficient screen frames: {len(marks)}")
+                      manifest=live/"timing.ffconcat"
+                      lines=["ffconcat version 1.0"]
+                      for i, stamp in enumerate(marks):
+                          stop=marks[i+1] if i+1<len(marks) else 4.15
+                          lines.extend([f"file '{i+1:03}.jpg'",f"duration {stop-stamp:.4f}"])
+                      lines.append(f"file '{len(marks):03}.jpg'")
+                      manifest.write_text(chr(10).join(lines)+chr(10))
+                      run("ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",str(manifest),"-t","4","-vf","fps=30","-an","-c:v","libx264","-pix_fmt","yuv420p",str(OUT/"screen.mp4"))
+                      c.close()
+          """.replace(chr(10)+"            ",chr(10)+"  ") + src[end:]
+          py.write_text(src)
           js = Path("creative_studio/studio_motion_scene.mjs")
           src = js.read_text()
           start = src.index("   const play=await seq('screen'")
