@@ -1,0 +1,36 @@
+name: YOURSANCTUARY · story20 integration QC (no delivery)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/story20-integration-qc.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: vars.YS_ACTIONS_ZERO_COST == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate code and install existing dependencies
+        run: |
+          python -m py_compile content_pipeline.py media_generator.py channel_poster.py studio_compositor.py creative_studio/prompt_review.py creative_studio/live_product_capture.py creative_studio/studio_mockup.py creative_studio/studio_motion_preview.py
+          python -m json.tool creative_studio/PATH_20.json >/dev/null
+          python -m pip install -r requirements.txt
+          python -m playwright install chromium
+      - name: Verify actual test route and render internal photo
+        env:
+          YS_ACTIONS_ZERO_COST: ${{ vars.YS_ACTIONS_ZERO_COST }}
+          YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
+          YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
+          PYTHONUNBUFFERED: '1'
+        run: python -m creative_studio.studio_preview
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: story20-capture-internal-only
+          path: state/studio-preview-v4/
+          retention-days: 1
