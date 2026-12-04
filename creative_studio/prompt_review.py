@@ -43,8 +43,14 @@ def current_brand():
     data=BRAND_PATH.read_bytes()
     if not data.strip():
         raise RuntimeError("Canonical art-direction standard is empty")
+    journey=BRAND_PATH.with_name("PATH_20.json").read_bytes()
+    spec=json.loads(journey)
+    if spec.get("scene_count")!=20 or len(spec.get("episodes",[]))!=8:
+        raise RuntimeError("Invalid canonical journey")
     return {"brand":"creative_studio/BRAND_V65.md",
-            "brand_sha256":hashlib.sha256(data).hexdigest()}
+            "brand_sha256":hashlib.sha256(data).hexdigest(),
+            "journey":"creative_studio/PATH_20.json",
+            "journey_sha256":hashlib.sha256(journey).hexdigest()}
 
 def request():
     day=date_today()
