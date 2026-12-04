@@ -76,3 +76,7 @@ The owner has connected Canva and Figma to ChatGPT and requests their use when p
 ## Owner rejection — Water V6 reel
 
 The owner rejected `YOURSANCTUARY_Water_Reel.mp4` from GitHub Actions run 47294696965 (Telegram video message 119) because it did not match the approved visual references. Exclude that reel and its landscape-only cut from reuse, publication and repeat delivery. The next product treatment should follow the approved warm studio direction, with authentic current UI playback, realistic dark titanium hardware and a deliberate transition through the hero screen into the scene. This decision concerns the video.
+
+## Owner rejection — Velow product reel
+
+The owner rejected `YOURSANCTUARY_Velow.mp4` (render 47300644848, delivery 47301411246). Exclude this cut from reuse, publication and repeat delivery. Replace the frameless panel reveal and cut to landscape footage with a product sequence in which the real gesture, the visible interface response and the camera movement form one continuous action. Validate that interaction in the actual render before delivery.
