@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   deliver:
-    if: vars.YS_ACTIONS_ZERO_COST == 'true' && github.run_attempt == 1 && github.event.head_commit.message == 'Deliver the visually reviewed Velow product reel'
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
