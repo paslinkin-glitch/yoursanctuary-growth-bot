@@ -130,6 +130,7 @@ def make_pair(src, logo):
     if Image.open(OUT/"photo.jpg").size!=(1080,1350): raise RuntimeError("Photo format validation failed")
 
 def main():
+    raise RuntimeError("Owner rejected this pair: delivery and publication prohibited")
     if env("GITHUB_REF_NAME")!="main" or env("GITHUB_RUN_ATTEMPT")!="1" or env("YS_ACTIONS_ZERO_COST")!="true":
         raise RuntimeError("One-time main run and zero-cost verification required")
     standard=(ROOT/"creative_studio/BRAND_V65.md").read_text(encoding="utf-8")
