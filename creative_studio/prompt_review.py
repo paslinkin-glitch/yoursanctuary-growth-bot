@@ -18,6 +18,7 @@ INBOX=Path("creative_studio/prompt_inbox")
 REQUESTS=Path("creative_studio/prompt_requests")
 DECISIONS=Path("creative_studio/prompt_decisions")
 TZ=ZoneInfo("Europe/Moscow")
+BRAND_PATH=Path(__file__).resolve().with_name("BRAND_V65.md")
 REQUIRED=("title","concept_ru","video_prompt_en","negative_prompt_en","shot_plan_ru","sound_ru","photo_prompt_en")
 LIMITS={"title":100,"concept_ru":550,"video_prompt_en":1700,"negative_prompt_en":500,"shot_plan_ru":750,"sound_ru":400,"photo_prompt_en":1200}
 
@@ -37,6 +38,14 @@ def load_brief(path):
     canonical=json.dumps(raw,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()
     return raw,"ys-prompt-"+hashlib.sha256(canonical).hexdigest()[:32]
 
+def current_brand():
+    """Read the canonical repository standard; never silently use a stale copy."""
+    data=BRAND_PATH.read_bytes()
+    if not data.strip():
+        raise RuntimeError("Canonical art-direction standard is empty")
+    return {"brand":"creative_studio/BRAND_V65.md",
+            "brand_sha256":hashlib.sha256(data).hexdigest()}
+
 def request():
     day=date_today()
     REQUESTS.mkdir(parents=True,exist_ok=True)
@@ -44,9 +53,9 @@ def request():
     if path.exists():
         print("CREATIVE_REQUEST_EXISTS",day);return
     req={"date":day,"director":"ChatGPT","deliverables":{"photo":1,"video":1},
-         "duration_seconds":10,"aspect_ratio":"9:16","brand":"UI Kit v65",
+         "duration_seconds":10,"aspect_ratio":"9:16",**current_brand(),
          "requires_telegram_approval":True,"additional_spend_authorized":False,
-         "instructions":"Create original high-quality cinematic editorial directions. Use approved references only; no photo slideshows, fake motion or stock montage. Write fresh prompts, actual subject motion, coherent shots, camera, light and sound. No generated lettering. Do not generate or publish."}
+         "instructions":"Read current main: creative_studio/BRAND_V65.md for all visual rules and approved references; MARKETING_CONCEPT.md for editorial positioning. Follow the queue contract. Do not generate or publish."}
     path.write_text(json.dumps(req,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print("CREATIVE_REQUESTED",day)
 
@@ -93,7 +102,7 @@ def process_decisions(db,tg,admin):
                         "revision":revision,"rejected_brief":path.name,"rejected_item":item,
                         "reason":"Founder rejected; reason not provided. Do not invent feedback.",
                         "deliverables":{"photo":1,"video":1},"duration_seconds":10,"aspect_ratio":"9:16",
-                        "requires_telegram_approval":True,"additional_spend_authorized":False},
+                        **current_brand(),"requires_telegram_approval":True,"additional_spend_authorized":False},
                         ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
                     changes.append(replacement)
             commit_queue_files(changes)
