@@ -120,6 +120,7 @@ def subprocess_audio():
     return float(m.group(1))
 
 def main():
+    raise RuntimeError("Owner rejected this pair: delivery and publication prohibited")
     if env("GITHUB_REF_NAME")!="main" or env("GITHUB_RUN_ATTEMPT")!="1" or env("YS_ACTIONS_ZERO_COST")!="true":
         raise RuntimeError("One-time main run and verified zero cost required")
     standard()
