@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><style>
+@font-face{font-family:Manrope;src:url(sans.ttf)}
+@font-face{font-family:Cormorant;src:url(serif.ttf)}
+*{box-sizing:border-box}
+html,body{margin:0;width:1080px;height:1350px;overflow:hidden}
+body{position:relative;background:linear-gradient(118deg,#d1c7b7 0%,#eee5d7 42%,#f5eee3 74%,#e6ddce 100%);color:#35382e;font-family:Manrope}
+.light{position:absolute;inset:0;background:linear-gradient(145deg,transparent 0 29%,#fff9e653 37% 53%,transparent 65%),radial-gradient(ellipse at 85% 22%,#fff9e2a0,transparent 63%);pointer-events:none}
+.floor{position:absolute;left:0;right:0;top:1080px;bottom:0;background:linear-gradient(175deg,#d7cbb9,#eee5d8 43%,#c8bdab);box-shadow:0 -1px 1px #9e948a25}
+.brand{position:absolute;left:78px;top:58px;display:flex;align-items:center;gap:15px;font-size:20px;letter-spacing:2.5px;z-index:5}
+.brand img{width:32px;height:32px;object-fit:contain;background:#252822;border-radius:5px;padding:4px}
+h1{position:absolute;left:75px;top:110px;margin:0;width:930px;font-family:Cormorant,serif;font-size:86px;line-height:1.04;font-weight:400;letter-spacing:-1.8px;z-index:5}
+.device{position:absolute;display:block;object-fit:contain;object-position:center bottom;transform-origin:center bottom;filter:drop-shadow(16px 20px 20px #3c322c50)}
+.hero{height:850px;width:420px;left:153px;bottom:149px;transform:perspective(2000px) rotateY(10deg) rotateZ(-8deg);z-index:3}
+.support{height:710px;width:355px;left:572px;bottom:216px;transform:perspective(2000px) rotateY(-12deg) rotateZ(3deg);z-index:2}
+.shadow{position:absolute;background:#413b30;border-radius:50%;filter:blur(24px);opacity:.27;width:520px;height:42px;left:115px;bottom:130px;transform:rotate(-4deg)}
+.shadow.s2{width:360px;height:31px;left:553px;bottom:198px;opacity:.2}
+footer{position:absolute;bottom:52px;left:0;right:0;text-align:center;font-family:Cormorant,serif;font-size:32px;letter-spacing:4px;z-index:4}
+</style><body><div class="light"></div><div class="floor"></div><div class="shadow s2"></div><div class="shadow"></div>
+<div class="brand"><img src="logo.png" alt="">YOURSANCTUARY</div><h1></h1>
+<img class="device support" src="player.png" alt="Actual player screen in original device frame">
+<img class="device hero" src="entry.png" alt="Actual entry screen in original device frame">
+<footer>yoursanctuary.ru</footer>
+<script>
+window.configure=async t=>{let h=document.querySelector('h1');h.textContent=t;
+await document.fonts.ready;await Promise.all([...document.images].map(e=>e.decode()));
+while(h.offsetHeight>160&&parseFloat(getComputedStyle(h).fontSize)>44)h.style.fontSize=(parseFloat(getComputedStyle(h).fontSize)-2)+'px';
+if(h.offsetHeight>160||h.scrollWidth>h.clientWidth)throw Error('Headline overflow');
+if(!document.fonts.check('32px Cormorant')||!document.fonts.check('20px Manrope'))throw Error('Font unavailable');
+for(const e of document.querySelectorAll('.device')){const r=e.getBoundingClientRect();if(r.left<30||r.right>1050||r.top<280||r.bottom>1260)throw Error('Device outside safe area')}
+};
+</script></body></html>
