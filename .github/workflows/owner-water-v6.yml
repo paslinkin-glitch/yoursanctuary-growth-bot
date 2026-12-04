@@ -1,0 +1,118 @@
+name: YOURSANCTUARY · Water pair private preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/owner-water-v6.yml']
+permissions:
+  contents: read
+concurrency:
+  group: owner-water-v6
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.run_attempt == 1 && github.event.created == false && vars.YS_ACTIONS_ZERO_COST == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render the reviewed cut
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg imagemagick
+          WORK_DIR="$RUNNER_TEMP/ys-water"
+          mkdir -p "$WORK_DIR/fonts" "$RUNNER_TEMP/ys-water-output"
+          cp assets/brand/logo.png creative_studio/score.mjs "$WORK_DIR/"
+          jq -e '.scene_count == 20 and .pwa_commit == "b8f54330bc467cc4307bc8cb5bca22bf1f92a92e"' creative_studio/PATH_20.json > /dev/null
+          cd "$WORK_DIR"
+          fetch() { curl --proto '=https' -fLsS --retry 1 --max-time 50 --max-filesize 20000000 "$1" -o "$2"; }
+          BASE=https://s3.twcstorage.ru/digital-sanctuary
+          fetch "$BASE/mp4-1080-story14/ys14-16-40531225.mp4" 17.mp4
+          fetch "$BASE/mp4-1080-story14/ys14-18-20363746.mp4" 19.mp4
+          fetch "$BASE/mp4-1080-pexels/px-21-20545943.mp4" 20.mp4
+          fetch 'https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf' fonts/cormorant.ttf
+          fetch 'https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf' fonts/manrope.ttf
+          sha256sum -c <<'ASSETS'
+          f3163afabafc5465200e03930ff38b3df5734fb3664b963dee47f74794df9771  17.mp4
+          901333a1142a6ec85f9c01729e627f5bb1bf759b67fea74d25cf6dfdbdac7b79  19.mp4
+          8265826da1a41c33ac60565b0dca35bc50c844448a9617a63695f54b935f2b24  20.mp4
+          b20b7d9626dd956b2c5e558692ad328b1f19e3275e2782db4fa07670d83f35e0  fonts/cormorant.ttf
+          3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6  fonts/manrope.ttf
+          441fab3f80a8b3edae043c1d7c3aced8de84f39bea6bfeddfc8f3ce2782d9324  score.mjs
+          b0455c33c881ed911425a1e991250f21aa04b9b12bee2c2bb343bdef9e933082  logo.png
+          ASSETS
+          if ! command -v magick >/dev/null; then
+            magick() { convert "$@"; }
+          fi
+          magick logo.png -trim +repage logo-trim.png
+          ffmpeg -v error -y -ss 2.15 -i 20.mp4 -frames:v 1 -q:v 2 still.jpg
+          node --input-type=module -e "import {composeScore} from './score.mjs'; await composeScore('score.wav')"
+          out="$RUNNER_TEMP/ys-water-output"
+          set -euo pipefail
+          serif=fonts/cormorant.ttf
+          sans=fonts/manrope.ttf
+          magick -background none -fill '#2a2c28' -font "$serif" -pointsize 102 -interline-spacing -16 label:'Вода идёт\nдальше.' title.png
+          magick -background none -fill '#2a2c28' -font "$sans" -pointsize 20 -kerning 1 label:'yoursanctuary.ru' url.png
+          magick still.jpg -gravity center -crop 1080x1082+0-12 +repage -modulate 100,77,100 photo-crop.png
+          magick -size 1080x1350 xc:'#faf8f4' photo-crop.png -gravity NorthWest -geometry +0+0 -composite \
+            \( logo-trim.png -resize 53x \) -geometry +72+64 -composite title.png -geometry +72+1083 -composite \
+            -fill '#8a8a82' -draw 'rectangle 73,1310 1007,1310' url.png -gravity SouthEast -geometry +74+77 -composite \
+            -sampling-factor 4:4:4 -quality 94 "$out/YOURSANCTUARY_Water_Still.jpg"
+          magick -background none -fill '#f1ede3' -font "$serif" -pointsize 136 -interline-spacing -20 label:'Вода идёт\nдальше.' start-title.png
+          magick -size 1080x1920 xc:none start-title.png -gravity NorthWest -geometry +86+412 -composite opening.png
+          magick -size 1080x1920 xc:none \
+            \( logo-trim.png -resize 90x \) -gravity North -geometry +0+319 -composite \
+            \( -background none -fill '#f1ede3' -font "$serif" -pointsize 57 -kerning 2 label:'YOURSANCTUARY' \) -gravity North -geometry +0+449 -composite \
+            \( -background none -fill '#f1ede3' -font "$sans" -pointsize 32 -kerning 1 label:'yoursanctuary.ru' \) -gravity North -geometry +0+530 -composite closing.png
+
+          magick closing.png \( +clone -background "#171c19aa" -shadow 74x13+0+3 \) +swap -background none -gravity center -layers merge +repage -gravity center -crop 1080x1920+0+0 +repage closing.png
+          ffmpeg -hide_banner -loglevel error -nostdin -y -filter_complex_threads 2 \
+            -i 17.mp4 -i 19.mp4 -i 20.mp4 -loop 1 -framerate 30 -i opening.png -loop 1 -framerate 30 -i closing.png -i score.wav \
+            -filter_complex "
+              [0:v]trim=start=0.50:duration=2.8,setpts=PTS-STARTPTS,fps=30,setsar=1,eq=contrast=1.036:brightness=-0.043:saturation=0.82[a];
+              [1:v]trim=start=0.40:duration=3.5,setpts=PTS-STARTPTS,fps=30,setsar=1,eq=contrast=1.035:brightness=-0.014:saturation=0.78[b];
+              [2:v]trim=start=1.10:duration=3.7,setpts=PTS-STARTPTS,fps=30,setsar=1,eq=contrast=1.015:brightness=-0.031:saturation=0.72[c0];
+              [c0]eq=brightness=-0.06[c];
+              [a][b][c]concat=n=3:v=1:a=0[base];
+              [3:v]format=rgba,fade=t=in:st=0.16:d=0.48:alpha=1,fade=t=out:st=2.18:d=0.35:alpha=1[open];
+              [4:v]format=rgba,fade=t=in:st=8.18:d=0.43:alpha=1[end];
+              [base][open]overlay=y='18*max(0,1-t/0.85)':enable='lt(t,2.65)'[titled];
+              [titled][end]overlay=enable='gte(t,8.18)'[picture]
+            " -map '[picture]' -map 5:a:0 -af 'volume=0.84' -t 10 -frames:v 300 -r 30 \
+            -c:v libx264 -threads:v 4 -preset fast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart \
+            "$out/YOURSANCTUARY_Water_Reel.mp4"
+          STILL="$out/YOURSANCTUARY_Water_Still.jpg"
+          REEL="$out/YOURSANCTUARY_Water_Reel.mp4"
+          test "$(identify -format '%wx%h %m' "$STILL")" = '1080x1350 JPEG'
+          ffprobe -v error -count_frames -show_streams -show_format -of json "$REEL" |
+            jq -e '(.streams | any(.codec_name == "h264" and .width == 1080 and .height == 1920 and .avg_frame_rate == "30/1" and .nb_read_frames == "300")) and (.streams | any(.codec_name == "aac")) and (.format.duration | tonumber == 10)' >/dev/null
+          ffmpeg -v error -xerror -i "$REEL" -f null -
+          ffmpeg -hide_banner -i "$REEL" -vn -af volumedetect -f null - 2>"$WORK_DIR/level.log"
+          awk '/mean_volume:/ { ok = $(NF-1) > -35 } END { exit !ok }' "$WORK_DIR/level.log"
+          sha256sum "$STILL" "$REEL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owner-water-v6
+          path: ${{ runner.temp }}/ys-water-output
+          if-no-files-found: error
+          retention-days: 1
+      - name: Deliver photo and reel to the verified private administrator
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TG_ADMIN_CHAT_ID" =~ ^[0-9]+$ && -n "$TG_BOT_TOKEN" ]]
+          API="https://api.telegram.org/bot$TG_BOT_TOKEN"
+          REPORT="$RUNNER_TEMP/ys-water-delivery.json"
+          curl --silent --fail --max-time 25 --data-urlencode "chat_id=$TG_ADMIN_CHAT_ID" "$API/getChat" |
+            jq -e --arg admin "$TG_ADMIN_CHAT_ID" '.ok and .result.type == "private" and (.result.id | tostring) == $admin' >/dev/null
+          MEDIA='[{"type":"photo","media":"attach://photo","caption":"Вода идёт дальше. Ниагара, финальный кадр тестового маршрута YOURSANCTUARY."},{"type":"video","media":"attach://video","caption":"Береговые скалы, гребень волны и Ниагара. Три кадра тестового маршрута YOURSANCTUARY, собранные под оригинальную музыку студии.","width":1080,"height":1920,"duration":10,"supports_streaming":true}]'
+          OUT="$RUNNER_TEMP/ys-water-output"
+          curl --silent --fail --max-time 120 --form-string "chat_id=$TG_ADMIN_CHAT_ID" --form-string "media=$MEDIA" \
+            --form "photo=@$OUT/YOURSANCTUARY_Water_Still.jpg;type=image/jpeg" \
+            --form "video=@$OUT/YOURSANCTUARY_Water_Reel.mp4;type=video/mp4" "$API/sendMediaGroup" >"$REPORT"
+          jq -e --arg admin "$TG_ADMIN_CHAT_ID" '.ok and (.result | length == 2) and (.result[0] | has("photo")) and (.result[1] | has("video")) and all(.result[]; .chat.type == "private" and (.chat.id | tostring) == $admin and (.message_id | type) == "number")' "$REPORT" >/dev/null
+          jq -r '"PRIVATE_WATER_PAIR_DELIVERED " + (.result | map(.message_id | tostring) | join(" "))' "$REPORT"
