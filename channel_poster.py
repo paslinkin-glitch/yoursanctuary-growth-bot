@@ -286,6 +286,8 @@ class ChannelPoster:
                 "en_subhead": bilingual.slide_subhead_en,
             },
         )
+        if generated.quality.get("internal_only"):
+            return {"skipped": True, "reason": "test_route_internal_only"}
         if not generated.quality.get("ok"):
             return {"skipped": True, "reason": "quality_failed"}
         caption = bilingual.ru_text
