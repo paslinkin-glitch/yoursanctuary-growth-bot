@@ -34,7 +34,24 @@ jobs:
           YS_BRAND_SHA256: ${{ secrets.YS_BRAND_SHA256 || vars.YS_BRAND_SHA256 }}
           YS_BRAND_PNG_B64: ${{ secrets.YS_BRAND_PNG_B64 }}
           PYTHONUNBUFFERED: '1'
-        run: python -m creative_studio.studio_motion_preview
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pwa"
+          REV="$(jq -er '.pwa_commit | select(test("^[a-f0-9]{40}$"))' creative_studio/PATH_20.json)"
+          curl -fLsS --retry 2 --max-time 45 "https://codeload.github.com/paslinkin-glitch/yoursanctuary/tar.gz/$REV" -o "$RUNNER_TEMP/pwa.tar.gz"
+          tar -xzf "$RUNNER_TEMP/pwa.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/pwa"
+          python -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/pwa" >"$RUNNER_TEMP/pwa-server.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          curl -fsS --retry 4 --retry-connrefused http://127.0.0.1:8765/index.html -o /dev/null
+          python - <<'PY'
+          from urllib.parse import urlsplit
+          from creative_studio import live_product_capture as capture
+          from creative_studio import studio_motion_preview as motion
+
+          query = urlsplit(capture.ORIGIN).query
+          capture.ORIGIN = motion.ORIGIN = f"http://127.0.0.1:8765/index.html?{query}"
+          motion.main()
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
