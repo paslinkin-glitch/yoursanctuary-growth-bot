@@ -1,0 +1,32 @@
+name: RuStore static cards
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'creative_studio/rustore_inputs/**'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify inputs
+        run: |
+          for id in 01-brand 02-immersion 03-atmosphere 04-journey 05-completion; do
+            test -s "creative_studio/rustore_inputs/$id.jpg" || { echo "Missing screenshot: $id"; exit 1; }
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install playwright pillow
+      - run: playwright install --with-deps chromium
+      - run: python creative_studio/rustore_render.py --input creative_studio/rustore_inputs --output output/rustore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustore-cards-review
+          path: |
+            output/rustore/*.jpg
+            !output/rustore/*-source.jpg
+          if-no-files-found: error
