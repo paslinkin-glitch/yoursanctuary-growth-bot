@@ -1,6 +1,0 @@
-{
-  "dependencies": {
-    "playwright-core": "1.56.1",
-    "three": "0.180.0"
-  }
-}

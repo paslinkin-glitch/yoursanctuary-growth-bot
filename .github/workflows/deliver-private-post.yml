@@ -1,0 +1,23 @@
+name: Deliver private post draft
+on:
+  push:
+    branches: ['delivery/private-post-20261206-0825']
+permissions:
+  contents: read
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send two photos and one caption to the private administrator
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+        run: |
+          set +x
+          [[ "$TG_ADMIN_CHAT_ID" =~ ^[1-9][0-9]*$ ]]
+          test -n "$TG_BOT_TOKEN"
+          caption="$(cat post.txt)"
+          media="$(jq -cn --arg caption "$caption" '[{type:"photo",media:"attach://cave",caption:$caption},{type:"photo",media:"attach://lake"}]')"
+          response="$(curl -sS --max-time 90 "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMediaGroup" --form-string "chat_id=$TG_ADMIN_CHAT_ID" --form-string "media=$media" -F 'cave=@cave.jpg' -F 'lake=@lake.jpg')"
+          jq -er 'if .ok and (.result|length == 2) then .result[].message_id else error("Telegram delivery failed: " + (.description // "unknown error")) end' <<< "$response"
