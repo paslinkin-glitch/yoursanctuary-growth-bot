@@ -1,0 +1,21 @@
+name: Deliver private Android development illustration
+on:
+  push:
+    branches: ['delivery/private-app-dev-e8193b9a']
+permissions:
+  contents: read
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send illustration to private administrator
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+        run: |
+          set +x
+          [[ "$TG_ADMIN_CHAT_ID" =~ ^[1-9][0-9]*$ ]]
+          test -n "$TG_BOT_TOKEN"
+          response="$(curl -sS --max-time 90 "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendPhoto" --form-string "chat_id=$TG_ADMIN_CHAT_ID" -F 'photo=@app-development.jpg')"
+          jq -er 'if .ok and .result.chat.type == "private" then .result.message_id else error("Telegram delivery failed") end' <<< "$response"
