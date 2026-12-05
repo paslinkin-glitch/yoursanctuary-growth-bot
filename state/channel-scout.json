@@ -1,6 +1,7 @@
 {
   "dates": {
-    "2026-12-03": "claimed"
+    "2026-12-03": "claimed",
+    "2026-12-05": "claimed"
   },
   "sent": [
     "alisatells",
@@ -12,21 +13,36 @@
     "kamill_cinema",
     "pavelkosenkophoto",
     "krtkkrtk",
-    "evgenyfeldman"
+    "evgenyfeldman",
+    "nizinafest",
+    "openklub",
+    "docdocdocru",
+    "seventh7stu",
+    "pop_off_art",
+    "collagedefromage",
+    "polemedia",
+    "unexpectedartemy",
+    "sredafilmlab",
+    "photoulove"
   ],
   "pool": [
     "pavelkosenkophoto",
-    "okolofoto",
     "projectionmedia",
+    "evgenyfeldman",
+    "kamill_cinema",
+    "alisatells",
+    "afterpostphotography",
+    "bolotyanpishet",
+    "krtkkrtk",
+    "betoncvc",
+    "chat_andalou",
+    "okolofoto",
     "sarakhanovinspiration",
     "photoulove",
     "sredafilmlab",
     "dehancer",
     "framewayclub",
-    "evgenyfeldman",
     "photoapparat",
-    "kamill_cinema",
-    "alisatells",
     "watch_once",
     "takeonemovie",
     "izomozga",
@@ -43,11 +59,7 @@
     "ivansapkov",
     "stihiofoto",
     "dengiviskusstvo",
-    "afterpostphotography",
-    "bolotyanpishet",
     "vedomosti",
-    "krtkkrtk",
-    "betoncvc",
     "bulatovdmitry",
     "sredafilmlab_bot",
     "anastasia_veresk",
@@ -61,7 +73,203 @@
     "kolezev",
     "openklub",
     "films_with_alisa_bot",
-    "chat_andalou",
-    "antonided"
-  ]
+    "antonided",
+    "polemedia",
+    "ksyrchikova",
+    "docdocdoc_school",
+    "olyashikh",
+    "sashamelnich",
+    "seventh7stu",
+    "talknizina",
+    "shilomagazine",
+    "collagedefromage",
+    "opencallphoto",
+    "aviadilon",
+    "pop_off_art",
+    "boost",
+    "postbiology",
+    "cca_winzavod",
+    "ural_vpnbot",
+    "digest_dk_bot",
+    "endorvpn_bot",
+    "endorvpn",
+    "moscowtimes_ru",
+    "meduzalive",
+    "mod_russia",
+    "zarubinreporter",
+    "unexpectedartemy",
+    "tribute"
+  ],
+  "partners": {
+    "alisatells": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "bolotyanpishet": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "chat_andalou": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "betoncvc": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "projectionmedia": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "afterpostphotography": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "kamill_cinema": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "pavelkosenkophoto": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "krtkkrtk": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "evgenyfeldman": {
+      "status": "previously_selected",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "nizinafest": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "искусство",
+      "title": "NIZINA",
+      "contact": null,
+      "evidence": "https://t.me/nizinafest/4934",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "openklub": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "искусство",
+      "title": "Открытый клуб",
+      "contact": null,
+      "evidence": "https://t.me/openklub/5057",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "docdocdocru": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "фотография",
+      "title": "Докдокдок",
+      "contact": null,
+      "evidence": "https://t.me/docdocdocru/1147",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "seventh7stu": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "искусство",
+      "title": "Седьмая/7",
+      "contact": null,
+      "evidence": "https://t.me/seventh7stu/593",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "pop_off_art": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "искусство",
+      "title": "pop/off/art gallery",
+      "contact": null,
+      "evidence": "https://t.me/pop_off_art/9289",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "collagedefromage": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "искусство",
+      "title": "Коллаж де фромаж",
+      "contact": null,
+      "evidence": "https://t.me/collagedefromage/2836",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "polemedia": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "фотография",
+      "title": "pole.media",
+      "contact": null,
+      "evidence": "https://t.me/polemedia/1310",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "unexpectedartemy": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "искусство",
+      "title": "Внезапный Артемий",
+      "contact": null,
+      "evidence": "https://t.me/unexpectedArtemy/394",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "sredafilmlab": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "фотография",
+      "title": "SREDA Film Lab — пленочные фотографии",
+      "contact": null,
+      "evidence": "https://t.me/sredafilmlab/5061",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "photoulove": {
+      "status": "selected",
+      "selected_date": "2026-12-05",
+      "topic": "фотография",
+      "title": "Фотоулов / Photoulove",
+      "contact": null,
+      "evidence": "https://t.me/Photoulove/3078",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    }
+  }
 }
