@@ -19,7 +19,7 @@ class ProductionQueue:
                 photo TEXT, video TEXT, copy TEXT,
                 UNIQUE(brief))""")
             columns = {row[1] for row in db.execute("PRAGMA table_info(production_jobs)")}
-            for name, kind in (("lease", "TEXT"), ("expires", "REAL")):
+            for name, kind in (("lease", "TEXT"), ("expires", "REAL"), ("quality_report", "TEXT")):
                 if name not in columns:
                     db.execute(f"ALTER TABLE production_jobs ADD COLUMN {name} {kind}")
 
@@ -68,3 +68,16 @@ class ProductionQueue:
             result = db.execute("UPDATE production_jobs SET status='failed',lease=NULL,expires=NULL WHERE id=? AND status='producing' AND lease=? AND expires>?", (job_id,lease,time.time()))
             if result.rowcount != 1:
                 raise ValueError("Job not producing")
+
+    def review(self, job_id, artistic_review):
+        from quality_gate_v2 import technical_check, review_gate
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT photo,video,copy FROM production_jobs WHERE id=? AND status='quality_pending'", (job_id,)).fetchone()
+            if row is None:
+                raise ValueError("Job not awaiting quality review")
+            technical = technical_check(*row)
+            passed = review_gate(technical, artistic_review)
+            report = json.dumps({"technical": technical, "artistic": artistic_review}, ensure_ascii=False, allow_nan=False)
+            db.execute("UPDATE production_jobs SET status=?,quality_report=? WHERE id=?", ("founder_pending" if passed else "quality_rejected",report,job_id))
+            return passed
