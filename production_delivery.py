@@ -14,15 +14,17 @@ def deliver_preview(queue, telegram, job_id):
         if row is None:
             raise ValueError("Job not ready for preview")
         photo, video, copy, report = row
-        hashes = {"photo":digest(photo), "video":digest(video), "copy":hashlib.sha256(copy.encode()).hexdigest()}
+        hashes = {**{k:digest(v) for k,v in (("photo",photo),("video",video)) if v}, "copy":hashlib.sha256(copy.encode()).hexdigest()}
         if hashes != json.loads(report)["technical"]["hashes"]:
             raise ValueError("Media changed after review")
         if len(copy) > 3800:
             raise ValueError("Preview copy too long")
         db.execute("UPDATE production_jobs SET status='preview_sending' WHERE id=?", (job_id,))
     try:
-        telegram.send_media_to(admin, photo, "Фото · " + job_id[:12])
-        telegram.send_media_to(admin, video, "Видео · " + job_id[:12])
+        if photo:
+            telegram.send_media_to(admin, photo, "Фото · " + job_id[:12])
+        if video:
+            telegram.send_media_to(admin, video, "Видео · " + job_id[:12])
         telegram.send_message(admin, "На согласование · " + job_id[:12] + "\n\n" + copy)
     except Exception:
         with closing(queue.connect()) as db, db:
