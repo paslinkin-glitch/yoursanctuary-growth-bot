@@ -1,0 +1,18 @@
+{
+  "trigger": "founder_manual",
+  "date": "2026-12-06",
+  "format": "photo",
+  "generator": "chatgpt_image",
+  "concept": "За кадром: разработка пространства для себя. Редакционная lifestyle-фотография рабочего места вечером, визуальная метафора перехода от цифрового шума к тишине.",
+  "photo_prompt": "Create a photorealistic editorial lifestyle advertising photograph, portrait 4:5, final 1080x1350. A real contemporary workspace beside a large window at blue hour, laptop seen obliquely from behind with screen not visible, closed notebook, a pencil, understated warm desk lamp, soft reflections of distant city lights in glass. No people, no fake app interface, no invented code or logos on devices. Natural tactile materials, subtle imperfections, physically accurate optics and shadows, realistic exposure, 35mm full-frame camera, f/4, restrained warm amber and cool slate blue color grading, no CGI, no surreal effects, no excessive bokeh, no stock-photo clichés. Compose with quiet negative space in upper left for editorial typography. Add exact Russian headline «Создаём пространство для себя» in clean contemporary sans serif, with small YOURSANCTUARY wordmark below; ensure correct Cyrillic, generous margins, high contrast and no additional text. Premium yet accessible mass-market art direction. Output original image; inspect text, anatomy of objects, reflections, dimensions and artifacts before delivery. Do not publish; deliver to founder for approval.",
+  "copy_brief": "Русский язык, короткий человеческий текст о процессе разработки без неподтвержденных технических достижений и медицинских обещаний.",
+  "copy": "За каждым кадром — десятки решений. Мы работаем над YOURSANCTUARY, чтобы среди бесконечного потока контента появилось место, где можно просто побыть. Без лишних слов. Без необходимости что-либо выбирать. Продолжаем разработку.",
+  "reference": "Editorial lifestyle / build-in-public visual direction; Nixtio and RonDesignLab as general quality benchmarks, not copied compositions. Current trend verification not performed.",
+  "rights": "Original generated creative; no third-party assets, trademarks other than YOURSANCTUARY, or copied reference imagery. Verify usage terms before publication.",
+  "foundations": [
+    "jung",
+    "dante",
+    "reels",
+    "mass_market"
+  ]
+}
