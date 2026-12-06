@@ -1,0 +1,25 @@
+"""Deterministic editorial rotation, independent of manual requests."""
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+ROTATION = (
+    "mass_market", "viral_reels", "cinematic", "mass_market",
+    "viral_reels", "symbolism", "mass_market", "atmosphere",
+    "viral_reels", "mass_market", "cinematic", "viral_reels",
+    "mass_market", "symbolism", "atmosphere", "mass_market",
+    "viral_reels", "cinematic", "mass_market", "product",
+)
+
+def planned_slot(anchor, today=None):
+    """Anchor is the explicitly configured first production date."""
+    start = date.fromisoformat(anchor)
+    day = date.fromisoformat(today) if today else datetime.now(ZoneInfo("Europe/Moscow")).date()
+    elapsed = (day - start).days
+    if elapsed < 0 or elapsed % 2:
+        return None
+    index = elapsed // 2
+    return {"slot": day.isoformat(), "theme": ROTATION[index % len(ROTATION)],
+            "foundations": ["jung", "dante", "reels", "mass_market"],
+            "duration_seconds": 13, "fps": 30,
+            "photo_size": [1080,1350], "video_size": [1080,1920],
+            "beats_seconds": [0,2,7,11,13]}
