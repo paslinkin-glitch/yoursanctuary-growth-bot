@@ -28,9 +28,8 @@ log = logging.getLogger(__name__)
 
 MAX_CAPTION = 1024
 SCREEN_DESCRIPTION = (
-    "A real live Zero Reels frame from the Yoursanctuary feed, after several "
-    "upward swipes and a native 1200 ms touch hold, with the app's own aura and "
-    "a short whisper. No external art, badges or overlays."
+    "No verified Android capture supplied. Do not describe UI, gestures, "
+    "scene details or product features as observed."
 )
 
 
@@ -109,6 +108,7 @@ class ChannelPoster:
         composition: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Поиск референса, съёмка кадра и двуязычный текст без публикации."""
+        raise RuntimeError("Legacy PWA photo production disabled in Growth Media 2.0; use the new production queue when implemented")
         if not self._pipeline_ready():
             raise RuntimeError("Dribbble-пайплайн не настроен")
         reference = self.scout.find_reference()
