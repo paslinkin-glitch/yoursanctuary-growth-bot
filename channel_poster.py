@@ -108,43 +108,7 @@ class ChannelPoster:
         composition: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Поиск референса, съёмка кадра и двуязычный текст без публикации."""
-        raise RuntimeError("Legacy PWA photo production disabled in Growth Media 2.0; use the new production queue when implemented")
-        if not self._pipeline_ready():
-            raise RuntimeError("Dribbble-пайплайн не настроен")
-        reference = self.scout.find_reference()
-        theme = self._theme(slot)
-        angle = self._next_angle()
-        bilingual = self.content_pipeline.generate(
-            reference,
-            None,
-            theme,
-            screen={"state": "feed", "description": SCREEN_DESCRIPTION},
-            angle=angle,
-        )
-        generated = self.media_generator.generate(
-            reference,
-            "photo",
-            db=self.db,
-            composition_override=composition,
-            slide_text={
-                "ru_headline": bilingual.slide_headline_ru,
-                "ru_subhead": bilingual.slide_subhead_ru,
-                "en_headline": bilingual.slide_headline_en,
-                "en_subhead": bilingual.slide_subhead_en,
-            },
-        )
-        media = self._generated_item(reference, generated)
-        return {
-            "reference": reference,
-            "media": media,
-            "theme": theme,
-            "text": bilingual.ru_text,
-            "source": bilingual.source,
-            "bilingual": bilingual,
-            "generation": generated,
-            "reddit_mode": "telegram_dm",
-            "angle": angle,
-        }
+        raise RuntimeError("Legacy PWA photo production disabled; v2 queue pending")
 
     def _deliver_reddit_kit(
         self,
@@ -242,101 +206,11 @@ class ChannelPoster:
         })
 
     def _publish_generated(self, slot: Optional[str], deliver_reddit_kit: bool = True) -> Dict[str, Any]:
-        if slot and self.db.review_slot_exists(slot):
-            return {"skipped": True, "reason": "draft_exists"}
-        if not self.db.next_reference():
-            # Discovery is intentionally not invoked here: its existing AI
-            # evaluation can consume paid API balance.
-            reference = self.db.pending_reference()
-            if not reference:
-                from dribbble_scout import DribbbleScout
-                reference = DribbbleScout(self.db, FreeEditor()).propose_reference()
-            ref_id = str(reference["id"])
-            if len(ref_id.encode("utf-8")) > 48:
-                raise RuntimeError("Reference ID exceeds Telegram callback limit")
-            if self.db.get_meta("review_ref_sent:" + ref_id):
-                return {"skipped": True, "reason": "reference_pending"}
-            self.telegram.api_call("sendPhoto", {
-                "chat_id": self.telegram.admin_chat_id,
-                "photo": reference["image_url"],
-                "caption": str(reference.get("url") or "")[:1024],
-            })
-            self._review_buttons(
-                "Референс: " + str(reference.get("title") or ref_id)
-                + "\n" + str(reference.get("recipe") or reference.get("reason") or ""),
-                "ref", ref_id,
-            )
-            self.db.set_meta("review_ref_sent:" + ref_id, "1")
-            return {"skipped": True, "reason": "reference_pending"}
-        reference = self.db.next_reference()
-        if not reference:
-            return {"skipped": True, "reason": "reference_pending"}
-        angle = self._next_angle()
-        bilingual = ContentPipeline(FreeEditor()).generate(
-            reference, None, self._theme(slot),
-            screen={"state": "feed", "description": SCREEN_DESCRIPTION},
-            angle=angle,
-        )
-        generated = self.media_generator.generate(
-            reference, "photo", db=self.db,
-            slide_text={
-                "ru_headline": bilingual.slide_headline_ru,
-                "ru_subhead": bilingual.slide_subhead_ru,
-                "en_headline": bilingual.slide_headline_en,
-                "en_subhead": bilingual.slide_subhead_en,
-            },
-        )
-        if generated.quality.get("internal_only"):
-            return {"skipped": True, "reason": "test_route_internal_only"}
-        if not generated.quality.get("ok"):
-            return {"skipped": True, "reason": "quality_failed"}
-        caption = bilingual.ru_text
-        if not caption or len(caption) > MAX_CAPTION:
-            return {"skipped": True, "reason": "caption_invalid"}
-        draft_id = uuid.uuid4().hex
-        if not self.db.save_review_draft(draft_id, slot, str(reference["id"]), caption):
-            return {"skipped": True, "reason": "draft_exists"}
-        delivered = self.telegram.send_media_to(
-            self.telegram.admin_chat_id, image_path=generated.image_path,
-            caption=caption, parse_mode="HTML",
-        )
-        message_id = delivered.get("message_id")
-        if not message_id:
-            raise RuntimeError("Telegram draft message ID missing")
-        self.db.set_review_message(draft_id, int(message_id))
-        self._review_buttons("Черновик " + draft_id[:8], "draft", draft_id)
-        return {"skipped": True, "reason": "draft_pending", "draft_id": draft_id}
+        return {"skipped": True, "reason": "growth_media_v2_queue_pending"}
 
     def publish_approved(self) -> int:
-        """Copy the exact reviewed Telegram photo; no regeneration or paid calls."""
-        if self.dry_run or not self.telegram:
-            return 0
-        if not env_bool("YS_PUBLISH_APPROVED", False):
-            return 0
-        count = 0
-        for draft_id in self.db.approved_review_ids()[:1]:
-            draft = self.db.claim_approved_draft(draft_id)
-            if not draft:
-                continue
-            if env_bool("GITHUB_ACTIONS"):
-                if env("GITHUB_REF_NAME") != "main":
-                    raise RuntimeError("Публичная публикация разрешена только из main")
-                self.db.persist_cloud_state("main")
-            try:
-                result = self.telegram.api_call("copyMessage", {
-                    "chat_id": self.telegram.channel_id,
-                    "from_chat_id": self.telegram.admin_chat_id,
-                    "message_id": draft["admin_message_id"],
-                })
-                if not result or not result.get("message_id"):
-                    raise RuntimeError("Missing publication message ID")
-            except Exception:
-                self.db.finish_review_delivery(draft_id, False)
-                log.exception("Approved draft delivery uncertain: %s", draft_id)
-                continue
-            self.db.finish_review_delivery(draft_id, True)
-            count += 1
-        return count
+        """Legacy single-photo drafts cannot be published by the v2 pipeline."""
+        return 0
 
     def handle_review_callback(self, callback: Dict[str, Any]) -> bool:
         data = str(callback.get("data") or "")
