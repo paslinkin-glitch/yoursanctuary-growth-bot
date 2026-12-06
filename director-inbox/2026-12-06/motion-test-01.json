@@ -1,0 +1,18 @@
+{
+  "trigger": "founder_manual",
+  "date": "2026-12-06",
+  "format": "video",
+  "generator": "runninghub",
+  "concept": "Город за окном — узнаваемый воскресный вечер, от городского шума к личному пространству. Тестовый motion без людей.",
+  "video_prompt": "Generate a single coherent photorealistic cinematic vertical lifestyle motion film, 9:16, target 1080x1920, 13 seconds, 30 fps. First-person viewpoint from a quiet apartment at blue hour, rain on panoramic glass, realistic city lights outside, restrained warm amber interior reflection contrasting cool slate blue exterior. 0–2s: immediate macro visual hook, a raindrop merges with another and refracts an amber city light. 2–7s: continuous slow lateral camera dolly with natural parallax, gentle rack focus from glass to city, believable water movement and traffic bokeh. 7–11s: focus opens to a wider view as a warm reflection gradually appears, emotional visual contrast without flash or abrupt cuts. 11–13s: camera settles naturally, rain continues, soft fade of sound only. Physically plausible optics, realistic textures, controlled highlights, clean composition, no artificial static zoom, no template effects, no text, logos, interfaces, people, faces, silhouettes or human reflections. Audio: original or commercially cleared soft dark noir piano with subtle rain ambience, no sudden attacks, no vocals, smooth fade in/out, consistent loudness. If native audio unavailable, use separately cleared audio in post; do not invent licensing. Verify duration, resolution, frame rate, temporal consistency and sound before delivery; no uncontrolled paid retries.",
+  "copy_brief": "Короткая эмоционально узнаваемая подпись на русском, без психологических обещаний и давления.",
+  "copy": "За окном — целый город.\nА этот вечер — только твой.\n\nYOURSANCTUARY\nhttps://yoursanctuary.ru/",
+  "reference": "Общее направление: массовые lifestyle Reels, естественная оптика и свет Shot on iPhone; конкретные публикации и метрики не проверены. Не копировать чужие кадры.",
+  "rights": "Оригинальная генерация; только коммерчески разрешённые аудио и визуальные материалы. Проверить условия лицензии до публикации.",
+  "foundations": [
+    "jung",
+    "dante",
+    "reels",
+    "mass_market"
+  ]
+}
