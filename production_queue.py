@@ -27,7 +27,11 @@ class ProductionQueue:
         return sqlite3.connect(self.path, timeout=30)
 
     def enqueue(self, brief):
-        for key in ("concept", "photo_prompt", "video_prompt", "copy_brief", "reference", "rights"):
+        fmt = brief.get("format", "both")
+        if fmt not in ("photo", "video", "both"):
+            raise ValueError("Invalid format")
+        prompts = ("photo_prompt", "video_prompt") if fmt == "both" else (fmt + "_prompt",)
+        for key in ("concept", "copy_brief", "reference", "rights") + prompts:
             if not isinstance(brief.get(key), str) or not brief[key].strip():
                 raise ValueError("Missing brief field: " + key)
         if set(brief.get("foundations", [])) != set(FOUNDATIONS):
@@ -52,9 +56,17 @@ class ProductionQueue:
             return row[0], json.loads(row[1]), lease
 
     def submit(self, job_id, photo, video, copy, lease):
-        if not all(isinstance(x,str) and x.strip() for x in (photo,video,copy)):
-            raise ValueError("Complete package required")
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT brief FROM production_jobs WHERE id=?", (job_id,)).fetchone()
+        if row is None:
+            raise ValueError("Unknown job")
+        fmt = json.loads(row[0]).get("format", "both")
+        required = (photo, video) if fmt == "both" else (photo,) if fmt == "photo" else (video,)
+        if not all(isinstance(x,str) and x.strip() for x in (*required,copy)) or (fmt == "photo" and video) or (fmt == "video" and photo):
+            raise ValueError("Incorrect package for format")
         for value, suffixes in ((photo, {".jpg", ".jpeg", ".png"}), (video, {".mp4"})):
+            if not value:
+                continue
             path = Path(value)
             if not path.is_file() or path.stat().st_size == 0 or path.suffix.lower() not in suffixes:
                 raise ValueError("Invalid local media")
