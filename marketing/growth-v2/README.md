@@ -1,0 +1,3 @@
+# Temporary marketing storage
+
+Owner decision: GitHub first; S3 migration deferred. Store approved production packages under `marketing/growth-v2/YYYY-MM-DD/JOB_ID/` with dated filenames `YYYY-MM-DD_photo.jpg` (or png), `YYYY-MM-DD_video.mp4`, `YYYY-MM-DD_copy.txt`. Use Moscow production date, fixed per package. Record SHA-256 and rights in a dated manifest. Never commit credentials. Do not publish test fixtures as content. Keep each Git object below 50 MB; larger media must wait for an appropriate artifact store. S3 adapter remains inactive. No automatic upload or public Telegram publication until integration and quality checks are implemented.
