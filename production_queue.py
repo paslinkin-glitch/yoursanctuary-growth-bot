@@ -2,6 +2,9 @@
 import sqlite3
 import json
 import hashlib
+import time
+import uuid
+from pathlib import Path
 from contextlib import closing
 
 FOUNDATIONS = ("jung", "dante", "reels", "mass_market")
@@ -15,6 +18,10 @@ class ProductionQueue:
                 status TEXT NOT NULL DEFAULT 'queued',
                 photo TEXT, video TEXT, copy TEXT,
                 UNIQUE(brief))""")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(production_jobs)")}
+            for name, kind in (("lease", "TEXT"), ("expires", "REAL")):
+                if name not in columns:
+                    db.execute(f"ALTER TABLE production_jobs ADD COLUMN {name} {kind}")
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=30)
@@ -31,25 +38,33 @@ class ProductionQueue:
             db.execute("INSERT OR IGNORE INTO production_jobs(id,brief) VALUES (?,?)", (job_id,payload))
         return job_id
 
-    def claim(self):
+    def claim(self, lease_seconds=3600):
+        if lease_seconds <= 0:
+            raise ValueError('Invalid lease duration')
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
+            db.execute("UPDATE production_jobs SET status='queued',lease=NULL,expires=NULL WHERE status='producing' AND expires IS NOT NULL AND expires<=?", (time.time(),))
             row = db.execute("SELECT id,brief FROM production_jobs WHERE status='queued' ORDER BY rowid LIMIT 1").fetchone()
             if row is None:
                 return None
-            db.execute("UPDATE production_jobs SET status='producing' WHERE id=?", (row[0],))
-            return row[0], json.loads(row[1])
+            lease = uuid.uuid4().hex
+            db.execute("UPDATE production_jobs SET status='producing',lease=?,expires=? WHERE id=?", (lease,time.time()+lease_seconds,row[0]))
+            return row[0], json.loads(row[1]), lease
 
-    def submit(self, job_id, photo, video, copy):
+    def submit(self, job_id, photo, video, copy, lease):
         if not all(isinstance(x,str) and x.strip() for x in (photo,video,copy)):
             raise ValueError("Complete package required")
+        for value, suffixes in ((photo, {".jpg", ".jpeg", ".png"}), (video, {".mp4"})):
+            path = Path(value)
+            if not path.is_file() or path.stat().st_size == 0 or path.suffix.lower() not in suffixes:
+                raise ValueError("Invalid local media")
         with closing(self.connect()) as db, db:
-            result = db.execute("UPDATE production_jobs SET photo=?,video=?,copy=?,status='quality_pending' WHERE id=? AND status='producing'", (photo,video,copy,job_id))
+            result = db.execute("UPDATE production_jobs SET photo=?,video=?,copy=?,status='quality_pending',lease=NULL,expires=NULL WHERE id=? AND status='producing' AND lease=? AND expires>?", (photo,video,copy,job_id,lease,time.time()))
             if result.rowcount != 1:
                 raise ValueError("Job not producing")
 
-    def fail(self, job_id):
+    def fail(self, job_id, lease):
         with closing(self.connect()) as db, db:
-            result = db.execute("UPDATE production_jobs SET status='failed' WHERE id=? AND status='producing'", (job_id,))
+            result = db.execute("UPDATE production_jobs SET status='failed',lease=NULL,expires=NULL WHERE id=? AND status='producing' AND lease=? AND expires>?", (job_id,lease,time.time()))
             if result.rowcount != 1:
                 raise ValueError("Job not producing")
