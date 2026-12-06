@@ -12,6 +12,12 @@ def import_brief(queue, path):
     expected = {"photo": "chatgpt_image", "video": "runninghub"}
     if fmt not in expected or brief.get("generator") != expected[fmt]:
         raise ValueError("Incorrect generator routing")
+    if fmt == "video":
+        if brief.get("video_size", [1080, 1920]) != [1080, 1920]:
+            raise ValueError("Only Full HD vertical video permitted")
+        if brief.get("duration_seconds", 13) != 13 or brief.get("fps", 30) != 30:
+            raise ValueError("Invalid video delivery specification")
+        brief.update(video_size=[1080, 1920], duration_seconds=13, fps=30)
     return queue.enqueue(brief)
 
 
