@@ -1,0 +1,18 @@
+{
+  "trigger": "founder_manual",
+  "date": "2026-12-06",
+  "format": "photo",
+  "generator": "chatgpt_image",
+  "concept": "Тестирование YOURSANCTUARY: приложение становится ближе. Премиальная массовая рекламная фотография реального рабочего пространства, без людей и без вымышленных интерфейсов.",
+  "photo_prompt": "Create a maximally photorealistic commercial editorial photograph, native portrait 4:5, final 1080×1350. A real modern smartphone lying face down on a warm dark wooden desk beside a partially visible closed laptop and a single graphite notebook, natural late-afternoon window light, subtle realistic shadows, a quiet coastal landscape outside the window in soft focus. No visible screens or fabricated app UI. Camera at 45 degrees, 50mm equivalent lens, realistic optical depth of field, believable materials and proportions, restrained warm-neutral and slate-blue color grade, clean negative space on upper left. Premium mass-market technology campaign, not an art installation. Add precisely typeset Russian headline 'Тестируем приложение' in modern clean sans-serif, small brand name 'YOURSANCTUARY' above and 'yoursanctuary.ru' below, generous margins, strong legibility, no other letters or logos. No people, hands, faces, silhouettes, CGI, illustrations, impossible geometry, exaggerated bokeh, fake reflections, artificial fog, excessive grading, stock-photo clichés or watermarks. Check Cyrillic letter by letter; if necessary use controlled typography compositing rather than distorted generated text. Verify exact final dimensions, realism, composition and brand correspondence before delivery. No uncontrolled paid retries.",
+  "copy_brief": "Русская краткая подпись о текущем тестировании приложения, без обещаний релиза, медицинских утверждений и приглашения в несуществующую тестовую программу.",
+  "copy": "YOURSANCTUARY проходит тестирование.\nПроверяем, как работают визуальные миры, движение и звук.\n\nКаждая деталь имеет значение.\nyoursanctuary.ru",
+  "reference": "Утверждённые ориентиры проекта: Nixtio и RonDesignLab — качество композиции и типографики; реальные бытовые предметы и естественное освещение — массовая узнаваемость. Без копирования конкретных работ.",
+  "rights": "Оригинальная генерация; не использовать чужие логотипы, интерфейсы или фотографии. Проверить коммерческие условия генератора.",
+  "foundations": [
+    "jung",
+    "dante",
+    "reels",
+    "mass_market"
+  ]
+}
