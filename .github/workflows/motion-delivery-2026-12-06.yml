@@ -1,0 +1,36 @@
+name: Motion private delivery 2026-12-06
+on:
+  push:
+    branches: [ys/growth-media-v2]
+    paths: ['.github/workflows/motion-delivery-2026-12-06.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: motion-preview-2026-12-06
+  cancel-in-progress: false
+jobs:
+  delivery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ys/growth-media-v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: 2026-12-06-motion-test
+          run-id: 47608910156
+          github-token: ${{ github.token }}
+      - run: |
+          pip install requests python-dotenv Pillow
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          git config user.name growth-bot
+          git config user.email growth-bot@users.noreply.github.com
+          python deliver_motion_test.py
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
