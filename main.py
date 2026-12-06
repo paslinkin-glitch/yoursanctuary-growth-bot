@@ -824,6 +824,24 @@ def enqueue_editorial_due():
         from runninghub_worker import tick
         telegram = TelegramAPI(env("TG_BOT_TOKEN"), env("TG_CHANNEL_ID", "@yoursanctuary_ru"), env("TG_ADMIN_CHAT_ID"))
         tick(ProductionQueue(db_path()), telegram, BASE_DIR / "production-media")
+    # Director supplies a signed-off review matching the actual media hashes.
+    from production_delivery import deliver_preview
+    queue = ProductionQueue(db_path())
+    from contextlib import closing
+    for review_path in sorted((BASE_DIR / "director-reviews").glob("*/*.json")):
+        try:
+            review = json.loads(review_path.read_text(encoding="utf-8"))
+            job_id = review["job_id"]
+            with closing(queue.connect()) as conn:
+                row = conn.execute("SELECT status FROM production_jobs WHERE id=?", (job_id,)).fetchone()
+            if row and row[0] == "quality_pending":
+                queue.review(job_id, review)
+            with closing(queue.connect()) as conn:
+                row = conn.execute("SELECT status FROM production_jobs WHERE id=?", (job_id,)).fetchone()
+            if row and row[0] == "founder_pending":
+                deliver_preview(queue, TelegramAPI(env("TG_BOT_TOKEN"), env("TG_CHANNEL_ID", "@yoursanctuary_ru"), env("TG_ADMIN_CHAT_ID")), job_id)
+        except Exception:
+            log.exception("Director review processing failed: %s", review_path.name)
     return any("job_id" in result for result in results)
 
 
