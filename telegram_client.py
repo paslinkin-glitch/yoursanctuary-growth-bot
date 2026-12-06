@@ -194,6 +194,21 @@ class TelegramAPI:
             timeout=90,
         )
 
+    def _send_video_file(self, path, caption="", *, chat_id=None, parse_mode=None):
+        path = Path(path)
+        if not path.is_file() or not 0 < path.stat().st_size <= 49_000_000:
+            raise TelegramError("Invalid video file size")
+        if len(caption) > 1024:
+            raise TelegramError("Caption too long")
+        payload = {"chat_id": chat_id or self.channel_id,
+                   "caption": caption, "supports_streaming": "true"}
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+        with path.open("rb") as stream:
+            return self.api_call("sendVideo", payload,
+                                 files={"video": (path.name, stream, "video/mp4")},
+                                 timeout=180)
+
     def publish_generated_post(
         self,
         caption: str,
@@ -204,6 +219,9 @@ class TelegramAPI:
         """Публикует только статичный локально сгенерированный кадр."""
         if len(caption) > 1024:
             raise TelegramError("Подпись превышает лимит Telegram")
+        if Path(image_path).suffix.lower() == ".mp4":
+            message = self._send_video_file(image_path, caption, parse_mode=parse_mode)
+            return {"kind": "video_file", "message_id": message.get("message_id")}
         message = self._send_photo_file(image_path, caption, parse_mode=parse_mode)
         return {"kind": "photo_file", "message_id": message.get("message_id")}
 
@@ -216,6 +234,9 @@ class TelegramAPI:
         parse_mode: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Отправляет только статичный кадр в личку."""
+        if Path(image_path).suffix.lower() == ".mp4":
+            message = self._send_video_file(image_path, caption, chat_id=chat_id, parse_mode=parse_mode)
+            return {"kind": "video_file", "message_id": message.get("message_id")}
         message = self._send_photo_file(
             image_path,
             caption,
