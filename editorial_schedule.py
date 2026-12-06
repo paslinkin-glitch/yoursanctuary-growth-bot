@@ -23,3 +23,14 @@ def planned_slot(anchor, today=None):
             "duration_seconds": 13, "fps": 30,
             "photo_size": [1080,1350], "video_size": [1080,1920],
             "beats_seconds": [0,2,7,11,13]}
+
+def enqueue_due(queue, anchor, today=None):
+    import json
+    from contextlib import closing
+    slot = planned_slot(anchor, today)
+    if slot is None:
+        return False
+    with closing(queue.connect()) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS planned_requests (slot TEXT PRIMARY KEY, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'brief_pending')")
+        result = db.execute("INSERT OR IGNORE INTO planned_requests(slot,payload) VALUES (?,?)", (slot["slot"],json.dumps(slot)))
+        return result.rowcount == 1
