@@ -870,6 +870,15 @@ def run_cloud_tick(force_post: bool = False) -> int:
             callback = update.get("callback_query")
             if callback:
                 poster.handle_review_callback(callback)
+            if update.get("message"):
+                from production_queue import ProductionQueue
+                from manual_production import accept_request
+                try:
+                    request_id = accept_request(ProductionQueue(db_path()), update, telegram.admin_chat_id)
+                    if request_id is not None:
+                        telegram.send_message(telegram.admin_chat_id, f"Задание {request_id} принято.")
+                except ValueError:
+                    telegram.send_message(telegram.admin_chat_id, "Используйте /create тема.")
             db.set_meta("tg_update_offset", str(int(update["update_id"]) + 1))
     approved_sent = poster.publish_approved()
     print(f"CLOUD_REVIEW published={approved_sent}")
@@ -1145,7 +1154,17 @@ def run_live() -> int:
                 if not text or from_id != telegram.admin_chat_id or chat_id != from_id:
                     continue
                 command = text.split()[0].split("@")[0].lower()
-                if command == "/post":
+                if command == "/create":
+                    try:
+                        from production_queue import ProductionQueue
+                        from manual_production import accept_request
+                        request_id = accept_request(ProductionQueue(db_path()), update, telegram.admin_chat_id)
+                        if request_id is not None:
+                            notify(f"Задание {request_id} принято. Ожидает подготовки концепции.")
+                    except Exception:
+                        log.exception("Manual production request failed")
+                        notify("Не удалось принять задание. Используйте /create тема.")
+                elif command == "/post":
                     notify("Проверяю возможность публикации…")
                     try:
                         result = poster.publish(force=True)
@@ -1185,6 +1204,7 @@ def run_live() -> int:
                 elif command in {"/start", "/help"}:
                     notify(
                         "Yoursanctuary Growth\n\n"
+                        "/create тема — заказать комплект контента\n"
                         "/post — проверить доступность публикации\n"
                         "/radar — проверить обсуждения сейчас\n"
                         "/status — статистика\n"
