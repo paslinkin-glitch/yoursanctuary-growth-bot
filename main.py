@@ -811,6 +811,16 @@ def run_burst(count: int = 3) -> int:
     return 0 if unique_ok else 5
 
 
+
+def enqueue_editorial_due():
+    from editorial_schedule import enqueue_due
+    from production_queue import ProductionQueue
+    anchor = env("YS_PRODUCTION_ANCHOR", "").strip()
+    if not anchor:
+        return False
+    return enqueue_due(ProductionQueue(db_path()), anchor)
+
+
 def run_cloud_tick(force_post: bool = False) -> int:
     """Один облачный проход: ритм дня, окна, Reddit-комплект и радар."""
     setup_logging()
@@ -837,6 +847,7 @@ def run_cloud_tick(force_post: bool = False) -> int:
         f"Бот: @{info['bot']} · канал: {info['channel']} · "
         f"админ: {mask_secret(telegram.admin_chat_id)}"
     )
+    enqueue_editorial_due()
     now = datetime.now(vladivostok_tz())
     today = now.date().isoformat()
     anchor = db.ensure_rhythm_anchor(today)
@@ -1217,6 +1228,8 @@ def run_live() -> int:
 
     interval = max(1, env_int("RADAR_INTERVAL_HOURS", 2))
     schedule.every(interval).hours.do(radar_job)
+    enqueue_editorial_due()
+    schedule.every(15).minutes.do(enqueue_editorial_due)
 
     evening = EveningSchedule(poster, notify)
     log.info(
