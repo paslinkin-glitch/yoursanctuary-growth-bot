@@ -13,3 +13,14 @@ def import_brief(queue, path):
     if fmt not in expected or brief.get("generator") != expected[fmt]:
         raise ValueError("Incorrect generator routing")
     return queue.enqueue(brief)
+
+
+def scan_inbox(queue, root):
+    """Scan a locally synchronized checkout; malformed briefs do not block others."""
+    results = []
+    for path in sorted(Path(root).glob("*/*.json")):
+        try:
+            results.append({"path": str(path), "job_id": import_brief(queue, path)})
+        except (ValueError, KeyError, TypeError, OSError) as exc:
+            results.append({"path": str(path), "error": type(exc).__name__})
+    return results
