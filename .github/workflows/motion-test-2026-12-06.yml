@@ -1,0 +1,40 @@
+name: Motion test 2026-12-06
+on:
+  push:
+    branches: [ys/growth-media-v2]
+    paths: ['.github/workflows/motion-test-2026-12-06.yml']
+permissions:
+  contents: write
+concurrency:
+  group: motion-test-2026-12-06
+  cancel-in-progress: false
+jobs:
+  motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ys/growth-media-v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install requests python-dotenv Pillow
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          git config user.name "growth-bot"
+          git config user.email "growth-bot@users.noreply.github.com"
+      - run: python run_motion_test.py
+        env:
+          RUNNINGHUB_WORKER_ENABLED: 'true'
+          RUNNINGHUB_API_KEY: ${{ secrets.RUNNINGHUB_API_KEY }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 2026-12-06-motion-test
+          path: |
+            production-media/
+            production-test.db
