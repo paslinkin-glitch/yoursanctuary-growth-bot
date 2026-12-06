@@ -1,0 +1,24 @@
+{
+  "trigger": "founder_manual",
+  "date": "2026-12-06",
+  "format": "video",
+  "generator": "runninghub",
+  "video_size": [
+    1080,
+    1920
+  ],
+  "duration_seconds": 13,
+  "fps": 30,
+  "concept": "UGC Reels: уставшая взрослая девушка вечером смотрит телефон, от глубокой грусти к едва заметной естественной улыбке.",
+  "video_prompt": "Exceptionally photorealistic authentic iPhone UGC footage, 13 seconds, vertical 9:16, one continuous fixed mattress-level medium close-up slightly off-center. Beautiful adult Russian brunette woman aged 28, naturally large breasts and realistic feminine proportions, fitted opaque neutral cotton tank top, fully clothed, no provocative posing. Visible skin pores, subtle imperfections, minimal makeup, slightly messy loose hair, tired expressive eyes. Ordinary neutral bedroom, gray-beige bedding, plain walls, simple pillows, no luxury or decorations. Late evening, almost complete darkness, smartphone screen primary light, physically accurate light falloff and shadows. Lying comfortably on side, face and upper torso naturally framed, looking only at phone. 0–3.5s deeply sad, exhausted, withdrawn, heavy eyelids, lowered mouth corners, mechanically scrolling; 3.5–7s thumb stops and gaze focuses; 7–10s facial tension eases, eyes soften, breathing calms; 10–13s subtle genuine spontaneous closed-mouth smile. No crying or abrupt transformation. Natural blinking, breathing, accurate fingers and thumb scrolling, realistic phone grip, fabric folds, consistent identity, anatomy, hair, clothing and lighting. Authentic low-light sensor noise, neutral white balance, muted colors, restrained contrast, natural exposure. Quiet room ambience, breathing and bedding rustle, no dialogue or dramatic music. No cuts, zoom, text, logos or watermarks. Avoid CGI, doll face, plastic skin, beauty filters, excessive makeup, extra fingers, distorted hands, changing proportions, unnatural cleavage, transparent clothing, erotic posing, exaggerated acting, fake smile, looking at camera, talking, identity drift, flicker, morphing, unstable lighting, distorted phone, luxury decor, neon, oversaturation, studio lighting. If screen visible use real app footage in post, not invented UI. Add authentic brand only in post if supported.",
+  "copy_brief": "Массовый рынок, короткий естественный текст, без психологической терминологии и обещаний лечения. Доставка в личный Telegram для согласования, не публиковать.",
+  "copy": "Вечер. Телефон. И немного времени для себя.\nhttps://yoursanctuary.ru",
+  "reference": "Согласованный основателем референс: реалистичный домашний UGC, нейтральная спальня, свет смартфона, один непрерывный кадр.",
+  "rights": "Оригинальная AI-генерация; без чужих логотипов, музыки и реальных узнаваемых лиц. Проверить коммерческие условия провайдера перед публикацией.",
+  "foundations": [
+    "jung",
+    "dante",
+    "reels",
+    "mass_market"
+  ]
+}
