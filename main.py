@@ -813,12 +813,14 @@ def run_burst(count: int = 3) -> int:
 
 
 def enqueue_editorial_due():
-    from editorial_schedule import enqueue_due
+    # Founder-triggered briefs only; no automatic editorial production.
+    from director_inbox import scan_inbox
     from production_queue import ProductionQueue
-    anchor = env("YS_PRODUCTION_ANCHOR", "").strip()
-    if not anchor:
-        return False
-    return enqueue_due(ProductionQueue(db_path()), anchor)
+    results = scan_inbox(ProductionQueue(db_path()), BASE_DIR / "director-inbox")
+    for result in results:
+        if "error" in result:
+            log.warning("Director inbox rejected %s: %s", result["path"], result["error"])
+    return any("job_id" in result for result in results)
 
 
 def run_cloud_tick(force_post: bool = False) -> int:
