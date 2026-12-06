@@ -1,1 +1,1 @@
-video_message_id=134
+delivered; text_message_id=135
