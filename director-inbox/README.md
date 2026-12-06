@@ -1,0 +1,4 @@
+# Director inbox
+Branch: ys/growth-media-v2. Only after the founder requests production, the director commits a UTF-8 JSON brief to director-inbox/YYYY-MM-DD/JOB_ID.json using the GitHub connector.
+Required fields: trigger="founder_manual", date (ISO Moscow date), format="photo" or "video", generator="chatgpt_image" or "runninghub" respectively, concept, photo_prompt or video_prompt (matching format), copy_brief, reference, rights, foundations=["jung","dante","reels","mass_market"]. Include publication text as copy.
+director_inbox.import_brief(queue,path) validates and enqueues the brief idempotently. The trigger field is a declaration, not authentication; restrict branch write access to trusted operators. No automatic generation or publication. Binary photo transfer and deployed inbox polling are not implemented yet.
