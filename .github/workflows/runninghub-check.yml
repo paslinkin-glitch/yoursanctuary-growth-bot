@@ -1,4 +1,4 @@
-name: RunningHub account check
+name: RunningHub account check after top-up
 on:
   push:
     branches: [ys/growth-media-v2]
