@@ -1,0 +1,36 @@
+name: RunningHub account check
+on:
+  push:
+    branches: [ys/growth-media-v2]
+    paths: ['.github/workflows/runninghub-check.yml']
+permissions:
+  contents: read
+jobs:
+  account:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check account
+        env:
+          RUNNINGHUB_API_KEY: ${{ secrets.RUNNINGHUB_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,urllib.request
+          key=os.environ.get("RUNNINGHUB_API_KEY")
+          if not key:
+              raise SystemExit("SECRET_MISSING")
+          req=urllib.request.Request("https://www.runninghub.ai/uc/openapi/accountStatus",data=json.dumps({"apikey":key}).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
+          try:
+              with urllib.request.urlopen(req,timeout=30) as response:
+                  result=json.load(response)
+          except Exception:
+              raise SystemExit("ACCOUNT_REQUEST_FAILED") from None
+          if result.get("code") != 0:
+              raise SystemExit("ACCOUNT_REJECTED")
+          print("AUTH=OK")
+          data=result.get("data") or {}
+          for field in ("remainCoins","remainMoney","currency","apiType","remainPoint"):
+              value=str(data.get(field,"unknown"))
+              if len(value)<40 and all(c.isalnum() or c in ".-_" for c in value):
+                  print(field+"="+value)
+          PY
