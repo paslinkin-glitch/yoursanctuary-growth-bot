@@ -820,6 +820,10 @@ def enqueue_editorial_due():
     for result in results:
         if "error" in result:
             log.warning("Director inbox rejected %s: %s", result["path"], result["error"])
+    if env_bool("RUNNINGHUB_WORKER_ENABLED", False):
+        from runninghub_worker import tick
+        telegram = TelegramAPI(env("TG_BOT_TOKEN"), env("TG_CHANNEL_ID", "@yoursanctuary_ru"), env("TG_ADMIN_CHAT_ID"))
+        tick(ProductionQueue(db_path()), telegram, BASE_DIR / "production-media")
     return any("job_id" in result for result in results)
 
 
