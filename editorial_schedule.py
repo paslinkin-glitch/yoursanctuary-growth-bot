@@ -15,10 +15,11 @@ def planned_slot(anchor, today=None):
     start = date.fromisoformat(anchor)
     day = date.fromisoformat(today) if today else datetime.now(ZoneInfo("Europe/Moscow")).date()
     elapsed = (day - start).days
-    if elapsed < 0 or elapsed % 2:
+    if elapsed < 0:
         return None
-    index = elapsed // 2
+    index = elapsed
     return {"slot": day.isoformat(), "theme": ROTATION[index % len(ROTATION)],
+            "format": "video" if index % 3 == 2 else "photo",
             "foundations": ["jung", "dante", "reels", "mass_market"],
             "duration_seconds": 13, "fps": 30,
             "photo_size": [1080,1350], "video_size": [1080,1920],
