@@ -26,7 +26,7 @@ def technical_check(photo, video, copy):
     from fractions import Fraction
     if Fraction(v.get("avg_frame_rate", "0/1")) != 30:
         errors.append("video_fps")
-    if abs(float(data["format"]["duration"]) - 10) > 0.25:
+    if abs(float(data["format"]["duration"]) - 13) > 0.25:
         errors.append("video_duration")
     if not any(s["codec_type"] == "audio" for s in data["streams"]):
         errors.append("audio_missing")
