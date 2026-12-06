@@ -1,0 +1,24 @@
+{
+  "trigger": "founder_manual",
+  "date": "2026-12-06",
+  "format": "video",
+  "generator": "runninghub",
+  "video_size": [
+    1080,
+    1920
+  ],
+  "duration_seconds": 13,
+  "fps": 30,
+  "concept": "Reels №2 — По дороге домой. Уставший мужчина в вечернем городском автобусе, естественное облегчение и едва заметная улыбка.",
+  "video_prompt": "Create a 13-second exceptionally photorealistic vertical 9:16 candid smartphone UGC video, one continuous unbroken shot. CHARACTER: ordinary attractive adult man aged 38, Slavic appearance, fair skin, short dark blond hair, light uneven stubble, natural facial asymmetry, faint forehead lines, under-eye fatigue, realistic pores, slightly dry lips, average build. Dark charcoal everyday jacket over plain muted sweater, no visible brands, no fashion styling. Same identity, wardrobe and anatomy throughout. LOCATION: ordinary Russian urban city bus returning from work in late evening, believable worn but clean fabric seats, practical handrails, neutral interior, a few indistinct adult passengers in background, no readable signage. Hero seated beside window, shoulders slightly slumped, realistic posture. Outside, moving streetlights, apartment blocks and occasional passing vehicles, physically consistent parallax and window reflections, subtle damp glass. LIGHT: practical dim bus ceiling lights, muted amber streetlights and soft neutral phone glow, realistic exposure adaptation, no studio lighting, no neon, restrained graphite gray and amber palette, authentic low-light sensor grain, natural skin tones. CAMERA: vertical smartphone footage from adjacent seat at seated eye level, medium close-up showing face, upper torso and hands, unobtrusive candid angle, 28–35mm equivalent lens, natural depth of field, slight organic vibration synchronized with moving bus, no zoom, no cuts, no artificial cinematic camera orbit. TIMELINE: 0–4 seconds: man looks through window, exhausted after work, heavy eyelids, relaxed jaw, slightly lowered mouth corners, subtle breathing, one natural blink. 4–7 seconds: lowers gaze, takes smartphone from jacket pocket with physically plausible hand movement, unlocks and makes a single natural thumb gesture; screen angled toward him, no invented readable UI. 7–10 seconds: watches phone attentively, eyes follow screen, shoulders gradually release tension, subtle screen illumination on face. 10–13 seconds: quiet natural exhale, slight genuine closed-mouth smile, no exaggerated emotional transformation, remains looking at phone. End on stable composition suitable for later branding. PHYSICS: anatomically accurate five-finger hands, consistent grip and phone dimensions, realistic fabric creases, natural blink intervals, breathing, vehicle motion, coherent shadows and reflections, no duplicated passengers. SOUND: quiet authentic bus engine rumble, road vibration, faint cabin ambience, jacket rustle; no dialogue, intelligible background speech, music or dramatic sound effects. NEGATIVE: CGI, plastic skin, beauty filters, model posing, exaggerated sadness or smile, looking at camera, identity drift, face morphing, extra fingers, broken wrists, floating phone, fake text, invented app interface, flicker, changing clothing, distorted window reflections, impossible vehicle motion, excessive camera shake, luxury transport, oversaturation, neon, artificial bokeh, subtitles, logos, watermark. Deliver playable MP4 1080x1920, 13 seconds, 30 fps target. Do not generate branding or text inside footage; use actual YOURSANCTUARY assets only in postproduction if supported. No claim of treating mental illness.",
+  "copy_brief": "Массовая реклама, без психологической терминологии. Финальная надпись при наличии монтажного этапа: «Пока едешь домой.» и yoursanctuary.ru. Доставить видео в личный Telegram основателя для согласования, не публиковать.",
+  "copy": "Пока едешь домой.\nhttps://yoursanctuary.ru",
+  "reference": "Согласованный сюжет: реалистичный уставший мужчина славянской внешности 35–40 лет в вечернем городском автобусе, один непрерывный кадр, естественная улыбка в финале.",
+  "rights": "Оригинальная AI-генерация, без чужих логотипов, музыки и узнаваемых реальных лиц. Проверить коммерческие условия провайдера перед публикацией.",
+  "foundations": [
+    "jung",
+    "dante",
+    "reels",
+    "mass_market"
+  ]
+}
