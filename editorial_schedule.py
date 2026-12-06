@@ -20,6 +20,8 @@ def planned_slot(anchor, today=None):
     index = elapsed
     return {"slot": day.isoformat(), "theme": ROTATION[index % len(ROTATION)],
             "format": "video" if index % 3 == 2 else "photo",
+            "generator": "runninghub" if index % 3 == 2 else "chatgpt_image",
+            "copy_generator": "gpt",
             "foundations": ["jung", "dante", "reels", "mass_market"],
             "duration_seconds": 13, "fps": 30,
             "photo_size": [1080,1350], "video_size": [1080,1920],
