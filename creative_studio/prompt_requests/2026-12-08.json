@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-08",
+  "director": "ChatGPT",
+  "deliverables": {
+    "photo": 1,
+    "video": 1
+  },
+  "duration_seconds": 10,
+  "aspect_ratio": "9:16",
+  "brand": "creative_studio/BRAND_V65.md",
+  "brand_sha256": "bee07a1a7e4c76de97bb200bcc21ea397f4d933a2cf7626f042e4a97e037bafc",
+  "journey": "creative_studio/PATH_20.json",
+  "journey_sha256": "5db347b64d7a3c69124378ca1fca79b59a28c26fd4cc5d92de5432d42dea5006",
+  "requires_telegram_approval": true,
+  "additional_spend_authorized": false,
+  "instructions": "Read current main: creative_studio/BRAND_V65.md for all visual rules and approved references; MARKETING_CONCEPT.md for editorial positioning. Follow the queue contract. Do not generate or publish."
+}
