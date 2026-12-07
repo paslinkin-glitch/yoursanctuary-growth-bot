@@ -1,0 +1,56 @@
+name: ChatGPT private text inbox
+on:
+  push:
+    branches: [main]
+    paths: ['chatgpt-inbox/*.txt']
+permissions:
+  contents: read
+concurrency:
+  group: chatgpt-text-inbox
+  cancel-in-progress: false
+jobs:
+  deliver:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Deliver new text drafts privately
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          YS_PUBLISH_APPROVED: 'false'
+        run: |
+          python - <<'PY'
+          import os, subprocess, re
+          from pathlib import Path
+          from config import env
+          from telegram_client import TelegramAPI
+          files = subprocess.check_output(['git','diff','--name-only','--diff-filter=A','-z',os.environ['BEFORE'],os.environ['AFTER']]).decode().split('\0')
+          files = [p for p in files if re.fullmatch(r'chatgpt-inbox/[a-zA-Z0-9_-]+\.txt', p)]
+          if not files:
+              raise RuntimeError('No new draft')
+          admin = env('TG_ADMIN_CHAT_ID')
+          if not admin:
+              raise RuntimeError('Missing admin destination')
+          tg = TelegramAPI(env('TG_BOT_TOKEN'), '', admin)
+          if tg.get_chat(tg.admin_chat_id).get('type') != 'private':
+              raise RuntimeError('Private administrator chat required')
+          for p in files:
+              body = Path(p).read_text(encoding='utf-8').strip()
+              if not body or len(body.encode('utf-16-le')) // 2 > 3700:
+                  raise ValueError('Invalid draft length')
+              from html import escape
+              result = tg.send_message(tg.admin_chat_id, '<b>YOURSANCTUARY · на согласование</b>\n\n' + escape(body), parse_mode='HTML', disable_web_page_preview=True)
+              if not result.get('message_id'):
+                  raise RuntimeError('Telegram did not confirm delivery')
+              print('CHATGPT_DRAFT_SENT', p, result['message_id'])
+          PY
