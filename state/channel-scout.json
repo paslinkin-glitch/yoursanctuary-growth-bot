@@ -2,7 +2,8 @@
   "dates": {
     "2026-12-03": "claimed",
     "2026-12-05": "claimed",
-    "2026-12-07": "claimed"
+    "2026-12-07": "claimed",
+    "2026-12-09": "claimed"
   },
   "sent": [
     "alisatells",
@@ -26,7 +27,10 @@
     "sredafilmlab",
     "photoulove",
     "homospectans",
-    "ksyrchikova"
+    "ksyrchikova",
+    "domkitoboya",
+    "stella_art_foundation",
+    "artauctionart"
   ],
   "pool": [
     "pavelkosenkophoto",
@@ -49,6 +53,8 @@
     "collagedefromage",
     "pop_off_art",
     "unexpectedartemy",
+    "ksyrchikova",
+    "homospectans",
     "okolofoto",
     "sarakhanovinspiration",
     "dehancer",
@@ -82,7 +88,6 @@
     "kolezev",
     "films_with_alisa_bot",
     "antonided",
-    "ksyrchikova",
     "docdocdoc_school",
     "olyashikh",
     "sashamelnich",
@@ -104,7 +109,6 @@
     "tribute",
     "deniskindesign",
     "syrchikova",
-    "homospectans",
     "geniseang",
     "writeaboutwhat",
     "maryasovanastasia",
@@ -114,7 +118,17 @@
     "m_needs_you",
     "meduza_news",
     "mod_russia_en",
-    "mod_russia_fra"
+    "mod_russia_fra",
+    "artauctionart",
+    "stella_art_foundation",
+    "domkitoboya",
+    "exilenova_plus",
+    "astrapress",
+    "opershtab23",
+    "dva_majors",
+    "vestiru",
+    "supernova_plus",
+    "generalstaffzsu"
   ],
   "partners": {
     "alisatells": {
@@ -305,6 +319,39 @@
       "title": "Фотографические записки Кристины Сырчиковой",
       "contact": null,
       "evidence": "https://t.me/ksyrchikova/1343",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "domkitoboya": {
+      "status": "selected",
+      "selected_date": "2026-12-09",
+      "topic": "искусство",
+      "title": "Дом китобоя",
+      "contact": null,
+      "evidence": "https://t.me/domkitoboya/3786",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "stella_art_foundation": {
+      "status": "selected",
+      "selected_date": "2026-12-09",
+      "topic": "искусство",
+      "title": "Stella Art Foundation",
+      "contact": null,
+      "evidence": "https://t.me/stella_art_foundation/966",
+      "contacted": null,
+      "placement": null,
+      "joins": null
+    },
+    "artauctionart": {
+      "status": "selected",
+      "selected_date": "2026-12-09",
+      "topic": "искусство",
+      "title": "аукциON.art",
+      "contact": null,
+      "evidence": "https://t.me/ARTauctiONart/3029",
       "contacted": null,
       "placement": null,
       "joins": null
