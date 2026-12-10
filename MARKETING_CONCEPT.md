@@ -1,5 +1,13 @@
 # MARKETING_CONCEPT — YOURSANCTUARY / Narrative UI
 
+> **v169 (2026-12-11):** The Pixabay copy is rewritten for the mass market.
+> Three to four short paragraphs, simple everyday language, no Jung/Dante or
+> other philosophical terms in the public text. The model returns a trailing
+> `[image: ...]` tag, and the bot searches Pixabay with that tag so the photo
+> supports the mood of the copy. Twelve curated fallbacks and an 800-character
+> cap replace the single heavy fallback. See
+> [docs/pixabay-editorial.md](docs/pixabay-editorial.md).
+>
 > **v168 (2026-12-11):** The channel moved to the conceptual Pixabay path.
 > Nature and landscape angles are retired from new posts. The public visual
 > language is minimalist architecture, shadow, tunnel, surrealism, monochrome

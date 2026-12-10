@@ -1,16 +1,17 @@
-# Pixabay editorial path (v168)
+# Pixabay editorial path (v169)
 
 ## Purpose
 
-The channel leaves the nature-first visual language. A post is now a
-conceptual, cinematic image plus a 3–4 paragraph text in the quiet-luxury
-register of Jung and Dante. No landscapes, no forests, no sea, no app
-screenshots.
+The channel uses a conceptual, cinematic image plus a short 3–4 paragraph
+text in a quiet-luxury but mass-market register. The text is written first and
+names the image mood in a trailing tag; the picture is then picked from that
+tag. No landscapes, no forests, no sea, no app screenshots.
 
 ## Keywords
 
-Exactly one keyword is chosen at random for each post. Free-form search is
-not allowed; `PixabayClient.search()` rejects any keyword outside this list.
+`CONCEPT_KEYWORDS` in `pixabay_editorial.py` is the single source of truth for
+the eight queries the bot may send to Pixabay. Free-form search is rejected by
+`PixabayClient.search()`.
 
 | Keyword | Role |
 | --- | --- |
@@ -23,7 +24,18 @@ not allowed; `PixabayClient.search()` rejects any keyword outside this list.
 | `minimalist interior` | empty rooms |
 | `cinematic noir` | cinematic noir |
 
-`CONCEPT_KEYWORDS` in `pixabay_editorial.py` is the single source of truth.
+The language model does not search freely. It appends one tag to the copy:
+
+```text
+[image: minimalist interior]
+```
+
+`extract_image_tag()` removes the tag before delivery. `resolve_image_tag()`
+maps loose synonyms (`shadow`, `empty room`, `statue`, `dream`) onto the
+canonical query, infers a tag from the text when the model forgot it, and
+finally falls back to a random allowed query. The last three used tags are
+passed back to the writer so the same room or tunnel is not reused post after
+post.
 
 ## No nature
 
@@ -32,8 +44,6 @@ The client rejects a hit when its tags contain strong nature vocabulary
 no conceptual tag (`architecture`, `tunnel`, `shadow`, `interior`, `noir`,
 `sculpture`, …). This catches noisy Pixabay results without rejecting an
 architecture photo merely because it also has a patch of sky.
-
-The same filter is checked in `scripts/check_pixabay_editorial.py`.
 
 ## Image rules
 
@@ -49,25 +59,60 @@ The same filter is checked in `scripts/check_pixabay_editorial.py`.
 
 ## Text prompt
 
-The exact PR-director prompt lives in `PR_DIRECTOR_PROMPT`:
+The exact prompt lives in `PR_DIRECTOR_PROMPT`:
 
-> Ты — PR-директор YOURSANCTUARY (психоанализ Юнга, путь Данте, цифровое
-> убежище). Напиши пост (3-4 абзаца). Тон: загадочный, Quiet Luxury, без
-> инфобизнеса. Темы: встреча с Тенью, уход от суеты, отказ от иллюзии
-> выбора. В конце: https://yoursanctuary.ru
+> Ты — PR-директор YOURSANCTUARY, цифрового убежища для тех, кто устал от
+> стресса и выгорания. Вместо бесконечной ленты здесь короткое интерактивное
+> кино: человек перестаёт выбирать и просто смотрит.
+>
+> Аудитория — занятые люди, которые устали от уведомлений, решений и
+> необходимости всё контролировать. Пиши так, чтобы понял человек после
+> работы, с телефоном в руке.
+>
+> Формат: 3–4 коротких абзаца, в каждом 1–2 предложения. Одна мысль на
+> абзац. Тон: Quiet Luxury — спокойный, простой, без давления.
+>
+> Первое предложение — конкретная сцена: место, предмет, действие, без
+> времени на часах. Без обобщений вроде «иногда хочется». Не повторяй
+> формулу «здесь нет ленты» в каждом посте и не начинай абзац с названия
+> бренда. Не пиши «YOURSANCTUARY — это»; вплети название в обычное
+> предложение.
+>
+> Запрещено: философские термины (Юнг, Данте, архетип, психоанализ),
+> метафоры ради метафор, эмодзи, хэштеги, заголовки, списки, призывы
+> подписаться, купить или успеть. Не обещай лечение, терапию, улучшение
+> сна или психологические эффекты.
+>
+> Весь текст вместе со ссылкой — не больше 700 символов. Перед ссылкой
+> отдельной строкой укажи тег изображения в формате `[image: <тег>]`.
+> Последняя строка — https://yoursanctuary.ru.
+
+A random everyday situation (`TOPIC_HINTS`, twelve entries) is added to the
+user turn so consecutive posts do not open with the same scene.
 
 OpenAI is used when `OPENAI_API_KEY` is set (`OPENAI_MODEL`,
 `OPENAI_BASE_URL` optional). Otherwise the existing DeepSeek key is used with
-the same prompt. If the model is unavailable or returns infobusiness
-vocabulary, a curated four-paragraph fallback is used.
+the same prompt.
 
 The cleaner enforces:
 
-- 3–4 paragraphs;
+- 3–4 paragraphs, each 1–2 sentences;
 - no headings, lists, emoji or hashtags;
 - no sign-up/CTA/infobusiness phrases;
+- no heavy philosophical register (`HEAVY_TERMS`);
 - the final line is exactly `https://yoursanctuary.ru`;
-- at most 1000 characters, so the text fits a Telegram photo caption.
+- at most **800 characters**, URL included, under the 1024-character Telegram
+  caption limit.
+
+If the model answer fails any rule, it is discarded, not repaired.
+
+## Fallbacks
+
+`FALLBACK_POSTS` holds twelve short, ready posts (three paragraphs and the
+URL each). When the model is unavailable, times out or returns copy that fails
+the cleaner, one post is chosen at random — avoiding the tags of the last three
+posts. The channel therefore does not publish the same fallback twice in a
+row.
 
 ## Delivery
 
@@ -106,6 +151,6 @@ Telegram. When the key is absent, both commands exit with
 ## Legacy path
 
 `media_generator.py`, `studio_compositor.py`, `content_pipeline.py` and the
-Dribbble flow are untouched. They remain available as a fallback when
-`PIXABAY_API_KEY` is not configured, so an existing deployment does not stop
-posting during the migration.
+Dribbble flow are untouched. They remain available behind
+`YS_ALLOW_LEGACY_NATURE=true`, so an existing deployment does not stop posting
+during the migration.

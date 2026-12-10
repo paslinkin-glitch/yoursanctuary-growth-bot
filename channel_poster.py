@@ -73,7 +73,7 @@ class ChannelPoster:
         self._pixabay_poster = None
 
     def _pixabay_ready(self) -> bool:
-        # v168 is Pixabay-first. The old nature/studio path is only a
+        # v169 is Pixabay-first. The old nature/studio path is only a
         # deliberate migration switch, never the default.
         return not env_bool("YS_ALLOW_LEGACY_NATURE", False)
 
