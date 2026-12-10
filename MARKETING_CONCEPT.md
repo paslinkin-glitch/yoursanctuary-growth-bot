@@ -1,5 +1,13 @@
 # MARKETING_CONCEPT — YOURSANCTUARY / Narrative UI
 
+> **v170 (2026-12-11):** Four script-chosen openings (question, object, quote,
+> weather) and a ban on starting with a phone or a screen. The language model
+> writes only the body: the brand line and `https://yoursanctuary.ru` are
+> appended by code. The abstract Pixabay tags are replaced by concrete objects
+> (interior, corridor, window, glass, rain, shadow, architecture, street light,
+> silhouette), and the old `cinematic noir` / `abstract shadow` are converted
+> automatically. See [docs/pixabay-editorial.md](docs/pixabay-editorial.md).
+>
 > **v169 (2026-12-11):** The Pixabay copy is rewritten for the mass market.
 > Three to four short paragraphs, simple everyday language, no Jung/Dante or
 > other philosophical terms in the public text. The model returns a trailing

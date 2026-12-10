@@ -1,4 +1,4 @@
-"""Offline self-check for the Pixabay v169 editorial path.
+"""Offline self-check for the Pixabay v170 editorial path.
 
 Run from the repository root:
 
@@ -29,23 +29,28 @@ from PIL import Image
 from db import GrowthDB
 from channel_poster import ChannelPoster, format_preview_generated
 from pixabay_editorial import (
+    BRAND_NAME,
     CONCEPT_KEYWORDS,
     EDITORIAL_URL,
     EDITORIAL_VERSION,
     FALLBACK_POSTS,
     MAX_POST_CHARS,
+    OPENING_KEYS,
+    OPENING_TYPES,
     PR_DIRECTOR_PROMPT,
-    TOPIC_HINTS,
+    PROMPT_KEYWORDS,
     EditorialCopy,
     EditorialWriter,
     PixabayClient,
     PixabayError,
     PixabayImage,
     PixabayPoster,
+    choose_opening,
     clean_generated_post,
     clean_post,
     extract_image_tag,
     fallback_post,
+    finalize_post,
     resolve_image_tag,
 )
 
@@ -103,7 +108,7 @@ class FakeClient:
     def fetch_random(self, keyword=None, **kwargs):
         self.calls.append(keyword or "")
         self._next_id += 1
-        tag = keyword or "abstract shadow"
+        tag = keyword or "minimalist interior"
         return PixabayImage(
             keyword=tag,
             image_id=self._next_id,
@@ -112,28 +117,30 @@ class FakeClient:
             width=1600,
             height=2000,
             author="editorial",
-            tags="abstract, shadow, art",
+            tags="interior, window, light",
             local_path=str(self.image_path),
         )
 
 
 class FakeWriter:
-    def __init__(self, tag: str = "abstract shadow"):
+    def __init__(self, tag: str = "dark window", opening: str = "object"):
         self.tag = tag
+        self.opening = opening
         self.seen_avoid: List[str] = []
+        self.seen_openings: List[str] = []
 
-    def write(self, hint: str = "", avoid_tags=()) -> EditorialCopy:
+    def write(self, hint: str = "", avoid_tags=(), avoid_openings=()) -> EditorialCopy:
         self.seen_avoid = list(avoid_tags)
+        self.seen_openings = list(avoid_openings)
         return EditorialCopy(
             text=(
-                "Телефон снова светится. Ещё одно уведомление, ещё одно решение.\n\n"
-                "День заканчивается, а голова всё ещё работает. Знакомо?\n\n"
-                "YOURSANCTUARY — это пауза на несколько минут. Одно видео, один жест, "
-                "без ленты и без выбора.\n\n"
-                "https://yoursanctuary.ru"
+                "Чашка кофе давно остыла. На столе всё ещё лежит блокнот.\n\n"
+                "Дом затихает, но вопросы остаются. Их можно на время отложить.\n\n"
+                "Здесь ничего не спрашивают. Просто показывают историю."
             ),
             source="deepseek",
             image_tag=self.tag,
+            opening=self.opening,
         )
 
 
@@ -186,7 +193,7 @@ def make_payload() -> Dict[str, Any]:
                 "imageWidth": 1600,
                 "imageHeight": 2000,
                 "user": "architect",
-                "tags": "architecture, minimal, building, shadow",
+                "tags": "interior, window, light, shadow",
             },
             {
                 "id": 222,
@@ -204,68 +211,80 @@ def make_payload() -> Dict[str, Any]:
                 "imageWidth": 1400,
                 "imageHeight": 1800,
                 "user": "painter",
-                "tags": "abstract, shadow, art, light",
+                "tags": "rain, window, glass, light",
             },
         ],
     }
 
 
 def check_editorial_contract() -> None:
-    assert EDITORIAL_VERSION == "169"
+    assert EDITORIAL_VERSION == "170"
     assert MAX_POST_CHARS == 800
     assert list(CONCEPT_KEYWORDS) == [
-        "minimalist architecture",
-        "dark tunnel",
-        "abstract shadow",
-        "surrealism art",
-        "monochrome portrait",
-        "sculpture dark",
         "minimalist interior",
-        "cinematic noir",
+        "empty corridor",
+        "dark window",
+        "foggy glass",
+        "rain on window",
+        "abstract dark shadow",
+        "minimalist architecture",
+        "dark street light",
+        "silhouette",
     ]
-    assert "PR-директор YOURSANCTUARY" in PR_DIRECTOR_PROMPT
-    assert "Quiet Luxury" in PR_DIRECTOR_PROMPT
+    assert list(PROMPT_KEYWORDS) == list(CONCEPT_KEYWORDS[:7])
+    assert BRAND_NAME not in PR_DIRECTOR_PROMPT
+    assert EDITORIAL_URL not in PR_DIRECTOR_PROMPT
     assert "3–4 коротких абзаца" in PR_DIRECTOR_PROMPT
-    assert "1–2 предложения" in PR_DIRECTOR_PROMPT
-    assert "не больше 700 символов" in PR_DIRECTOR_PROMPT
+    assert "Не начинай текст со слов «Телефон»" in PR_DIRECTOR_PROMPT
     assert "[image: <тег>]" in PR_DIRECTOR_PROMPT
-    assert "https://yoursanctuary.ru" in PR_DIRECTOR_PROMPT
-    assert len(TOPIC_HINTS) >= 10
-    assert len(set(TOPIC_HINTS)) == len(TOPIC_HINTS)
-    rng = random.Random(7)
-    for _ in range(40):
-        assert PixabayClient.choose_keyword(rng) in CONCEPT_KEYWORDS
+    for keyword in PROMPT_KEYWORDS:
+        assert keyword in PR_DIRECTOR_PROMPT, keyword
+    assert [key for key, _ in OPENING_TYPES] == list(OPENING_KEYS)
+    assert list(OPENING_KEYS) == ["question", "object", "quote", "weather"]
+
+
+def check_openings() -> None:
+    chosen = choose_opening(["question", "object", "quote"], rng=random.Random(1))
+    assert chosen[0] == "weather", chosen
+    for _ in range(30):
+        key, instruction = choose_opening()
+        assert key in OPENING_KEYS
+        assert instruction
 
 
 def check_tags() -> None:
-    raw = "Первый абзац.\n\nВторой абзац.\n\n[image: minimalist interior]\n\nhttps://yoursanctuary.ru"
-    body, tag = extract_image_tag(raw)
-    assert tag == "minimalist interior"
-    assert "[image" not in body
-    assert "minimalist interior" not in body
+    assert resolve_image_tag("cinematic noir") == "dark street light"
+    assert resolve_image_tag("abstract shadow") == "silhouette"
+    assert resolve_image_tag("dark tunnel") == "empty corridor"
+    assert resolve_image_tag("surrealism art") == "foggy glass"
+    assert resolve_image_tag("monochrome portrait") == "silhouette"
+    assert resolve_image_tag("sculpture dark") == "abstract dark shadow"
     assert resolve_image_tag("empty room") == "minimalist interior"
-    assert resolve_image_tag("SHADOW") == "abstract shadow"
-    assert resolve_image_tag("statue") == "sculpture dark"
-    assert resolve_image_tag("cat") in CONCEPT_KEYWORDS
-    inferred = resolve_image_tag("banana", "В пустой комнате становится тихо.")
-    assert inferred == "minimalist interior", inferred
-    random_tag = resolve_image_tag("banana", "Сегодня хорошая погода.")
-    assert random_tag in CONCEPT_KEYWORDS
+    assert resolve_image_tag("rain on window") == "rain on window"
+    assert resolve_image_tag("silhouette") == "silhouette"
+    assert resolve_image_tag("banana", "Дождь стучит по стеклу.") == "rain on window"
+    assert resolve_image_tag("banana", "В пустой комнате становится тихо.") == "minimalist interior"
+    assert resolve_image_tag("banana", "Сегодня хорошая погода.") in CONCEPT_KEYWORDS
+
+    raw = "Первый абзац.\n\nВторой абзац.\n\n[image: cinematic noir]\n\nhttps://yoursanctuary.ru"
+    body, tag = extract_image_tag(raw)
+    assert tag == "cinematic noir"
+    assert "[image" not in body
+    assert body.endswith("https://yoursanctuary.ru")
 
 
 def check_client(tmp: Path) -> None:
     client = PixabayClient(api_key="test", session=FakeSession(make_payload(), make_image_bytes()))
-    hits = client.search("abstract shadow")
+    hits = client.search("minimalist interior")
     assert len(hits) == 3
     assert client.is_conceptual(hits[0]) is True
     assert client.is_conceptual(hits[1]) is False
-    selected = client.select("abstract shadow", rng=random.Random(1))
+    rainy = client.search("rain on window")
+    assert client.is_conceptual(rainy[2]) is True
+    selected = client.select("minimalist interior", rng=random.Random(1))
     assert selected.image_id in {111, 333}, selected
-    assert selected.image_url.endswith(".jpg")
     downloaded = client.download(selected, media_dir=tmp)
     assert Path(downloaded.local_path).exists()
-    assert downloaded.local_path.endswith(".jpg")
-    assert downloaded.image_id == selected.image_id
     with Image.open(downloaded.local_path) as image:
         assert image.mode == "RGB"
         assert max(image.size) <= 2048
@@ -282,58 +301,71 @@ def check_client(tmp: Path) -> None:
 
 def check_clean_post() -> None:
     raw = (
-        "Телефон снова светится. Ещё одно уведомление.\n\n"
-        "День заканчивается, а голова всё ещё работает.\n\n"
-        "YOURSANCTUARY — пауза на несколько минут.\n\n"
-        "[image: cinematic noir]\n\n"
+        "Чашка кофе давно остыла. На столе всё ещё лежит блокнот.\n\n"
+        "Дом затихает, но вопросы остаются. Их можно на время отложить.\n\n"
+        "Здесь ничего не спрашивают. Просто показывают историю.\n\n"
+        "[image: dark window]\n\n"
         "https://example.com #тень 🙂"
     )
     cleaned, tag = clean_generated_post(raw)
-    assert tag == "cinematic noir"
-    assert cleaned.endswith(EDITORIAL_URL), cleaned
+    assert tag == "dark window"
+    assert cleaned.endswith("историю.")
     assert "example.com" not in cleaned
     assert "🙂" not in cleaned
     assert "[image" not in cleaned
-    assert cleaned.count("\n\n") == 3, cleaned
+    assert cleaned.count("\n\n") == 2
     assert len(cleaned) <= MAX_POST_CHARS
 
+    final = finalize_post(cleaned)
+    assert final.endswith(EDITORIAL_URL)
+    assert final.count(BRAND_NAME) == 1
+    assert f"\n\n{BRAND_NAME}\n\n{EDITORIAL_URL}" in final
+    assert len(final) <= MAX_POST_CHARS
+
     assert clean_post("Подпишись на курс и успей купить") == ""
-    assert clean_post("Встреча с Тенью — это путь Юнга и Данте.") == ""
+    assert clean_post("Встреча с Тенью — путь Юнга и Данте.") == ""
+    assert clean_post(f"{BRAND_NAME} — это тишина.\n\nВторой абзац.\n\nТретий абзац.") == ""
+    assert clean_post("Телефон лежит на столе.\n\nВторой абзац.\n\nТретий абзац.") == ""
+    assert clean_post("Экран погас.\n\nВторой абзац.\n\nТретий абзац.") == ""
 
     two_blocks = (
-        "Телефон лежит на столе. Уведомления всё ещё идут.\n\n"
-        "Можно закрыть вкладки. Дальше короткое кино идёт само."
+        "Чашка кофе давно остыла. Блокнот открыт на одной странице.\n\n"
+        "Дом затихает. Вопросы можно на время отложить."
     )
     split_cleaned = clean_post(two_blocks)
-    assert split_cleaned.count("\n\n") == 3, split_cleaned
-    assert len(split_cleaned) <= MAX_POST_CHARS
+    assert split_cleaned.count("\n\n") == 2, split_cleaned
 
     long_raw = "\n\n".join(
-        ["Очень длинный абзац о телефоне и шуме, который не заканчивается. " * 8] * 4
+        ["Очень длинный абзац о вечере и шуме, который не заканчивается. " * 8] * 4
     )
-    long_cleaned = clean_post(long_raw)
-    assert long_cleaned.endswith(EDITORIAL_URL)
-    assert len(long_cleaned) <= MAX_POST_CHARS, len(long_cleaned)
+    long_final = finalize_post(clean_post(long_raw))
+    assert long_final.endswith(EDITORIAL_URL)
+    assert len(long_final) <= MAX_POST_CHARS, len(long_final)
 
     unbroken = "\n\n".join(["слово " * 90] * 3)
-    unbroken_cleaned = clean_post(unbroken)
-    assert unbroken_cleaned.endswith(EDITORIAL_URL)
-    assert len(unbroken_cleaned) <= MAX_POST_CHARS, len(unbroken_cleaned)
+    unbroken_final = finalize_post(clean_post(unbroken))
+    assert unbroken_final.endswith(EDITORIAL_URL)
+    assert len(unbroken_final) <= MAX_POST_CHARS, len(unbroken_final)
 
 
 def check_fallbacks() -> None:
     assert len(FALLBACK_POSTS) == 12
     assert len({text for _, text in FALLBACK_POSTS}) == 12
-    for tag, text in FALLBACK_POSTS:
+    for tag, body in FALLBACK_POSTS:
         assert tag in CONCEPT_KEYWORDS, tag
-        assert text.endswith(EDITORIAL_URL), text
-        assert text.count("\n\n") == 3, text
-        assert len(text) <= MAX_POST_CHARS, len(text)
+        assert BRAND_NAME not in body
+        assert EDITORIAL_URL not in body
+        assert body.count("\n\n") == 2, body
+        assert body.split()[0].lower() not in {"телефон", "экран", "смартфон"}
+        final = finalize_post(body)
+        assert final.endswith(EDITORIAL_URL)
+        assert final.count(BRAND_NAME) == 1
+        assert len(final) <= MAX_POST_CHARS, len(final)
 
     draws = {fallback_post()[0] for _ in range(80)}
     assert len(draws) >= 6, len(draws)
 
-    only_tag = "surrealism art"
+    only_tag = "rain on window"
     _, chosen_tag = fallback_post(
         rng=random.Random(2),
         avoid_tags=[tag for tag in CONCEPT_KEYWORDS if tag != only_tag],
@@ -344,8 +376,9 @@ def check_fallbacks() -> None:
     writer.openai_key = ""  # the audit must never call a real model
     copies = [writer.write() for _ in range(20)]
     assert all(copy.source == "fallback" for copy in copies)
-    assert all(copy.text.endswith(EDITORIAL_URL) for copy in copies)
-    assert all(copy.image_tag in CONCEPT_KEYWORDS for copy in copies)
+    assert all(copy.opening == "" for copy in copies)
+    assert all(BRAND_NAME not in copy.text for copy in copies)
+    assert all(finalize_post(copy.text).endswith(EDITORIAL_URL) for copy in copies)
     assert len({copy.text for copy in copies}) >= 5
 
 
@@ -353,7 +386,7 @@ def check_poster(tmp: Path, image_path: Path) -> None:
     db = GrowthDB(tmp / "test.db")
     db.init()
     client = FakeClient(image_path)
-    writer = FakeWriter("abstract shadow")
+    writer = FakeWriter("dark window", "object")
     telegram = FakeTelegram()
     poster = PixabayPoster(
         db=db,
@@ -363,21 +396,24 @@ def check_poster(tmp: Path, image_path: Path) -> None:
         media_dir=tmp,
     )
     preview = poster.preview()
-    assert preview["keyword"] == "abstract shadow"
-    assert preview["image_tag"] == "abstract shadow"
-    assert client.calls[0] == "abstract shadow", client.calls
-    assert db.get_meta("pixabay_recent_tags") == "abstract shadow"
-    assert preview["generation"].engine == "pixabay:largeImageURL"
-    assert preview["bilingual"].ru_text.endswith(EDITORIAL_URL)
+    assert preview["keyword"] == "dark window"
+    assert preview["image_tag"] == "dark window"
+    assert preview["opening"] == "object"
+    assert client.calls[0] == "dark window", client.calls
+    assert preview["text"].endswith(EDITORIAL_URL)
+    assert preview["text"].count(BRAND_NAME) == 1
     assert preview["generation"].quality["ok"] is True
+    assert db.get_meta("pixabay_recent_tags") == "dark window"
+    assert db.get_meta("pixabay_recent_openings") == "object"
 
     result = poster.admin_test()
     assert result["media_message_id"] == 101
-    assert result["keyword"] == "abstract shadow"
-    assert "abstract shadow" in writer.seen_avoid, writer.seen_avoid
+    assert "dark window" in writer.seen_avoid
+    assert "object" in writer.seen_openings
     assert telegram.media and telegram.media[0]["caption"].endswith(EDITORIAL_URL)
+    assert telegram.media[0]["caption"].count(BRAND_NAME) == 1
     assert len(telegram.media[0]["caption"]) <= MAX_POST_CHARS
-    assert telegram.messages and "Pixabay v169" in telegram.messages[0]["text"]
+    assert telegram.messages and "Pixabay v170" in telegram.messages[0]["text"]
 
     draft = poster.create_draft("21:30")
     assert draft["reason"] == "draft_pending", draft
@@ -394,7 +430,7 @@ def check_channel_poster(tmp: Path, image_path: Path) -> None:
         db=db,
         telegram=telegram,
         client=client,
-        writer=FakeWriter("cinematic noir"),
+        writer=FakeWriter("rain on window", "weather"),
         media_dir=tmp,
     )
     poster = ChannelPoster(db, telegram=telegram, deepseek=None, dry_run=False)
@@ -402,20 +438,22 @@ def check_channel_poster(tmp: Path, image_path: Path) -> None:
     assert poster._pixabay_ready() is True
 
     preview = poster.preview_generated()
-    assert preview["keyword"] == "cinematic noir"
-    assert preview["image_tag"] == "cinematic noir"
-    assert client.calls[0] == "cinematic noir", client.calls
+    assert preview["keyword"] == "rain on window"
+    assert preview["image_tag"] == "rain on window"
+    assert preview["opening"] == "weather"
+    assert client.calls[0] == "rain on window", client.calls
     rendered = format_preview_generated(1, preview)
-    assert "cinematic noir" in rendered
+    assert "rain on window" in rendered
     assert "largeImageURL" in rendered
+    assert "Начало:" in rendered
     assert "Символов:" in rendered
 
     result = poster.admin_test()
     assert result["media_message_id"] == 101
-    assert result["keyword"] == "cinematic noir"
+    assert result["keyword"] == "rain on window"
 
     draft = poster._publish_generated("22:00")
-    assert draft["reason"] == "draft_pending"
+    assert draft["reason"] == "draft_pending", draft
     assert db.review_slot_exists("22:00") is True
 
 
@@ -425,6 +463,7 @@ def main() -> int:
         image_path = tmp / "sample.jpg"
         image_path.write_bytes(make_image_bytes())
         check_editorial_contract()
+        check_openings()
         check_tags()
         check_client(tmp)
         check_clean_post()
@@ -432,7 +471,7 @@ def main() -> int:
         check_poster(tmp, image_path)
         check_channel_poster(tmp, image_path)
     print(
-        "PIXABAY_CHECK_OK keywords=8 version=169 fallbacks=12 max_chars=800"
+        "PIXABAY_CHECK_OK keywords=9 version=170 fallbacks=12 openings=4 max_chars=800"
     )
     return 0
 

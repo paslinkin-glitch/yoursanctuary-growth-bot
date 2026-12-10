@@ -110,12 +110,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     mode.add_argument(
         "--pixabay-test",
         action="store_true",
-        help="Pixabay v169: одно изображение + простой текст только в личку админу",
+        help="Pixabay v170: одно изображение + простой текст только в личку админу",
     )
     mode.add_argument(
         "--pixabay-preview",
         action="store_true",
-        help="Pixabay v169: показать изображение и текст в консоли без отправки",
+        help="Pixabay v170: показать изображение и текст в консоли без отправки",
     )
     mode.add_argument(
         "--cloud-review-test",
@@ -176,7 +176,7 @@ def print_header(mode: str) -> None:
     )
     print(
         "Pixabay API: "
-        + ("ключ найден · v169" if env("PIXABAY_API_KEY") else "ключ не задан · v169")
+        + ("ключ найден · v170" if env("PIXABAY_API_KEY") else "ключ не задан · v170")
     )
     print(f"Канал: {env('TG_CHANNEL_ID', '@yoursanctuary_ru')}")
     print("Reddit: готовые комплекты уходят в личку админу")
@@ -258,7 +258,7 @@ def run_dry_run() -> int:
 
 
 def editorial_deepseek() -> DeepSeekClient:
-    """v169 writes the simple mass-market copy with the configured model.
+    """v170 writes the body with the configured model; the script appends brand and link.
 
     The legacy nature/studio path keeps the free local editor and its empty
     key, so enabling the migration switch never starts paid text calls.
@@ -593,7 +593,7 @@ def run_admin_test() -> int:
 
 
 def run_pixabay_preview() -> int:
-    """Pixabay v169: fetch one conceptual image and show the post locally."""
+    """Pixabay v170: fetch one conceptual image and show the post locally."""
     setup_logging()
     print_header("концептуальный Pixabay-пост без отправки")
     db = GrowthDB(db_path())
@@ -626,7 +626,7 @@ def run_pixabay_preview() -> int:
 
 
 def run_pixabay_test() -> int:
-    """Pixabay v169: send one image + simple text only to the admin DM."""
+    """Pixabay v170: send one image + simple text only to the admin DM."""
     setup_logging()
     print_header("Pixabay-тест только для админа")
     missing = validate_live_config()

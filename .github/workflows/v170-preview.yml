@@ -1,0 +1,70 @@
+name: v170 editorial cloud preview
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/v170-preview.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v170-editorial-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Offline editorial audit
+        run: python scripts/check_pixabay_editorial.py
+
+      - name: Generate three previews
+        continue-on-error: true
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4o-mini' }}
+          PYTHONUNBUFFERED: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python scripts/v170_cloud_preview.py
+
+      - name: Upload preview report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v170-preview-${{ github.run_id }}
+          path: reports/v170-preview.md
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Commit preview report
+        if: always()
+        run: |
+          git config user.name "sanctuary-bot"
+          git config user.email "sanctuary-bot@users.noreply.github.com"
+          git add reports/v170-preview.md
+          if git diff --cached --quiet; then
+            echo "No preview report to commit"
+            exit 0
+          fi
+          git commit -m "chore: v170 editorial cloud preview [skip ci]"
+          git push

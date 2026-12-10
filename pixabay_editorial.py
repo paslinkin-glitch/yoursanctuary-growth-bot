@@ -1,15 +1,18 @@
-"""Conceptual Pixabay editorial posts for YOURSANCTUARY (v169).
+"""Conceptual Pixabay editorial posts for YOURSANCTUARY (v170).
 
-The visual language is quiet luxury, not nature: minimalist architecture,
-dark tunnels, abstract shadows, surrealism, monochrome portraits, dark
-sculpture, empty interiors and cinematic noir. The text is written first, in
-plain mass-market language, and ends with an ``[image: ...]`` tag. The bot
-strips the tag, searches Pixabay with it and downloads the ``largeImageURL``,
-so the picture supports the mood of the copy instead of being picked blindly.
+The language model writes only the body of the post: three or four short
+mass-market paragraphs, no brand name and no link. The script appends the
+brand line and the URL, so those two elements are never left to the model.
+Every post starts with one of four opening types chosen by the script.
+
+The text ends with an ``[image: ...]`` tag built from concrete objects
+(interior, corridor, window, glass, rain, shadow, architecture, street light,
+silhouette). The bot strips the tag, searches Pixabay with it and downloads
+the ``largeImageURL``, so the picture supports the copy instead of being
+picked blindly.
 
 No landscapes, no forests, no sea, no app screenshots. When the language
-model is unavailable the writer picks one of twelve curated simple posts, so
-the channel never repeats the same fallback or publishes an empty post.
+model is unavailable the writer picks one of twelve curated simple posts.
 """
 from __future__ import annotations
 
@@ -34,51 +37,74 @@ from db import GrowthDB
 
 log = logging.getLogger(__name__)
 
-EDITORIAL_VERSION = "169"
+EDITORIAL_VERSION = "170"
 PIXABAY_API = "https://pixabay.com/api/"
 PIXABAY_PAGE = "https://pixabay.com/photos/"
 EDITORIAL_URL = "https://yoursanctuary.ru"
+# The only place the brand name is written. The model never sees it and never
+# prints it; the script inserts this line between the body and the URL.
+BRAND_NAME = "YOURSANCTUARY"
+BRAND_LINE = BRAND_NAME
+BRAND_RE = re.compile(r"yoursanctuary", re.IGNORECASE)
 MAX_CAPTION = 1024
-# v169 keeps a deliberate air gap under the 1024-character Telegram caption:
-# the copy must fit an 800-character post, URL included.
+# v170 keeps the 800-character post and now reserves room for the brand line
+# and the URL that the script appends after the model's body.
 MAX_POST_CHARS = 800
-BODY_LIMIT = MAX_POST_CHARS - len(EDITORIAL_URL) - 2
+FINAL_TAIL = f"\n\n{BRAND_LINE}\n\n{EDITORIAL_URL}"
+BODY_LIMIT = MAX_POST_CHARS - len(FINAL_TAIL)
 MAX_DOWNLOAD_BYTES = 20_000_000
 MIN_IMAGE_SIDE = 800
 MAX_IMAGE_SIDE = 2048
 
-# The only queries the editorial bot is allowed to use. One random keyword per
-# post; no free-form search and no landscape/nature vocabulary.
+# The only queries the editorial bot is allowed to use. The first seven are
+# offered to the model; the last two are conversion targets for the retired
+# abstract tags. One query per post; no free-form search.
 CONCEPT_KEYWORDS: Tuple[str, ...] = (
-    "minimalist architecture",
-    "dark tunnel",
-    "abstract shadow",
-    "surrealism art",
-    "monochrome portrait",
-    "sculpture dark",
     "minimalist interior",
-    "cinematic noir",
+    "empty corridor",
+    "dark window",
+    "foggy glass",
+    "rain on window",
+    "abstract dark shadow",
+    "minimalist architecture",
+    "dark street light",
+    "silhouette",
 )
 
+PROMPT_KEYWORDS: Tuple[str, ...] = CONCEPT_KEYWORDS[:7]
+
+# The old v169 tags are converted instead of being sent to Pixabay.
+LEGACY_TAG_MAP: Dict[str, str] = {
+    "minimalist architecture": "minimalist architecture",
+    "dark tunnel": "empty corridor",
+    "abstract shadow": "silhouette",
+    "surrealism art": "foggy glass",
+    "monochrome portrait": "silhouette",
+    "sculpture dark": "abstract dark shadow",
+    "minimalist interior": "minimalist interior",
+    "cinematic noir": "dark street light",
+}
+
 KEYWORD_MOTIFS: Dict[str, str] = {
-    "minimalist architecture": "стены, в которых нет ничего лишнего",
-    "dark tunnel": "коридор, который не обещает выхода",
-    "abstract shadow": "тень, которая не просит объяснений",
-    "surrealism art": "сон, который помнит больше, чем день",
-    "monochrome portrait": "лицо без грима",
-    "sculpture dark": "камень, уставший быть статуей",
     "minimalist interior": "пустая комната, в которой слышно себя",
-    "cinematic noir": "кадр, в котором свет виноват",
+    "empty corridor": "коридор без лишних дверей",
+    "dark window": "окно, в котором темно",
+    "foggy glass": "стекло, на котором осел туман",
+    "rain on window": "дождь по стеклу",
+    "abstract dark shadow": "тень без предмета",
+    "minimalist architecture": "стены без ничего лишнего",
+    "dark street light": "фонарь на пустой улице",
+    "silhouette": "человек на свету",
 }
 
 # Tags that keep a hit inside the conceptual language.
 CONCEPT_TAGS = {
     "abstract", "architecture", "architectural", "art", "building", "cinema",
     "cinematic", "concept", "conceptual", "corridor", "dark", "door", "facade",
-    "figure", "film", "hall", "interior", "light", "man", "minimal",
-    "minimalist", "monochrome", "noir", "painting", "portrait", "room",
-    "sculpture", "shadow", "silhouette", "statue", "surreal", "surrealism",
-    "tunnel", "wall", "woman",
+    "figure", "film", "fog", "glass", "hall", "interior", "lamp", "light",
+    "man", "minimal", "minimalist", "monochrome", "noir", "painting",
+    "portrait", "rain", "room", "sculpture", "shadow", "silhouette", "statue",
+    "street", "surreal", "surrealism", "tunnel", "wall", "window", "woman",
 }
 
 # Strong nature vocabulary. A hit that carries these tags is rejected unless
@@ -223,7 +249,7 @@ class PixabayClient:
             "per_page": max(3, min(int(per_page), 200)),
             "page": max(1, int(page)),
         }
-        headers = {"User-Agent": "YoursanctuaryGrowth/169 (https://yoursanctuary.ru)"}
+        headers = {"User-Agent": "YoursanctuaryGrowth/170 (https://yoursanctuary.ru)"}
         last_error = ""
         for attempt in range(3):
             try:
@@ -317,7 +343,7 @@ class PixabayClient:
             raise PixabayError("У изображения нет largeImageURL")
         target_dir = Path(media_dir or self.media_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
-        headers = {"User-Agent": "YoursanctuaryGrowth/169 (https://yoursanctuary.ru)"}
+        headers = {"User-Agent": "YoursanctuaryGrowth/170 (https://yoursanctuary.ru)"}
         try:
             response = self.session.get(
                 image.image_url,
@@ -393,30 +419,27 @@ class PixabayClient:
 
 
 PR_DIRECTOR_PROMPT = (
-    "Ты — PR-директор YOURSANCTUARY, цифрового убежища для тех, кто устал от "
-    "стресса и выгорания. Вместо бесконечной ленты здесь короткое "
-    "интерактивное кино: человек перестаёт выбирать и просто смотрит.\n"
+    "Ты — PR-директор приложения-убежища. Вместо бесконечной ленты здесь "
+    "короткое интерактивное кино: человек перестаёт выбирать и просто смотрит.\n"
     "Аудитория — занятые люди, которые устали от уведомлений, решений и "
     "необходимости всё контролировать. Пиши так, чтобы понял человек после "
     "работы, с телефоном в руке.\n"
     "Формат: 3–4 коротких абзаца, в каждом 1–2 предложения. Одна мысль на "
     "абзац. Тон: Quiet Luxury — спокойный, простой, без давления.\n"
-    "Первое предложение — конкретная сцена: место, предмет, действие, без "
-    "времени на часах. Без обобщений вроде «иногда хочется». Не повторяй "
-    "формулу «здесь нет ленты» в каждом посте и не начинай абзац с названия "
-    "бренда. Не пиши «YOURSANCTUARY — это»; вплети название в обычное "
-    "предложение.\n"
+    "Не упоминай название приложения и не добавляй ссылку: их добавит "
+    "редактор. Не пиши «приложение», «сервис» или «платформа» больше одного "
+    "раза.\n"
     "Запрещено: философские термины (Юнг, Данте, архетип, психоанализ), "
     "метафоры ради метафор, эмодзи, хэштеги, заголовки, списки, призывы "
     "подписаться, купить или успеть. Не обещай лечение, терапию, улучшение "
-    "сна или психологические эффекты.\n"
-    "Весь текст вместе со ссылкой — не больше 700 символов.\n"
-    "Перед ссылкой отдельной строкой укажи тег изображения строго в формате "
-    "[image: <тег>]. Выбери ровно один тег из списка: minimalist architecture, "
-    "dark tunnel, abstract shadow, surrealism art, monochrome portrait, "
-    "sculpture dark, minimalist interior, cinematic noir. Тег должен "
-    "поддерживать настроение текста, а не пересказывать его буквально.\n"
-    "Последняя строка — https://yoursanctuary.ru.\n"
+    "сна или психологические эффекты. Не начинай текст со слов «Телефон», "
+    "«Экран», «Смартфон».\n"
+    "Тело поста — не больше 700 символов.\n"
+    "В самом конце отдельной строкой укажи тег изображения строго в формате "
+    "[image: <тег>]. Выбери ровно один тег из списка: minimalist interior, "
+    "empty corridor, dark window, foggy glass, rain on window, abstract dark "
+    "shadow, minimalist architecture. Тег — конкретный объект или поверхность, "
+    "не настроение и не абстракция.\n"
     "Пример тона (не копируй дословно): «Вы устали выбирать. Каждый день — "
     "сотни решений. Отдайте контроль. Просто свайпните.»"
 )
@@ -425,29 +448,31 @@ IMAGE_TAG_RE = re.compile(
     r"[\[(]\s*image\s*:\s*([^\]\)\n]+?)\s*[\])]", re.IGNORECASE
 )
 
-# The model may shorten or paraphrase a tag; map the loose form back onto the
-# only eight queries the bot is allowed to send to Pixabay.
+# The model may shorten or paraphrase a tag; map the loose form back onto a
+# query the bot is allowed to send to Pixabay.
 TAG_ALIASES: Dict[str, str] = {
     "architecture": "minimalist architecture",
     "building": "minimalist architecture",
     "empty room": "minimalist interior",
     "interior": "minimalist interior",
     "room": "minimalist interior",
-    "shadow": "abstract shadow",
-    "tunnel": "dark tunnel",
-    "corridor": "dark tunnel",
-    "surreal": "surrealism art",
-    "dream": "surrealism art",
-    "portrait": "monochrome portrait",
-    "face": "monochrome portrait",
-    "statue": "sculpture dark",
-    "sculpture": "sculpture dark",
-    "noir": "cinematic noir",
-    "cinema": "cinematic noir",
-    "cinematic": "cinematic noir",
+    "corridor": "empty corridor",
+    "hallway": "empty corridor",
+    "tunnel": "empty corridor",
+    "window": "dark window",
+    "rain": "rain on window",
+    "fog": "foggy glass",
+    "glass": "foggy glass",
+    "mist": "foggy glass",
+    "shadow": "abstract dark shadow",
+    "silhouette": "silhouette",
+    "street": "dark street light",
+    "lamp": "dark street light",
+    "noir": "dark street light",
+    "cinema": "dark street light",
 }
 
-# Words that pull the copy back into the intellectual register the v169 brief
+# Words that pull the copy back into the intellectual register the v170 brief
 # retires. A model answer that still leans on them is discarded.
 HEAVY_TERMS = (
     "юнг", "данте", "архетип", "психоанализ", "бессознательн", "эзотер",
@@ -455,97 +480,125 @@ HEAVY_TERMS = (
     "медитац",
 )
 
-# Twelve ready posts keep the channel alive when the model or the network is
-# down. They are deliberately short, plain and varied; one is chosen at random.
+# Four hard-coded openings. The script picks one at random and passes the
+# instruction to the model; the cleaner rejects a body that still opens with a
+# phone or a screen.
+OPENING_TYPES: Tuple[Tuple[str, str], ...] = (
+    (
+        "question",
+        "Начни с вопроса к читателю. Первое предложение — вопрос, например: "
+        "«Сколько решений вы приняли сегодня?»",
+    ),
+    (
+        "object",
+        "Начни с описания предмета. Первое предложение — конкретный предмет "
+        "и деталь, например: «Чашка кофе давно остыла.»",
+    ),
+    (
+        "quote",
+        "Начни с короткой реплики от лица пользователя в кавычках, например: "
+        "«Я просто хочу, чтобы кто-то решил за меня.»",
+    ),
+    (
+        "weather",
+        "Начни с погоды или времени суток, например: «За окном уже стемнело.»",
+    ),
+)
+
+OPENING_KEYS: Tuple[str, ...] = tuple(key for key, _ in OPENING_TYPES)
+FORBIDDEN_OPENINGS: Tuple[str, ...] = (
+    "телефон", "экран", "смартфон", "phone", "screen",
+)
+
+# Twelve ready bodies keep the channel alive when the model or the network is
+# down. The brand line and the URL are appended by finalize_post(), so these
+# bodies carry neither.
 FALLBACK_POSTS: Tuple[Tuple[str, str], ...] = (
     (
-        "minimalist architecture",
-        "Телефон снова светится. Ещё одно уведомление, ещё одно решение.\n\n"
-        "День заканчивается, а голова всё ещё работает. Знакомо?\n\n"
-        "YOURSANCTUARY — это пауза на несколько минут. Одно видео, один жест, "
-        "без ленты и без выбора.\n\n"
-        "https://yoursanctuary.ru",
+        "silhouette",
+        "Сколько решений вы приняли сегодня? Что съесть, что ответить, что "
+        "посмотреть. К вечеру голова гудит.\n\n"
+        "Можно на несколько минут перестать выбирать. Одно короткое кино, "
+        "один жест — и дальше всё идёт без вас.\n\n"
+        "Это не побег. Это пауза, после которой проще вернуться.",
     ),
     (
-        "abstract shadow",
-        "Вы устали выбирать. Что посмотреть, что ответить, что успеть.\n\n"
-        "К вечеру выборов так много, что проще не выбирать вообще.\n\n"
-        "Отдайте контроль на три минуты. Дальше всё сделает пространство.\n\n"
-        "https://yoursanctuary.ru",
-    ),
-    (
-        "minimalist interior",
-        "В пустой комнате становится слышно себя. Это не страшно.\n\n"
-        "Мы заполняем каждый час чужими голосами и чужими планами.\n\n"
-        "YOURSANCTUARY оставляет только важное: тишину и один кадр.\n\n"
-        "https://yoursanctuary.ru",
-    ),
-    (
-        "cinematic noir",
-        "Ночью телефон светится ярче, чем день.\n\n"
-        "Один ролик тянет за собой второй, третий, десятый. Утро приходит "
-        "разбитым.\n\n"
-        "YOURSANCTUARY — короткое кино вместо бесконечного скроллинга. Три "
-        "минуты, и экран можно погасить.\n\n"
-        "https://yoursanctuary.ru",
-    ),
-    (
-        "surrealism art",
-        "Иногда проще смотреть, чем объяснять.\n\n"
-        "Образы не обязаны быть понятными. Им достаточно быть честными.\n\n"
-        "YOURSANCTUARY показывает короткую историю без слов. Просто "
-        "позвольте ей пройти.\n\n"
-        "https://yoursanctuary.ru",
-    ),
-    (
-        "monochrome portrait",
-        "Мы привыкли показывать лицо, которое от нас ждут.\n\n"
-        "Без фильтров и подписей остаётся человек. С ним и стоит поговорить.\n\n"
-        "YOURSANCTUARY — место, где не нужно выглядеть лучше, чем вы есть.\n\n"
-        "https://yoursanctuary.ru",
-    ),
-    (
-        "sculpture dark",
-        "Роль, которую вы носите весь день, тяжелее, чем кажется.\n\n"
-        "Её нельзя снять по команде. Но можно на время отложить.\n\n"
-        "YOURSANCTUARY даёт паузу, в которой не нужно быть сильным.\n\n"
-        "https://yoursanctuary.ru",
-    ),
-    (
-        "dark tunnel",
-        "Иногда кажется, что выхода нет. Это не так.\n\n"
-        "Выход не появляется сразу. Он открывается по шагу.\n\n"
-        "YOURSANCTUARY — пространство, где можно идти медленно и не "
-        "объяснять, куда.\n\n"
-        "https://yoursanctuary.ru",
-    ),
-    (
-        "minimalist architecture",
-        "Дом, работа, дорога. Всё расписано, всё под контролем.\n\n"
-        "Контроль помогает жить. Но иногда он не даёт дышать.\n\n"
-        "YOURSANCTUARY — три минуты, где ничего не нужно решать.\n\n"
-        "https://yoursanctuary.ru",
-    ),
-    (
-        "abstract shadow",
-        "Мысль крутится по кругу и не даёт уснуть.\n\n"
-        "Чем сильнее пытаешься её остановить, тем громче она звучит.\n\n"
-        "YOURSANCTUARY не спорит с мыслями. Он просто даёт им место и время.\n\n"
-        "https://yoursanctuary.ru",
+        "dark window",
+        "Вы помните, когда в последний раз просто смотрели? Без выбора, без "
+        "следующего видео, без решения остаться.\n\n"
+        "Несколько минут короткого кино возвращают это ощущение. Смотреть "
+        "можно, ничего не решая.\n\n"
+        "Иногда этого достаточно.",
     ),
     (
         "minimalist interior",
-        "Тишина сначала неудобна. Потом становится опорой.\n\n"
-        "В ней слышно, чего вы хотите на самом деле.\n\n"
-        "YOURSANCTUARY — несколько минут тишины без правил и целей.\n\n"
-        "https://yoursanctuary.ru",
+        "Что останется, если убрать ленту? Несколько минут тишины и одна "
+        "история.\n\n"
+        "Вы не обязаны ничего листать. Можно открыть и просто смотреть.\n\n"
+        "Дальше решение за вами.",
     ),
     (
-        "cinematic noir",
-        "Каждый день вы выбираете из сотни вариантов. Это утомляет.\n\n"
-        "Сегодня можно не выбирать. Откройте и смотрите.\n\n"
-        "YOURSANCTUARY — интерактивное кино, в котором сюжет ведёт вас.\n\n"
-        "https://yoursanctuary.ru",
+        "minimalist interior",
+        "Чашка кофе давно остыла. На столе всё ещё лежит телефон экраном "
+        "вниз.\n\n"
+        "В такие минуты выбор становится лишним. Короткое кино идёт само, а "
+        "вы просто смотрите.\n\n"
+        "Можно ничего не решать.",
+    ),
+    (
+        "foggy glass",
+        "На подоконнике лежит раскрытая книга. Страница одна и та же уже "
+        "десять минут.\n\n"
+        "Мысль не держится за текст, зато держится за сто мелких решений.\n\n"
+        "Пауза на несколько минут помогает вернуть внимание к одному.",
+    ),
+    (
+        "dark window",
+        "Пульт лежит на подлокотнике, экран телевизора погас. Ряды обложек "
+        "больше не тянутся.\n\n"
+        "Вместо выбора можно просто включить одну короткую историю.\n\n"
+        "Она закончится сама, и ничего не нужно будет решать.",
+    ),
+    (
+        "empty corridor",
+        "«Я просто хочу, чтобы кто-то решил за меня» — знакомая мысль после "
+        "долгого дня.\n\n"
+        "В коротком кино сюжет решает всё сам. Вам остаётся смотреть и "
+        "дышать.\n\n"
+        "Иногда это и есть отдых.",
+    ),
+    (
+        "rain on window",
+        "«Ещё один ролик, и всё» — так заканчивается почти каждый вечер.\n\n"
+        "Лента не умеет останавливаться. Короткая история — умеет.\n\n"
+        "Попробуйте одну. Без выбора и без счётчика.",
+    ),
+    (
+        "abstract dark shadow",
+        "«У меня нет сил выбирать» — это не лень. Это перегруз.\n\n"
+        "Когда решений слишком много, помогает не новое решение, а пауза.\n\n"
+        "Несколько минут без выбора возвращают ясность.",
+    ),
+    (
+        "dark street light",
+        "За окном уже стемнело. В комнате горит только настольная лампа.\n\n"
+        "В такой тишине хорошо смотреть короткое кино, где ничего не нужно "
+        "решать.\n\n"
+        "Одна история, и вечер становится тише.",
+    ),
+    (
+        "rain on window",
+        "Дождь стучит по стеклу, и никуда не хочется идти.\n\n"
+        "Это хорошее время, чтобы перестать выбирать. Короткое кино идёт "
+        "само.\n\n"
+        "Смотрите столько, сколько хочется.",
+    ),
+    (
+        "foggy glass",
+        "Утро начинается с серого света и чужих уведомлений.\n\n"
+        "Ещё до первого решения можно взять паузу. Несколько минут тишины и "
+        "один кадр.\n\n"
+        "Потом день продолжится.",
     ),
 )
 
@@ -573,6 +626,8 @@ def _normalize_tag(value: str) -> str:
     tag = tag.strip(" .,;:—-")
     if tag in CONCEPT_KEYWORDS:
         return tag
+    if tag in LEGACY_TAG_MAP:
+        return LEGACY_TAG_MAP[tag]
     for alias, canonical in sorted(TAG_ALIASES.items(), key=lambda item: -len(item[0])):
         if alias in tag:
             return canonical
@@ -582,14 +637,15 @@ def _normalize_tag(value: str) -> str:
 def _infer_tag(text: str) -> str:
     lowered = (text or "").lower()
     cues: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
-        ("dark tunnel", ("тоннел", "туннел", "коридор")),
-        ("sculpture dark", ("камен", "стату", "скульптур")),
-        ("surrealism art", ("сновид", "сюрреал", "сон")),
-        ("monochrome portrait", ("портрет", "лицо", "лица", "лице")),
+        ("empty corridor", ("коридор", "тоннел", "туннел")),
+        ("rain on window", ("дожд", "ливн")),
+        ("foggy glass", ("туман", "запотел", "стекл")),
+        ("dark window", ("окн",)),
+        ("silhouette", ("силуэт",)),
+        ("abstract dark shadow", ("тень", "тени", "тёмн", "темн")),
+        ("dark street light", ("фонар", "улиц", "ночн", "ночь")),
         ("minimalist interior", ("комнат", "пуст", "тишин")),
-        ("abstract shadow", ("тень", "тени", "тёмн", "темн")),
-        ("minimalist architecture", ("город", "стен", "архитектур", "дом")),
-        ("cinematic noir", ("ночь", "ночн", "нуар", "кадр", "кино")),
+        ("minimalist architecture", ("архитектур", "город", "стен", "здан")),
     )
     for tag, stems in cues:
         if any(stem in lowered for stem in stems):
@@ -603,7 +659,7 @@ def resolve_image_tag(
     *,
     rng: Optional[random.Random] = None,
 ) -> str:
-    """Turn the model's tag into one of the eight allowed Pixabay queries."""
+    """Turn the model's tag into one of the nine allowed Pixabay queries."""
     tag = _normalize_tag(raw_tag)
     if tag:
         return tag
@@ -670,16 +726,30 @@ def _split_paragraphs(text: str) -> List[str]:
     return [chunk for chunk in chunks if chunk][:4]
 
 
+def _bad_opening(text: str) -> str:
+    """Return the forbidden first word of a body, or an empty string."""
+    cleaned = (text or "").lstrip(" \n\t\"'«»-—–")
+    match = re.match(r"[А-Яа-яЁёA-Za-z]+", cleaned)
+    if not match:
+        return ""
+    word = match.group(0).lower()
+    return word if word in FORBIDDEN_OPENINGS else ""
+
+
 def clean_post(text: str, keyword: str = "") -> str:
-    """Normalize a model answer into 3-4 short paragraphs + the URL.
+    """Normalize a model answer into a 3-4 paragraph body, no brand, no link.
 
     Returns an empty string when the answer is too thin, carries infobusiness
-    vocabulary or still uses the heavy philosophical register. The writer then
-    replaces it with one of the twelve curated fallbacks.
+    vocabulary, still uses the heavy philosophical register, mentions the
+    brand or opens with a phone/screen word. The writer then replaces it with
+    one of the twelve curated fallbacks.
     """
     body, _ = extract_image_tag(text)
     value = _strip_markup(body)
     if not value:
+        return ""
+    if BRAND_RE.search(value):
+        log.warning("Модель упомянула бренд; бренд добавляет только скрипт")
         return ""
     lowered = value.lower()
     for term in INFO_BUSINESS:
@@ -690,6 +760,10 @@ def clean_post(text: str, keyword: str = "") -> str:
         if term in lowered:
             log.warning("Модель вернула тяжёлый философский регистр (%s); резервный текст", term)
             return ""
+    bad = _bad_opening(value)
+    if bad:
+        log.warning("Модель начала пост со слова «%s»; резервный текст", bad)
+        return ""
     paragraphs = _split_paragraphs(value)
     paragraphs = [paragraph for paragraph in paragraphs if len(paragraph) >= 12]
     if len(paragraphs) < 3:
@@ -697,7 +771,6 @@ def clean_post(text: str, keyword: str = "") -> str:
         return ""
     if len(paragraphs) > 4:
         paragraphs = paragraphs[:3] + [" ".join(paragraphs[3:])]
-    tail = "\n\n" + EDITORIAL_URL
     limit = BODY_LIMIT
     # Keep at least three paragraphs; drop the extra block when the model
     # wrote long paragraphs, then cut at a sentence boundary if needed.
@@ -712,13 +785,34 @@ def clean_post(text: str, keyword: str = "") -> str:
             body = body[:cut + 1].rstrip()
         else:
             body = body[:limit - 1].rstrip(" ,;:—-.") + "…"
-    return body + tail
+    return body
 
 
 def clean_generated_post(text: str) -> Tuple[str, str]:
     """Clean the copy and return it together with the raw image tag."""
     body, raw_tag = extract_image_tag(text)
     return clean_post(body), raw_tag
+
+
+def finalize_post(body: str) -> str:
+    """Append the only brand line and the URL, both controlled by the script."""
+    clean = (body or "").strip()
+    if not clean:
+        return ""
+    return f"{clean}{FINAL_TAIL}"
+
+
+def choose_opening(
+    avoid_openings: Iterable[str] = (),
+    *,
+    rng: Optional[random.Random] = None,
+) -> Tuple[str, str]:
+    """Pick one of the four hard-coded openings, avoiding recent ones."""
+    avoid = set(avoid_openings)
+    candidates = [
+        item for item in OPENING_TYPES if item[0] not in avoid
+    ] or list(OPENING_TYPES)
+    return (rng or random.SystemRandom()).choice(candidates)
 
 
 @dataclass
@@ -728,6 +822,7 @@ class EditorialCopy:
     text: str
     source: str
     image_tag: str
+    opening: str = ""
 
 
 class EditorialWriter:
@@ -776,53 +871,63 @@ class EditorialWriter:
         self,
         hint: str = "",
         avoid_tags: Iterable[str] = (),
+        avoid_openings: Iterable[str] = (),
     ) -> EditorialCopy:
-        """Write the copy first; the trailing [image: ...] tag picks the photo."""
-        user_prompt = (
-            "Напиши один пост для Telegram по правилам выше. "
-            "Не добавляй заголовок, подпись или пояснение от себя.\n"
-            "Один раз назови YOURSANCTUARY по имени — внутри предложения, "
-            "не в начале абзаца."
-        )
-        if hint:
-            user_prompt += f"\nНастроение кадра: {hint}."
-        else:
-            situation = random.SystemRandom().choice(TOPIC_HINTS)
-            user_prompt += (
-                f"\nСитуация: {situation}. Не пересказывай её буквально, "
-                "просто держи её в уме."
-            )
+        """Write only the body; brand and URL are added by finalize_post()."""
         avoid = [tag for tag in avoid_tags if tag in CONCEPT_KEYWORDS]
-        if avoid:
-            user_prompt += (
-                "\nНе используй эти теги изображения: " + ", ".join(avoid) + "."
+        opening_avoid = list(avoid_openings)
+        last_error = ""
+        for attempt in range(2):
+            opening_key, opening_instruction = choose_opening(opening_avoid)
+            opening_avoid.append(opening_key)
+            user_prompt = (
+                "Напиши тело поста для Telegram по правилам выше. "
+                "Не добавляй заголовок, подпись или пояснение от себя. "
+                "Не упоминай название приложения и не добавляй ссылку — их "
+                "добавит редактор.\n"
+                f"Начало: {opening_instruction}\n"
+                "Не начинай текст со слов «Телефон», «Экран», «Смартфон»."
             )
-        source = "fallback"
-        try:
-            if self.openai_key:
-                raw = self._openai_chat(user_prompt)
-                source = "openai"
+            if hint:
+                user_prompt += f"\nНастроение кадра: {hint}."
             else:
-                raw = self.deepseek.chat(
-                    PR_DIRECTOR_PROMPT,
-                    user_prompt,
-                    temperature=0.75,
-                    max_tokens=900,
-                    timeout=90,
+                situation = random.SystemRandom().choice(TOPIC_HINTS)
+                user_prompt += (
+                    f"\nСитуация: {situation}. Не пересказывай её буквально, "
+                    "просто держи её в уме."
                 )
-                source = "deepseek"
-            cleaned, raw_tag = clean_generated_post(raw)
-            if cleaned:
-                return EditorialCopy(
-                    text=cleaned,
-                    source=source,
-                    image_tag=resolve_image_tag(raw_tag, cleaned),
+            if avoid:
+                user_prompt += (
+                    "\nНе используй эти теги изображения: " + ", ".join(avoid) + "."
                 )
-            log.warning("Текст модели не прошёл редакционную проверку; резервный текст")
-        except Exception as exc:
-            log.warning("Генерация текста не удалась (%s); резервный текст", exc)
+            try:
+                if self.openai_key:
+                    raw = self._openai_chat(user_prompt)
+                    source = "openai"
+                else:
+                    raw = self.deepseek.chat(
+                        PR_DIRECTOR_PROMPT,
+                        user_prompt,
+                        temperature=0.75,
+                        max_tokens=900,
+                        timeout=90,
+                    )
+                    source = "deepseek"
+                cleaned, raw_tag = clean_generated_post(raw)
+                if cleaned:
+                    return EditorialCopy(
+                        text=cleaned,
+                        source=source,
+                        image_tag=resolve_image_tag(raw_tag, cleaned),
+                        opening=opening_key,
+                    )
+                last_error = "cleaner"
+            except Exception as exc:
+                last_error = str(exc)
+                log.warning("Попытка текста %s не удалась: %s", attempt + 1, exc)
+        log.warning("Текст модели не прошёл проверку (%s); резервный текст", last_error)
         text, tag = fallback_post(avoid_tags=avoid)
-        return EditorialCopy(text=text, source="fallback", image_tag=tag)
+        return EditorialCopy(text=text, source="fallback", image_tag=tag, opening="")
 
 
 class PixabayPoster:
@@ -876,7 +981,16 @@ class PixabayPoster:
             for tag in (self.db.get_meta("pixabay_recent_tags") or "").split(",")
             if tag.strip() in CONCEPT_KEYWORDS
         ]
-        copy = self.writer.write(hint=keyword or "", avoid_tags=recent)
+        recent_openings = [
+            key.strip()
+            for key in (self.db.get_meta("pixabay_recent_openings") or "").split(",")
+            if key.strip() in OPENING_KEYS
+        ]
+        copy = self.writer.write(
+            hint=keyword or "",
+            avoid_tags=recent,
+            avoid_openings=recent_openings,
+        )
         if copy.image_tag in recent:
             log.info(
                 "Модель повторила тег %s; оставляю выбор как есть", copy.image_tag
@@ -897,6 +1011,14 @@ class PixabayPoster:
         )
         recent_tags = [used_tag] + [tag for tag in recent if tag != used_tag]
         self.db.set_meta("pixabay_recent_tags", ",".join(recent_tags[:3]))
+        if copy.opening:
+            recent_openings = [copy.opening] + [
+                key for key in recent_openings if key != copy.opening
+            ]
+            self.db.set_meta(
+                "pixabay_recent_openings", ",".join(recent_openings[:3])
+            )
+        text = finalize_post(copy.text)
         media = EditorialMedia(
             reference_id=image.reference_id,
             image_path=image.local_path,
@@ -940,7 +1062,7 @@ class PixabayPoster:
             "author": image.author,
         }
         bilingual = BilingualPost(
-            ru_text=copy.text,
+            ru_text=text,
             en_title="",
             en_text="",
             source=copy.source,
@@ -953,9 +1075,10 @@ class PixabayPoster:
             "reference": reference,
             "media": media,
             "generation": media,
-            "text": copy.text,
+            "text": text,
             "source": copy.source,
             "image_tag": copy.image_tag,
+            "opening": copy.opening,
             "bilingual": bilingual,
             "angle": angle,
             "theme": image.keyword,
@@ -1072,7 +1195,7 @@ class PixabayPoster:
             raise RuntimeError("Telegram draft message ID missing")
         self.db.set_review_message(draft_id, int(message_id))
         self._review_buttons(
-            "Черновик v169 · " + image.keyword + " · " + draft_id[:8],
+            "Черновик v170 · " + image.keyword + " · " + draft_id[:8],
             "draft",
             draft_id,
         )
@@ -1090,11 +1213,13 @@ def format_pixabay_preview(preview: Dict[str, Any]) -> str:
     image: PixabayImage = preview["image"]
     media: EditorialMedia = preview["media"]
     tag = preview.get("image_tag") or image.keyword
+    opening = preview.get("opening") or "fallback"
     chars = len(preview["text"])
     return (
         "\n" + "=" * 68 + "\n"
         f"КОНЦЕПТУАЛЬНЫЙ ПОСТ v{EDITORIAL_VERSION} · {image.keyword}\n"
         + "=" * 68 + "\n"
+        f"Начало: {opening}\n"
         f"Pixabay: {image.image_id} · {image.width}x{image.height} · {image.author}\n"
         f"Тег из текста: {tag}\n"
         f"largeImageURL: {image.image_url}\n"

@@ -1,49 +1,78 @@
-# Pixabay editorial path (v169)
+# Pixabay editorial path (v170)
 
 ## Purpose
 
 The channel uses a conceptual, cinematic image plus a short 3–4 paragraph
-text in a quiet-luxury but mass-market register. The text is written first and
-names the image mood in a trailing tag; the picture is then picked from that
-tag. No landscapes, no forests, no sea, no app screenshots.
+text in a quiet-luxury but mass-market register. The language model writes
+**only the body**: no brand name, no link. The script appends the only brand
+line and the URL, so those two elements are never left to the model.
+
+## Openings
+
+`OPENING_TYPES` in `pixabay_editorial.py` holds four hard-coded openings:
+
+| Key | Opening |
+| --- | --- |
+| `question` | a question to the reader |
+| `object` | a concrete object and a detail |
+| `quote` | a short line spoken by the user |
+| `weather` | weather or time of day |
+
+The script picks one at random, passes the instruction to the model and
+remembers the last three openings, so four consecutive posts cover all four
+types. The cleaner rejects a body that starts with `Телефон`, `Экран`,
+`Смартфон`, `phone` or `screen`.
 
 ## Keywords
 
-`CONCEPT_KEYWORDS` in `pixabay_editorial.py` is the single source of truth for
-the eight queries the bot may send to Pixabay. Free-form search is rejected by
-`PixabayClient.search()`.
+`CONCEPT_KEYWORDS` is the single source of truth for the queries the bot may
+send to Pixabay. The first seven are offered to the model; the last two are
+conversion targets for the retired abstract tags.
 
-| Keyword | Role |
+| Keyword | What the photo shows |
 | --- | --- |
-| `minimalist architecture` | minimalism, empty geometry |
-| `dark tunnel` | threshold, the descent |
-| `abstract shadow` | the Shadow |
-| `surrealism art` | dream logic |
-| `monochrome portrait` | noir portrait |
-| `sculpture dark` | statues, art, stone |
-| `minimalist interior` | empty rooms |
-| `cinematic noir` | cinematic noir |
+| `minimalist interior` | empty rooms, quiet interiors |
+| `empty corridor` | a hall or corridor without people |
+| `dark window` | a dark window, night glass |
+| `foggy glass` | fogged or misted glass |
+| `rain on window` | rain running down a window |
+| `abstract dark shadow` | a hard shadow on a wall or surface |
+| `minimalist architecture` | bare walls, concrete geometry |
+| `dark street light` | a street lamp in the dark |
+| `silhouette` | a human silhouette against light |
 
-The language model does not search freely. It appends one tag to the copy:
+The model appends one tag to the body:
 
 ```text
-[image: minimalist interior]
+[image: rain on window]
 ```
 
 `extract_image_tag()` removes the tag before delivery. `resolve_image_tag()`
-maps loose synonyms (`shadow`, `empty room`, `statue`, `dream`) onto the
-canonical query, infers a tag from the text when the model forgot it, and
-finally falls back to a random allowed query. The last three used tags are
-passed back to the writer so the same room or tunnel is not reused post after
-post.
+maps synonyms (`window`, `fog`, `rain`, `shadow`, `lamp`), converts the retired
+v169 tags and only then falls back to a random allowed query.
+
+## Retired tags
+
+`LEGACY_TAG_MAP` converts the old abstract vocabulary instead of searching for
+it:
+
+| Model output | Pixabay query |
+| --- | --- |
+| `cinematic noir` | `dark street light` |
+| `abstract shadow` | `silhouette` |
+| `dark tunnel` | `empty corridor` |
+| `surrealism art` | `foggy glass` |
+| `monochrome portrait` | `silhouette` |
+| `sculpture dark` | `abstract dark shadow` |
 
 ## No nature
 
 The client rejects a hit when its tags contain strong nature vocabulary
 (`landscape`, `forest`, `mountain`, `ocean`, `sky`, `sunset`, `tree`, …) and
-no conceptual tag (`architecture`, `tunnel`, `shadow`, `interior`, `noir`,
-`sculpture`, …). This catches noisy Pixabay results without rejecting an
-architecture photo merely because it also has a patch of sky.
+no conceptual tag (`interior`, `window`, `glass`, `rain`, `fog`, `shadow`,
+`architecture`, `street`, `silhouette`, …). This catches noisy Pixabay results
+without rejecting a rain-on-window photo merely because it also has the `rain`
+tag.
 
 ## Image rules
 
@@ -59,40 +88,32 @@ architecture photo merely because it also has a patch of sky.
 
 ## Text prompt
 
-The exact prompt lives in `PR_DIRECTOR_PROMPT`:
-
-> Ты — PR-директор YOURSANCTUARY, цифрового убежища для тех, кто устал от
-> стресса и выгорания. Вместо бесконечной ленты здесь короткое интерактивное
-> кино: человек перестаёт выбирать и просто смотрит.
->
-> Аудитория — занятые люди, которые устали от уведомлений, решений и
-> необходимости всё контролировать. Пиши так, чтобы понял человек после
-> работы, с телефоном в руке.
->
-> Формат: 3–4 коротких абзаца, в каждом 1–2 предложения. Одна мысль на
-> абзац. Тон: Quiet Luxury — спокойный, простой, без давления.
->
-> Первое предложение — конкретная сцена: место, предмет, действие, без
-> времени на часах. Без обобщений вроде «иногда хочется». Не повторяй
-> формулу «здесь нет ленты» в каждом посте и не начинай абзац с названия
-> бренда. Не пиши «YOURSANCTUARY — это»; вплети название в обычное
-> предложение.
->
-> Запрещено: философские термины (Юнг, Данте, архетип, психоанализ),
-> метафоры ради метафор, эмодзи, хэштеги, заголовки, списки, призывы
-> подписаться, купить или успеть. Не обещай лечение, терапию, улучшение
-> сна или психологические эффекты.
->
-> Весь текст вместе со ссылкой — не больше 700 символов. Перед ссылкой
-> отдельной строкой укажи тег изображения в формате `[image: <тег>]`.
-> Последняя строка — https://yoursanctuary.ru.
+The prompt asks for the body only. It forbids the brand name, the link, the
+phone/screen opening and the heavy philosophical register, asks for 3–4 short
+paragraphs of 1–2 sentences and a final `[image: ...]` line. The exact text
+lives in `PR_DIRECTOR_PROMPT`.
 
 A random everyday situation (`TOPIC_HINTS`, twelve entries) is added to the
-user turn so consecutive posts do not open with the same scene.
+user turn so consecutive posts do not share the same scene.
 
 OpenAI is used when `OPENAI_API_KEY` is set (`OPENAI_MODEL`,
 `OPENAI_BASE_URL` optional). Otherwise the existing DeepSeek key is used with
 the same prompt.
+
+## Final assembly
+
+`finalize_post(body)` appends exactly:
+
+```text
+<body>
+
+YOURSANCTUARY
+
+https://yoursanctuary.ru
+```
+
+`BRAND_NAME` is written once in the module; the model never sees it. The
+link is always the last line, separated from the brand by two newlines.
 
 The cleaner enforces:
 
@@ -100,23 +121,25 @@ The cleaner enforces:
 - no headings, lists, emoji or hashtags;
 - no sign-up/CTA/infobusiness phrases;
 - no heavy philosophical register (`HEAVY_TERMS`);
-- the final line is exactly `https://yoursanctuary.ru`;
-- at most **800 characters**, URL included, under the 1024-character Telegram
-  caption limit.
+- no brand mention and no URL in the model body;
+- no `Телефон`/`Экран` opening;
+- the body at most **760 characters**, so the final post fits **800
+  characters** together with the brand line and URL, under the 1024-character
+  Telegram caption limit.
 
 If the model answer fails any rule, it is discarded, not repaired.
 
 ## Fallbacks
 
-`FALLBACK_POSTS` holds twelve short, ready posts (three paragraphs and the
-URL each). When the model is unavailable, times out or returns copy that fails
-the cleaner, one post is chosen at random — avoiding the tags of the last three
+`FALLBACK_POSTS` holds twelve short bodies (three paragraphs each, no brand,
+no URL). When the model is unavailable, times out or returns copy that fails
+the cleaner, one body is chosen at random — avoiding the tags of the last three
 posts. The channel therefore does not publish the same fallback twice in a
 row.
 
 ## Delivery
 
-`PixabayPoster.create_draft()` sends the image and text to
+`PixabayPoster.create_draft()` sends the image and the finalized text to
 `TG_ADMIN_CHAT_ID` with the existing approve/reject buttons. The public
 channel is still updated only by `publish_approved()` through `copyMessage`,
 so an unapproved image never reaches the channel.
