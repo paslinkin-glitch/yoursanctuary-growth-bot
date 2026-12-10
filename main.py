@@ -108,6 +108,16 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         help="сгенерировать кадр и отправить его с текстом только в личку админу",
     )
     mode.add_argument(
+        "--pixabay-test",
+        action="store_true",
+        help="Pixabay v168: одно изображение + PR-текст только в личку админу",
+    )
+    mode.add_argument(
+        "--pixabay-preview",
+        action="store_true",
+        help="Pixabay v168: показать изображение и текст в консоли без отправки",
+    )
+    mode.add_argument(
         "--cloud-review-test",
         action="store_true",
         help="проверить ответ на тестовую кнопку, не подтверждая очередь Telegram",
@@ -163,6 +173,10 @@ def print_header(mode: str) -> None:
             if env("TG_BOT_TOKEN") and env("TG_ADMIN_CHAT_ID")
             else "токен или админ не заданы"
         )
+    )
+    print(
+        "Pixabay API: "
+        + ("ключ найден · v168" if env("PIXABAY_API_KEY") else "ключ не задан · v168")
     )
     print(f"Канал: {env('TG_CHANNEL_ID', '@yoursanctuary_ru')}")
     print("Reddit: готовые комплекты уходят в личку админу")
@@ -559,6 +573,89 @@ def run_admin_test() -> int:
         f"background={generated.quality.get('background')} "
         f"quality={generated.quality.get('ok')} "
         f"brand={generated.quality.get('brand', {}).get('source')}"
+    )
+    try:
+        db.checkpoint()
+    except Exception:
+        pass
+    return 0
+
+
+def run_pixabay_preview() -> int:
+    """Pixabay v168: fetch one conceptual image and show the post locally."""
+    setup_logging()
+    print_header("концептуальный Pixabay-пост без отправки")
+    db = GrowthDB(db_path())
+    db.init()
+    from pixabay_editorial import PixabayPoster, PixabayError, format_pixabay_preview
+
+    poster = PixabayPoster(db=db, deepseek=DeepSeekClient())
+    try:
+        preview = poster.preview()
+    except PixabayError as exc:
+        print(f"PIXABAY_PREVIEW_ERROR {exc}")
+        return 3
+    except Exception as exc:
+        log.exception("Pixabay preview failed")
+        print(f"PIXABAY_PREVIEW_ERROR {exc}")
+        return 4
+    print(format_pixabay_preview(preview))
+    print(
+        "PIXABAY_PREVIEW_OK "
+        f"keyword={preview['keyword']} "
+        f"image_id={preview['image'].image_id} "
+        f"source={preview['source']} "
+        f"chars={len(preview['text'])}"
+    )
+    try:
+        db.checkpoint()
+    except Exception:
+        pass
+    return 0
+
+
+def run_pixabay_test() -> int:
+    """Pixabay v168: send one image + PR-director text only to the admin DM."""
+    setup_logging()
+    print_header("Pixabay-тест только для админа")
+    missing = validate_live_config()
+    if not env("PIXABAY_API_KEY"):
+        missing.append("PIXABAY_API_KEY")
+    if missing:
+        print("PIXABAY_TEST_ERROR missing=" + ",".join(missing))
+        return 2
+    db = GrowthDB(db_path())
+    db.init()
+    telegram = TelegramAPI(
+        env("TG_BOT_TOKEN"),
+        env("TG_CHANNEL_ID", "@yoursanctuary_ru"),
+        env("TG_ADMIN_CHAT_ID"),
+    )
+    try:
+        verify_telegram(telegram)
+    except TelegramError as exc:
+        print(f"PIXABAY_TEST_ERROR telegram={exc}")
+        return 3
+    from pixabay_editorial import PixabayPoster
+
+    poster = PixabayPoster(
+        db=db,
+        telegram=telegram,
+        deepseek=DeepSeekClient(),
+    )
+    try:
+        result = poster.admin_test()
+    except Exception as exc:
+        log.exception("Pixabay test failed")
+        print(f"PIXABAY_TEST_ERROR {exc}")
+        return 4
+    print(
+        "PIXABAY_TEST_OK "
+        f"media_message_id={result.get('media_message_id')} "
+        f"text_message_id={result.get('text_message_id')} "
+        f"keyword={result.get('keyword')} "
+        f"image_id={result['image'].image_id} "
+        f"source={result.get('source')}"
     )
     try:
         db.checkpoint()
@@ -1241,6 +1338,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         and not args.cloud_tick
         and not args.cloud_preview
         and not args.admin_test
+        and not args.pixabay_test
+        and not args.pixabay_preview
         and not args.cloud_review_test
         and not args.admin_slides
         and not args.channel_audit
@@ -1255,6 +1354,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return run_cloud_preview()
     if args.admin_test:
         return run_admin_test()
+    if args.pixabay_test:
+        return run_pixabay_test()
+    if args.pixabay_preview:
+        return run_pixabay_preview()
     if args.cloud_review_test:
         return run_cloud_review_test()
     if args.admin_slides:

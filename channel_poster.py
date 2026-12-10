@@ -70,6 +70,23 @@ class ChannelPoster:
         self.last_ai_error = ""
         self.dry_run = dry_run
         self._lock = threading.Lock()
+        self._pixabay_poster = None
+
+    def _pixabay_ready(self) -> bool:
+        # v168 is Pixabay-first. The old nature/studio path is only a
+        # deliberate migration switch, never the default.
+        return not env_bool("YS_ALLOW_LEGACY_NATURE", False)
+
+    def _pixabay(self):
+        if self._pixabay_poster is None:
+            from pixabay_editorial import PixabayPoster
+
+            self._pixabay_poster = PixabayPoster(
+                db=self.db,
+                telegram=self.telegram,
+                deepseek=self.deepseek,
+            )
+        return self._pixabay_poster
 
     def _theme(self, slot: Optional[str], index: int = 0) -> str:
         slot_time = slot.rsplit(" ", 1)[-1] if slot else ""
@@ -109,6 +126,8 @@ class ChannelPoster:
         composition: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Поиск референса, съёмка кадра и двуязычный текст без публикации."""
+        if self._pixabay_ready():
+            return self._pixabay().preview(slot=slot)
         if not self._pipeline_ready():
             raise RuntimeError("Dribbble-пайплайн не настроен")
         reference = self.scout.find_reference()
@@ -242,6 +261,8 @@ class ChannelPoster:
         })
 
     def _publish_generated(self, slot: Optional[str], deliver_reddit_kit: bool = True) -> Dict[str, Any]:
+        if self._pixabay_ready():
+            return self._pixabay().create_draft(slot)
         if slot and self.db.review_slot_exists(slot):
             return {"skipped": True, "reason": "draft_exists"}
         if not self.db.next_reference():
@@ -376,6 +397,8 @@ class ChannelPoster:
         composition: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Собрать один слайд и отправить его только в личку админу."""
+        if self._pixabay_ready():
+            return self._pixabay().admin_test()
         if not self.telegram:
             raise RuntimeError("Telegram не настроен")
         result = self.preview_generated(composition=composition)
@@ -462,9 +485,16 @@ class ChannelPoster:
 
 def format_preview_generated(index: int, preview: Dict[str, Any]) -> str:
     """Показать будущий слайд в консоли, не отправляя его в Telegram."""
+    if preview.get("version") or preview.get("image"):
+        from pixabay_editorial import format_pixabay_preview
+
+        return format_pixabay_preview(preview)
     reference = preview["reference"]
     generation: GeneratedMedia = preview["generation"]
-    source_label = "DeepSeek" if preview["source"] == "deepseek" else "локальный редактор (резерв)"
+    source_label = {
+        "deepseek": "DeepSeek",
+        "openai": "ChatGPT",
+    }.get(str(preview.get("source") or ""), "локальный редактор (резерв)")
     quality = generation.quality or {}
     return (
         f"\n{'=' * 68}\n"

@@ -54,6 +54,34 @@ https://yoursanctuary.ru. Проект полностью изолирован �
 сознательное ограничение: автоматический комментарий под чужим постом легко
 выглядит спамом и может нарушать правила площадки.
 
+## 3. Концептуальные Pixabay-посты v168
+
+Визуальный язык канала — Quiet Luxury и аналитическая психология, а не
+природа. Когда задан `PIXABAY_API_KEY`, бот собирает пост так:
+
+1. выбирает **одно случайное** ключевое слово из восьми концептуальных
+   запросов (`minimalist architecture`, `dark tunnel`, `abstract shadow`,
+   `surrealism art`, `monochrome portrait`, `sculpture dark`,
+   `minimalist interior`, `cinematic noir`);
+2. ищет фото через Pixabay Image API и отбрасывает пейзажи/природу по
+   тегам, даже если они попали в выдачу;
+3. скачивает `largeImageURL`, проверяет размер, переводит в JPEG и
+   сохраняет в `state/media/`;
+4. пишет текст с промтом PR-директора: 3–4 абзаца, загадочный тон,
+   Юнг/Данте, без инфобизнеса, в конце `https://yoursanctuary.ru`;
+5. отправляет фото с подписью в личку админу на согласование. Публикация
+   в канал остаётся только после кнопки «Утвердить».
+
+Команды:
+
+    .venv\Scripts\python.exe scripts\check_pixabay_editorial.py   # офлайн-проверка
+    .venv\Scripts\python.exe main.py --pixabay-preview            # показать пост в консоли
+    .venv\Scripts\python.exe main.py --pixabay-test                # отправить админу
+    .venv\Scripts\python.exe main.py --cloud-tick --force-post     # облачный проход
+
+Если `PIXABAY_API_KEY` не задан, бот сохраняет старый студийный пайплайн
+как резервный. Подробности — [docs/pixabay-editorial.md](docs/pixabay-editorial.md).
+
 ## Структура
 
     yoursanctuary-growth/
@@ -66,6 +94,7 @@ https://yoursanctuary.ru. Проект полностью изолирован �
       ai_client.py         DeepSeek API
       telegram_client.py   Telegram Bot API
       channel_poster.py    публикация постов и связка пайплайна
+      pixabay_editorial.py v168: Pixabay + PR-директор, без природы
       dribbble_scout.py    поиск и жёсткий отбор Dribbble-референсов
       media_generator.py   живые кадры ленты и студийные слайды 1080x1350
       studio_compositor.py Playwright-захват ленты, композиции, Quality Gate

@@ -365,6 +365,13 @@ class DribbbleScout:
 
 
 def describe_reference(item: Dict[str, Any]) -> str:
+    if str(item.get("source") or "") == "pixabay":
+        return (
+            f"Pixabay #{item.get('id')} · {item.get('title')}\n"
+            f"URL: {item.get('url')}\n"
+            f"Author: {item.get('author')}\n"
+            f"Image: {item.get('image_url')}"
+        )
     return (
         f"Dribbble #{item.get('id')} · {item.get('title')}\n"
         f"URL: {item.get('url')}\n"
