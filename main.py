@@ -193,7 +193,7 @@ def run_dry_run() -> int:
     with tempfile.TemporaryDirectory(prefix="ys-growth-preview-") as temp_dir:
         db = GrowthDB(Path(temp_dir) / "preview.db")
         db.init()
-        deepseek = DeepSeekClient(api_key="")
+        deepseek = editorial_deepseek()
         poster = ChannelPoster(
             db,
             deepseek=deepseek,
@@ -255,6 +255,17 @@ def run_dry_run() -> int:
         print("Затем запустите start_bot.bat или python main.py --live.")
         print()
         return exit_code
+
+
+def editorial_deepseek() -> DeepSeekClient:
+    """v168 writes the PR-director copy with the configured model.
+
+    The legacy nature/studio path keeps the free local editor and its empty
+    key, so enabling the migration switch never starts paid text calls.
+    """
+    if env_bool("YS_ALLOW_LEGACY_NATURE", False):
+        return DeepSeekClient(api_key="")
+    return DeepSeekClient()
 
 
 def validate_live_config() -> List[str]:
@@ -454,7 +465,7 @@ def run_cloud_preview() -> int:
     with tempfile.TemporaryDirectory(prefix="ys-dark-preview-") as temp_dir:
         db = GrowthDB(Path(temp_dir) / "preview.db")
         db.init()
-        deepseek = DeepSeekClient(api_key="")
+        deepseek = editorial_deepseek()
         generator = MediaGenerator()
         poster = ChannelPoster(
             db,
@@ -546,7 +557,7 @@ def run_admin_test() -> int:
     except TelegramError as exc:
         print(f"ADMIN_TEST_ERROR telegram={exc}")
         return 3
-    deepseek = DeepSeekClient(api_key="")
+    deepseek = editorial_deepseek()
     poster = ChannelPoster(
         db,
         telegram=telegram,
@@ -676,7 +687,7 @@ def run_cloud_review_test() -> int:
         print("CLOUD_REVIEW_TEST missing test record or Telegram settings")
         return 2
     telegram = TelegramAPI(env("TG_BOT_TOKEN"), "", env("TG_ADMIN_CHAT_ID"))
-    poster = ChannelPoster(db, telegram=telegram, deepseek=DeepSeekClient(api_key=""))
+    poster = ChannelPoster(db, telegram=telegram, deepseek=editorial_deepseek())
     test_key = "review_test:" + test_id
     if db.get_meta(test_key) == "pending":
         # No offset: reading this batch cannot advance the production update queue.
@@ -723,7 +734,7 @@ def run_admin_slides(spec: str) -> int:
         print(f"ADMIN_SLIDES_ERROR telegram={exc}")
         return 3
 
-    deepseek = DeepSeekClient(api_key="")
+    deepseek = editorial_deepseek()
     poster = ChannelPoster(
         db,
         telegram=telegram,
@@ -843,7 +854,7 @@ def run_burst(count: int = 3) -> int:
         print(f"CLOUD_BURST_TELEGRAM_ERROR {exc}")
         return 3
 
-    deepseek = DeepSeekClient(api_key="")
+    deepseek = editorial_deepseek()
     poster = ChannelPoster(
         db,
         telegram=telegram,
@@ -945,7 +956,7 @@ def run_cloud_tick(force_post: bool = False) -> int:
         f"force={str(force_post).lower()}"
     )
 
-    deepseek = DeepSeekClient(api_key="")
+    deepseek = editorial_deepseek()
     poster = ChannelPoster(
         db,
         telegram=telegram,
@@ -1153,7 +1164,7 @@ def run_live() -> int:
     print(f"Админ: {mask_secret(telegram.admin_chat_id)}")
     print()
 
-    deepseek = DeepSeekClient(api_key="")
+    deepseek = editorial_deepseek()
     poster = ChannelPoster(
         db,
         telegram=telegram,
