@@ -341,6 +341,7 @@ def check_fallbacks() -> None:
     assert chosen_tag == only_tag, chosen_tag
 
     writer = EditorialWriter(deepseek=RaisingModel())
+    writer.openai_key = ""  # the audit must never call a real model
     copies = [writer.write() for _ in range(20)]
     assert all(copy.source == "fallback" for copy in copies)
     assert all(copy.text.endswith(EDITORIAL_URL) for copy in copies)
