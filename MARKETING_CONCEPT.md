@@ -1,5 +1,13 @@
 # MARKETING_CONCEPT — YOURSANCTUARY / Narrative UI
 
+> **v168 (2026-12-11):** The channel moved to the conceptual Pixabay path.
+> Nature and landscape angles are retired from new posts. The public visual
+> language is minimalist architecture, shadow, tunnel, surrealism, monochrome
+> portrait, sculpture, empty interior and cinematic noir. Jung and Dante are
+> the explicit editorial register. See
+> [docs/pixabay-editorial.md](docs/pixabay-editorial.md). The old nature/studio
+> pipeline is retained only behind `YS_ALLOW_LEGACY_NATURE=true`.
+
 **Статус:** концептуальное направление согласовано основателем 03.12.2026.
 Цветовая система, конкретные символы, типографические пары и компоненты UI
 в разработке. Окончательная дизайн-система не утверждена.
