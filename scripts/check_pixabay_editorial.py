@@ -235,6 +235,10 @@ def check_clean_post() -> None:
     assert "🙂" not in cleaned
     assert cleaned.count("\n\n") == 4, cleaned
     assert clean_post("Подпишись на курс и успей купить", "dark tunnel") == ""
+    long_raw = "\n\n".join(["Очень длинный абзац о Тени и пути. " * 12] * 4)
+    long_cleaned = clean_post(long_raw, "dark tunnel")
+    assert long_cleaned.endswith(EDITORIAL_URL)
+    assert len(long_cleaned) <= 1000, len(long_cleaned)
     for keyword in CONCEPT_KEYWORDS:
         text = fallback_text(keyword)
         assert text.endswith(EDITORIAL_URL)

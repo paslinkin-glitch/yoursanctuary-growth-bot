@@ -497,18 +497,21 @@ def clean_post(text: str, keyword: str) -> str:
         paragraphs = list(FALLBACK_TEXTS.get(keyword, FALLBACK_TEXTS["abstract shadow"]))[:-1]
     if len(paragraphs) > 4:
         paragraphs = paragraphs[:3] + [" ".join(paragraphs[3:])]
-    body = "\n\n".join(paragraphs[:4]).strip()
     tail = "\n\n" + EDITORIAL_URL
-    if len(body) + len(tail) > MAX_POST_CHARS:
-        overflow = len(body) + len(tail) - MAX_POST_CHARS
-        while paragraphs and overflow > 0:
-            last = paragraphs[-1]
-            keep = max(80, len(last) - overflow - 1)
-            paragraphs[-1] = last[:keep].rstrip(" ,;:—-.") + "…"
-            overflow = len("\n\n".join(paragraphs)) + len(tail) - MAX_POST_CHARS
-            if keep <= 80:
-                break
-        body = "\n\n".join(paragraphs[:4]).strip()
+    limit = MAX_POST_CHARS - len(tail)
+    # Keep at least three paragraphs; drop only the extra tail paragraph when
+    # the model wrote long blocks, then cut at a sentence boundary if needed.
+    while len(paragraphs) > 3 and len("\n\n".join(paragraphs)) > limit:
+        paragraphs.pop()
+    body = "\n\n".join(paragraphs[:4]).strip()
+    if len(body) > limit:
+        cut = body.rfind(". ", 0, limit)
+        if cut < int(limit * 0.55):
+            cut = body.rfind("\n\n", 0, limit)
+        if cut >= int(limit * 0.55):
+            body = body[:cut + 1].rstrip()
+        else:
+            body = body[:limit].rstrip(" ,;:—-.") + "…"
     return body + tail
 
 
@@ -734,13 +737,23 @@ class PixabayPoster:
         preview = self.preview()
         image: PixabayImage = preview["image"]
         caption = preview["bilingual"].ru_text
-        if not caption or len(caption) > MAX_CAPTION:
-            raise RuntimeError("Текст не влезает в подпись Telegram")
-        media = self.telegram.send_media_to(
-            self.telegram.admin_chat_id,
-            image_path=image.local_path,
-            caption=caption,
-        )
+        if not caption:
+            raise RuntimeError("Пустой текст поста")
+        caption_id = None
+        if len(caption) <= MAX_CAPTION:
+            media = self.telegram.send_media_to(
+                self.telegram.admin_chat_id,
+                image_path=image.local_path,
+                caption=caption,
+            )
+        else:
+            media = self.telegram.send_media_to(
+                self.telegram.admin_chat_id,
+                image_path=image.local_path,
+            )
+            caption_id = self.telegram.send_message(
+                self.telegram.admin_chat_id, caption
+            ).get("message_id")
         media_id = media.get("message_id")
         if not media_id:
             raise RuntimeError("Telegram не подтвердил тестовый пост")
@@ -770,6 +783,7 @@ class PixabayPoster:
             "bilingual": preview["bilingual"],
             "media_message_id": media_id,
             "text_message_id": text_id,
+            "caption_message_id": caption_id,
             "keyword": image.keyword,
             "image": image,
             "source": preview["source"],
@@ -783,8 +797,10 @@ class PixabayPoster:
         preview = self.preview()
         image: PixabayImage = preview["image"]
         caption = preview["bilingual"].ru_text
-        if not caption or len(caption) > MAX_CAPTION:
+        if not caption:
             return {"skipped": True, "reason": "caption_invalid"}
+        if len(caption) > MAX_CAPTION:
+            caption = caption[: MAX_CAPTION - 1].rstrip(" ,;:—-.") + "…"
         draft_id = uuid.uuid4().hex
         if not self.db.save_review_draft(draft_id, slot, image.reference_id, caption):
             return {"skipped": True, "reason": "draft_exists"}
