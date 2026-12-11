@@ -1,10 +1,10 @@
-"""Generate three v170 editorial previews in the cloud and write a report.
+"""Generate three v171 editorial previews in the cloud and write a report.
 
 Run from the repository root (GitHub Actions supplies the secrets):
 
-    python scripts/v170_cloud_preview.py
+    python scripts/v171_cloud_preview.py
 
-The script never publishes to Telegram. It writes ``reports/v170-preview.md``
+The script never publishes to Telegram. It writes ``reports/v171-preview.md``
 so the workflow can commit the three texts back to the repository.
 """
 from __future__ import annotations
@@ -29,16 +29,19 @@ from ai_client import DeepSeekClient
 from db import GrowthDB
 from pixabay_editorial import (
     BRAND_NAME,
+    CLICHE_PHRASES,
     EDITORIAL_URL,
     MAX_POST_CHARS,
     EditorialWriter,
     PixabayClient,
     PixabayPoster,
+    _normalized_text,
     finalize_post,
+    tag_supports_text,
 )
 
-log = logging.getLogger("v170-preview")
-REPORT_PATH = BASE_DIR / "reports" / "v170-preview.md"
+log = logging.getLogger("v171-preview")
+REPORT_PATH = BASE_DIR / "reports" / "v171-preview.md"
 
 
 def _recent(db: GrowthDB, key: str) -> List[str]:
@@ -56,7 +59,7 @@ def _header() -> List[str]:
     repo = env("GITHUB_REPOSITORY", "paslinkin-glitch/yoursanctuary-growth-bot")
     run_url = f"https://github.com/{repo}/actions/runs/{run_id}" if run_id else "local"
     return [
-        "# v170 editorial cloud preview",
+        "# v171 editorial cloud preview",
         "",
         f"- Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         f"- Model: {model}",
@@ -69,14 +72,26 @@ def _header() -> List[str]:
 
 def _body_block(item: Dict[str, Any], number: Any) -> List[str]:
     text = item["text"]
+    body = item.get("body") or ""
+    tag = item["tag"]
     chars = len(text)
+    normalized = _normalized_text(body)
+    cliches = [
+        phrase
+        for phrase in CLICHE_PHRASES
+        if _normalized_text(phrase) in normalized
+    ]
+    first_word = body.split()[0].lower() if body.split() else ""
     lines = [
         f"## {number}. opening={item['opening'] or 'fallback'} · "
-        f"tag={item['tag']} · source={item['source']}",
+        f"tag={tag} · source={item['source']}",
         "",
         f"- Symbols: {chars} / {MAX_POST_CHARS}",
         f"- Brand lines: {text.count(BRAND_NAME)}",
         f"- URL last line: {text.endswith(EDITORIAL_URL)}",
+        f"- Body ends with bridge colon: {body.endswith(':')}",
+        f"- Tag linked to body: {tag_supports_text(tag, body)}",
+        f"- Cliches: {', '.join(cliches) if cliches else 'none'}",
         f"- Image: {item['image']}",
         "",
         "```text",
@@ -87,7 +102,10 @@ def _body_block(item: Dict[str, Any], number: Any) -> List[str]:
         f"chars={chars <= MAX_POST_CHARS} · "
         f"brand_once={text.count(BRAND_NAME) == 1} · "
         f"url_last={text.endswith(EDITORIAL_URL)} · "
-        f"no_phone_start={text.split()[0].lower() not in {'телефон', 'экран', 'смартфон'}}",
+        f"bridge={body.endswith(':')} · "
+        f"tag_linked={tag_supports_text(tag, body)} · "
+        f"no_cliche={not cliches} · "
+        f"no_phone_start={first_word not in {'телефон', 'экран', 'смартфон'}}",
         "",
     ]
     return lines
@@ -100,7 +118,7 @@ def main() -> int:
     )
     report = _header()
     failures = 0
-    with tempfile.TemporaryDirectory(prefix="v170-preview-") as temp:
+    with tempfile.TemporaryDirectory(prefix="v171-preview-") as temp:
         db = GrowthDB(Path(temp) / "preview.db")
         db.init()
         writer = EditorialWriter(DeepSeekClient())
@@ -122,6 +140,7 @@ def main() -> int:
                     _body_block(
                         {
                             "text": preview["text"],
+                            "body": preview.get("body", ""),
                             "opening": preview.get("opening", ""),
                             "tag": preview["image_tag"],
                             "source": preview["source"],
@@ -171,6 +190,7 @@ def main() -> int:
                         _body_block(
                             {
                                 "text": text,
+                                "body": copy.text,
                                 "opening": copy.opening,
                                 "tag": copy.image_tag,
                                 "source": copy.source,

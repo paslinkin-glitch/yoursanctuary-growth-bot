@@ -1,16 +1,16 @@
-name: v170 editorial cloud preview
+name: v171 editorial cloud preview
 
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/v170-preview.yml']
+    paths: ['.github/workflows/v171-preview.yml']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: v170-editorial-preview
+  group: v171-editorial-preview
   cancel-in-progress: false
 
 jobs:
@@ -45,14 +45,14 @@ jobs:
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4o-mini' }}
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
-        run: python scripts/v170_cloud_preview.py
+        run: python scripts/v171_cloud_preview.py
 
       - name: Upload preview report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v170-preview-${{ github.run_id }}
-          path: reports/v170-preview.md
+          name: v171-preview-${{ github.run_id }}
+          path: reports/v171-preview.md
           if-no-files-found: ignore
           retention-days: 7
 
@@ -61,10 +61,10 @@ jobs:
         run: |
           git config user.name "sanctuary-bot"
           git config user.email "sanctuary-bot@users.noreply.github.com"
-          git add reports/v170-preview.md
+          git add reports/v171-preview.md
           if git diff --cached --quiet; then
             echo "No preview report to commit"
             exit 0
           fi
-          git commit -m "chore: v170 editorial cloud preview [skip ci]"
+          git commit -m "chore: v171 editorial cloud preview [skip ci]"
           git push

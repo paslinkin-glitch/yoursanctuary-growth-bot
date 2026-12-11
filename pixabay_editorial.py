@@ -1,4 +1,4 @@
-"""Conceptual Pixabay editorial posts for YOURSANCTUARY (v170).
+"""Conceptual Pixabay editorial posts for YOURSANCTUARY (v171).
 
 The language model writes only the body of the post: three or four short
 mass-market paragraphs, no brand name and no link. The script appends the
@@ -37,7 +37,7 @@ from db import GrowthDB
 
 log = logging.getLogger(__name__)
 
-EDITORIAL_VERSION = "170"
+EDITORIAL_VERSION = "171"
 PIXABAY_API = "https://pixabay.com/api/"
 PIXABAY_PAGE = "https://pixabay.com/photos/"
 EDITORIAL_URL = "https://yoursanctuary.ru"
@@ -47,14 +47,33 @@ BRAND_NAME = "YOURSANCTUARY"
 BRAND_LINE = BRAND_NAME
 BRAND_RE = re.compile(r"yoursanctuary", re.IGNORECASE)
 MAX_CAPTION = 1024
-# v170 keeps the 800-character post and now reserves room for the brand line
-# and the URL that the script appends after the model's body.
+# v171 keeps the 800-character post and reserves room for the brand line and
+# the URL that the script appends after the model's body.
 MAX_POST_CHARS = 800
-FINAL_TAIL = f"\n\n{BRAND_LINE}\n\n{EDITORIAL_URL}"
+FINAL_TAIL = f"\n\n{BRAND_LINE}\n{EDITORIAL_URL}"
 BODY_LIMIT = MAX_POST_CHARS - len(FINAL_TAIL)
 MAX_DOWNLOAD_BYTES = 20_000_000
 MIN_IMAGE_SIDE = 800
 MAX_IMAGE_SIDE = 2048
+
+# Stock phrases that made v170 posts sound identical. A body containing any of
+# them is discarded and the writer asks the model again.
+CLICHE_PHRASES: Tuple[str, ...] = (
+    "здесь не нужно выбирать",
+    "здесь не нужно ничего выбирать",
+    "история идёт сама",
+    "история идет сама",
+    "без вашего участия",
+)
+
+# The body ends with one of these bridges, so the script-owned link does not
+# arrive out of nowhere. The model sees these examples; fallbacks pick one too.
+BRIDGE_PHRASES: Tuple[str, ...] = (
+    "Если вам нужна эта пауза, она уже ждёт вас:",
+    "Попробуйте просто посмотреть:",
+    "Одна история — и станет тише:",
+)
+
 
 # The only queries the editorial bot is allowed to use. The first seven are
 # offered to the model; the last two are conversion targets for the retired
@@ -95,6 +114,20 @@ KEYWORD_MOTIFS: Dict[str, str] = {
     "minimalist architecture": "стены без ничего лишнего",
     "dark street light": "фонарь на пустой улице",
     "silhouette": "человек на свету",
+}
+
+# Lexical cues that tie a tag to something actually present in the body. The
+# order is also the inference priority.
+TAG_CUES: Dict[str, Tuple[str, ...]] = {
+    "empty corridor": ("коридор", "тоннел", "туннел", "проход", "подъезд", "лестниц", "двер"),
+    "rain on window": ("дожд", "ливн"),
+    "foggy glass": ("туман", "запотел"),
+    "dark window": ("окн", "стекл", "подоконник"),
+    "silhouette": ("силуэт", "фигур", "человек"),
+    "abstract dark shadow": ("тень", "тени", "темн"),
+    "dark street light": ("фонар", "улиц", "дорог"),
+    "minimalist interior": ("комнат", "интерьер", "квартир", "кресл", "диван", "дом"),
+    "minimalist architecture": ("архитектур", "город", "стен", "здан", "фасад", "бетон"),
 }
 
 # Tags that keep a hit inside the conceptual language.
@@ -249,7 +282,7 @@ class PixabayClient:
             "per_page": max(3, min(int(per_page), 200)),
             "page": max(1, int(page)),
         }
-        headers = {"User-Agent": "YoursanctuaryGrowth/170 (https://yoursanctuary.ru)"}
+        headers = {"User-Agent": "YoursanctuaryGrowth/171 (https://yoursanctuary.ru)"}
         last_error = ""
         for attempt in range(3):
             try:
@@ -343,7 +376,7 @@ class PixabayClient:
             raise PixabayError("У изображения нет largeImageURL")
         target_dir = Path(media_dir or self.media_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
-        headers = {"User-Agent": "YoursanctuaryGrowth/170 (https://yoursanctuary.ru)"}
+        headers = {"User-Agent": "YoursanctuaryGrowth/171 (https://yoursanctuary.ru)"}
         try:
             response = self.session.get(
                 image.image_url,
@@ -426,6 +459,13 @@ PR_DIRECTOR_PROMPT = (
     "работы, с телефоном в руке.\n"
     "Формат: 3–4 коротких абзаца, в каждом 1–2 предложения. Одна мысль на "
     "абзац. Тон: Quiet Luxury — спокойный, простой, без давления.\n"
+    "Последний абзац тела — короткая фраза-мостик к ссылке, с двоеточием в "
+    "конце. Примеры: «Если вам нужна эта пауза, она уже ждёт вас:», "
+    "«Попробуйте просто посмотреть:», «Одна история — и станет тише:». "
+    "Бренд и ссылку не добавляй — их добавит редактор.\n"
+    "Не используй штампы «Здесь не нужно выбирать», «Здесь не нужно ничего "
+    "выбирать», «история идёт сама», «без вашего участия» и похожие. Каждый "
+    "пост формулируй по-новому.\n"
     "Не упоминай название приложения и не добавляй ссылку: их добавит "
     "редактор. Не пиши «приложение», «сервис» или «платформа» больше одного "
     "раза.\n"
@@ -438,8 +478,10 @@ PR_DIRECTOR_PROMPT = (
     "В самом конце отдельной строкой укажи тег изображения строго в формате "
     "[image: <тег>]. Выбери ровно один тег из списка: minimalist interior, "
     "empty corridor, dark window, foggy glass, rain on window, abstract dark "
-    "shadow, minimalist architecture. Тег — конкретный объект или поверхность, "
-    "не настроение и не абстракция.\n"
+    "shadow, minimalist architecture. Тег выбирай по конкретному предмету или "
+    "локации, упомянутой во втором абзаце: окно — dark window, комната — "
+    "minimalist interior, коридор — empty corridor, стекло — foggy glass или "
+    "rain on window. Не выбирай тег только по общему настроению.\n"
     "Пример тона (не копируй дословно): «Вы устали выбирать. Каждый день — "
     "сотни решений. Отдайте контроль. Просто свайпните.»"
 )
@@ -472,7 +514,7 @@ TAG_ALIASES: Dict[str, str] = {
     "cinema": "dark street light",
 }
 
-# Words that pull the copy back into the intellectual register the v170 brief
+# Words that pull the copy back into the intellectual register the brief
 # retires. A model answer that still leans on them is discarded.
 HEAVY_TERMS = (
     "юнг", "данте", "архетип", "психоанализ", "бессознательн", "эзотер",
@@ -634,21 +676,19 @@ def _normalize_tag(value: str) -> str:
     return ""
 
 
+def _normalized_text(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").lower().replace("ё", "е")).strip()
+
+
+def tag_supports_text(tag: str, text: str) -> bool:
+    """True when the body actually names something the tag points at."""
+    lowered = _normalized_text(text)
+    return any(stem in lowered for stem in TAG_CUES.get(tag, ()))
+
+
 def _infer_tag(text: str) -> str:
-    lowered = (text or "").lower()
-    cues: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
-        ("empty corridor", ("коридор", "тоннел", "туннел")),
-        ("rain on window", ("дожд", "ливн")),
-        ("foggy glass", ("туман", "запотел", "стекл")),
-        ("dark window", ("окн",)),
-        ("silhouette", ("силуэт",)),
-        ("abstract dark shadow", ("тень", "тени", "тёмн", "темн")),
-        ("dark street light", ("фонар", "улиц", "ночн", "ночь")),
-        ("minimalist interior", ("комнат", "пуст", "тишин")),
-        ("minimalist architecture", ("архитектур", "город", "стен", "здан")),
-    )
-    for tag, stems in cues:
-        if any(stem in lowered for stem in stems):
+    for tag in TAG_CUES:
+        if tag_supports_text(tag, text):
             return tag
     return ""
 
@@ -658,14 +698,22 @@ def resolve_image_tag(
     text: str = "",
     *,
     rng: Optional[random.Random] = None,
+    strict: bool = False,
 ) -> str:
-    """Turn the model's tag into one of the nine allowed Pixabay queries."""
+    """Turn the model's tag into one of the nine allowed Pixabay queries.
+
+    With ``strict`` a tag that has no lexical support in the body is replaced
+    by a tag inferred from the body; if nothing can be inferred, an empty
+    string is returned so the writer can ask the model again.
+    """
     tag = _normalize_tag(raw_tag)
-    if tag:
+    if tag and (not strict or tag_supports_text(tag, text)):
         return tag
-    tag = _infer_tag(text)
-    if tag:
-        return tag
+    inferred = _infer_tag(text)
+    if inferred:
+        return inferred
+    if strict:
+        return ""
     return (rng or random.SystemRandom()).choice(CONCEPT_KEYWORDS)
 
 
@@ -688,7 +736,8 @@ def fallback_post(
         (tag, text) for tag, text in FALLBACK_POSTS if tag not in avoid
     ] or list(FALLBACK_POSTS)
     tag, text = chooser.choice(candidates)
-    return text, tag
+    bridge = chooser.choice(BRIDGE_PHRASES)
+    return f"{text}\n\n{bridge}", tag
 
 
 def _strip_markup(text: str) -> str:
@@ -752,6 +801,11 @@ def clean_post(text: str, keyword: str = "") -> str:
         log.warning("Модель упомянула бренд; бренд добавляет только скрипт")
         return ""
     lowered = value.lower()
+    normalized = _normalized_text(value)
+    for phrase in CLICHE_PHRASES:
+        if _normalized_text(phrase) in normalized:
+            log.warning("Модель повторила штамп «%s»; резервный текст", phrase)
+            return ""
     for term in INFO_BUSINESS:
         if term in lowered:
             log.warning("Модель вернула инфобизнес-лексику (%s); резервный текст", term)
@@ -769,22 +823,34 @@ def clean_post(text: str, keyword: str = "") -> str:
     if len(paragraphs) < 3:
         log.warning("Модель вернула меньше трёх абзацев (%s); резервный текст", len(paragraphs))
         return ""
-    if len(paragraphs) > 4:
-        paragraphs = paragraphs[:3] + [" ".join(paragraphs[3:])]
+    bridge = paragraphs[-1].strip()
+    if not bridge.endswith(":"):
+        log.warning("Модель не закончила тело фразой-мостиком с двоеточием")
+        return ""
+    content = paragraphs[:-1]
+    if len(content) > 3:
+        content = content[:2] + [" ".join(content[2:])]
+    if len(content) < 2:
+        log.warning("Модель не оставила двух абзацев перед мостиком")
+        return ""
     limit = BODY_LIMIT
-    # Keep at least three paragraphs; drop the extra block when the model
-    # wrote long paragraphs, then cut at a sentence boundary if needed.
-    while len(paragraphs) > 3 and len("\n\n".join(paragraphs)) > limit:
-        paragraphs.pop()
-    body = "\n\n".join(paragraphs[:4]).strip()
-    if len(body) > limit:
-        cut = body.rfind(". ", 0, limit)
-        if cut < int(limit * 0.55):
-            cut = body.rfind("\n\n", 0, limit)
-        if cut >= int(limit * 0.55):
-            body = body[:cut + 1].rstrip()
+    # Keep the bridge; trim the content paragraphs before it, never after.
+    while len(content) > 2 and len("\n\n".join(content + [bridge])) > limit:
+        content.pop()
+    text = "\n\n".join(content)
+    if len(text) + 2 + len(bridge) > limit:
+        allowance = max(40, limit - len(bridge) - 2)
+        cut = text.rfind(". ", 0, allowance)
+        if cut < int(allowance * 0.55):
+            cut = text.rfind("\n\n", 0, allowance)
+        if cut >= int(allowance * 0.55):
+            text = text[:cut + 1].rstrip()
         else:
-            body = body[:limit - 1].rstrip(" ,;:—-.") + "…"
+            text = text[:allowance - 1].rstrip(" ,;:—-.") + "…"
+    body = f"{text}\n\n{bridge}"
+    if len(body) > limit:
+        log.warning("Тело с мостиком не влезает в лимит (%s)", len(body))
+        return ""
     return body
 
 
@@ -886,7 +952,10 @@ class EditorialWriter:
                 "Не упоминай название приложения и не добавляй ссылку — их "
                 "добавит редактор.\n"
                 f"Начало: {opening_instruction}\n"
-                "Не начинай текст со слов «Телефон», «Экран», «Смартфон»."
+                "Не начинай текст со слов «Телефон», «Экран», «Смартфон».\n"
+                "Последний абзац — короткая фраза-мостик с двоеточием в конце.\n"
+                "Не используй штампы «Здесь не нужно выбирать», «история идёт "
+                "сама», «без вашего участия»."
             )
             if hint:
                 user_prompt += f"\nНастроение кадра: {hint}."
@@ -915,13 +984,21 @@ class EditorialWriter:
                     source = "deepseek"
                 cleaned, raw_tag = clean_generated_post(raw)
                 if cleaned:
-                    return EditorialCopy(
-                        text=cleaned,
-                        source=source,
-                        image_tag=resolve_image_tag(raw_tag, cleaned),
-                        opening=opening_key,
+                    tag = resolve_image_tag(raw_tag, cleaned, strict=True)
+                    if tag:
+                        return EditorialCopy(
+                            text=cleaned,
+                            source=source,
+                            image_tag=tag,
+                            opening=opening_key,
+                        )
+                    log.warning(
+                        "Тег %s не подтверждён текстом; генерирую заново",
+                        raw_tag or "—",
                     )
-                last_error = "cleaner"
+                    last_error = "tag_not_linked"
+                else:
+                    last_error = "cleaner"
             except Exception as exc:
                 last_error = str(exc)
                 log.warning("Попытка текста %s не удалась: %s", attempt + 1, exc)
@@ -1076,6 +1153,7 @@ class PixabayPoster:
             "media": media,
             "generation": media,
             "text": text,
+            "body": copy.text,
             "source": copy.source,
             "image_tag": copy.image_tag,
             "opening": copy.opening,
@@ -1195,7 +1273,7 @@ class PixabayPoster:
             raise RuntimeError("Telegram draft message ID missing")
         self.db.set_review_message(draft_id, int(message_id))
         self._review_buttons(
-            "Черновик v170 · " + image.keyword + " · " + draft_id[:8],
+            "Черновик v171 · " + image.keyword + " · " + draft_id[:8],
             "draft",
             draft_id,
         )

@@ -1,11 +1,17 @@
-# Pixabay editorial path (v170)
+# Pixabay editorial path (v171)
 
 ## Purpose
 
 The channel uses a conceptual, cinematic image plus a short 3–4 paragraph
 text in a quiet-luxury but mass-market register. The language model writes
-**only the body**: no brand name, no link. The script appends the only brand
-line and the URL, so those two elements are never left to the model.
+**only the body**: no brand name, no link. The body ends with a one-line
+bridge to the link. The script appends the only brand line and the URL, so
+those two elements are never left to the model.
+
+The cleaner also rejects three stock phrases that made consecutive posts sound
+identical: `Здесь не нужно выбирать`, `история идёт сама` and `без вашего
+участия`. A body containing one of them is regenerated or replaced by a
+fallback.
 
 ## Openings
 
@@ -51,6 +57,12 @@ The model appends one tag to the body:
 maps synonyms (`window`, `fog`, `rain`, `shadow`, `lamp`), converts the retired
 v169 tags and only then falls back to a random allowed query.
 
+With `strict=True` (the production writer) the tag must have lexical support
+in the body: `окно` supports `dark window`, `комната` supports
+`minimalist interior`, `дождь` supports `rain on window`. If the model's tag
+has no support, the bot uses a tag inferred from the body; if nothing can be
+inferred, the answer is rejected and the model is asked again.
+
 ## Retired tags
 
 `LEGACY_TAG_MAP` converts the old abstract vocabulary instead of searching for
@@ -89,9 +101,12 @@ tag.
 ## Text prompt
 
 The prompt asks for the body only. It forbids the brand name, the link, the
-phone/screen opening and the heavy philosophical register, asks for 3–4 short
-paragraphs of 1–2 sentences and a final `[image: ...]` line. The exact text
-lives in `PR_DIRECTOR_PROMPT`.
+phone/screen opening, the three stock phrases and the heavy philosophical
+register. It asks for 3–4 short paragraphs of 1–2 sentences, a final bridge
+phrase with a colon (`Если вам нужна эта пауза, она уже ждёт вас:`) and a
+`[image: ...]` line. The tag must point at a concrete object or location from
+the second paragraph, not at a general mood. The exact text lives in
+`PR_DIRECTOR_PROMPT`.
 
 A random everyday situation (`TOPIC_HINTS`, twelve entries) is added to the
 user turn so consecutive posts do not share the same scene.
@@ -105,25 +120,27 @@ the same prompt.
 `finalize_post(body)` appends exactly:
 
 ```text
-<body>
+<body ending with a bridge colon:
 
 YOURSANCTUARY
-
 https://yoursanctuary.ru
 ```
 
 `BRAND_NAME` is written once in the module; the model never sees it. The
-link is always the last line, separated from the brand by two newlines.
+link is always the last line, directly under the brand line, so the bridge
+phrase flows into the sign-off and the link.
 
 The cleaner enforces:
 
-- 3–4 paragraphs, each 1–2 sentences;
+- 3–4 paragraphs, each 1–2 sentences, the last one a bridge with a colon;
 - no headings, lists, emoji or hashtags;
 - no sign-up/CTA/infobusiness phrases;
 - no heavy philosophical register (`HEAVY_TERMS`);
+- no `CLICHE_PHRASES` from the repeated-formula blacklist;
 - no brand mention and no URL in the model body;
 - no `Телефон`/`Экран` opening;
-- the body at most **760 characters**, so the final post fits **800
+- a tag with lexical support in the body (`strict=True`);
+- the body at most **761 characters**, so the final post fits **800
   characters** together with the brand line and URL, under the 1024-character
   Telegram caption limit.
 
@@ -132,10 +149,11 @@ If the model answer fails any rule, it is discarded, not repaired.
 ## Fallbacks
 
 `FALLBACK_POSTS` holds twelve short bodies (three paragraphs each, no brand,
-no URL). When the model is unavailable, times out or returns copy that fails
-the cleaner, one body is chosen at random — avoiding the tags of the last three
-posts. The channel therefore does not publish the same fallback twice in a
-row.
+no URL). `fallback_post()` adds one of the bridge phrases so the link still
+has a lead-in. When the model is unavailable, times out or returns copy that
+fails the cleaner, one body is chosen at random — avoiding the tags of the
+last three posts. The channel therefore does not publish the same fallback
+twice in a row.
 
 ## Delivery
 

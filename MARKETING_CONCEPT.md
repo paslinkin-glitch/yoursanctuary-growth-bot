@@ -1,5 +1,12 @@
 # MARKETING_CONCEPT — YOURSANCTUARY / Narrative UI
 
+> **v171 (2026-12-11):** A cleaner blacklist removes the repeated formulas
+> (`Здесь не нужно выбирать`, `история идёт сама`, `без вашего участия`).
+> The body now ends with a bridge phrase and a colon; the script appends the
+> brand and the link directly under it. The Pixabay tag must have lexical
+> support in the body, otherwise the bot infers a tag from the text or asks
+> the model again. See [docs/pixabay-editorial.md](docs/pixabay-editorial.md).
+>
 > **v170 (2026-12-11):** Four script-chosen openings (question, object, quote,
 > weather) and a ban on starting with a phone or a screen. The language model
 > writes only the body: the brand line and `https://yoursanctuary.ru` are
