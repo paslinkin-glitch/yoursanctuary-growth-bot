@@ -1,0 +1,24 @@
+name: Umami API access check
+on:
+  push:
+    branches: ['ys/umami-api-check']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify configured analytics key
+        env:
+          UMAMI_API_KEY: ${{ secrets.UMAMI_API_KEY }}
+        run: |
+          node <<'JS'
+          (async () => {
+            const key = process.env.UMAMI_API_KEY;
+            if (!key) { console.log('UMAMI_API_KEY is missing'); process.exitCode = 1; return; }
+            const now = Date.now();
+            const r = await fetch('https://api.umami.is/v1/websites/98b1238a-4891-4ea4-b7ea-2b054f78a98d/stats?startAt='+(now-86400000)+'&endAt='+now,{headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+            if (!r.ok) { console.log('Umami API HTTP '+r.status); process.exitCode = 1; return; }
+            console.log('Umami access verified. No visitor data printed.');
+          })().catch(()=>{console.log('Umami API connection failed');process.exitCode=1;});
+          JS
