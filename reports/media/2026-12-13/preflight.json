@@ -1,0 +1,54 @@
+{
+  "day": "2026-12-13",
+  "providers": [
+    {
+      "id": "hf_zerogpu_ltx23",
+      "cost_tier": "free",
+      "ok": false,
+      "code": "HF_QUOTA_INVALID",
+      "quota": null
+    },
+    {
+      "id": "agnes_free",
+      "cost_tier": "free",
+      "ok": false,
+      "code": "AGNES_ZERO_SPEND_DATE_MISSING",
+      "quota": null
+    },
+    {
+      "id": "zhipu_cogvideox_flash",
+      "cost_tier": "free",
+      "ok": false,
+      "code": "ZHIPU_KEY_MISSING",
+      "quota": null
+    },
+    {
+      "id": "novai",
+      "cost_tier": "free",
+      "ok": false,
+      "code": "NOVAI_FREE_DURATION_6S_NOT_10S",
+      "quota": null
+    },
+    {
+      "id": "byteplus_seedance",
+      "cost_tier": "trial",
+      "ok": false,
+      "code": "TRIAL_CREDIT_NOT_ZERO_COST",
+      "quota": null
+    },
+    {
+      "id": "runware",
+      "cost_tier": "paid",
+      "ok": false,
+      "code": "PAID_PROVIDER_DISABLED",
+      "quota": null
+    }
+  ],
+  "budget": {
+    "MAX_DAILY_VIDEO": 1,
+    "MAX_DAILY_PHOTO": 1,
+    "MAX_SPEND_USD": 0.0,
+    "ALLOW_PAID_FALLBACK": false,
+    "AUTO_PUBLISH": false
+  }
+}
