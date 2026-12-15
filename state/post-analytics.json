@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedOn": "2026-12-16",
+  "posts": [],
+  "aggregateObservations": [
+    {
+      "platform": "instagram",
+      "observedAt": "2026-12-11T09:21:28.895Z",
+      "period": null,
+      "source": {
+        "kind": "verified_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/48753294527/job/149874227584"
+      },
+      "postCount": 7,
+      "metrics": {
+        "views": 213,
+        "impressions": 213,
+        "reach": 170,
+        "likes": 7,
+        "comments": 0,
+        "saves": 2,
+        "shares": 0,
+        "clicks": null
+      },
+      "providerAvgEngagementRate": 9.98,
+      "limitations": [
+        "Historical aggregate from PostZen; exact reporting window not provided.",
+        "Per-post rows were stripped of stable post identities, so no individual values can be attributed to a specific post.",
+        "Reach is provider aggregate, not verified deduplicated audience; views and impressions must not be summed."
+      ]
+    }
+  ],
+  "limitations": [
+    "Current authenticated PostZen read-only run not confirmed; live individual Instagram and Telegram post metrics are not available yet.",
+    "Telegram subscriber snapshots are in state/channel-growth-metrics.json and are not individual-post analytics."
+  ]
+}
