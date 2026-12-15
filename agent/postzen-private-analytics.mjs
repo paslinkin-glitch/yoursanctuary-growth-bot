@@ -5,6 +5,8 @@ const FIELDS = ["views","impressions","reach","likes","reactions","comments","sh
 const IG_FIELDS = new Set(["views","impressions","reach","likes","comments","shares","saves"]);
 const validDate = x => typeof x==="string" && Number.isFinite(Date.parse(x));
 const count = x => Number.isSafeInteger(x)&&x>=0?x:null;
+const finiteNonnegative = x => typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=Number.MAX_SAFE_INTEGER?x:null;
+const percent = x => finiteNonnegative(x)!==null&&x<=100?x:null;
 const textId = x => typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x)?x:null;
 const name = x => typeof x==="string"?x.trim().replace(/^@/,"").toLowerCase():"";
 function publicIdentity(platform,s){
@@ -95,7 +97,7 @@ export async function collect(get,observedAt,hasKey=true){
       out.posts.push(...rows);
       check(platform,"unavailable","telegram_bot_api_no_post_metrics",{publicPosts:rows.length,connection:"connected",diagnostics});continue;
     }
-    let metricRows=0;
+    let metricRows=0,reelMetricRows=0;
     const seen=new Set();
     for(let page=1;page<=4;page++){
       const r=await get("analytics",{platform,accountId,limit:"50",page:String(page)});
@@ -124,15 +126,24 @@ export async function collect(get,observedAt,hasKey=true){
         const m=scoped.analytics;
         if(!m)continue;
         for(const f of FIELDS) row.metrics[f]=IG_FIELDS.has(f)?count(m[f]):null;
-        if(Object.values(row.metrics).some(v=>v!==null)){seen.add(row.id);metricRows++;
-          if(validDate(m.lastUpdated)&&Date.parse(m.lastUpdated)<=Date.parse(observedAt))row.providerUpdatedAt=new Date(m.lastUpdated).toISOString();
+        const hasCore=Object.values(row.metrics).some(v=>v!==null);
+        // Reels-only provider metrics, explicit units. No personal/audience breakdowns.
+        if(row.format==="reel"){
+          row.reelMetrics={skipRate:percent(m.skipRate),avgWatchTimeMs:finiteNonnegative(m.avgWatchTimeMs),totalWatchTimeMs:finiteNonnegative(m.totalWatchTimeMs)};
+        }
+        const hasReel=row.reelMetrics&&Object.values(row.reelMetrics).some(v=>v!==null);
+        if(hasCore)metricRows++;
+        if(hasReel)reelMetricRows++;
+        if(hasCore||hasReel){
+          seen.add(row.id);
+          if(validDate(m.lastUpdated)&&Date.parse(m.lastUpdated)>=Date.parse(row.publishedAt)&&Date.parse(m.lastUpdated)<=Date.parse(observedAt))row.providerUpdatedAt=new Date(m.lastUpdated).toISOString();
         }
       }
       if(r.data.posts.length<50)break;
       if(page===4)failure="bounded_page_limit";
     }
     out.posts.push(...rows);
-    check(platform,metricRows?"verified":failure?"unavailable":"no_new_data",failure??(metricRows?"verified_account_scoped_post_metrics":"no_identifiable_metric_rows"),{publicPosts:rows.length,metricRows,connection:"connected",diagnostics});
+    check(platform,metricRows||reelMetricRows?"verified":failure?"unavailable":"no_new_data",failure??(metricRows||reelMetricRows?"verified_account_scoped_post_metrics":"no_identifiable_metric_rows"),{publicPosts:rows.length,metricRows,reelMetricRows,connection:"connected",diagnostics});
   }
   return out;
 }
