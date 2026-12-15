@@ -13,7 +13,7 @@ const gaMetrics=["totalUsers","sessions","screenPageViews"];
 const ymMetrics=["ym:s:users","ym:s:visits","ym:s:pageviews"];
 const gaChannels=new Set(["Direct","Organic Search","Organic Social","Referral","Organic Video","Email","Paid Search","Paid Social","Paid Video","Display","Unassigned","Other","Cross-network","Organic Shopping","Paid Shopping","Mobile Push Notifications","SMS","Audio","Paid Other","Affiliates"]);
 const ymChannels=new Set(["direct","organic","referral","social","ad","internal","email","messenger","recommend","qrcode","undefined"]);
-const yandexFilter="ym:s:startURL=~'^https?://(www\\.)?yoursanctuary\\.ru(/|\\?|$)'";
+const yandexFilter="ym:s:startURLDomain=.('yoursanctuary.ru','www.yoursanctuary.ru')";
 const errorReason=status=>status===401?"token_invalid_or_expired":status===403?"access_denied_or_api_disabled":status===429?"rate_limit":status===402?"payment_required":status===0?"connection_or_response_error":"http_"+status;
 function dateWindow(at){
  const part=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Vladivostok",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(at)).map(p=>[p.type,p.value]));
@@ -58,9 +58,9 @@ export async function collect(get,config,observedAt){
  }
  if(!config.ymConfigured)status("yandexMetrika","unavailable","missing_yandex_metrika_readonly_token");
  else {
-  const params={id:METRIKA_COUNTER,date1:window.startDate,date2:window.endDate,metrics:ymMetrics.join(","),filters:yandexFilter,accuracy:"full",limit:"50",lang:"en"};
+  const params={ids:METRIKA_COUNTER,date1:window.startDate,date2:window.endDate,metrics:ymMetrics.join(","),filters:yandexFilter,accuracy:"full",limit:"50",lang:"en"};
   const a=await get("ymTotals",params);
-  if(a.status!==200)status("yandexMetrika","unavailable",errorReason(a.status));
+  if(a.status!==200){status("yandexMetrika","unavailable",errorReason(a.status));if(a.diagnostic)out.checks.yandexMetrika.diagnostic=a.diagnostic;}
   else{
    // Totals are provider-reported distinct users, never a sum of per-channel users.
    const totals=values(a.data?.totals,["users","visits","pageviews"]);
@@ -91,7 +91,19 @@ async function main(){
  async function read(url,opts){
   try{
    const r=await fetch(url,{...opts,redirect:"error",signal:AbortSignal.timeout(20000)});
-   if(!r.ok)return {status:r.status};
+   if(!r.ok){
+    const failure={status:r.status};
+    if(r.status===400&&new URL(url).hostname==="api-metrika.yandex.net"){
+     // Return only fixed categories, not provider messages, URLs, user data or credentials.
+     try{
+      const body=await r.json();
+      const msg=JSON.stringify(Array.isArray(body?.errors)?body.errors:[]).toLowerCase();
+      const terms=[["counter_id",/counter|\bids\b|сч[её]тчик/],["filter",/filter|фильтр/],["dimension",/dimension|группиров/],["metric",/\bmetrics?\b|метрик/],["date",/\bdate[12]?\b|дат[аеуы]/],["accuracy",/accuracy|точност/],["language",/\blang\b|язык/]];
+      failure.diagnostic=terms.filter(([,pattern])=>pattern.test(msg)).map(([name])=>name);
+     }catch{}
+    }
+    return failure;
+   }
    try{return {status:r.status,data:await r.json()}}catch{return {status:0}}
   }catch{return {status:0}}
  }
