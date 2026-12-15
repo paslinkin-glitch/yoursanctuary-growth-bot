@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "scope": "read-only current main source audit; deployed behavior and report data not verified",
+  "productRepository": "paslinkin-glitch/yoursanctuary",
+  "evidence": [
+    {
+      "path": "index.html",
+      "blobSha": "5bd2dcc892e515f09ca61462a8b59423bc432ab1",
+      "findings": [
+        "Yandex Metrika and GA4 code configured for basic traffic.",
+        "The watch-now link points to a different hostname; link handling only adds hint=0. The landing page does not explicitly carry UTM parameters into the app URL."
+      ]
+    },
+    {
+      "path": "app/index.html",
+      "blobSha": "346dd9aceca1cbe3e1e354987baebac3dd909df7",
+      "findings": [
+        "Versioned app.js loaded; no independent GA4 or Metrika analytics script confirmed in this HTML."
+      ]
+    },
+    {
+      "path": "app/app.js",
+      "blobSha": "2e7b0e8ac4f3827c361f799a7cf7ff0288f6c33a",
+      "findings": [
+        "Umami tracker initialization limited to yoursanctuary.ru or www.yoursanctuary.ru; respects Do Not Track and Global Privacy Control.",
+        "Code tracks session_start, first_scene_view and three_scenes_viewed; first_scene_view records visible playback, not a user swipe. No distinct first_swipe event in inspected app.js.",
+        "A different-host app branch may not activate this tracker if served from same source; deployed branch not verified."
+      ]
+    }
+  ],
+  "metrics": {
+    "landingVisitors": null,
+    "appStartsAttributed": null,
+    "firstSwipes": null,
+    "d1": null,
+    "d7": null
+  },
+  "blockers": [
+    "Neither installed tracking code nor a public measurement ID grants report API access.",
+    "No verified cross-host attribution or first-swipe event ingestion yet."
+  ],
+  "nextDevelopmentTask": {
+    "status": "proposed_not_implemented",
+    "goal": "Measure source → landing visit → app start → first deliberate forward swipe, respecting privacy and consent.",
+    "requirements": [
+      "Audit actual current destination and authoritative deployment before changing any source.",
+      "Preserve scoped campaign/source/medium tags on intended landing-to-app navigation without copying arbitrary parameters or personal identifiers.",
+      "Use the existing analytics route after explicit deployment/owner approval; do not remove privacy protections or change playback, player.js, accounts or published site in agent queue.",
+      "Record first_swipe once per real session after successful manual forward scene change; no event for failed/aborted swipe, auto transition or retry. Keep first_scene_view and three_scenes_viewed distinct.",
+      "Verify a controlled test visit separately from real traffic, check events in authorized reports, and exclude test visits from production analysis."
+    ],
+    "acceptance": "Only claim conversion after matched event/report evidence and documented denominators; no site changes have been made."
+  }
+}
