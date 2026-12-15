@@ -34,6 +34,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 80,
+            "avgWatchTimeMs": 11142,
+            "totalWatchTimeMs": 66853
+          }
+        }
       ]
     },
     {
@@ -66,6 +81,21 @@
             "saves": 0,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 39.4,
+            "avgWatchTimeMs": 7220,
+            "totalWatchTimeMs": 1198676
           }
         }
       ]
@@ -136,6 +166,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 75.4,
+            "avgWatchTimeMs": 3570,
+            "totalWatchTimeMs": 485566
+          }
+        }
       ]
     },
     {
@@ -170,6 +215,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 69.2,
+            "avgWatchTimeMs": 4744,
+            "totalWatchTimeMs": 531404
+          }
+        }
       ]
     },
     {
@@ -202,6 +262,21 @@
             "saves": 0,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 66.7,
+            "avgWatchTimeMs": 5573,
+            "totalWatchTimeMs": 150480
           }
         }
       ]
@@ -272,6 +347,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 75.9,
+            "avgWatchTimeMs": 34946,
+            "totalWatchTimeMs": 1188170
+          }
+        }
       ]
     },
     {
@@ -317,6 +407,21 @@
             "saves": 0,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 82.4,
+            "avgWatchTimeMs": 3038,
+            "totalWatchTimeMs": 72934
           }
         }
       ]
@@ -387,6 +492,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 62.5,
+            "avgWatchTimeMs": 2971,
+            "totalWatchTimeMs": 38630
+          }
+        }
       ]
     },
     {
@@ -419,6 +539,21 @@
             "saves": 0,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 88.9,
+            "avgWatchTimeMs": 1909,
+            "totalWatchTimeMs": 80206
           }
         }
       ]
@@ -455,6 +590,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 56.7,
+            "avgWatchTimeMs": 3907,
+            "totalWatchTimeMs": 132864
+          }
+        }
       ]
     },
     {
@@ -487,6 +637,21 @@
             "saves": 1,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 62,
+            "avgWatchTimeMs": 3535,
+            "totalWatchTimeMs": 473737
           }
         }
       ]
@@ -523,6 +688,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 78.6,
+            "avgWatchTimeMs": 2840,
+            "totalWatchTimeMs": 164722
+          }
+        }
       ]
     },
     {
@@ -555,6 +735,21 @@
             "saves": 0,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 50,
+            "avgWatchTimeMs": 2316,
+            "totalWatchTimeMs": 9267
           }
         }
       ]
@@ -604,6 +799,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 46.7,
+            "avgWatchTimeMs": 4203,
+            "totalWatchTimeMs": 84062
+          }
+        }
       ]
     },
     {
@@ -636,6 +846,21 @@
             "saves": 2,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:22.114Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 69.5,
+            "avgWatchTimeMs": 5101,
+            "totalWatchTimeMs": 586727
           }
         }
       ]
@@ -672,6 +897,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 65.6,
+            "avgWatchTimeMs": 4267,
+            "totalWatchTimeMs": 170709
+          }
+        }
       ]
     },
     {
@@ -704,6 +944,21 @@
             "saves": 0,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 40,
+            "avgWatchTimeMs": 5172,
+            "totalWatchTimeMs": 62072
           }
         }
       ]
@@ -740,6 +995,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 62.5,
+            "avgWatchTimeMs": 5621,
+            "totalWatchTimeMs": 134921
+          }
+        }
       ]
     },
     {
@@ -774,6 +1044,21 @@
             "firstSwipes": null
           }
         }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:22.114Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 66.7,
+            "avgWatchTimeMs": 7898,
+            "totalWatchTimeMs": 78980
+          }
+        }
       ]
     },
     {
@@ -806,6 +1091,21 @@
             "saves": 0,
             "clicks": null,
             "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-15T22:07:22.114Z",
+          "retrievedAt": "2026-12-15T22:21:58.756Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+          },
+          "metrics": {
+            "skipRate": 69.2,
+            "avgWatchTimeMs": 7843,
+            "totalWatchTimeMs": 211767
           }
         }
       ]
@@ -843,7 +1143,8 @@
     "16.12.2026: Instagram private reader verified 25 published posts, 23 with account-scoped metrics. Two published posts lack measurements. Data coverage limited to records returned by PostZen, including imported external posts; no assumed completeness.",
     "PostZen Telegram integration does not expose post metrics; Telegram subscriber snapshots remain separate.",
     "Instagram clicks and first swipes are not provided by PostZen; require independently verified attribution.",
-    "Provider metric lastUpdated is used when valid; read time is separately recorded. No unique cross-post audience; historical aggregate is separate."
+    "Provider metric lastUpdated is used when valid; read time is separately recorded. No unique cross-post audience; historical aggregate is separate.",
+    "Reels retention: PostZen returns skipRate (% of initial views skipped within 3 seconds), avgWatchTimeMs and totalWatchTimeMs for verified Reels. Null when missing; do not infer completion rate, initial view denominator, app first swipes or exact same duration. Provider timestamps retained. No weighted combined skip rate without initial views."
   ],
   "lastManualCheck": {
     "date": "2026-12-16",
@@ -884,6 +1185,48 @@
         "reason": "verified_account_scoped_post_metrics",
         "publicPosts": 25,
         "metricRows": 23,
+        "connection": "connected",
+        "diagnostics": {
+          "historyRecords": 5,
+          "publishedTargets": 5,
+          "historyWithDateAndLink": 0,
+          "analyticsRecords": 25,
+          "scopedAnalyticsRows": 25,
+          "publishedAnalyticsRows": 25,
+          "analyticsWithDateAndLink": 25
+        }
+      },
+      "telegram": {
+        "result": "unavailable",
+        "reason": "telegram_bot_api_no_post_metrics",
+        "publicPosts": 0,
+        "connection": "connected",
+        "diagnostics": {
+          "historyRecords": 3,
+          "publishedTargets": 3,
+          "historyWithDateAndLink": 0,
+          "analyticsRecords": 0,
+          "scopedAnalyticsRows": 0,
+          "publishedAnalyticsRows": 0,
+          "analyticsWithDateAndLink": 0
+        }
+      }
+    }
+  },
+  "lastManualReelCheck": {
+    "date": "2026-12-16",
+    "observedAt": "2026-12-15T22:21:58.756Z",
+    "source": {
+      "kind": "verified_private_workflow_log",
+      "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+    },
+    "checks": {
+      "instagram": {
+        "result": "verified",
+        "reason": "verified_account_scoped_post_metrics",
+        "publicPosts": 25,
+        "metricRows": 23,
+        "reelMetricRows": 20,
         "connection": "connected",
         "diagnostics": {
           "historyRecords": 5,
