@@ -1,0 +1,29 @@
+name: PostZen private post analytics
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/postzen-private-analytics.yml'
+      - 'state/post-analytics-request.json'
+permissions:
+  contents: read
+concurrency:
+  group: postzen-private-analytics
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate collector
+        run: node --test agent/postzen-private-analytics.test.mjs
+      - name: Read post analytics privately
+        env:
+          POSTZEN_ANALYTICS_READONLY_KEY: ${{ secrets.POSTZEN_ANALYTICS_READONLY_KEY }}
+        run: node agent/postzen-private-analytics.mjs
