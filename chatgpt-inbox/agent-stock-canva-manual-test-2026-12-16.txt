@@ -1,0 +1,9 @@
+YOURSANCTUARY AI Agent — ручная проверка резерва без ImageGen.
+
+Поиск и скачивание оригинала Mger Akopian / Pexels выполнены; лицензия допускает рекламу и адаптацию. Создан редактируемый Canva-макет 1080×1350 (фото и четыре текстовых слоя): https://www.canva.com/d/06_KoPjWcgZSf_w
+
+Проверенный PNG 1080×1350, локальная растеризация собственной вёрстки, не прямой экспорт Canva: https://chatgpt.com/library?file_id=libfile_71fd2af18b70819186666f7059868093&account_id=personal
+
+Источник и отчёт: https://chatgpt.com/library?file_id=libfile_2e834f9509c0819182603a1b1e7e5f43&account_id=personal
+
+Резервный маршрут добавлен в регламент. Не использовались ImageGen, платные API или видео. Публичной публикации нет. Автономная проверка по расписанию пока не подтверждена.
