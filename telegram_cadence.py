@@ -7,8 +7,8 @@ from telegram_client import TelegramAPI
 from telegram_editorial import DRAFTS, render
 
 ANCHOR = date(2026, 12, 3)
-# Seven distinct editorial slots; video remains an explicit gated format.
-QUEUE = (("text", 0), ("image", 2), ("video", 1), ("text", 4),
+# Historical pilot; video is excluded. ChatGPT provides new text drafts.
+QUEUE = (("text", 0), ("image", 2), ("text", 1), ("text", 4),
          ("image", 3), ("text", 5), ("text", 6))
 
 def prepare_image(db, draft):
@@ -25,11 +25,6 @@ def prepare_image(db, draft):
     if media.layout.get("mode") not in {"editorial", "headline_only"}:
         raise RuntimeError("Image does not meet approved layout")
     return media.image_path
-
-def prepare_video():
-    # Do not repeat the unapproved pilot or bypass the storage access policy.
-    # A later, explicitly approved episode can replace this gate.
-    raise RuntimeError("Video source access and editorial approval pending")
 
 def slot_for(day):
     delta = (day - ANCHOR).days
@@ -58,9 +53,9 @@ def main():
     draft = DRAFTS[index]
     caption = render(draft)
     media = None
-    if kind in {"image", "video"}:
+    if kind == "image":
         try:
-            media = prepare_image(db, draft) if kind == "image" else prepare_video()
+            media = prepare_image(db, draft)
         except Exception as exc:
             print("MEDIA_FALLBACK", kind, type(exc).__name__, flush=True)
             kind = "text"

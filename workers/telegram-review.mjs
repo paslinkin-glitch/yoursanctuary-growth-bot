@@ -80,6 +80,34 @@ async function telegram(request, db) {
     return response({ ok: false }, 403);
   }
   const update = await request.json();
+  const incoming = update.message;
+  if (incoming) {
+    const chat = incoming.chat;
+    if (String(incoming.from?.id) !== config.admin || String(chat?.id) !== config.admin ||
+        chat?.type !== "private" || incoming.from?.is_bot || !Number.isSafeInteger(update.update_id)) {
+      return response({ ok: true });
+    }
+    const reply = text => response({ method: "sendMessage", chat_id: config.admin, text, disable_web_page_preview: true });
+    const raw = typeof incoming.text === "string" ? incoming.text.trim() : "";
+    if (/^\/(?:start|help)(?:@\w+)?$/i.test(raw)) {
+      return reply("YOURSANCTUARY AI Agent. Напишите поручение обычным текстом. /status — очередь. Не отправляйте пароли и ключи. Публикации отдельно согласуются.");
+    }
+    if (/^\/status(?:@\w+)?$/i.test(raw)) {
+      const counts = await db.prepare("SELECT status, COUNT(*) AS n FROM agent_tasks GROUP BY status").all();
+      const n = Object.fromEntries(counts.results.map(row => [row.status, row.n]));
+      return reply("Очередь: ожидают " + (n.queued || 0) + ", подготовлены " + (n.drafted || 0) + ", доставлены " + (n.delivered || 0) + ", требуют внимания " + (n.blocked || 0) + ".");
+    }
+    if (!raw) return reply("Пока принимаю только текстовые поручения.");
+    const prompt = raw.replace(/^\/task(?:@\w+)?\s+/i, "").trim();
+    if (prompt.startsWith("/") || prompt.length > 1500 || !prompt) {
+      return reply("Напишите задание обычным текстом (до 1500 символов). /help — справка.");
+    }
+    const task = await db.prepare(
+      "INSERT INTO agent_tasks(update_id,prompt,status) VALUES(?,?,'queued') ON CONFLICT(update_id) DO NOTHING RETURNING update_id"
+    ).bind(update.update_id, prompt).first();
+    if (!task) return response({ ok: true });
+    return reply("Поручение №" + task.update_id + " принято. Результат поступит в личный чат после обработки ChatGPT. Это не разрешение на публичную публикацию или расходы.");
+  }
   const callback = update.callback_query;
   if (typeof callback?.id !== "string") return response({ ok: true });
   const chat = callback.message?.chat;
@@ -148,7 +176,8 @@ export default {
     try {
       if (pathname === "/health" && request.method === "GET") {
         await env.REVIEWS.prepare("SELECT 1 FROM review_items LIMIT 1").first();
-        return response({ ok: true });
+        await env.REVIEWS.prepare("SELECT 1 FROM agent_tasks LIMIT 1").first();
+        return response({ ok: true, agent_queue: true });
       }
       if (pathname === "/telegram" && request.method === "POST") return await telegram(request, env.REVIEWS);
       if (pathname.startsWith("/internal/")) return await runner(request, env.REVIEWS, pathname);

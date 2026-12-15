@@ -1,7 +1,5 @@
-name: Telegram editorial cadence
+name: Telegram editorial pilot (manual archive)
 on:
-  schedule:
-    - cron: '0 10 * * *'
   workflow_dispatch:
 permissions:
   contents: write

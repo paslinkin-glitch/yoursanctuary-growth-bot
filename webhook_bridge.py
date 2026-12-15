@@ -105,6 +105,32 @@ class WebhookBridge:
             raise RuntimeError("Telegram has not confirmed the review webhook")
         print("WEBHOOK_ACTIVE")
 
+    def enable_agent_messages(self, telegram: TelegramAPI) -> bool:
+        """Enable new message delivery only after the live Worker reports the queue."""
+        current = telegram.get_webhook_info()
+        expected = self.url + "/telegram"
+        if current.get("url") != expected:
+            return False
+        if set(current.get("allowed_updates") or []) == {"callback_query", "message"}:
+            return True
+        try:
+            health = requests.get(self.url + "/health", timeout=(5, 15), allow_redirects=False)
+            if health.status_code != 200 or health.json().get("agent_queue") is not True:
+                return False
+        except (requests.RequestException, ValueError):
+            return False
+        telegram.api_call("setWebhook", {
+            "url": expected,
+            "secret_token": review_key(telegram.token, "telegram-review"),
+            "allowed_updates": '["callback_query","message"]',
+            "drop_pending_updates": "false",
+            "max_connections": 10,
+        })
+        verified = telegram.get_webhook_info()
+        if verified.get("url") != expected or set(verified.get("allowed_updates") or []) != {"callback_query", "message"}:
+            raise RuntimeError("Telegram did not confirm agent message routing")
+        return True
+
     def sync(self, db: GrowthDB) -> dict:
         decisions = self._call("GET", "pending")["decisions"]
         if env("GITHUB_REF_NAME") != "main":
