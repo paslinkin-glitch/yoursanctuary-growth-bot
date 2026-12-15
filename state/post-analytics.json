@@ -31,7 +31,34 @@
     }
   ],
   "limitations": [
-    "Current authenticated PostZen read-only run not confirmed; live individual Instagram and Telegram post metrics are not available yet.",
-    "Telegram subscriber snapshots are in state/channel-growth-metrics.json and are not individual-post analytics."
-  ]
+    "16.12.2026: both exact accounts connected after Instagram reauthorization. Current per-post metrics not yet collected; private reader lacks a read-only key.",
+    "PostZen Telegram integration does not expose post metrics; Telegram subscriber snapshots remain separate.",
+    "Instagram clicks and first swipes are not provided by PostZen; require independently verified attribution."
+  ],
+  "lastManualCheck": {
+    "date": "2026-12-16",
+    "observedAt": "2026-12-15T22:08:22.5525390Z",
+    "source": {
+      "kind": "verified_workflow_log",
+      "url": "https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/48924326171/job/152954360650"
+    },
+    "instagram": {
+      "connection": "connected",
+      "result": "unavailable",
+      "reason": "Private collector requires a read-only PostZen key; history was read (5 records, not a count of verified published posts)."
+    },
+    "telegram": {
+      "connection": "connected",
+      "result": "unavailable",
+      "reason": "PostZen Telegram Bot API does not expose post metrics; history read 3 records. Public channel counters not available through the current browser."
+    },
+    "privateCollector": {
+      "result": "unavailable",
+      "reason": "missing_readonly_key",
+      "source": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49659579263/job/152954190958"
+      }
+    }
+  }
 }
