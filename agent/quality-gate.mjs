@@ -4,9 +4,9 @@ import { pathToFileURL } from "node:url";
 // Structural acceptance gate. Actual evidence must be inspected by the agent.
 export const REQUIRED_CHECKS = Object.freeze({
   text: ["intent_and_brand", "facts_and_originality", "language_and_format"],
-  image: ["actual_file_and_dimensions", "source_and_rights", "visual_quality", "brand_and_readability", "delivery_link"],
+  image: ["actual_file_and_dimensions", "source_and_rights", "visual_quality", "brand_and_readability", "typography_mobile", "delivery_link"],
   video_brief: ["intent_and_concept", "shot_plan_and_brand", "source_and_approval_conditions"],
-  video_review: ["exact_file_and_full_review", "technical_format_and_audio", "brand_and_readability", "rights_and_sources"],
+  video_review: ["exact_file_and_full_review", "technical_format_and_audio", "dramaturgy_and_editing", "color_and_realism", "brand_and_readability", "typography_mobile", "rights_and_sources"],
   video_handoff: ["exact_file_and_version", "access_and_private_link"],
   analytics: ["source_and_period", "calculation_and_denominator", "limitations_and_next_action"],
   publishing_draft: ["exact_media_and_rights", "channel_and_caption", "private_draft_package"],
