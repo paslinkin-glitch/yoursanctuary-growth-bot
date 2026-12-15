@@ -1254,5 +1254,38 @@
         }
       }
     }
+  },
+  "nextExperiment": {
+    "status": "proposed_not_produced_or_published",
+    "createdOn": "2026-12-16",
+    "source": {
+      "kind": "verified_private_workflow_log",
+      "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49662216253/job/152963615920"
+    },
+    "baseline": {
+      "format": "reel",
+      "horizon": "72h",
+      "sampleSize": 2,
+      "observations": [
+        {
+          "id": "instagram:Dg4k4VfABbp",
+          "ageHours": 60.5,
+          "skipRate": 66.7
+        },
+        {
+          "id": "instagram:Dg3y2nUh7DE",
+          "ageHours": 67.8,
+          "skipRate": 75.9
+        }
+      ],
+      "limitation": "Only two comparable videos. The cause of the skips is unknown; no claim about the actual creative differences."
+    },
+    "hypothesis": "Узнаваемая бытовая деталь крупным планом в первые три секунды может уменьшить долю ранних пропусков по сравнению с общим планом при той же кинематографичной истории.",
+    "control": "Вступление общим планом сцены.",
+    "variant": "В первые три секунды — крупный план узнаваемой детали той же сцены.",
+    "holdConstant": "Длительность, дальнейший монтаж, типографика, сюжет, площадка, сопоставимые условия и время публикации; только размер плана в начале.",
+    "primaryMetric": "skipRate_at_72h",
+    "decisionRule": "После минимум трёх готовых и отдельно одобренных к публикации роликов каждого варианта сравнить медианы skipRate в окне 60–84 часа. Снижение на 10 процентных пунктов — предварительный ориентир для дальнейшего теста, не утверждённый KPI/статистическое доказательство.",
+    "noAutomaticPublishing": true
   }
 }
