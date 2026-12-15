@@ -1,0 +1,28 @@
+name: Instagram direct analytics private pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/instagram-direct-analytics.yml'
+permissions:
+  contents: read
+concurrency:
+  group: instagram-direct-analytics-private
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate collector
+        run: node --test agent/instagram-direct-analytics.test.mjs
+      - name: Read verified Instagram insights
+        env:
+          INSTAGRAM_INSIGHTS_READONLY_TOKEN: ${{ secrets.INSTAGRAM_INSIGHTS_READONLY_TOKEN }}
+        run: node agent/instagram-direct-analytics.mjs
