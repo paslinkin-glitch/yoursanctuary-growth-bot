@@ -1,7 +1,816 @@
 {
   "schemaVersion": 1,
   "updatedOn": "2026-12-16",
-  "posts": [],
+  "posts": [
+    {
+      "id": "instagram:Dg9q57goJiB",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg9q57goJiB/",
+      "publishedAt": "2026-12-15T09:10:27.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 6,
+            "impressions": 6,
+            "reach": 5,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg65SjOIfRu",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg65SjOIfRu/",
+      "publishedAt": "2026-12-14T07:16:13.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 174,
+            "impressions": 174,
+            "reach": 155,
+            "likes": 2,
+            "reactions": null,
+            "comments": 1,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg64WYwoQ7-",
+      "platform": "instagram",
+      "format": "image",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/p/Dg64WYwoQ7-/",
+      "publishedAt": "2026-12-14T07:07:44.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 10,
+            "impressions": 10,
+            "reach": 6,
+            "likes": 1,
+            "reactions": null,
+            "comments": 1,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg5Oc6PoUXI",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg5Oc6PoUXI/",
+      "publishedAt": "2026-12-13T15:43:33.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 141,
+            "impressions": 141,
+            "reach": 132,
+            "likes": 4,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg4vCHOIEie",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg4vCHOIEie/",
+      "publishedAt": "2026-12-13T11:08:03.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 118,
+            "impressions": 118,
+            "reach": 106,
+            "likes": 3,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 1,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg4k4VfABbp",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg4k4VfABbp/",
+      "publishedAt": "2026-12-13T09:39:16.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 25,
+            "impressions": 25,
+            "reach": 19,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg3-49GDcCN",
+      "platform": "instagram",
+      "format": "image",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/p/Dg3-49GDcCN/",
+      "publishedAt": "2026-12-13T04:07:13.235Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 7,
+            "impressions": 7,
+            "reach": 4,
+            "likes": 3,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg3y2nUh7DE",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg3y2nUh7DE/",
+      "publishedAt": "2026-12-13T02:22:20.161Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 30,
+            "impressions": 30,
+            "reach": 29,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg3vxICIxnR",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg3vxICIxnR/",
+      "publishedAt": "2026-12-13T01:55:26.273Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": []
+    },
+    {
+      "id": "instagram:Dg1ujYbIiHY",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg1ujYbIiHY/",
+      "publishedAt": "2026-12-12T07:06:17.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 18,
+            "impressions": 18,
+            "reach": 16,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg1ZVsAjrz3",
+      "platform": "instagram",
+      "format": "image",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/p/Dg1ZVsAjrz3/",
+      "publishedAt": "2026-12-12T04:00:35.890Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 6,
+            "impressions": 6,
+            "reach": 5,
+            "likes": 2,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg09X6lAufP",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg09X6lAufP/",
+      "publishedAt": "2026-12-11T23:56:18.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 9,
+            "impressions": 9,
+            "reach": 9,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg08-4rAEZ-",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg08-4rAEZ-/",
+      "publishedAt": "2026-12-11T23:52:53.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 36,
+            "impressions": 36,
+            "reach": 38,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg081yYgBmI",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg081yYgBmI/",
+      "publishedAt": "2026-12-11T23:51:38.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 31,
+            "impressions": 31,
+            "reach": 30,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg08w8NgBFf",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg08w8NgBFf/",
+      "publishedAt": "2026-12-11T23:50:59.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 138,
+            "impressions": 138,
+            "reach": 129,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 1,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg08mq5ga04",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg08mq5ga04/",
+      "publishedAt": "2026-12-11T23:49:36.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 61,
+            "impressions": 61,
+            "reach": 56,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:Dg08bBNA_DL",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/Dg08bBNA_DL/",
+      "publishedAt": "2026-12-11T23:48:00.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 2,
+            "impressions": 2,
+            "reach": 3,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:DgzSxpuG_6G",
+      "platform": "instagram",
+      "format": "image",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/p/DgzSxpuG_6G/",
+      "publishedAt": "2026-12-11T08:24:49.031Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": []
+    },
+    {
+      "id": "instagram:DgzLYy0on5p",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/DgzLYy0on5p/",
+      "publishedAt": "2026-12-11T07:20:26.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:16.526Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 17,
+            "impressions": 17,
+            "reach": 17,
+            "likes": 2,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:DgxhRx2o7MM",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/DgxhRx2o7MM/",
+      "publishedAt": "2026-12-10T15:53:15.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:22.114Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 126,
+            "impressions": 126,
+            "reach": 106,
+            "likes": 3,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 2,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:DgpPnYBujQH",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/DgpPnYBujQH/",
+      "publishedAt": "2026-12-07T10:44:50.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 41,
+            "impressions": 41,
+            "reach": 33,
+            "likes": 2,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:DgpOz-NuivY",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/DgpOz-NuivY/",
+      "publishedAt": "2026-12-07T10:38:00.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 8,
+            "impressions": 8,
+            "reach": 3,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:DgpMsyVu3hI",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/DgpMsyVu3hI/",
+      "publishedAt": "2026-12-07T10:19:22.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:21.001Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 22,
+            "impressions": 22,
+            "reach": 16,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:DgpMC3_usEw",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/DgpMC3_usEw/",
+      "publishedAt": "2026-12-07T10:13:39.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:22.114Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 4,
+            "impressions": 4,
+            "reach": 4,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:DgpLTFnOj1o",
+      "platform": "instagram",
+      "format": "reel",
+      "topic": null,
+      "publicUrl": "https://www.instagram.com/reel/DgpLTFnOj1o/",
+      "publishedAt": "2026-12-07T10:07:21.000Z",
+      "publicationSource": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-15T22:07:22.114Z",
+          "retrievedAt": "2026-12-15T22:13:00.605Z",
+          "source": {
+            "kind": "verified_private_workflow_log",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+          },
+          "metrics": {
+            "views": 15,
+            "impressions": 15,
+            "reach": 13,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ]
+    }
+  ],
   "aggregateObservations": [
     {
       "platform": "instagram",
@@ -31,9 +840,10 @@
     }
   ],
   "limitations": [
-    "16.12.2026: both exact accounts connected after Instagram reauthorization. Current per-post metrics not yet collected; private reader lacks a read-only key.",
+    "16.12.2026: Instagram private reader verified 25 published posts, 23 with account-scoped metrics. Two published posts lack measurements. Data coverage limited to records returned by PostZen, including imported external posts; no assumed completeness.",
     "PostZen Telegram integration does not expose post metrics; Telegram subscriber snapshots remain separate.",
-    "Instagram clicks and first swipes are not provided by PostZen; require independently verified attribution."
+    "Instagram clicks and first swipes are not provided by PostZen; require independently verified attribution.",
+    "Provider metric lastUpdated is used when valid; read time is separately recorded. No unique cross-post audience; historical aggregate is separate."
   ],
   "lastManualCheck": {
     "date": "2026-12-16",
@@ -58,6 +868,47 @@
       "source": {
         "kind": "verified_private_workflow_log",
         "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49659579263/job/152954190958"
+      }
+    }
+  },
+  "lastManualCollectorCheck": {
+    "date": "2026-12-16",
+    "observedAt": "2026-12-15T22:13:00.605Z",
+    "source": {
+      "kind": "verified_private_workflow_log",
+      "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49660521728/job/152957554367"
+    },
+    "checks": {
+      "instagram": {
+        "result": "verified",
+        "reason": "verified_account_scoped_post_metrics",
+        "publicPosts": 25,
+        "metricRows": 23,
+        "connection": "connected",
+        "diagnostics": {
+          "historyRecords": 5,
+          "publishedTargets": 5,
+          "historyWithDateAndLink": 0,
+          "analyticsRecords": 25,
+          "scopedAnalyticsRows": 25,
+          "publishedAnalyticsRows": 25,
+          "analyticsWithDateAndLink": 25
+        }
+      },
+      "telegram": {
+        "result": "unavailable",
+        "reason": "telegram_bot_api_no_post_metrics",
+        "publicPosts": 0,
+        "connection": "connected",
+        "diagnostics": {
+          "historyRecords": 3,
+          "publishedTargets": 3,
+          "historyWithDateAndLink": 0,
+          "analyticsRecords": 0,
+          "scopedAnalyticsRows": 0,
+          "publishedAnalyticsRows": 0,
+          "analyticsWithDateAndLink": 0
+        }
       }
     }
   }
