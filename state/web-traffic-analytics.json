@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "observations": [
+    {
+      "date": "2026-12-16",
+      "observedAt": "2026-12-15T22:39:47.504Z",
+      "window": {
+        "startDate": "2026-12-09",
+        "endDate": "2026-12-15",
+        "referenceTimezone": "Asia/Vladivostok"
+      },
+      "siteHosts": [
+        "yoursanctuary.ru",
+        "www.yoursanctuary.ru"
+      ],
+      "source": {
+        "kind": "verified_private_workflow_log",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49665490751/job/152975309134"
+      },
+      "checks": {
+        "googleAnalytics": {
+          "result": "unavailable",
+          "reason": "missing_ga4_readonly_credentials_or_property_id"
+        },
+        "yandexMetrika": {
+          "result": "verified",
+          "reason": "counter_aggregate_report"
+        }
+      },
+      "sources": {
+        "yandexMetrika": {
+          "scope": "landing_hostname_filtered",
+          "totals": {
+            "users": 27,
+            "visits": 39,
+            "pageviews": 57
+          },
+          "sampled": false,
+          "sampleShare": 1,
+          "timezone": null,
+          "channels": [
+            {
+              "channel": "direct",
+              "metrics": {
+                "users": 23,
+                "visits": 32,
+                "pageviews": 45
+              }
+            },
+            {
+              "channel": "social",
+              "metrics": {
+                "users": 4,
+                "visits": 5,
+                "pageviews": 6
+              }
+            },
+            {
+              "channel": "internal",
+              "metrics": {
+                "users": 2,
+                "visits": 2,
+                "pageviews": 6
+              }
+            }
+          ],
+          "channelsStatus": "verified",
+          "channelsSampled": false
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Source metrics are host-filtered provider aggregates. Do not add users across channels or providers; do not infer Instagram post attribution or app swipes. Yandex counter timezone is not verified."
+  ],
+  "updatedOn": "2026-12-16"
+}
