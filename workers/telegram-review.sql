@@ -16,3 +16,15 @@ CREATE TABLE IF NOT EXISTS review_items (
 
 CREATE INDEX IF NOT EXISTS review_sync_queue
   ON review_items(synced, update_id) WHERE choice IS NOT NULL;
+
+-- Additive private agent queue. Never store credentials, user profiles, or public chat content.
+CREATE TABLE IF NOT EXISTS agent_tasks (
+  update_id INTEGER PRIMARY KEY,
+  prompt TEXT NOT NULL CHECK(length(prompt) BETWEEN 1 AND 1500),
+  status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','drafted','delivered','blocked')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  result_path TEXT,
+  commit_sha TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS agent_task_status ON agent_tasks(status,update_id);

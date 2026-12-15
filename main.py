@@ -970,6 +970,11 @@ def run_cloud_tick(force_post: bool = False) -> int:
 
     bridge = WebhookBridge.from_env()
     if bridge:
+        if env("GITHUB_REF_NAME") == "main":
+            try:
+                print("AGENT_MESSAGES_ENABLED", bridge.enable_agent_messages(telegram))
+            except Exception as exc:
+                log.warning("Agent message routing not activated: %s", type(exc).__name__)
         print(f"WEBHOOK_SYNC {bridge.sync(db)}")
     elif not telegram.get_webhook_info().get("url"):
         stored_offset = db.get_meta("tg_update_offset")

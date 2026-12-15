@@ -1,0 +1,42 @@
+name: AI Agent · activate Telegram commands
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/agent-activate.yml', 'webhook_bridge.py', 'workers/telegram-review.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sanctuary-bot-cloud
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: |
+          python -m py_compile webhook_bridge.py
+      - name: Activate only the verified private command queue
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
+          YS_REVIEW_WEBHOOK_URL: https://telegram-review.yoursanctuary-growth.workers.dev
+        run: |
+          python - <<'PY'
+          from config import env
+          from telegram_client import TelegramAPI
+          from webhook_bridge import WebhookBridge
+          admin = env("TG_ADMIN_CHAT_ID")
+          tg = TelegramAPI(env("TG_BOT_TOKEN"), "", admin)
+          if not admin or tg.get_chat(admin).get("type") != "private":
+              raise SystemExit("Private administrator required")
+          if not WebhookBridge.from_env().enable_agent_messages(tg):
+              raise SystemExit("Agent queue not available; original routing preserved")
+          print("AGENT_MESSAGES_ENABLED true")
+          PY

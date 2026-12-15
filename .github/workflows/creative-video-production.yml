@@ -1,19 +1,15 @@
-name: Creative Studio · video production ($0)
+name: Creative Studio · photo production ($0)
 
-# One approved brief -> one free cloud generation -> FFmpeg finish -> QC -> private Telegram.
-# Manual by default. The daily schedule only acts when the current brief is approved.
+# Legacy video generation removed. Explicit photo-only production remains.
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'preflight, selftest, produce, or recover a pre-generation rejection'
+        description: 'photo, or offline selftest'
         type: choice
-        options: [preflight, selftest, produce, photo, recover]
-        default: preflight
+        options: [photo, selftest]
+        default: selftest
         required: true
-  schedule:
-    - cron: '0 6 * * *'
-    - cron: '0 10 * * *'
 
 permissions:
   contents: write
@@ -29,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      MAX_DAILY_VIDEO: '1'
+      MAX_DAILY_VIDEO: '0'
       MAX_DAILY_PHOTO: '1'
       MAX_SPEND_USD: '0'
       ALLOW_PAID_FALLBACK: 'false'
@@ -82,38 +78,17 @@ jobs:
           python -m creative_studio.media_providers
           python -m creative_studio.video_qc
           ffmpeg -version | head -n 1
-      - name: Preflight every provider
-        if: ${{ inputs.mode != 'selftest' }}
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          AGNES_FREE_API_KEY: ${{ secrets.AGNES_API_TOKEN }}
-          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          NOVAI_API_KEY: ${{ secrets.NOVAI_API_TOKEN }}
-        run: python -u -m creative_studio.production preflight
-      - name: Recover one proven pre-generation rejection
-        if: ${{ inputs.mode == 'recover' }}
-        run: python -u -m creative_studio.production recover "resolution divisor 64 verified in LTX-2 source"
       - name: Finish and QC a synthetic fixture
         if: ${{ inputs.mode == 'selftest' }}
         run: python -u -m creative_studio.production selftest
       - name: Produce and deliver photo
         continue-on-error: true
-        if: ${{ (github.event_name == 'schedule' || inputs.mode == 'produce' || inputs.mode == 'photo') && vars.YS_ACTIONS_ZERO_COST == 'true' }}
+        if: ${{ inputs.mode == 'photo' && vars.YS_ACTIONS_ZERO_COST == 'true' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
         run: python -u -m creative_studio.production photo
-      - name: Produce and deliver
-        if: ${{ (github.event_name == 'schedule' || inputs.mode == 'produce') && vars.YS_ACTIONS_ZERO_COST == 'true' }}
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          AGNES_FREE_API_KEY: ${{ secrets.AGNES_API_TOKEN }}
-          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          NOVAI_API_KEY: ${{ secrets.NOVAI_API_TOKEN }}
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
-        run: python -u -m creative_studio.production produce
       - name: Publish report and state
         if: always()
         run: |
@@ -129,7 +104,8 @@ jobs:
         with:
           name: media-${{ github.run_id }}
           path: |
-            state/media/**/*.mp4
+            state/media/**/*.jpg
+            state/media/**/*.png
             reports/media/**/*.json
           if-no-files-found: ignore
           retention-days: 2
