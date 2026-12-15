@@ -32,3 +32,20 @@ test("no false acceptance through empty evidence or duplicate result",()=>{
  assert.throws(()=>assess({requested:[stage("t","text")],results:[r]}),/evidence/);
  const x=pass("t","text");assert.throws(()=>assess({requested:[stage("t","text")],results:[x,x]}),/duplicate/);
 });
+
+test("image typography needs independently verified mobile evidence",()=>{
+ const r=pass("i","image");delete r.checks.typography_mobile;
+ const x=assess({requested:[stage("i","image")],results:[r]});
+ assert.equal(x.status,"blocked");assert.equal(x.stages[0].issues[0].check,"typography_mobile");
+});
+test("video editing and color cannot be inferred from successful export",()=>{
+ const r=pass("v","video_review");
+ delete r.checks.dramaturgy_and_editing;delete r.checks.color_and_realism;delete r.checks.typography_mobile;
+ const x=assess({requested:[stage("v","video_review")],results:[r]});
+ assert.equal(x.status,"blocked");assert.deepEqual(x.stages[0].issues.map(i=>i.check),["dramaturgy_and_editing","color_and_realism","typography_mobile"]);
+});
+test("failed title design calls for revision and blocks after two attempts",()=>{
+ const r=pass("v","video_review");r.checks.typography_mobile={status:"fail",evidence:"Title reads like automatic subtitles and loses contrast at a cut",repairable:true};
+ assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"revise");
+ r.attempts=2;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"blocked");
+});
