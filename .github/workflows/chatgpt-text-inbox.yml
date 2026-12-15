@@ -30,7 +30,7 @@ jobs:
           YS_PUBLISH_APPROVED: 'false'
         run: |
           python - <<'PY'
-          import os, subprocess, re
+          import os, subprocess, re, json
           from pathlib import Path
           from config import env
           from telegram_client import TelegramAPI
@@ -49,7 +49,35 @@ jobs:
               if not body or len(body.encode('utf-16-le')) // 2 > 3700:
                   raise ValueError('Invalid draft length')
               from html import escape
-              result = tg.send_message(tg.admin_chat_id, '<b>YOURSANCTUARY · на согласование</b>\n\n' + escape(body), parse_mode='HTML', disable_web_page_preview=True)
+              # Media protocol is explicit: only verified final Library media links.
+              # Legacy text-only drafts retain their existing delivery behavior.
+              media_lines = [line.strip() for line in body.splitlines() if line.strip().startswith(('MEDIA_IMAGE:', 'MEDIA_VIDEO:'))]
+              if media_lines:
+                  buttons, seen = [], set()
+                  for line in media_lines:
+                      match = re.fullmatch(r'MEDIA_(IMAGE|VIDEO): (https://chatgpt\.com/library\?file_id=libfile_[a-zA-Z0-9]+&account_id=personal)', line)
+                      if not match:
+                          raise ValueError('Invalid final media reference')
+                      kind, url = match.groups()
+                      if url not in seen:
+                          label = 'Открыть изображение' if kind == 'IMAGE' else 'Открыть видео'
+                          buttons.append([{'text': label, 'url': url}])
+                          seen.add(url)
+                  if len(buttons) > 10:
+                      raise ValueError('Too many final media references')
+                  # Do not show sources, editable designs, packages or raw URLs.
+                  # A single material blocker may remain, with no links.
+                  blocker = next((line.strip() for line in body.splitlines() if line.strip().startswith('Блокер: ')), '')
+                  blocker = re.sub(r'https?://\S+', '', blocker).strip()[:600]
+                  text = 'Медиа готово.' + ('\n\n' + blocker if len(blocker) > len('Блокер:') else '')
+                  result = tg.api_call('sendMessage', {
+                      'chat_id': tg.admin_chat_id,
+                      'text': text,
+                      'disable_web_page_preview': 'true',
+                      'reply_markup': json.dumps({'inline_keyboard': buttons}, ensure_ascii=False),
+                  }, timeout=30)
+              else:
+                  result = tg.send_message(tg.admin_chat_id, '<b>YOURSANCTUARY · на согласование</b>\n\n' + escape(body), parse_mode='HTML', disable_web_page_preview=True)
               if not result.get('message_id'):
                   raise RuntimeError('Telegram did not confirm delivery')
               print('CHATGPT_DRAFT_SENT', p, result['message_id'])
