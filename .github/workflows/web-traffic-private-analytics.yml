@@ -1,0 +1,30 @@
+name: Website analytics private pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/web-traffic-private-analytics.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ys-web-traffic-private
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate aggregate traffic reader
+        run: node --test agent/web-traffic-private-analytics.test.mjs
+      - name: Read authorised site reports privately
+        env:
+          GA4_PROPERTY_ID: ${{ vars.GA4_PROPERTY_ID }}
+          GA4_READONLY_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_READONLY_SERVICE_ACCOUNT_JSON }}
+          YANDEX_METRIKA_READONLY_TOKEN: ${{ secrets.YANDEX_METRIKA_READONLY_TOKEN }}
+        run: node agent/web-traffic-private-analytics.mjs
