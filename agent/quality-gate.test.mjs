@@ -49,3 +49,11 @@ test("failed title design calls for revision and blocks after two attempts",()=>
  assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"revise");
  r.attempts=2;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"blocked");
 });
+
+test("reference calibration cannot be replaced by a generic quality pass",()=>{
+ for (const kind of ["image","video_brief","video_review"]) {
+  const r=pass("v",kind);delete r.checks.reference_calibration;
+  const q=assess({requested:[stage("v",kind)],results:[r]});
+  assert.equal(q.status,"blocked");assert.equal(q.stages[0].issues[0].check,"reference_calibration");
+ }
+});
