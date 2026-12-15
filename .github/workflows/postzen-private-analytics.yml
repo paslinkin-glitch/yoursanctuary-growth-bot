@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/postzen-private-analytics.yml'
       - 'state/post-analytics-request.json'
-      # Collector schema updates are validated in a fresh private run.
+      # Reels retention metrics validated within the existing private reader.
 permissions:
   contents: read
 concurrency:
@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '22'
       - name: Validate collector
-        run: node --test agent/postzen-private-analytics.test.mjs
+        run: node --test agent/postzen-private-analytics.test.mjs agent/post-analytics.test.mjs
       - name: Read post analytics privately
         env:
           POSTZEN_ANALYTICS_READONLY_KEY: ${{ secrets.POSTZEN_ANALYTICS_READONLY_KEY }}
