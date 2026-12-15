@@ -29,3 +29,24 @@ test('external rows and missing publication timestamps in history are recovered 
  assert.equal(r.posts.find(x=>x.id==="instagram:pending").metrics.views,null);
  assert.ok(!r.posts.find(x=>x.id==="instagram:wrong"||x.id==="instagram:draft"));
 });
+
+test("advanced Reels metrics only for verified account, published and synced Reels; missing and invalid remain null",async()=>{
+ const row=(id,format,metrics,accountId="ig",syncStatus="synced")=>({postId:id,status:"published",publishedAt,mediaType:format,platformAnalytics:[{platform:"instagram",accountId,status:"published",platformPostUrl:"https://www.instagram.com/"+(format==="reel"?"reel":"p")+"/"+id+"/",syncStatus,analytics:metrics}]});
+ const get=async(e,p)=>e==="accounts"?{code:200,data:{accounts}}:e==="posts"?{code:200,data:{posts:[]}}:{code:200,data:{posts:[
+  row("real","reel",{views:30,skipRate:21.5,avgWatchTimeMs:1600.5,totalWatchTimeMs:53000,lastUpdated:publishedAt,insights:{audienceGenders:[{gender:"PRIVATE"}]}}),
+  row("zero","reel",{skipRate:0,avgWatchTimeMs:null,totalWatchTimeMs:-30}),
+  row("invalid","reel",{views:4,skipRate:101,avgWatchTimeMs:"55",totalWatchTimeMs:Infinity}),
+  row("image","image",{views:5,skipRate:50,avgWatchTimeMs:400}),
+  row("wrong","reel",{skipRate:99},"other"),
+  row("pending","reel",{skipRate:99},"ig","pending")
+ ]}};
+ const r=await collect(get,at);
+ assert.equal(r.checks.instagram.reelMetricRows,2);
+ assert.deepEqual(r.posts.find(p=>p.id==="instagram:real").reelMetrics,{skipRate:21.5,avgWatchTimeMs:1600.5,totalWatchTimeMs:53000});
+ assert.deepEqual(r.posts.find(p=>p.id==="instagram:zero").reelMetrics,{skipRate:0,avgWatchTimeMs:null,totalWatchTimeMs:null});
+ assert.deepEqual(r.posts.find(p=>p.id==="instagram:invalid").reelMetrics,{skipRate:null,avgWatchTimeMs:null,totalWatchTimeMs:null});
+ assert.equal(r.posts.find(p=>p.id==="instagram:image").reelMetrics,undefined);
+ assert.equal(r.posts.find(p=>p.id==="instagram:pending").reelMetrics,undefined);
+ assert.ok(!JSON.stringify(r).includes("PRIVATE"));
+ assert.ok(!r.posts.find(p=>p.id==="instagram:wrong"));
+});
