@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/postzen-private-analytics.yml'
       - 'state/post-analytics-request.json'
+      # Collector schema updates are validated in a fresh private run.
 permissions:
   contents: read
 concurrency:
