@@ -73,5 +73,20 @@
   "limitations": [
     "Source metrics are host-filtered provider aggregates. Do not add users across channels or providers; do not infer Instagram post attribution or app swipes. Yandex counter timezone is not verified."
   ],
-  "updatedOn": "2026-12-16"
+  "updatedOn": "2026-12-16",
+  "lastManualCheck": {
+    "date": "2026-12-16",
+    "observedAt": "2026-12-15T22:42:02.652Z",
+    "source": {
+      "kind": "verified_private_workflow_log",
+      "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49665916147/job/152976807757"
+    },
+    "result": "verified",
+    "reason": "counter_aggregate_report",
+    "window": {
+      "startDate": "2026-12-09",
+      "endDate": "2026-12-15",
+      "referenceTimezone": "Asia/Vladivostok"
+    }
+  }
 }
