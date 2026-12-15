@@ -1,0 +1,12 @@
+YOURSANCTUARY — проверка поиска изображений
+«Зимний свет в пути» — новый органический пост.
+
+Основной маршрут: Pexels и Unsplash проверены. Выбран референс Adrien Olichon: https://www.pexels.com/photo/forest-and-mountains-in-snow-behind-train-windows-16059701/ (горы в зимнем окне поезда). Альтернатива: https://unsplash.com/photos/snowy-mountains-seen-through-a-train-window-9XUOiQnBx9k.
+Права: Pexels License https://www.pexels.com/license/ разрешает бесплатное коммерческое использование и переработку; атрибуция необязательна, запрещено подразумевать одобрение. JPEG 4000×6000 скачан официально и осмотрен.
+
+Готовая карточка PNG 1080×1350: https://chatgpt.com/library?file_id=libfile_9e87a715df1c8191adc2659c2ab69375&account_id=personal
+Исходный кадр: https://chatgpt.com/library?file_id=libfile_ef8b2621fdc081919881f84812416146&account_id=personal
+Источник и проверка: https://chatgpt.com/library?file_id=libfile_40556b70904081918e4d44f02cacb9e1&account_id=personal
+
+Подпись: За окном меняется свет, а дорога продолжается. В YOURSANCTUARY новый пейзаж — в одном свайпе. https://yoursanctuary.ru/
+Контроль качества: 2/2 (текст, изображение). Резерв ImageGen не понадобился: пригодное лицензированное фото найдено, скачано и свёрстано. Локальный PNG, отдельный редактируемый макет не создавался. Это стоковая фотография, не собственная съёмка. Публично не опубликовано.
