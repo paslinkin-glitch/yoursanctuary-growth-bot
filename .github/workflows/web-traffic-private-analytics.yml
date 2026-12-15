@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/web-traffic-private-analytics.yml'
+      # Reporting API query parameters corrected and retested.
 permissions:
   contents: read
 concurrency:
