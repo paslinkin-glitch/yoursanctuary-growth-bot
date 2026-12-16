@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "mode": "internal_demo",
+  "brand": "Твое пространство",
+  "new_interface_capture": false,
+  "interface_mode": "not_shown",
+  "statement": "Сначала окно отделяет от мира, затем взгляд становится свободным.",
+  "initial_state": "близость преграды и отражения",
+  "final_state": "открывающийся пейзаж",
+  "metaphor": "стекло между человеком и пространством",
+  "shots": [
+    {
+      "path": "../stock_video/pexels27627621.mp4",
+      "source_ref": "https://www.pexels.com/video/a-man-is-looking-out-the-window-of-a-train-27627621/",
+      "license": "Pexels License https://www.pexels.com/license/",
+      "author": "Rahime Gül",
+      "checked_at": "2026-12-16",
+      "free": true,
+      "real_camera": true,
+      "start_frame": 65,
+      "frames": 70,
+      "function": "отражение за стеклом, визуальное удвоение",
+      "cut": "association",
+      "cut_reason": "жест и отражение соединяются как два взгляда, не один персонаж",
+      "grade": {
+        "saturation": 0.82
+      }
+    },
+    {
+      "path": "../stock_video/pexels27627736.mp4",
+      "source_ref": "https://www.pexels.com/video/a-person-s-hand-is-seen-through-a-window-on-a-train-27627736/",
+      "license": "Pexels License https://www.pexels.com/license/",
+      "author": "Rahime Gül",
+      "checked_at": "2026-12-16",
+      "free": true,
+      "real_camera": true,
+      "start_frame": 75,
+      "frames": 75,
+      "function": "рука поднимается в кадр; преграда",
+      "grade": {
+        "saturation": 0.85,
+        "contrast": 1.03
+      },
+      "cut": "association",
+      "cut_reason": "от взгляда к жесту"
+    },
+    {
+      "path": "../stock_video/pexels27627736.mp4",
+      "source_ref": "https://www.pexels.com/video/a-person-s-hand-is-seen-through-a-window-on-a-train-27627736/",
+      "license": "Pexels License https://www.pexels.com/license/",
+      "author": "Rahime Gül",
+      "checked_at": "2026-12-16",
+      "free": true,
+      "real_camera": true,
+      "start_frame": 390,
+      "frames": 200,
+      "function": "рука опускается; пейзаж остается",
+      "cut": "match",
+      "cut_reason": "перекличка оконной рамы и горизонтального движения ландшафта",
+      "grade": {
+        "saturation": 0.9
+      }
+    }
+  ]
+}
