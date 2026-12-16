@@ -40,68 +40,27 @@ jobs:
           from telegram_client import TelegramAPI
           files = subprocess.check_output(['git','diff','--name-only','--diff-filter=A','-z',os.environ['BEFORE'],os.environ['AFTER']]).decode().split('\0')
           files = [p for p in files if re.fullmatch(r'chatgpt-inbox/[a-zA-Z0-9_-]+\.txt', p)]
-          import urllib.parse, urllib.error, base64, time
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  return None
-          opener = urllib.request.build_opener(NoRedirect())
           def read_pause():
-              request_url=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL')
-              request_token=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
-              if not request_url or not request_token:
-                  raise RuntimeError('Narrow pause authorization unavailable')
-              url=urllib.parse.urlsplit(request_url)
-              query=[(k,v) for k,v in urllib.parse.parse_qsl(url.query,keep_blank_values=True) if k!='audience']
-              query.append(('audience','ys-growth-telegram-review'))
-              token_url=urllib.parse.urlunsplit(url._replace(query=urllib.parse.urlencode(query)))
-              token_req=urllib.request.Request(token_url,headers={'Authorization':'Bearer '+request_token})
-              with opener.open(token_req,timeout=15) as response:
-                  jwt=json.load(response)['value']
-              # Report only allowlist-match booleans, never the bearer token or raw claims.
-              def decode_part(part):
-                  return json.loads(base64.urlsafe_b64decode(part+'='*((-len(part))%4)))
-              claims=decode_part(jwt.split('.')[1])
-              expected_repo='paslinkin-glitch/yoursanctuary-growth-bot'
-              expected_ref='refs/heads/main'
-              matches={
-                  'iss':claims.get('iss')=='https://token.actions.githubusercontent.com',
-                  'aud':claims.get('aud')=='ys-growth-telegram-review',
-                  'repository':claims.get('repository')==expected_repo,
-                  'repository_id':claims.get('repository_id')=='1472650090',
-                  'ref':claims.get('ref')==expected_ref,
-                  'workflow_ref':claims.get('workflow_ref')==expected_repo+'/.github/workflows/chatgpt-text-inbox.yml@'+expected_ref,
-                  'event':claims.get('event_name')=='push',
-              }
-              print('OIDC_SCOPE_MATCH',json.dumps(matches),flush=True)
-              if not all(matches.values()):
-                  raise RuntimeError('Unexpected GitHub workflow identity')
-              pause_req=urllib.request.Request('https://telegram-review.yoursanctuary-growth.workers.dev/internal/agent-pause',headers={'Authorization':'Bearer '+jwt})
-              try:
-                  with opener.open(pause_req,timeout=15) as response:
-                      data=json.load(response)
-              except urllib.error.HTTPError as exc:
-                  stage=exc.headers.get('X-YS-Auth-Stage')
-                  if stage in ('format','scope-or-time','signer-unavailable','signature-invalid','verification-error','denied'):
-                      print('OIDC_WORKER_AUTH_STAGE',stage,flush=True)
-                  else:
-                      print('OIDC_WORKER_AUTH_STAGE unavailable',flush=True)
-                  header=decode_part(jwt.split('.')[0])
-                  now=int(time.time())
-                  print('OIDC_TIME_CHECK',json.dumps({'alg':header.get('alg')=='RS256','exp':type(claims.get('exp')) is int and claims['exp']>now,'nbf':type(claims.get('nbf')) is int and claims['nbf']<=now+30}),flush=True)
-                  try:
-                      with opener.open('https://token.actions.githubusercontent.com/.well-known/jwks',timeout=15) as response:
-                          public_keys=json.load(response)['keys']
-                      signing_key=next((k for k in public_keys if k.get('kid')==header.get('kid') and k.get('kty')=='RSA'),None)
-                      if signing_key:
-                          print('OIDC_ISSUER_PUBLIC_KEY',json.dumps({k:signing_key[k] for k in ('kid','kty','n','e')}),flush=True)
-                      else:
-                          print('OIDC_ISSUER_KEY_NOT_FOUND',flush=True)
-                  except Exception:
-                      print('OIDC_ISSUER_JWKS_UNAVAILABLE',flush=True)
-                  raise RuntimeError('Scoped pause read unavailable: HTTP '+str(exc.code)) from None
-              if not data.get('ok') or type(data.get('paused')) is not int or data['paused'] not in (0,1):
+              # Use the same authorized Node HTTP client as the passing regulation check.
+              # The bearer token stays inside the subprocess, never in arguments or logs.
+              code = """
+          const {ACTIONS_ID_TOKEN_REQUEST_URL:url,ACTIONS_ID_TOKEN_REQUEST_TOKEN:auth}=process.env;
+          if(!url||!auth)throw new Error("Missing OIDC authorization");
+          const tokenUrl=new URL(url);tokenUrl.searchParams.set("audience","ys-growth-telegram-review");
+          const tr=await fetch(tokenUrl,{headers:{Authorization:"Bearer "+auth},redirect:"error"});
+          if(!tr.ok)throw new Error("OIDC token unavailable");
+          const {value:jwt}=await tr.json();
+          const endpoint="https://telegram-review.yoursanctuary-growth.workers.dev/internal/agent-pause";
+          const r=await fetch(endpoint,{headers:{Authorization:"Bearer "+jwt},redirect:"error"});
+          if(!r.ok)throw new Error("Scoped pause read unavailable: HTTP "+r.status);
+          const j=await r.json();if(!j.ok||![0,1].includes(j.paused))throw new Error("Pause state unavailable");
+          console.log(j.paused);
+          """
+              result=subprocess.run(['node','--input-type=module'],input=code,text=True,stdout=subprocess.PIPE,check=True)
+              state=result.stdout.strip()
+              if state not in ('0','1'):
                   raise RuntimeError('Pause state unavailable')
-              return data['paused']
+              return int(state)
           def require_active():
               if read_pause()!=0:
                   raise RuntimeError('Agent paused; delivery blocked')
