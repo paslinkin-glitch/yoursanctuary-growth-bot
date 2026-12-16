@@ -1,0 +1,5 @@
+CAPTION_BEGIN
+На крышах и на еловых ветках — один и тот же снег. Но среди деревьев кажется, будто привычный день остался за окном. Такие переходы — сердце YOURSANCTUARY.
+CAPTION_END
+MEDIA_IMAGE: https://chatgpt.com/library?file_id=libfile_3fbec4d5de0c81918f5ec2c97d0edd0b&account_id=personal
+MEDIA_VIDEO: https://chatgpt.com/library?file_id=libfile_56b7b7ef5e4c819199764107a7aec480&account_id=personal
