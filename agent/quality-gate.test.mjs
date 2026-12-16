@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256 } from "./quality-gate.mjs";
+import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256, validateImageSearch } from "./quality-gate.mjs";
 const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
 const fixtureFields = (key, kind) => ({
+ image_source_search:{route:"licensed_photo",completed_before_production:true,searches:[{provider:"A",search_url:"https://a.example/search",query:"winter",completed:true,observation:"fixture candidate checked",candidates:[{url:"https://a.example/photo",disposition:"eligible",reason:"usable fixture",inspected:true,downloaded_sha256:fixtureHash,license_url:"https://a.example/license",author:"fixture author",commercial_and_adaptation_allowed:true}]},{provider:"B",search_url:"https://b.example/search",query:"winter",completed:true,observation:"fixture no relevant results",candidates:[]}],selected_url:"https://a.example/photo",source_sha256:fixtureHash},
+ anatomy_and_interaction:{reviewed_sha256:fixtureHash,full_and_detail_inspected:true,people_visible:true,hands_visible:true,fingers_visible:true,object_contact_visible:true,critical_defects:0,body:"pass",hands:"pass",fingers:"pass",object_contact:"pass",observation:"fixture inspected body, grip and fingers"},
  production_preflight:{purpose:"ad",candidate_refs:["source-a","source-b"],selected_source_ref:"source-a",feasible_plan:"verified fixture plan",completed_before_export:true,new_interface_capture:false,interface_mode:"owner_provided_existing",owner_existing_source_authorized:true,product_source_ref:"actual-app",product_source_sha256:fixtureHash,composition_mode:kind==="image"?"integrated_scene":"motivated_screen_cut"},
  owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_measurement_basis:"visible_capture",reference_metrics:{dimensions:[720,1280],luma_p10_p50_p90:[20,100,200],title_bbox_pct:[25,40,50,8]},export_metrics:{dimensions:[1080,1920],luma_p10_p50_p90:[28,110,201],title_bbox_pct:[25,42,48,8]},adaptation_reason:"fixture original composition",reference_timed_observations:[{seconds:0,observation:"opening"},{seconds:3,observation:"cut"}],reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
@@ -113,7 +115,7 @@ test("benchmark cannot be replaced by an unsupported self-rating",()=>{
 });
 test("owner rejected exact file stays blocked even with passing independent review",()=>{
  const r=pass("i","image");r.artifact_sha256=OWNER_REJECTED_SHA256[0];
- r.checks.independent_art_review.reviewed_sha256=r.artifact_sha256;r.checks.owner_benchmark.reviewed_sha256=r.artifact_sha256;
+ r.checks.independent_art_review.reviewed_sha256=r.artifact_sha256;r.checks.owner_benchmark.reviewed_sha256=r.artifact_sha256;r.checks.anatomy_and_interaction.reviewed_sha256=r.artifact_sha256;
  const q=assess({requested:[stage("i","image")],results:[r]});
  assert.equal(q.status,"blocked");assert.equal(q.stages[0].issues[0].check,"owner_decision");
 });
@@ -156,4 +158,44 @@ test("new recording cannot pass while the owner's temporary freeze is active",()
 test("old authentic footage only if explicitly owner-authorized",()=>{
  const r=pass("i","image");r.checks.production_preflight.owner_existing_source_authorized=false;
  assert.throws(()=>assess({requested:[stage("i","image")],results:[r]}),/explicit owner authorization/);
+});
+
+test("generation without two distinct completed searches is rejected",()=>{
+ const c=pass("i","image").checks.image_source_search;c.route="imagegen";c.fallback_authorized=true;c.fallback_reason="fixture unsuitable";c.searches.pop();
+ assert.throws(()=>validateImageSearch(c,true),/two completed/);
+});
+test("a suitable licensed photo forbids generation",()=>{
+ const c=pass("i","image").checks.image_source_search;c.route="imagegen";c.fallback_authorized=true;c.fallback_reason="fixture unsuitable";
+ assert.throws(()=>validateImageSearch(c,true),/suitable licensed photograph/);
+ c.searches[0].candidates[0].disposition="rejected";c.searches[0].candidates[0].reason="subject unsuitable";
+ assert.equal(validateImageSearch(c,true),true);
+});
+test("image cannot pass with missing source receipt or anatomy inspection",()=>{
+ const r=pass("i","image"),q={requested:[stage("i","image")],results:[r]};
+ delete r.checks.image_source_search;assert.equal(assess(q).status,"blocked");
+ r.checks.image_source_search=pass("i","image").checks.image_source_search;
+ delete r.checks.anatomy_and_interaction;assert.equal(assess(q).status,"blocked");
+});
+test("duplicated hands or uninspected anatomy cannot be marked accepted",()=>{
+ const r=pass("i","image"),q={requested:[stage("i","image")],results:[r]},a=r.checks.anatomy_and_interaction;
+ a.critical_defects=1;assert.throws(()=>assess(q),/zero critical defects/);
+ a.critical_defects=0;a.hands="not_visible";assert.throws(()=>assess(q),/Visible anatomy/);
+ a.hands="pass";a.reviewed_sha256="b".repeat(64);assert.throws(()=>assess(q),/exact final/);
+});
+test("a photo without people can pass when absence is explicitly inspected",()=>{
+ const r=pass("i","image"),a=r.checks.anatomy_and_interaction;
+ Object.assign(a,{people_visible:false,hands_visible:false,fingers_visible:false,object_contact_visible:false,body:"not_visible",hands:"not_visible",fingers:"not_visible",object_contact:"not_visible",observation:"No people, hands or human contact in frame"});
+ assert.equal(assess({requested:[stage("i","image")],results:[r]}).status,"ready");
+});
+
+test("Telegram delivery gate rejects media without exact accepted receipt", async()=>{
+ const {validateDelivery}=await import("./delivery-gate.mjs");
+ const url="https://chatgpt.com/library?file_id=libfile_fixture&account_id=personal",body="MEDIA_IMAGE: "+url;
+ const r=pass("i","image"),report={requested:[stage("i","image")],results:[r]};
+ assert.throws(()=>validateDelivery(body,null),/receipt/);
+ assert.throws(()=>validateDelivery(body,report),/exact final/);
+ r.delivery_url=url;assert.equal(validateDelivery(body,report),true);
+ r.checks.anatomy_and_interaction={status:"fail",evidence:"duplicate hand",repairable:true};
+ assert.throws(()=>validateDelivery(body,report),/exact final/);
+ assert.equal(validateDelivery("ordinary text",null),true);
 });

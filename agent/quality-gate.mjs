@@ -8,7 +8,7 @@ export const OWNER_REJECTED_SHA256 = Object.freeze(["b6bcb358a1e1b1301d9f48909fb
 const mediaKinds = new Set(["image", "video_review"]);
 export const REQUIRED_CHECKS = Object.freeze({
   text: ["intent_and_brand", "facts_and_originality", "language_and_format"],
-  image: ["production_preflight", "owner_benchmark", "actual_file_and_dimensions", "source_and_rights", "visual_quality", "brand_and_readability", "typography_mobile", "reference_calibration", "art_direction_and_compositing", "independent_art_review", "delivery_link"],
+  image: ["image_source_search", "production_preflight", "owner_benchmark", "actual_file_and_dimensions", "source_and_rights", "visual_quality", "anatomy_and_interaction", "brand_and_readability", "typography_mobile", "reference_calibration", "art_direction_and_compositing", "independent_art_review", "delivery_link"],
   video_brief: ["intent_and_concept", "shot_plan_and_brand", "reference_calibration", "source_and_approval_conditions"],
   video_review: ["production_preflight", "owner_benchmark", "temporal_review", "exact_file_and_full_review", "technical_format_and_audio", "dramaturgy_and_editing", "color_and_realism", "brand_and_readability", "typography_mobile", "reference_calibration", "screen_continuity_and_compositing", "independent_art_review", "rights_and_sources"],
   video_handoff: ["exact_file_and_version", "access_and_private_link"],
@@ -28,6 +28,38 @@ function validVisualMetrics(m) {
   return Array.isArray(b) && b.length === 4 && b.every(n => Number.isFinite(n) && n >= 0 && n <= 100) && b[2] > 0 && b[3] > 0 && b[0]+b[2] <= 100.1 && b[1]+b[3] <= 100.1;
 }
 function checked(condition, message) { if (!condition) throw new Error(message); }
+
+// Fail closed if source search has not been recorded before rendering/generation.
+// A structural receipt is not proof that the agent actually inspected a photo.
+const httpsRef = s => typeof s === "string" && /^https:\/\/[^\s]+$/.test(s);
+const host = s => { try { return new URL(s).hostname.replace(/^www\./, ""); } catch { return ""; } };
+export function validateImageSearch(c, generationOnly = false) {
+  checked(c && c.status === "pass" && nonempty(c.evidence), "Source search requires real evidence");
+  checked(["licensed_photo", "imagegen"].includes(c.route), "Image source route must be explicit");
+  checked(c.completed_before_production === true, "Source search must precede production");
+  checked(Array.isArray(c.searches) && c.searches.length >= 2 &&
+    c.searches.every(s => nonempty(s.provider) && httpsRef(s.search_url) && nonempty(s.query) &&
+      s.completed === true && nonempty(s.observation) && Array.isArray(s.candidates) &&
+      s.candidates.every(a => httpsRef(a.url) && host(a.url) === host(s.search_url) &&
+        ["eligible", "rejected"].includes(a.disposition) && nonempty(a.reason) &&
+        (a.disposition !== "eligible" || (a.inspected === true && validSha256(a.downloaded_sha256) &&
+          httpsRef(a.license_url) && nonempty(a.author) && a.commercial_and_adaptation_allowed === true)))),
+      "Search receipt requires two completed documented searches with inspected, licensed eligible candidates or explicit rejection reasons");
+  checked(new Set(c.searches.map(s => host(s.search_url))).size >= 2 &&
+    new Set(c.searches.map(s => s.provider.trim().toLowerCase())).size >= 2,
+    "Search at least two different licensed photo providers");
+  const eligible = c.searches.flatMap(s => s.candidates).filter(a => a.disposition === "eligible");
+  if (c.route === "licensed_photo") {
+    checked(!generationOnly, "ImageGen is not allowed on the licensed-photo route");
+    checked(eligible.some(a => a.url === c.selected_url && a.downloaded_sha256 === c.source_sha256),
+      "Selected photograph must be a downloaded, inspected, rights-verified eligible result");
+  } else {
+    checked(eligible.length === 0, "ImageGen forbidden: a suitable licensed photograph was found");
+    checked(nonempty(c.fallback_reason) && c.fallback_authorized === true,
+      "ImageGen requires a documented unsuccessful search and permitted free fallback");
+  }
+  return true;
+}
 
 export function assess(report) {
   checked(report && Array.isArray(report.requested) && report.requested.length > 0, "requested must be a nonempty stage list");
@@ -51,6 +83,20 @@ export function assess(report) {
     for (const [key, check] of Object.entries(r.checks)) {
       checked(REQUIRED_CHECKS[expected.get(r.id)].includes(key), "unexpected check: " + key);
       checked(check && ["pass", "fail", "unknown"].includes(check.status) && nonempty(check.evidence), "check must have explicit status and evidence/reason: " + key);
+      if (key === "image_source_search" && check.status === "pass") validateImageSearch(check);
+      if (key === "anatomy_and_interaction" && check.status === "pass") {
+        checked(check.reviewed_sha256 === r.artifact_sha256 && check.full_and_detail_inspected === true &&
+          typeof check.people_visible === "boolean" && typeof check.hands_visible === "boolean" &&
+          typeof check.fingers_visible === "boolean" && typeof check.object_contact_visible === "boolean" &&
+          check.critical_defects === 0 && nonempty(check.observation),
+          "Anatomy gate needs exact final image, full/detail inspection and zero critical defects");
+        checked((!check.hands_visible || check.people_visible) && (!check.fingers_visible || check.hands_visible) &&
+          (!check.object_contact_visible || check.people_visible), "Inconsistent visible anatomy");
+        for (const [visible, result] of [[check.people_visible,check.body],[check.hands_visible,check.hands],
+          [check.fingers_visible,check.fingers],[check.object_contact_visible,check.object_contact]]) {
+          checked(result === (visible ? "pass" : "not_visible"), "Visible anatomy or object interaction must actually pass; absent details must be marked not_visible");
+        }
+      }
       if (key === "production_preflight" && check.status === "pass") {
         checked(["ad", "organic"].includes(check.purpose), "Preflight requires the actual content purpose");
         checked(Array.isArray(check.candidate_refs) && new Set(check.candidate_refs.filter(nonempty)).size >= 2,
@@ -136,10 +182,16 @@ export function assess(report) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
+    if (process.argv[2] === "--authorize-imagegen") {
+      checked(process.argv.length === 4, "Usage: node agent/quality-gate.mjs --authorize-imagegen source-search.json");
+      validateImageSearch(JSON.parse(readFileSync(process.argv[3], "utf8")), true);
+      console.log("IMAGEGEN_SOURCE_SEARCH_PASS");
+    } else {
     checked(process.argv.length === 3, "Usage: node agent/quality-gate.mjs report.json");
     const result = assess(JSON.parse(readFileSync(process.argv[2], "utf8")));
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.status === "ready" ? 0 : 2;
+    }
   } catch (e) {
     console.error("Quality report invalid: " + e.message);
     process.exitCode = 1;
