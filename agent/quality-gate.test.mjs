@@ -14,7 +14,7 @@ const fixtureFields = (key, kind) => ({
  owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_measurement_basis:"visible_capture",reference_metrics:{dimensions:[720,1280],luma_p10_p50_p90:[20,100,200],title_bbox_pct:[25,40,50,8]},export_metrics:{dimensions:[1080,1920],luma_p10_p50_p90:[28,110,201],title_bbox_pct:[25,42,48,8]},adaptation_reason:"fixture original composition",reference_timed_observations:[{seconds:0,observation:"opening"},{seconds:3,observation:"cut"}],reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
 }[key]??{});
-const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash,artifact_inspected:true,critical_defects:0,text_visible:true,artistic_scores:Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,8])),individual_observations:{...Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,"fixture observation: "+k])),style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
+const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash,artifact_inspected:true,critical_defects:0,text_visible:true,artistic_scores:Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,9])),individual_observations:{...Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,"fixture observation: "+k])),style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
 test("all required checks accepted; delivery and public publication remain unassessed",()=>{
  const requested=[stage("t","text"),stage("p","publishing_draft")];
  const x=assess({requested,results:[pass("t","text"),pass("p","publishing_draft")]});
@@ -243,15 +243,15 @@ test("ready text needs exact accepted receipt; blocked reply permitted",async()=
 const artReport=kind=>({requested:[stage("m",kind)],results:[pass("m",kind)]});
 const art=report=>report.results[0].checks.independent_art_review;
 for (const kind of ["image","video_review"]) {
- test(kind+": every criterion at 8 passes, but each 7 or unknown blocks even when all other scores are 10",()=>{
+ test(kind+": every criterion at 9 passes, but each 8 or unknown blocks even when all other scores are 10",()=>{
   for(const key of ART_CRITERIA[kind]){
    const q=artReport(kind),a=art(q);
    assert.equal(assess(q).status,"ready");
    for(const k of ART_CRITERIA[kind])a.artistic_scores[k]=10;
-   for(const value of [7,1,0,11,8.5,"8","unknown",null,undefined]){
+   for(const value of [8,7,1,0,11,9.5,"9","unknown",null,undefined]){
     a.artistic_scores[key]=value;assert.throws(()=>assess(q),/Artistic score/);
    }
-   a.artistic_scores[key]=8;assert.equal(assess(q).status,"ready");
+   a.artistic_scores[key]=9;assert.equal(assess(q).status,"ready");
    delete a.artistic_scores[key];assert.throws(()=>assess(q),/all applicable artistic scores/);
   }
  });
@@ -290,8 +290,8 @@ for (const kind of ["image","video_review"]) {
   const catalog={version:1,legacy_uninspected:[],entries:[{id:r.catalog_id,task_ref:"1",kind,purpose:"ad",status:"accepted",artifact_sha256:fixtureHash,delivery_url:url,title:"Fixture",story_key:"fixture story",scene_key:"fixture scene",description:"fixture",source_sha256s:[fixtureHash],source_refs:[kind==="image"?"https://a.example/photo":"https://a.example/video"]}]};
   assert.equal(validateDelivery(body,q,catalog,"1"),true);
   for(const key of ART_CRITERIA[kind]){
-   a.artistic_scores[key]=7;assert.throws(()=>validateDelivery(body,q,catalog,"1"),/below 8/);
-   a.artistic_scores[key]=8;
+   a.artistic_scores[key]=8;assert.throws(()=>validateDelivery(body,q,catalog,"1"),/below 9/);
+   a.artistic_scores[key]=9;
    const saved=a.individual_observations[key];delete a.individual_observations[key];
    assert.throws(()=>validateDelivery(body,q,catalog,"1"),/concrete observations/);
    a.individual_observations[key]=saved;

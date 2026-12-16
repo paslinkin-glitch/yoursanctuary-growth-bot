@@ -66,7 +66,7 @@ function validateArtScores(check, r, kind) {
     if (key === "typography" && !check.text_visible) continue;
     checked(Number.isInteger(scores[key]) && scores[key] >= 1 && scores[key] <= 10,
       "Artistic score must be an integer 1–10: " + key);
-    checked(scores[key] >= 8, "Artistic score below 8: " + key);
+    checked(scores[key] >= 9, "Artistic score below 9: " + key);
   }
 }
 
