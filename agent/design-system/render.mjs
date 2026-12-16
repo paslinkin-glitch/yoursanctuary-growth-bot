@@ -11,6 +11,14 @@ const exec = (cmd,args,options={}) => execFileSync(cmd,args,{maxBuffer:16*1024*1
 const check = (ok,message) => {if(!ok)throw Error(message)};
 const escape = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const sha = p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const brandToken=tokens.typography.brand;
+export const brandBytes=Buffer.from(fs.readFileSync(new URL(brandToken.asset,import.meta.url),'utf8').trim(),'base64');
+check(createHash('sha256').update(brandBytes).digest('hex')===brandToken.sha256,'Фирменный блок отсутствует или изменён');
+check(brandBytes.readUInt32BE(16)===brandToken.width&&brandBytes.readUInt32BE(20)===brandToken.height,'Неверные размеры фирменного блока');
+const brandData='data:image/png;base64,'+brandBytes.toString('base64');
+const brandOn=(spec,preset,mode)=>mode==='brand'||(mode==='post'&&preset.type!=='none'&&(spec.show_brand??spec.purpose==='ad'));
+const brandWidth=(spec,mode)=>spec.brand_width??(mode==='brand'&&spec.brand_size!==undefined?Math.max(brandToken.reel_width_min,Math.min(brandToken.reel_width_max,Math.round(brandToken.reel_width*spec.brand_size/58))):mode==='brand'?brandToken.reel_width:brandToken.post_width);
+const brandColor=(spec,preset,mode)=>((mode==='post'&&preset.layout==='paper')||(spec.brand_tone??spec.tone??'light')==='dark')?brandToken.dark_color:brandToken.color;
 const probe = p=>JSON.parse(exec('ffprobe',['-v','error','-show_streams','-show_format','-of','json',p]));
 const file = p=>{check(typeof p==='string'&&fs.existsSync(p)&&fs.statSync(p).isFile(),'Локальный файл не найден: '+p);return path.resolve(p)};
 const mediaData = p=>{ const ext=path.extname(p).toLowerCase(); const mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[ext];check(mime,'Фото: PNG/JPEG/WebP');return 'data:'+mime+';base64,'+fs.readFileSync(p).toString('base64'); };
@@ -24,10 +32,10 @@ function overlayOptions(spec,preset,mode){
     tone:mode==='brand'?(spec.brand_tone??spec.tone??'light'):(spec.tone??'light'),
     shade:mode==='brand'?(spec.brand_shade??spec.shade??.18):(spec.shade??.18),
     anchor:mode==='brand'?'bottom-center':(spec.title_anchor??preset.anchor),
-    titleY:mode==='brand'?undefined:spec.title_y,
+    titleY:mode==='brand'?(spec.brand_y??brandToken.reel_y):spec.title_y,
     titleSize:spec.title_size??(preset.layout==='paper'?96:profile.title_size??118),
     subtitleSize:spec.subtitle_size??profile.subtitle_size??38,
-    brandSize:mode==='brand'?(spec.brand_size??tokens.typography.brand.reel_size):tokens.typography.brand.post_size};
+    brandWidth:brandWidth(spec,mode),brandColor:brandColor(spec,preset,mode)};
 }
 export function validate(spec){
   check(spec&&['post','reel'].includes(spec.kind),'kind: post или reel');
@@ -57,7 +65,12 @@ export function validate(spec){
   check(spec.title_size===undefined||(Number.isFinite(spec.title_size)&&spec.title_size>=44&&spec.title_size<=140),'title_size: 44–140 px');
   check(spec.subtitle_size===undefined||(Number.isFinite(spec.subtitle_size)&&spec.subtitle_size>=32&&spec.subtitle_size<=50),'subtitle_size: 32–50 px');
   check(spec.title_y===undefined||(Number.isFinite(spec.title_y)&&spec.title_y>=0.08&&spec.title_y<=0.82),'title_y: доля высоты 0.08–0.82');
+  check(spec.brand_width===undefined||(Number.isFinite(spec.brand_width)&&spec.brand_width>=brandToken[spec.kind+'_width_min']&&spec.brand_width<=brandToken[spec.kind+'_width_max']),'brand_width: допустимая ширина фирменного блока');
+  check(spec.brand_align===undefined||['title-end','center','left'].includes(spec.brand_align),'brand_align: title-end, center, left');
+  check(spec.brand_tone===undefined||['light','dark'].includes(spec.brand_tone),'brand_tone: light/dark');
+  check(spec.kind==='reel'||spec.brand_y===undefined,'brand_y только для финального кадра Reels');
   if(spec.kind==='reel'){
+    check(spec.brand_y===undefined||(Number.isFinite(spec.brand_y)&&spec.brand_y*tokens.reel.height>=tokens.reel.safeTop&&spec.brand_y*tokens.reel.height+brandWidth(spec,'brand')*brandToken.height/brandToken.width<=tokens.reel.height-tokens.reel.safeBottom),'brand_y: фирменный блок должен быть в безопасной зоне');
     check(spec.brand_tone===undefined||['light','dark'].includes(spec.brand_tone),'brand_tone: light/dark');
     check(spec.brand_shade===undefined||(Number.isFinite(spec.brand_shade)&&spec.brand_shade>=0&&spec.brand_shade<=0.6),'brand_shade: 0–0.6');
     check(spec.brand_size===undefined||(Number.isFinite(spec.brand_size)&&spec.brand_size>=36&&spec.brand_size<=64),'brand_size: 36–64 px');
@@ -75,9 +88,9 @@ function doc(spec,preset,mode='post'){
   const shade=opts.shade;const paper=post&&preset.layout==='paper';
   const serif=opts.profile.title_family==='serif', weight=opts.profile.title_family==='sans-bold'?700:400;
   const photos=post?spec.assets.map((a,i)=>`<img class="photo p${i+1}" src="${mediaData(file(a.path))}" style="object-position:${(a.focus?.[0]??0.5)*100}% ${(a.focus?.[1]??0.5)*100}%">`).join(''):'';
-  const brand=mode==='brand'||(post&&preset.type!=='none'&&(spec.show_brand??spec.purpose==='ad'));
+  const brand=brandOn(spec,preset,mode);
   const showTitle=mode!=='brand'&&preset.type!=='none'&&spec.title;
-  const copy=(showTitle||brand)?`<div class="copy ${mode==='brand'?'brandonly':opts.anchor}" ${opts.titleY!==undefined?`style="top:${opts.titleY*100}%;bottom:auto;justify-content:flex-start"`:''}><div class="copy-inner">${showTitle?`<div class="headline">${escape(spec.title)}</div>`:''}${showTitle&&spec.subtitle?`<div class="sub">${escape(spec.subtitle)}</div>`:''}${brand?`<div class="brand">${tokens.brand}</div>`:''}</div></div>`:'';
+  const copy=(showTitle||brand)?`<div class="copy ${mode==='brand'?'brandonly':opts.anchor}" ${opts.titleY!==undefined?`style="top:${opts.titleY*100}%;bottom:auto;justify-content:flex-start"`:''}><div class="copy-inner">${showTitle?`<div class="headline">${escape(spec.title)}</div>`:''}${showTitle&&spec.subtitle?`<div class="sub">${escape(spec.subtitle)}</div>`:''}${brand?`<div class="brand" role="img" aria-label="${tokens.brand}" style="width:${opts.brandWidth}px;height:${opts.brandWidth*brandToken.height/brandToken.width}px;margin-top:${showTitle?34:0}px;margin-left:${mode==='brand'||spec.brand_align==='center'?'auto':spec.brand_align==='left'?'0':'auto'};margin-right:${mode==='brand'||spec.brand_align==='center'?'auto':'0'};background:${opts.brandColor};mask:url('${brandData}') center/100% 100% no-repeat"></div>`:''}</div></div>`:'';
   const x=post?90:92,r=post?90:180,t=post?100:220,b=post?100:420;
   const direction=mode!=='brand'&&opts.anchor.startsWith('top')?'to top':'to bottom';
   // For split layouts the agent must choose a suitable focal point and verify the final composition.
@@ -94,7 +107,7 @@ function doc(spec,preset,mode='post'){
 .copy{position:absolute;left:${x}px;right:${r}px;top:${t}px;bottom:${b}px;display:flex;justify-content:flex-start;flex-direction:column;gap:18px;text-align:left}
 .copy.bottom-left,.copy.bottom-center,.copy.brandonly{justify-content:flex-end}.copy.center{justify-content:center;text-align:center}.copy.bottom-center,.copy.brandonly{text-align:center}
 .copy-inner{width:max-content;max-width:100%;min-width:0;overflow-wrap:break-word}.copy.center .copy-inner,.copy.bottom-center .copy-inner,.copy.brandonly .copy-inner{align-self:center}.headline{font-family:${serif?'Cormorant Garamond':'Manrope'},serif;font-style:${serif?'italic':'normal'};font-weight:${weight};font-size:${opts.titleSize}px;line-height:${opts.profile.title_line??1.05};white-space:pre-wrap}
-.sub{margin-top:${opts.profile.subtitle_gap??17}px;font-size:${opts.subtitleSize}px;font-weight:${opts.profile.subtitle_family==='sans-bold'?700:400};line-height:1.25;white-space:pre-wrap;text-align:${opts.profile.subtitle_align==='title-end'?'right':'inherit'}}.brand{margin-top:34px;font-size:35px;font-weight:400;letter-spacing:.13em;line-height:1.2}.brandonly .brand{font-size:${opts.brandSize}px}
+.sub{margin-top:${opts.profile.subtitle_gap??17}px;font-size:${opts.subtitleSize}px;font-weight:${opts.profile.subtitle_family==='sans-bold'?700:400};line-height:1.25;white-space:pre-wrap;text-align:${opts.profile.subtitle_align==='title-end'?'right':'inherit'}}.brand{display:block;flex-shrink:0}
 </style></head><body><main class="page ${post?preset.layout:''}" data-document-role="page">${photos}${!paper&&(showTitle||brand)&&shade>0?`<div class="shade"></div>`:''}${copy}</main></body></html>`;
 }
 // Canvas is the authoritative rasterizer; HTML is a portable editable composition preview.
@@ -117,7 +130,7 @@ async function canvasPage(spec,preset,mode,output){
     ctx.drawImage(img,(img.width-sw)*fx,(img.height-sh)*fy,sw,sh,x,y,bw,bh);
     if(preset.layout==='inset'&&i===1){ctx.strokeStyle=tokens.palette.milk;ctx.lineWidth=3;ctx.strokeRect(x,y,bw,bh)}
   }
-  const brand=mode==='brand'||(post&&preset.type!=='none'&&(spec.show_brand??spec.purpose==='ad'));
+  const brand=brandOn(spec,preset,mode);
   const title=mode!=='brand'&&preset.type!=='none'&&spec.title;
   if(brand||title){
     const opts=overlayOptions(spec,preset,mode),dark=opts.tone==='dark',shade=opts.shade;
@@ -151,7 +164,7 @@ async function canvasPage(spec,preset,mode,output){
       blocks.push({...wrap(title,size,familyName[opts.profile.title_family],size*opts.profile.title_line),role:'title'});
       if(spec.subtitle)blocks.push({...wrap(spec.subtitle,opts.subtitleSize,familyName[opts.profile.subtitle_family],opts.subtitleSize*1.25,opts.profile.subtitle_gap),role:'subtitle'});
     }
-    if(brand){const size=opts.brandSize;blocks.push({...wrap(tokens.brand,size,familyName[tokens.typography.brand.family],size*1.30,title?34:0),role:'brand'});}
+    if(brand){const img=await loadImage(brandBytes),width=opts.brandWidth,height=width*img.height/img.width;blocks.push({role:'brand',img,width,height,lines:[''],lineHeight:height,margin:title?34:0});}
     const total=blocks.reduce((n,j)=>n+j.margin+j.lines.length*j.lineHeight,0);
     check(total<=h-t-b,'Переполнение текста; сократите титр');
     let y=opts.titleY!==undefined?h*opts.titleY:anchor==='center'?t+(h-t-b-total)/2:anchor.startsWith('bottom')?h-b-total:t;
@@ -160,7 +173,12 @@ async function canvasPage(spec,preset,mode,output){
     let titleEdge=x;
     if(head){ctx.font=head.fontSize+'px "'+head.family+'"';const widest=Math.max(...head.lines.map(l=>ctx.measureText(l).width));titleEdge=center?x+(max+widest)/2:x+widest}
     for(const block of blocks){
-      y+=block.margin;ctx.font=block.fontSize+'px "'+block.family+'"';
+      y+=block.margin;if(block.role==='brand'){
+        const align=spec.brand_align??(mode==='brand'?'center':head?'title-end':center?'center':'left');
+        const xx=align==='title-end'&&head?Math.max(x,Math.min(x+max-block.width,titleEdge-block.width)):align==='left'?x:x+(max-block.width)/2;
+        if(opts.brandColor===brandToken.color){ctx.drawImage(block.img,xx,y,block.width,block.height)}else{const tint=createCanvas(brandToken.width,brandToken.height),tc=tint.getContext('2d');tc.drawImage(block.img,0,0);tc.globalCompositeOperation='source-in';tc.fillStyle=opts.brandColor;tc.fillRect(0,0,tint.width,tint.height);ctx.drawImage(tint,xx,y,block.width,block.height)}
+        y+=block.height;continue;
+      }ctx.font=block.fontSize+'px "'+block.family+'"';
       for(const line of block.lines){
         const m=ctx.measureText(line);const xx=block.role==='subtitle'&&opts.profile.subtitle_align==='title-end'?Math.max(x,Math.min(x+max-m.width,titleEdge-m.width)):center?x+(max-m.width)/2:x;
         ctx.fillText(line,xx,y+block.fontSize*.85);y+=block.lineHeight;
@@ -211,7 +229,7 @@ export async function render(spec,outputDir){
       check(v.width===1080&&v.height===1920&&v.codec_name==='h264'&&v.avg_frame_rate==='30/1'&&!p.streams.some(s=>s.codec_type==='audio')&&Math.abs(Number(p.format.duration)-duration)<0.11,'Экспорт не соответствует видеоформату');
       exec('ffmpeg',['-v','error','-xerror','-i',result,'-f','null','-']);
     }
-    const evidence={version:tokens.version,kind:spec.kind,template:preset.id,typography_profile:spec.typography_profile??preset.typography,media:path.basename(result),sha256:sha(result),technical_export:'pass',art_review:'unknown',publication_authorized:false,fixture:spec.fixture===true,brand_connection:spec.brand_connection,assets:spec.assets.map(a=>({...a,sha256:sha(file(a.path))}))};
+    const evidence={version:tokens.version,brand_lockup:brandOn(spec,preset,spec.kind==='reel'?'brand':'post')?{sha256:brandToken.sha256,width:brandWidth(spec,spec.kind==='reel'?'brand':'post'),color:brandColor(spec,preset,spec.kind==='reel'?'brand':'post')}:null,kind:spec.kind,template:preset.id,typography_profile:spec.typography_profile??preset.typography,media:path.basename(result),sha256:sha(result),technical_export:'pass',art_review:'unknown',publication_authorized:false,fixture:spec.fixture===true,brand_connection:spec.brand_connection,assets:spec.assets.map(a=>({...a,sha256:sha(file(a.path))}))};
     fs.writeFileSync(path.join(out,'spec.json'),JSON.stringify(spec,null,2)+'\n');fs.writeFileSync(path.join(out,'evidence.json'),JSON.stringify(evidence,null,2)+'\n');return evidence;
   }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 }
