@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'agent/quality-gate*.mjs'
+      - 'agent/stock-fetch*.mjs'
       - 'agent/material-catalog.mjs'
       - 'agent/delivery-gate.mjs'
       - 'agent/telegram-control*.mjs'
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test agent/quality-gate.test.mjs agent/telegram-control.test.mjs
+      - run: node --test agent/quality-gate.test.mjs agent/telegram-control.test.mjs agent/stock-fetch.test.mjs
       - run: node agent/material-catalog.mjs agent/material-catalog.json
       - run: node --check workers/telegram-review.mjs
       - name: Verify no scheduled background GitHub workflows
