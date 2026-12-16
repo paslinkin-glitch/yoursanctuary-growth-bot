@@ -1,0 +1,186 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {createRequire} from 'node:module';
+
+export const tokens = JSON.parse(fs.readFileSync(new URL('./tokens.json', import.meta.url)));
+const exec = (cmd,args,options={}) => execFileSync(cmd,args,{maxBuffer:16*1024*1024,stdio:['ignore','pipe','pipe'],...options});
+const check = (ok,message) => {if(!ok)throw Error(message)};
+const escape = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const sha = p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const probe = p=>JSON.parse(exec('ffprobe',['-v','error','-show_streams','-show_format','-of','json',p]));
+const file = p=>{check(typeof p==='string'&&fs.existsSync(p)&&fs.statSync(p).isFile(),'Локальный файл не найден: '+p);return path.resolve(p)};
+const mediaData = p=>{ const ext=path.extname(p).toLowerCase(); const mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[ext];check(mime,'Фото: PNG/JPEG/WebP');return 'data:'+mime+';base64,'+fs.readFileSync(p).toString('base64'); };
+const safe = s => typeof s==='string' && s.trim().length>0;
+export function validate(spec){
+  check(spec&&['post','reel'].includes(spec.kind),'kind: post или reel');
+  const preset=tokens[spec.kind==='post'?'posts':'reels'].find(p=>p.id===spec.template);
+  check(preset,'Неизвестный шаблон');
+  check(['organic','ad'].includes(spec.purpose),'purpose: organic или ad');
+  check(spec.new_interface_capture===false && spec.interface_mode==='not_shown','Только материалы без показа/новой записи интерфейса');
+  check(safe(spec.brand_connection),'Нужна конкретная связь с продуктом');
+  check(Array.isArray(spec.assets)&&spec.assets.length===(preset.photos??preset.seconds.length),'Количество исходников не соответствует шаблону');
+  for(const a of spec.assets){
+    file(a.path);check(safe(a.source_ref)&&safe(a.license)&&safe(a.author)&&safe(a.checked_at),'У каждого исходника нужны сведения об авторе, источнике, разрешении и проверке');
+    if(a.focus!==undefined)check(Array.isArray(a.focus)&&a.focus.length===2&&a.focus.every(x=>Number.isFinite(x)&&x>=0&&x<=1),'focus: [x,y] от 0 до 1');
+  }
+  const title=spec.title??''; const subtitle=spec.subtitle??'';
+  check(typeof title==='string'&&title.length<=100&&typeof subtitle==='string'&&subtitle.length<=110,'Короткий заголовок (до 100) и подзаголовок (до 110)');
+  check(preset.type!=='none'||!title&&!subtitle,'Текст не предусмотрен в этом шаблоне');
+  check(!subtitle||title,'Подзаголовок без заголовка запрещён');
+  if(spec.kind==='post'&&spec.purpose==='ad')check(preset.type!=='none'&&title,'Рекламный пост требует титра и видимого бренда');
+  if(spec.kind==='post'&&preset.type==='none')check(spec.show_brand!==true,'Этот шаблон полностью без текста');
+  if(spec.purpose==='ad')check(spec.show_brand!==false,'Бренд обязателен');
+  check(spec.tone===undefined||['light','dark'].includes(spec.tone),'tone: light/dark');
+  check(spec.shade===undefined||(Number.isFinite(spec.shade)&&spec.shade>=0&&spec.shade<=0.6),'shade: 0–0.6');
+  if(spec.kind==='reel'){
+    for(const a of spec.assets)check(a.start===undefined||(Number.isFinite(a.start)&&a.start>=0),'start должен быть >= 0');
+    check(spec.show_brand!==false,'Бренд обязателен в Reels');
+    if(spec.title)check(Number.isFinite(spec.title_start??0)&&(spec.title_start??0)>=0&&(spec.title_start??0)<preset.seconds.reduce((a,b)=>a+b)-3,'Некорректное время титра');
+  }
+  return preset;
+}
+function doc(spec,preset,mode='post'){
+  const post=mode==='post'; const dim=post?tokens.post:tokens.reel;
+  const dark=spec.tone==='dark';const fg=dark?tokens.palette.graphite:tokens.palette.milk;
+  const shade=spec.shade??0.18;const paper=post&&preset.layout==='paper';
+  const photos=post?spec.assets.map((a,i)=>`<img class="photo p${i+1}" src="${mediaData(file(a.path))}" style="object-position:${(a.focus?.[0]??0.5)*100}% ${(a.focus?.[1]??0.5)*100}%">`).join(''):'';
+  const brand=mode==='brand'||(post&&preset.type!=='none'&&(spec.show_brand??spec.purpose==='ad'));
+  const showTitle=mode!=='brand'&&preset.type!=='none'&&spec.title;
+  const copy=(showTitle||brand)?`<div class="copy ${mode==='brand'?'brandonly':preset.anchor}"><div class="copy-inner">${showTitle?`<div class="headline">${escape(spec.title)}</div>`:''}${showTitle&&spec.subtitle?`<div class="sub">${escape(spec.subtitle)}</div>`:''}${brand?`<div class="brand">${tokens.brand}</div>`:''}</div></div>`:'';
+  const x=post?90:92,r=post?90:180,t=post?100:220,b=post?100:420;
+  const direction=mode!=='brand'&&preset.anchor.startsWith('top')?'to top':'to bottom';
+  // For split layouts the agent must choose a suitable focal point and verify the final composition.
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}html,body{margin:0;width:${dim.width}px;height:${dim.height}px;overflow:hidden;background:transparent}
+.page{width:100%;height:100%;position:relative;overflow:hidden;background:${post?tokens.palette.graphite:'transparent'};color:${paper?tokens.palette.graphite:fg};font-family:Manrope,sans-serif}
+.photo{width:100%;height:100%;position:absolute;object-fit:cover;inset:0}
+.paper{background:${tokens.palette.milk}}.paper .photo{height:910px}.paper .copy{top:955px;bottom:60px}
+.diptych .photo{width:50%;height:100%}.diptych .p2{left:50%}.stack .p1{height:57%}.stack .p2{top:57%;height:43%}
+.inset .p2{width:36%;height:31%;top:9%;left:55%;border:3px solid ${tokens.palette.milk}}
+.triptych .photo{height:33.3334%}.triptych .p2{top:33.3333%}.triptych .p3{top:66.6666%}
+.shade{position:absolute;inset:0;background:linear-gradient(${direction},transparent 40%,${dark?'rgba(244,240,231,':'rgba(0,0,0,'}${shade}));pointer-events:none}
+.shade.top{transform:rotate(180deg)}
+.copy{position:absolute;left:${x}px;right:${r}px;top:${t}px;bottom:${b}px;display:flex;justify-content:flex-start;flex-direction:column;gap:18px;text-align:left}
+.copy.bottom-left,.copy.bottom-center,.copy.brandonly{justify-content:flex-end}.copy.center{justify-content:center;text-align:center}.copy.bottom-center,.copy.brandonly{text-align:center}
+.copy-inner{max-width:100%;min-width:0;overflow-wrap:break-word}.headline{font-family:${preset.type==='serif'?'Cormorant Garamond':'Manrope'},serif;font-style:${preset.type==='serif'?'italic':'normal'};font-weight:${preset.type==='serif'?400:500};font-size:${paper?96:preset.type==='serif'?118:88}px;line-height:1.02;letter-spacing:-0.025em;white-space:pre-wrap}
+.sub{margin-top:25px;font-size:36px;font-weight:400;line-height:1.25;white-space:pre-wrap}.brand{margin-top:34px;font-size:35px;font-weight:600;letter-spacing:.13em;line-height:1.2}.brandonly .brand{font-size:42px}
+</style></head><body><main class="page ${post?preset.layout:''}" data-document-role="page">${photos}${!paper&&(showTitle||brand)&&shade>0?`<div class="shade"></div>`:''}${copy}</main></body></html>`;
+}
+// Canvas is the authoritative rasterizer; HTML is a portable editable composition preview.
+async function canvasPage(spec,preset,mode,output){
+  const require=createRequire(import.meta.url);
+  let canvas;try{canvas=require('@napi-rs/canvas')}catch{throw Error('Установите @napi-rs/canvas (см. README)')}
+  const {createCanvas,loadImage,GlobalFonts}=canvas;
+  const font=(family,style)=>exec('fc-match',['-f','%{file}',family+':style='+style+':lang=ru']).toString();
+  GlobalFonts.registerFromPath(font('Manrope','Regular'),'YS Manrope');
+  GlobalFonts.registerFromPath(font('Manrope','Medium'),'YS Manrope');
+  GlobalFonts.registerFromPath(font('Cormorant Garamond','Italic'),'YS Cormorant Italic');
+  const post=mode==='post',w=1080,h=post?1350:1920,paper=post&&preset.layout==='paper';
+  const c=createCanvas(w,h),ctx=c.getContext('2d');
+  if(post){ctx.fillStyle=paper?tokens.palette.milk:tokens.palette.graphite;ctx.fillRect(0,0,w,h)}
+  const boxes={full:[[0,0,w,h]],paper:[[0,0,w,910]],diptych:[[0,0,w/2,h],[w/2,0,w/2,h]],stack:[[0,0,w,h*.57],[0,h*.57,w,h*.43]],inset:[[0,0,w,h],[w*.55,h*.09,w*.36,h*.31]],triptych:[[0,0,w,h/3],[0,h/3,w,h/3],[0,h*2/3,w,h/3]]};
+  if(post)for(let i=0;i<spec.assets.length;i++){
+    const a=spec.assets[i],img=await loadImage(file(a.path)),[x,y,bw,bh]=boxes[preset.layout][i];
+    const scale=Math.max(bw/img.width,bh/img.height),sw=bw/scale,sh=bh/scale;
+    const [fx,fy]=a.focus??[.5,.5];
+    ctx.drawImage(img,(img.width-sw)*fx,(img.height-sh)*fy,sw,sh,x,y,bw,bh);
+    if(preset.layout==='inset'&&i===1){ctx.strokeStyle=tokens.palette.milk;ctx.lineWidth=3;ctx.strokeRect(x,y,bw,bh)}
+  }
+  const brand=mode==='brand'||(post&&preset.type!=='none'&&(spec.show_brand??spec.purpose==='ad'));
+  const title=mode!=='brand'&&preset.type!=='none'&&spec.title;
+  if(brand||title){
+    const dark=spec.tone==='dark',shade=spec.shade??.18;
+    const anchor=mode==='brand'?'bottom-center':preset.anchor;
+    if(!paper&&shade>0){
+      const top=anchor.startsWith('top'),g=ctx.createLinearGradient(0,top?h:0,0,top?0:h);
+      const rgb=dark?'244,240,231':'0,0,0';g.addColorStop(0,'rgba('+rgb+',0)');g.addColorStop(.4,'rgba('+rgb+',0)');g.addColorStop(1,'rgba('+rgb+','+shade+')');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    }
+    const x=post?90:92,right=post?90:180,t=paper?955:post?100:220,b=paper?60:post?100:420,max=w-x-right;
+    const center=anchor==='center'||anchor==='bottom-center';
+    ctx.fillStyle=paper||dark?tokens.palette.graphite:tokens.palette.milk;
+    ctx.textBaseline='alphabetic';
+    function wrap(text,fontSize,family,lineHeight,margin=0){
+      ctx.font=fontSize+'px "'+family+'"';
+      const lines=[];
+      for(const part of text.split('\n')){
+        let line='';
+        for(const word of part.split(/\s+/)){
+          const next=line?line+' '+word:word;
+          if(ctx.measureText(next).width>max&&line){lines.push(line);line=word}
+          else line=next;
+          check(ctx.measureText(line).width<=max,'Слово не помещается: сократите титр');
+        }
+        lines.push(line);
+      }
+      return {lines,fontSize,family,lineHeight,margin};
+    }
+    const blocks=[];
+    if(title){const size=paper?96:preset.type==='serif'?118:88;blocks.push(wrap(title,size,preset.type==='serif'?'YS Cormorant Italic':'YS Manrope',size*1.12));if(spec.subtitle)blocks.push(wrap(spec.subtitle,36,'YS Manrope',45,25));}
+    if(brand){const size=mode==='brand'?42:35;blocks.push(wrap(tokens.brand,size,'YS Manrope',size*1.3,title?34:0));}
+    const total=blocks.reduce((n,j)=>n+j.margin+j.lines.length*j.lineHeight,0);
+    check(total<=h-t-b,'Переполнение текста; сократите титр');
+    let y=anchor==='center'?t+(h-t-b-total)/2:anchor.startsWith('bottom')?h-b-total:t;
+    for(const block of blocks){
+      y+=block.margin;ctx.font=block.fontSize+'px "'+block.family+'"';
+      for(const line of block.lines){
+        const m=ctx.measureText(line);const xx=center?x+(max-m.width)/2:x;
+        ctx.fillText(line,xx,y+block.fontSize*.85);y+=block.lineHeight;
+      }
+    }
+  }
+  fs.writeFileSync(output,c.toBuffer('image/png'));
+}
+export async function render(spec,outputDir){
+  const preset=validate(spec);const out=path.resolve(outputDir);fs.mkdirSync(out,{recursive:true});
+  check(fs.readdirSync(out).length===0,'Выходная папка должна быть пустой (не перезаписываем материалы)');
+  for(const font of Object.values(tokens.fonts)){const got=exec('fc-match',['-f','%{family}',font+':lang=ru']).toString();check(got.split(',').includes(font),'Не установлен шрифт '+font)}
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ys-design-'));
+  let result;
+  try{
+    if(spec.kind==='post'){
+      const html=doc(spec,preset);fs.writeFileSync(path.join(out,'layout.html'),html);
+      result=path.join(out,'post.png');await canvasPage(spec,preset,"post",result);
+      const d=fs.readFileSync(result);check(d.readUInt32BE(16)===1080&&d.readUInt32BE(20)===1350,'Неверный размер PNG');
+    }else{
+      const duration=preset.seconds.reduce((a,b)=>a+b);
+      const parts=[];
+      for(let i=0;i<spec.assets.length;i++){
+        const a=spec.assets[i],p=file(a.path),info=probe(p),v=info.streams.find(s=>s.codec_type==='video');
+        const start=a.start??0,len=preset.seconds[i];check(v&&Number.isFinite(Number(v.duration??info.format.duration))&&Number(v.duration??info.format.duration)>=start+len-0.03,'Исходник короче плана или не видео: '+p);
+        // Require a real video stream, not a still image disguised as a long plan.
+        check(Number(v.nb_frames??Math.round(Number(v.duration??info.format.duration)*30))>1,'Нужен движущийся видеоматериал');
+        const f=a.focus??[0.5,0.5];const part=path.join(tmp,'part'+i+'.mp4');
+        const vf=`scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1080:1920:(iw-ow)*${f[0]}:(ih-oh)*${f[1]},setsar=1,fps=30,format=yuv420p`;
+        exec('ffmpeg',['-v','error','-y','-ss',String(start),'-i',p,'-t',String(len),'-map','0:v:0','-an','-vf',vf,'-c:v','libx264','-threads','2','-preset','ultrafast','-crf','18',part]);parts.push(part);
+      }
+      fs.writeFileSync(path.join(tmp,'concat.txt'),parts.map(p=>"file '"+p+"'").join('\n'));
+      const combined=path.join(tmp,'combined.mp4');
+      exec('ffmpeg',['-v','error','-f','concat','-safe','0','-i',path.join(tmp,'concat.txt'),'-c','copy',combined]);
+      const brandHtml=doc(spec,preset,'brand');fs.writeFileSync(path.join(out,'brand.html'),brandHtml);
+      const brandPng=path.join(tmp,'brand.png');await canvasPage(spec,preset,"brand",brandPng);
+      const args=['-v','error','-y','-i',combined,'-i',brandPng];
+      let filter=`[0:v][1:v]overlay=enable='gte(t,${duration-3})'[br]`;
+      let finalMap='[br]';
+      if(spec.title){
+        const titleHtml=doc(spec,preset,'title');fs.writeFileSync(path.join(out,'title.html'),titleHtml);const tp=path.join(tmp,'title.png');await canvasPage(spec,preset,"title",tp);args.push('-i',tp);
+        const s=spec.title_start??0,e=Math.min(duration-3,s+4);
+        filter+=`;[br][2:v]overlay=enable='between(t,${s},${e})'[out]`; finalMap='[out]';
+      }
+      result=path.join(out,'reel.mp4');
+      exec('ffmpeg',[...args,'-filter_complex_threads','1','-filter_complex',filter,'-map',finalMap,'-an','-t',String(duration),'-c:v','libx264','-threads','2','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',result]);
+      const p=probe(result),v=p.streams.find(s=>s.codec_type==='video');
+      check(v.width===1080&&v.height===1920&&v.codec_name==='h264'&&v.avg_frame_rate==='30/1'&&!p.streams.some(s=>s.codec_type==='audio')&&Math.abs(Number(p.format.duration)-duration)<0.11,'Экспорт не соответствует видеоформату');
+      exec('ffmpeg',['-v','error','-xerror','-i',result,'-f','null','-']);
+    }
+    const evidence={version:tokens.version,kind:spec.kind,template:preset.id,media:path.basename(result),sha256:sha(result),technical_export:'pass',art_review:'unknown',publication_authorized:false,fixture:spec.fixture===true,brand_connection:spec.brand_connection,assets:spec.assets.map(a=>({...a,sha256:sha(file(a.path))}))};
+    fs.writeFileSync(path.join(out,'spec.json'),JSON.stringify(spec,null,2)+'\n');fs.writeFileSync(path.join(out,'evidence.json'),JSON.stringify(evidence,null,2)+'\n');return evidence;
+  }finally{fs.rmSync(tmp,{recursive:true,force:true})}
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
+  const [, , command, input, output]=process.argv;
+  try{if(command==='list'){console.log(JSON.stringify({posts:tokens.posts,reels:tokens.reels},null,2))}else{check(command==='render'&&input&&output,'node render.mjs list | render spec.json output-dir');const spec=JSON.parse(fs.readFileSync(input));for(const a of spec.assets??[])a.path=path.resolve(path.dirname(input),a.path);console.log(JSON.stringify(await render(spec,output),null,2));}}catch(err){console.error(err.message);process.exitCode=1}
+}
