@@ -87,6 +87,63 @@
         "duration_seconds": 14,
         "audio_streams": 0
       }
+    },
+    {
+      "id": "318525769-photo-bench-time",
+      "task_ref": "318525769",
+      "kind": "image",
+      "purpose": "organic",
+      "status": "accepted",
+      "artifact_sha256": "2a9e5ab6c123eef1add31e009f7736147b8d4bfc1a497eca33c8f710bb87c8a5",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_688cf4d42d908191b69d347c2d38d1a8&account_id=personal",
+      "title": "Сюда не нужно приходить вовремя",
+      "story_key": "isolated winter bench beyond the schedule",
+      "scene_key": "snow bench open sloped hillside pine trees blue gray sky top title",
+      "description": "Заснеженная деревянная скамья, диагональ склона, спокойное небо, кремовая антиква и курсив; пауза от спешки.",
+      "source_sha256s": [
+        "ea0eb0fdcb87ee0c37fe5b3e9b8892846a4108bca7bd3b496a16bb1ea400bd03"
+      ],
+      "source_refs": [
+        "https://www.pexels.com/photo/snow-covered-bench-in-winter-forest-landscape-30262246/"
+      ],
+      "export": {
+        "file": "agent-task-318525769-winter-bench.png",
+        "width": 1080,
+        "height": 1350,
+        "format": "PNG"
+      }
+    },
+    {
+      "id": "318525769-video-winter-flight",
+      "task_ref": "318525769",
+      "kind": "video_review",
+      "purpose": "organic",
+      "status": "accepted",
+      "artifact_sha256": "1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_3fc6fdf63410819196f436e1f85f65e0&account_id=personal",
+      "title": "Зимний полет",
+      "story_key": "thrush waits then takes flight and releases gaze into winter sky",
+      "scene_key": "dark pine stand frost berry tree bird departure sunlit fir sky",
+      "description": "Три реальные съемки: темный лес, взлет дрозда, свет и небо; самостоятельная история свободы, без титров и звука.",
+      "source_sha256s": [
+        "5dfc940833c5468e3b8c30aedcb1c5a6b83d985f8d545287392d11c55e5c59f9",
+        "984544a4ab73a5d005e740ae590edd1aed54582b65def563924a6e6e4cc3aeff",
+        "dcb2e419b4754bad84ae68d5057862ac576bdb0fd2b4ef7d738fc4a420a554b7"
+      ],
+      "source_refs": [
+        "https://www.pexels.com/video/winter-forest-with-falling-snow-and-pine-trees-35454258/",
+        "https://www.pexels.com/video/thrush-flies-away-from-a-tree-on-a-frosty-morning-18478809/",
+        "https://www.pexels.com/video/snowy-winter-forest-with-majestic-trees-30094527/"
+      ],
+      "export": {
+        "file": "agent-task-318525769-winter-flight.mp4",
+        "width": 1080,
+        "height": 1920,
+        "format": "MP4 H.264",
+        "fps": 30,
+        "duration_seconds": 15,
+        "audio_streams": 0
+      }
     }
   ],
   "legacy_uninspected": [
