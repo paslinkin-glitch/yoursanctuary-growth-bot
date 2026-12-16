@@ -2,11 +2,15 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 // Structural acceptance gate. Actual evidence must be inspected by the agent.
+// Owner-confirmed calibration, not an artistic score. Keep exact rejected versions immutable.
+export const OWNER_BENCHMARK_SHA256 = "a6c32127cfe5295850930d9f350ecf7660f39033726af16fa8de49b08ff96d10"; // approved YS_Coffee_v5.mp4
+export const OWNER_REJECTED_SHA256 = Object.freeze(["b6bcb358a1e1b1301d9f48909fbcc58d379269e499ed882881c2176de12e0d12"]); // rejected YS_ZA_STEKLOM_INSTAGRAM.png
+const mediaKinds = new Set(["image", "video_review"]);
 export const REQUIRED_CHECKS = Object.freeze({
   text: ["intent_and_brand", "facts_and_originality", "language_and_format"],
-  image: ["actual_file_and_dimensions", "source_and_rights", "visual_quality", "brand_and_readability", "typography_mobile", "reference_calibration", "art_direction_and_compositing", "independent_art_review", "delivery_link"],
+  image: ["production_preflight", "owner_benchmark", "actual_file_and_dimensions", "source_and_rights", "visual_quality", "brand_and_readability", "typography_mobile", "reference_calibration", "art_direction_and_compositing", "independent_art_review", "delivery_link"],
   video_brief: ["intent_and_concept", "shot_plan_and_brand", "reference_calibration", "source_and_approval_conditions"],
-  video_review: ["exact_file_and_full_review", "technical_format_and_audio", "dramaturgy_and_editing", "color_and_realism", "brand_and_readability", "typography_mobile", "reference_calibration", "screen_continuity_and_compositing", "independent_art_review", "rights_and_sources"],
+  video_review: ["production_preflight", "owner_benchmark", "temporal_review", "exact_file_and_full_review", "technical_format_and_audio", "dramaturgy_and_editing", "color_and_realism", "brand_and_readability", "typography_mobile", "reference_calibration", "screen_continuity_and_compositing", "independent_art_review", "rights_and_sources"],
   video_handoff: ["exact_file_and_version", "access_and_private_link"],
   analytics: ["source_and_period", "calculation_and_denominator", "limitations_and_next_action"],
   publishing_draft: ["exact_media_and_rights", "channel_and_caption", "private_draft_package"],
@@ -32,9 +36,47 @@ export function assess(report) {
     checked(r && expected.has(r.id) && !byId.has(r.id), "unexpected or duplicate result");
     checked(Number.isInteger(r.attempts) && r.attempts >= 0 && r.attempts <= 2, "attempts must be 0–2");
     checked(r.checks && typeof r.checks === "object" && !Array.isArray(r.checks), "checks must be an object");
+    const kind = expected.get(r.id);
+    if (mediaKinds.has(kind) && Object.values(r.checks).some(c => c?.status === "pass")) {
+      checked(validSha256(r.artifact_sha256), "Exact artifact SHA-256 is required");
+    }
     for (const [key, check] of Object.entries(r.checks)) {
       checked(REQUIRED_CHECKS[expected.get(r.id)].includes(key), "unexpected check: " + key);
       checked(check && ["pass", "fail", "unknown"].includes(check.status) && nonempty(check.evidence), "check must have explicit status and evidence/reason: " + key);
+      if (key === "production_preflight" && check.status === "pass") {
+        checked(["ad", "organic"].includes(check.purpose), "Preflight requires the actual content purpose");
+        checked(Array.isArray(check.candidate_refs) && new Set(check.candidate_refs.filter(nonempty)).size >= 2,
+          "Preflight requires two distinct inspected source choices");
+        checked(nonempty(check.selected_source_ref) && check.candidate_refs.includes(check.selected_source_ref),
+          "Preflight requires a selected inspected source");
+        checked(nonempty(check.feasible_plan) && check.completed_before_export === true,
+          "Preflight must confirm a feasible plan before export");
+        if (check.purpose === "ad") {
+          checked(nonempty(check.product_source_ref) && validSha256(check.product_source_sha256),
+            "Ad preflight requires the authentic product material actually inspected");
+          checked((kind === "image" ? ["integrated_scene", "native_screen"] : ["motivated_screen_cut", "tracked_screen"]).includes(check.composition_mode),
+            "Ad preflight rejects floating display, split collage, and unrelated shots");
+        }
+      }
+      if (key === "owner_benchmark" && check.status === "pass") {
+        checked(check.benchmark_sha256 === OWNER_BENCHMARK_SHA256 &&
+          check.reviewed_sha256 === r.artifact_sha256 && check.mobile_comparison === true &&
+          nonempty(check.composition_observation) && nonempty(check.typography_observation) && nonempty(check.originality_observation),
+          "Owner benchmark requires actual file comparison, mobile hierarchy, and new original material");
+      }
+      if (key === "temporal_review" && check.status === "pass") {
+        checked(check.reviewed_sha256 === r.artifact_sha256 && check.decoded_all_frames === true &&
+          Number.isFinite(check.duration_seconds) && check.duration_seconds > 0 &&
+          Number.isFinite(check.covered_from) && check.covered_from === 0 &&
+          Number.isFinite(check.covered_to) && check.covered_to >= check.duration_seconds - 0.05 &&
+          ["normal_playback", "ordered_frame_review"].includes(check.method),
+          "Temporal review requires exact file, full decode and end-to-end coverage");
+        if (check.method === "ordered_frame_review") {
+          checked(Number.isFinite(check.max_sample_gap_seconds) && check.max_sample_gap_seconds > 0 && check.max_sample_gap_seconds <= 0.5 &&
+            nonempty(check.critical_windows) && check.critical_frames_inspected === true,
+            "Ordered review requires dense temporal sampling and critical transition frame inspection");
+        }
+      }
       if (key === "independent_art_review" && check.status === "pass") {
         checked(validSha256(r.artifact_sha256) && check.reviewed_sha256 === r.artifact_sha256, "Independent art review must identify the exact artifact SHA-256");
         checked(["separate_agent", "human"].includes(check.reviewer_kind), "Independent art review requires a separate reviewer, not self-review");
@@ -51,6 +93,9 @@ export function assess(report) {
       const c = r?.checks[key];
       return c?.status === "pass" ? [] : [{check:key, status:c?.status ?? "unknown", evidence:c?.evidence ?? "No verified evidence", repairable:c?.repairable === true}];
     });
+    if (mediaKinds.has(kind) && OWNER_REJECTED_SHA256.includes(r?.artifact_sha256)) {
+      issues.push({check:"owner_decision",status:"fail",evidence:"Owner explicitly rejected this exact export",repairable:false});
+    }
     const state = issues.length === 0 ? "accepted" : issues.some(i => i.status === "fail" && i.repairable) && attempts < 2 ? "revise" : "blocked";
     return {id,kind,state,attempts,issues};
   });
