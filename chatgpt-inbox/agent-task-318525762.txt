@@ -1,0 +1,7 @@
+CAPTION_BEGIN
+У самого дома снег под фонарём особенно заметен. Хруст под ногами, шорох куртки, свет в чужих окнах.
+
+Весь день ты куда-то спешил, а эти последние несколько шагов можно пройти чуть медленнее.
+CAPTION_END
+MEDIA_IMAGE: https://chatgpt.com/library?file_id=libfile_2e5daa3973348191aad4b131d282a9c5&account_id=personal
+MEDIA_VIDEO: https://chatgpt.com/library?file_id=libfile_b8fccee78c008191a9a9f0020db41e60&account_id=personal

@@ -1,6 +1,62 @@
 {
   "version": 1,
-  "entries": [],
+  "entries": [
+    {
+      "id": "318525762-image-sunlit-steps",
+      "task_ref": "318525762",
+      "kind": "image",
+      "purpose": "organic",
+      "status": "accepted",
+      "title": "Свет на ступенях",
+      "story_key": "sunlit-architectural-threshold-tree-shadow",
+      "scene_key": "pink-stone-stair-white-wall-tree-trunk",
+      "description": "Авторское редакционное кадрирование реального фото, дерево и солнечные тени на тихих ступенях, название в свободной плоскости стены.",
+      "artifact_sha256": "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_2e5daa3973348191aad4b131d282a9c5&account_id=personal",
+      "source_sha256s": [
+        "d470d4601c4c6986bc05fc27bb052e3f240e791c2f658509098c142552c0e6cf"
+      ],
+      "source_refs": [
+        "https://www.pexels.com/photo/steps-in-sunlight-and-shadow-22027227/"
+      ],
+      "export": {
+        "file": "agent-task-318525762-photo.png",
+        "width": 1080,
+        "height": 1350,
+        "format": "PNG"
+      }
+    },
+    {
+      "id": "318525762-video-rain-attention",
+      "task_ref": "318525762",
+      "kind": "video_review",
+      "purpose": "organic",
+      "status": "accepted",
+      "title": "Один момент дождя",
+      "story_key": "rain-circles-to-single-leaf-and-pot",
+      "scene_key": "wet-pavement-to-terracotta-botanical-detail",
+      "description": "Множество динамических дождевых кругов сменяется тихой деталью влажного листа и глазурованной керамики. Два отдельных реальных клипа; без аудио.",
+      "artifact_sha256": "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_b8fccee78c008191a9a9f0020db41e60&account_id=personal",
+      "source_sha256s": [
+        "7b5e8fd29af202856614f0e31fadd3b936ab22a3644bf1be4345969e133c1e42",
+        "e0190e185c2e109e115f1a3e4967c1e8c73dd3b75ad3255c725a6c86bde44ae2"
+      ],
+      "source_refs": [
+        "https://www.pexels.com/video/a-photo-of-a-puddle-with-rain-drops-on-it-26051352/",
+        "https://www.pexels.com/video/serene-water-drip-from-leaf-into-pot-34710675/"
+      ],
+      "export": {
+        "file": "agent-task-318525762-reels-v3.mp4",
+        "width": 1080,
+        "height": 1920,
+        "format": "MP4 H.264",
+        "fps": 30,
+        "duration_seconds": 10.166667,
+        "audio_streams": 0
+      }
+    }
+  ],
   "legacy_uninspected": [
     {
       "kind": "image",
