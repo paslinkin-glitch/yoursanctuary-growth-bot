@@ -55,6 +55,38 @@
         "duration_seconds": 10.166667,
         "audio_streams": 0
       }
+    },
+    {
+      "id": "318525768-ad-window",
+      "task_ref": "318525768",
+      "kind": "video_review",
+      "purpose": "ad",
+      "status": "accepted",
+      "title": "Экран как окно",
+      "story_key": "crowd-crosswalk-to-window-grass-to-dawn-product-ad",
+      "scene_key": "overhead-net-crosswalk-wind-grass-foggy-dawn-horizon",
+      "description": "Самостоятельный рекламный ролик: холодный городской переход, колосья в ветре, рассветный горизонт и название с описанием продукта и CTA. Три реальных лицензированных клипа; без звука.",
+      "artifact_sha256": "77fc24779ec0d07915f50e75410565e6f312af10d12955424ced9461b8d8d33f",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_972f55c7b7d081918c240e63417e93be&account_id=personal",
+      "source_sha256s": [
+        "effb53f81d3af8a53cba94c26349c342c060d2e5c6fdace307dc0c70a7e1dd48",
+        "7a69840615593e0292aa84f63d3e01b5a6f690a20b5bb9bafde7d3beacf2f04e",
+        "2035efd2a8cbb51a60692dbe2fa7dfaa47c4648deed5bb37300b302c4a51b251"
+      ],
+      "source_refs": [
+        "https://www.pexels.com/video/busy-urban-crosswalk-scene-with-pedestrians-28725290/",
+        "https://www.pexels.com/video/grassland-and-the-wind-18152930/",
+        "https://www.pexels.com/video/a-sunrise-over-a-foggy-landscape-with-trees-18310300/"
+      ],
+      "export": {
+        "file": "agent-task-318525768-reels-ad.mp4",
+        "width": 1080,
+        "height": 1920,
+        "format": "MP4 H.264",
+        "fps": 30,
+        "duration_seconds": 14,
+        "audio_streams": 0
+      }
     }
   ],
   "legacy_uninspected": [
