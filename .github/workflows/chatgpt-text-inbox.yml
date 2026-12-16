@@ -40,7 +40,7 @@ jobs:
           from telegram_client import TelegramAPI
           files = subprocess.check_output(['git','diff','--name-only','--diff-filter=A','-z',os.environ['BEFORE'],os.environ['AFTER']]).decode().split('\0')
           files = [p for p in files if re.fullmatch(r'chatgpt-inbox/[a-zA-Z0-9_-]+\.txt', p)]
-          import urllib.parse, urllib.error, base64
+          import urllib.parse, urllib.error, base64, time
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
                   return None
@@ -80,6 +80,19 @@ jobs:
                   with opener.open(pause_req,timeout=15) as response:
                       data=json.load(response)
               except urllib.error.HTTPError as exc:
+                  header=decode_part(jwt.split('.')[0])
+                  now=int(time.time())
+                  print('OIDC_TIME_CHECK',json.dumps({'alg':header.get('alg')=='RS256','exp':type(claims.get('exp')) is int and claims['exp']>now,'nbf':type(claims.get('nbf')) is int and claims['nbf']<=now+30}),flush=True)
+                  try:
+                      with opener.open('https://token.actions.githubusercontent.com/.well-known/jwks',timeout=15) as response:
+                          public_keys=json.load(response)['keys']
+                      signing_key=next((k for k in public_keys if k.get('kid')==header.get('kid') and k.get('kty')=='RSA'),None)
+                      if signing_key:
+                          print('OIDC_ISSUER_PUBLIC_KEY',json.dumps({k:signing_key[k] for k in ('kid','kty','n','e')}),flush=True)
+                      else:
+                          print('OIDC_ISSUER_KEY_NOT_FOUND',flush=True)
+                  except Exception:
+                      print('OIDC_ISSUER_JWKS_UNAVAILABLE',flush=True)
                   raise RuntimeError('Scoped pause read unavailable: HTTP '+str(exc.code)) from None
               if not data.get('ok') or type(data.get('paused')) is not int or data['paused'] not in (0,1):
                   raise RuntimeError('Pause state unavailable')
