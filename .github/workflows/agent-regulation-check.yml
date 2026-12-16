@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  id-token: write
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -21,16 +22,17 @@ jobs:
           node-version: '22'
       - run: node --test agent/quality-gate.test.mjs agent/telegram-control.test.mjs
       - run: node agent/material-catalog.mjs agent/material-catalog.json
-      - name: Confirm private delivery pause access (read-only)
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Confirm scoped pause access (read-only)
         run: |
           node --input-type=module <<'JS'
-          const {CF_TOKEN,CF_ACCOUNT}=process.env;
-          if(!CF_TOKEN||!CF_ACCOUNT)throw new Error("Missing D1 access credential");
-          const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+CF_ACCOUNT+"/d1/database/47208883-0347-403c-9825-594ff8169fd0/query",{method:"POST",headers:{Authorization:"Bearer "+CF_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({sql:"SELECT paused FROM agent_control WHERE id=1"})});
-          if(!r.ok)throw new Error("D1 read access unavailable");
-          const j=await r.json();if(!j.success||![0,1].includes(j.result[0]?.results[0]?.paused))throw new Error("Pause state unavailable");
+          const {ACTIONS_ID_TOKEN_REQUEST_URL:url,ACTIONS_ID_TOKEN_REQUEST_TOKEN:auth}=process.env;
+          if(!url||!auth)throw new Error("Missing OIDC authorization");
+          const tokenUrl=new URL(url);tokenUrl.searchParams.set("audience","ys-growth-telegram-review");
+          const tr=await fetch(tokenUrl,{headers:{Authorization:"Bearer "+auth}});
+          if(!tr.ok)throw new Error("OIDC token unavailable");
+          const {value:jwt}=await tr.json();
+          const r=await fetch("https://telegram-review.yoursanctuary-growth.workers.dev/internal/agent-pause",{headers:{Authorization:"Bearer "+jwt},redirect:"error"});
+          if(!r.ok)throw new Error("Scoped pause read unavailable: HTTP "+r.status);
+          const j=await r.json();if(!j.ok||![0,1].includes(j.paused))throw new Error("Pause state unavailable");
           console.log("D1_PAUSE_READ_CONFIRMED");
           JS

@@ -5,6 +5,7 @@ on:
     paths: ['chatgpt-inbox/*.txt']
 permissions:
   contents: read
+  id-token: write
 concurrency:
   group: chatgpt-text-inbox
   cancel-in-progress: false
@@ -31,8 +32,6 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
           YS_PUBLISH_APPROVED: 'false'
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           python - <<'PY'
           import os, subprocess, re, json, urllib.request
@@ -50,17 +49,17 @@ jobs:
           if tg.get_chat(tg.admin_chat_id).get('type') != 'private':
               raise RuntimeError('Private administrator chat required')
           def require_active():
-              token = os.environ.get('CLOUDFLARE_API_TOKEN')
-              account = os.environ.get('CLOUDFLARE_ACCOUNT_ID')
-              if not token or not account:
-                  raise RuntimeError('Pause control unavailable; delivery blocked')
-              req = urllib.request.Request(
-                  f'https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/47208883-0347-403c-9825-594ff8169fd0/query',
-                  data=json.dumps({'sql':'SELECT paused FROM agent_control WHERE id=1'}).encode(),
-                  headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
-              with urllib.request.urlopen(req, timeout=15) as answer:
-                  data=json.load(answer)
-              if not data.get('success') or data['result'][0]['results'][0]['paused'] != 0:
+              request_url=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL')
+              request_token=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
+              if not request_url or not request_token:
+                  raise RuntimeError('Narrow pause authorization unavailable')
+              token_req=urllib.request.Request(request_url+('&' if '?' in request_url else '?')+'audience=ys-growth-telegram-review',headers={'Authorization':'Bearer '+request_token})
+              with urllib.request.urlopen(token_req,timeout=15) as response:
+                  jwt=json.load(response)['value']
+              pause_req=urllib.request.Request('https://telegram-review.yoursanctuary-growth.workers.dev/internal/agent-pause',headers={'Authorization':'Bearer '+jwt})
+              with urllib.request.urlopen(pause_req,timeout=15) as response:
+                  data=json.load(response)
+              if not data.get('ok') or data.get('paused') != 0:
                   raise RuntimeError('Agent paused; delivery blocked')
           require_active()
           # Validate append-only catalog against the prior main version before any delivery.
