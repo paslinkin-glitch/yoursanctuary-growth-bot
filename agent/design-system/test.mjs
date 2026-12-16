@@ -36,13 +36,18 @@ try{
   const reel=spec('reel',tokens.reels[1]);
   assert.equal(validate({...reel,title_anchor:'bottom-left',title_size:114,title_end:5,brand_tone:'light',brand_shade:.35,brand_size:58}),tokens.reels[1]);
   for(const bad of [{title_anchor:'outside'},{title_size:20},{brand_size:80},{brand_tone:'red'},{brand_shade:1},{title_end:0},{title_end:10}])assert.throws(()=>validate({...reel,...bad}));
-  console.log('PASS: 20 presets, duration, 16 negative validation cases, adaptive title controls');
+  for(const p of [...tokens.posts,...tokens.reels])assert.ok(Object.hasOwn(tokens.typography.profiles,p.typography));
+  assert.equal(validate({...valid,typography_profile:'editorial-bold',title_y:.5,subtitle_size:38}),tokens.posts[1]);
+  for(const bad of [{typography_profile:'unknown'},{typography_profile:'none'},{title_y:-.2},{subtitle_size:20},{title_size:25}])assert.throws(()=>validate({...valid,...bad}));
+  assert.throws(()=>validate({...spec('post',tokens.posts[0]),typography_profile:'editorial-serif'}));
+  console.log('PASS: 20 presets, 22 negative validation cases, adaptive typography controls');
   if(real){
     const posts=full?tokens.posts:[tokens.posts[0],tokens.posts[1],tokens.posts[5]];
     const reels=full?tokens.reels:[tokens.reels[0],tokens.reels[1],tokens.reels[2]];
     for(const [kind,list] of [['post',posts],['reel',reels]])for(const p of list){
       const artwork=spec(kind,p);
       if(kind==='reel'&&p.id==='threshold')Object.assign(artwork,{title_anchor:'bottom-left',title_size:114,title_end:5,brand_tone:'light',brand_shade:.35,brand_size:58});
+      if(kind==='post'&&p.id==='threshold')Object.assign(artwork,{typography_profile:'editorial-serif',title_y:.51,subtitle:'Ещё несколько шагов',subtitle_size:38});
       const ev=await render(artwork,f(kind+'-'+p.id));
       assert.equal(ev.technical_export,'pass');assert.equal(ev.art_review,'unknown');
       assert.equal(ev.fixture,true);assert.equal(ev.publication_authorized,false);

@@ -16,7 +16,19 @@ const file = p=>{check(typeof p==='string'&&fs.existsSync(p)&&fs.statSync(p).isF
 const mediaData = p=>{ const ext=path.extname(p).toLowerCase(); const mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[ext];check(mime,'Фото: PNG/JPEG/WebP');return 'data:'+mime+';base64,'+fs.readFileSync(p).toString('base64'); };
 const safe = s => typeof s==='string' && s.trim().length>0;
 const anchors=['top-left','center','bottom-left','bottom-center'];
-function overlayOptions(spec,preset,mode){return {tone:mode==='brand'?(spec.brand_tone??spec.tone??'light'):(spec.tone??'light'),shade:mode==='brand'?(spec.brand_shade??spec.shade??.18):(spec.shade??.18),anchor:mode==='brand'?'bottom-center':(spec.title_anchor??preset.anchor),titleSize:spec.title_size??(preset.layout==='paper'?96:preset.type==='serif'?118:88),brandSize:mode==='brand'?(spec.brand_size??42):35}}
+const familyName = {'serif':'YS Cormorant Italic','sans-regular':'YS Manrope Regular','sans-bold':'YS Manrope Bold'};
+function overlayOptions(spec,preset,mode){
+  const profileId=spec.typography_profile??preset.typography;
+  const profile=tokens.typography.profiles[profileId]??tokens.typography.profiles['editorial-serif'];
+  return {profileId,profile,
+    tone:mode==='brand'?(spec.brand_tone??spec.tone??'light'):(spec.tone??'light'),
+    shade:mode==='brand'?(spec.brand_shade??spec.shade??.18):(spec.shade??.18),
+    anchor:mode==='brand'?'bottom-center':(spec.title_anchor??preset.anchor),
+    titleY:mode==='brand'?undefined:spec.title_y,
+    titleSize:spec.title_size??(preset.layout==='paper'?96:profile.title_size??118),
+    subtitleSize:spec.subtitle_size??profile.subtitle_size??38,
+    brandSize:mode==='brand'?(spec.brand_size??tokens.typography.brand.reel_size):tokens.typography.brand.post_size};
+}
 export function validate(spec){
   check(spec&&['post','reel'].includes(spec.kind),'kind: post или reel');
   const preset=tokens[spec.kind==='post'?'posts':'reels'].find(p=>p.id===spec.template);
@@ -39,7 +51,12 @@ export function validate(spec){
   check(spec.tone===undefined||['light','dark'].includes(spec.tone),'tone: light/dark');
   check(spec.shade===undefined||(Number.isFinite(spec.shade)&&spec.shade>=0&&spec.shade<=0.6),'shade: 0–0.6');
   check(spec.title_anchor===undefined||anchors.includes(spec.title_anchor),'title_anchor: допустимый якорь');
-  check(spec.title_size===undefined||(Number.isFinite(spec.title_size)&&spec.title_size>=80&&spec.title_size<=140),'title_size: 80–140 px');
+  const profileId=spec.typography_profile??preset.typography;
+  check(Object.hasOwn(tokens.typography.profiles,profileId),'Неизвестный типографический профиль');
+  check(preset.type==='none'?profileId==='none':profileId!=='none','Профиль должен соответствовать текстовому/чистому каркасу');
+  check(spec.title_size===undefined||(Number.isFinite(spec.title_size)&&spec.title_size>=44&&spec.title_size<=140),'title_size: 44–140 px');
+  check(spec.subtitle_size===undefined||(Number.isFinite(spec.subtitle_size)&&spec.subtitle_size>=32&&spec.subtitle_size<=50),'subtitle_size: 32–50 px');
+  check(spec.title_y===undefined||(Number.isFinite(spec.title_y)&&spec.title_y>=0.08&&spec.title_y<=0.82),'title_y: доля высоты 0.08–0.82');
   if(spec.kind==='reel'){
     check(spec.brand_tone===undefined||['light','dark'].includes(spec.brand_tone),'brand_tone: light/dark');
     check(spec.brand_shade===undefined||(Number.isFinite(spec.brand_shade)&&spec.brand_shade>=0&&spec.brand_shade<=0.6),'brand_shade: 0–0.6');
@@ -56,10 +73,11 @@ function doc(spec,preset,mode='post'){
   const post=mode==='post'; const dim=post?tokens.post:tokens.reel;
   const opts=overlayOptions(spec,preset,mode);const dark=opts.tone==='dark';const fg=dark?tokens.palette.graphite:tokens.palette.milk;
   const shade=opts.shade;const paper=post&&preset.layout==='paper';
+  const serif=opts.profile.title_family==='serif', weight=opts.profile.title_family==='sans-bold'?700:400;
   const photos=post?spec.assets.map((a,i)=>`<img class="photo p${i+1}" src="${mediaData(file(a.path))}" style="object-position:${(a.focus?.[0]??0.5)*100}% ${(a.focus?.[1]??0.5)*100}%">`).join(''):'';
   const brand=mode==='brand'||(post&&preset.type!=='none'&&(spec.show_brand??spec.purpose==='ad'));
   const showTitle=mode!=='brand'&&preset.type!=='none'&&spec.title;
-  const copy=(showTitle||brand)?`<div class="copy ${mode==='brand'?'brandonly':opts.anchor}"><div class="copy-inner">${showTitle?`<div class="headline">${escape(spec.title)}</div>`:''}${showTitle&&spec.subtitle?`<div class="sub">${escape(spec.subtitle)}</div>`:''}${brand?`<div class="brand">${tokens.brand}</div>`:''}</div></div>`:'';
+  const copy=(showTitle||brand)?`<div class="copy ${mode==='brand'?'brandonly':opts.anchor}" ${opts.titleY!==undefined?`style="top:${opts.titleY*100}%;bottom:auto;justify-content:flex-start"`:''}><div class="copy-inner">${showTitle?`<div class="headline">${escape(spec.title)}</div>`:''}${showTitle&&spec.subtitle?`<div class="sub">${escape(spec.subtitle)}</div>`:''}${brand?`<div class="brand">${tokens.brand}</div>`:''}</div></div>`:'';
   const x=post?90:92,r=post?90:180,t=post?100:220,b=post?100:420;
   const direction=mode!=='brand'&&opts.anchor.startsWith('top')?'to top':'to bottom';
   // For split layouts the agent must choose a suitable focal point and verify the final composition.
@@ -75,8 +93,8 @@ function doc(spec,preset,mode='post'){
 .shade.top{transform:rotate(180deg)}
 .copy{position:absolute;left:${x}px;right:${r}px;top:${t}px;bottom:${b}px;display:flex;justify-content:flex-start;flex-direction:column;gap:18px;text-align:left}
 .copy.bottom-left,.copy.bottom-center,.copy.brandonly{justify-content:flex-end}.copy.center{justify-content:center;text-align:center}.copy.bottom-center,.copy.brandonly{text-align:center}
-.copy-inner{max-width:100%;min-width:0;overflow-wrap:break-word}.headline{font-family:${preset.type==='serif'?'Cormorant Garamond':'Manrope'},serif;font-style:${preset.type==='serif'?'italic':'normal'};font-weight:${preset.type==='serif'?400:500};font-size:${opts.titleSize}px;line-height:1.02;letter-spacing:-0.025em;white-space:pre-wrap}
-.sub{margin-top:25px;font-size:36px;font-weight:400;line-height:1.25;white-space:pre-wrap}.brand{margin-top:34px;font-size:35px;font-weight:600;letter-spacing:.13em;line-height:1.2}.brandonly .brand{font-size:${opts.brandSize}px}
+.copy-inner{width:max-content;max-width:100%;min-width:0;overflow-wrap:break-word}.copy.center .copy-inner,.copy.bottom-center .copy-inner,.copy.brandonly .copy-inner{align-self:center}.headline{font-family:${serif?'Cormorant Garamond':'Manrope'},serif;font-style:${serif?'italic':'normal'};font-weight:${weight};font-size:${opts.titleSize}px;line-height:${opts.profile.title_line??1.05};white-space:pre-wrap}
+.sub{margin-top:${opts.profile.subtitle_gap??17}px;font-size:${opts.subtitleSize}px;font-weight:${opts.profile.subtitle_family==='sans-bold'?700:400};line-height:1.25;white-space:pre-wrap;text-align:${opts.profile.subtitle_align==='title-end'?'right':'inherit'}}.brand{margin-top:34px;font-size:35px;font-weight:400;letter-spacing:.13em;line-height:1.2}.brandonly .brand{font-size:${opts.brandSize}px}
 </style></head><body><main class="page ${post?preset.layout:''}" data-document-role="page">${photos}${!paper&&(showTitle||brand)&&shade>0?`<div class="shade"></div>`:''}${copy}</main></body></html>`;
 }
 // Canvas is the authoritative rasterizer; HTML is a portable editable composition preview.
@@ -85,8 +103,8 @@ async function canvasPage(spec,preset,mode,output){
   let canvas;try{canvas=require('@napi-rs/canvas')}catch{throw Error('Установите @napi-rs/canvas (см. README)')}
   const {createCanvas,loadImage,GlobalFonts}=canvas;
   const font=(family,style)=>exec('fc-match',['-f','%{file}',family+':style='+style+':lang=ru']).toString();
-  GlobalFonts.registerFromPath(font('Manrope','Regular'),'YS Manrope');
-  GlobalFonts.registerFromPath(font('Manrope','Medium'),'YS Manrope');
+  GlobalFonts.registerFromPath(font('Manrope','Regular'),'YS Manrope Regular');
+  GlobalFonts.registerFromPath(font('Manrope','Bold'),'YS Manrope Bold');
   GlobalFonts.registerFromPath(font('Cormorant Garamond','Italic'),'YS Cormorant Italic');
   const post=mode==='post',w=1080,h=post?1350:1920,paper=post&&preset.layout==='paper';
   const c=createCanvas(w,h),ctx=c.getContext('2d');
@@ -128,15 +146,23 @@ async function canvasPage(spec,preset,mode,output){
       return {lines,fontSize,family,lineHeight,margin};
     }
     const blocks=[];
-    if(title){const size=opts.titleSize;blocks.push(wrap(title,size,preset.type==='serif'?'YS Cormorant Italic':'YS Manrope',size*1.12));if(spec.subtitle)blocks.push(wrap(spec.subtitle,36,'YS Manrope',45,25));}
-    if(brand){const size=opts.brandSize;blocks.push(wrap(tokens.brand,size,'YS Manrope',size*1.3,title?34:0));}
+    if(title){
+      const size=opts.titleSize;
+      blocks.push({...wrap(title,size,familyName[opts.profile.title_family],size*opts.profile.title_line),role:'title'});
+      if(spec.subtitle)blocks.push({...wrap(spec.subtitle,opts.subtitleSize,familyName[opts.profile.subtitle_family],opts.subtitleSize*1.25,opts.profile.subtitle_gap),role:'subtitle'});
+    }
+    if(brand){const size=opts.brandSize;blocks.push({...wrap(tokens.brand,size,familyName[tokens.typography.brand.family],size*1.30,title?34:0),role:'brand'});}
     const total=blocks.reduce((n,j)=>n+j.margin+j.lines.length*j.lineHeight,0);
     check(total<=h-t-b,'Переполнение текста; сократите титр');
-    let y=anchor==='center'?t+(h-t-b-total)/2:anchor.startsWith('bottom')?h-b-total:t;
+    let y=opts.titleY!==undefined?h*opts.titleY:anchor==='center'?t+(h-t-b-total)/2:anchor.startsWith('bottom')?h-b-total:t;
+    check(y>=t&&y+total<=h-b+0.01,'Титр выходит за безопасные поля');
+    const head=blocks.find(j=>j.role==='title');
+    let titleEdge=x;
+    if(head){ctx.font=head.fontSize+'px "'+head.family+'"';const widest=Math.max(...head.lines.map(l=>ctx.measureText(l).width));titleEdge=center?x+(max+widest)/2:x+widest}
     for(const block of blocks){
       y+=block.margin;ctx.font=block.fontSize+'px "'+block.family+'"';
       for(const line of block.lines){
-        const m=ctx.measureText(line);const xx=center?x+(max-m.width)/2:x;
+        const m=ctx.measureText(line);const xx=block.role==='subtitle'&&opts.profile.subtitle_align==='title-end'?Math.max(x,Math.min(x+max-m.width,titleEdge-m.width)):center?x+(max-m.width)/2:x;
         ctx.fillText(line,xx,y+block.fontSize*.85);y+=block.lineHeight;
       }
     }
@@ -185,11 +211,11 @@ export async function render(spec,outputDir){
       check(v.width===1080&&v.height===1920&&v.codec_name==='h264'&&v.avg_frame_rate==='30/1'&&!p.streams.some(s=>s.codec_type==='audio')&&Math.abs(Number(p.format.duration)-duration)<0.11,'Экспорт не соответствует видеоформату');
       exec('ffmpeg',['-v','error','-xerror','-i',result,'-f','null','-']);
     }
-    const evidence={version:tokens.version,kind:spec.kind,template:preset.id,media:path.basename(result),sha256:sha(result),technical_export:'pass',art_review:'unknown',publication_authorized:false,fixture:spec.fixture===true,brand_connection:spec.brand_connection,assets:spec.assets.map(a=>({...a,sha256:sha(file(a.path))}))};
+    const evidence={version:tokens.version,kind:spec.kind,template:preset.id,typography_profile:spec.typography_profile??preset.typography,media:path.basename(result),sha256:sha(result),technical_export:'pass',art_review:'unknown',publication_authorized:false,fixture:spec.fixture===true,brand_connection:spec.brand_connection,assets:spec.assets.map(a=>({...a,sha256:sha(file(a.path))}))};
     fs.writeFileSync(path.join(out,'spec.json'),JSON.stringify(spec,null,2)+'\n');fs.writeFileSync(path.join(out,'evidence.json'),JSON.stringify(evidence,null,2)+'\n');return evidence;
   }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
   const [, , command, input, output]=process.argv;
-  try{if(command==='list'){console.log(JSON.stringify({posts:tokens.posts,reels:tokens.reels},null,2))}else{check(command==='render'&&input&&output,'node render.mjs list | render spec.json output-dir');const spec=JSON.parse(fs.readFileSync(input));for(const a of spec.assets??[])a.path=path.resolve(path.dirname(input),a.path);console.log(JSON.stringify(await render(spec,output),null,2));}}catch(err){console.error(err.message);process.exitCode=1}
+  try{if(command==='list'){console.log(JSON.stringify({typography:tokens.typography,posts:tokens.posts,reels:tokens.reels},null,2))}else{check(command==='render'&&input&&output,'node render.mjs list | render spec.json output-dir');const spec=JSON.parse(fs.readFileSync(input));for(const a of spec.assets??[])a.path=path.resolve(path.dirname(input),a.path);console.log(JSON.stringify(await render(spec,output),null,2));}}catch(err){console.error(err.message);process.exitCode=1}
 }
