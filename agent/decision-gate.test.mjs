@@ -1,17 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {decisionText,validateDecision,resolveDecision,bodyHash,canStartNext,claimDisposition} from './decision-gate.mjs';
+import {decisionText,renderDecision,validateDecision,resolveDecision,bodyHash,canStartNext,claimDisposition} from './decision-gate.mjs';
 import {validateDelivery} from './delivery-gate.mjs';
 const concept={kind:'concept',task_ref:'123',concept:'Город уступает место утреннему лесу.',reference_url:'https://example.org/photo/123',reference_inspected:true,reference_observation:'Открытая композиция и спокойный свет.'};
 const blocker={kind:'blocker',task_ref:'123',reason:'Не найден лицензированный клип',options:['Подготовить фото-коллаж','Отклонить задачу']};
 const evidence={task_ref:'123',status:'blocked',commit_sha:'a'.repeat(40),message_id:12};
 const receipt=d=>({decision:d,body_sha256:bodyHash(decisionText(d))});
 const reply=prompt=>({update_id:'124',status:'queued',prompt});
-test('concept is exact, source is required and delivery is receipt-bound',()=>{
+test('historical concept receipt is verifiable but new concept render and delivery are forbidden',()=>{
  const body=decisionText(concept),r=receipt(concept);
  assert.match(body,/✅ Утвердить 123/);
  assert.match(body,/❌ Другая 123/);
- assert.equal(validateDelivery(body,r,null,'123'),true);
+ assert.equal(validateDecision(body,r,'123').kind,'concept');
+ assert.throws(()=>renderDecision(concept),/Concept approval is disabled/);
+ assert.throws(()=>validateDelivery(body,r,null,'123'),/Concept approval is disabled/);
+ assert.throws(()=>validateDelivery(body,null,null,undefined),/Concept approval is disabled/);
  assert.throws(()=>validateDelivery(body,null,null,'123'));
  assert.throws(()=>validateDelivery(body+'!',r,null,'123'));
  assert.throws(()=>validateDelivery(body,r,null,'999'));
@@ -20,6 +23,7 @@ test('concept is exact, source is required and delivery is receipt-bound',()=>{
 });
 test('blocker offers explicit alternatives and never bypasses exact receipt',()=>{
  const body=decisionText(blocker),r=receipt(blocker);
+ assert.equal(renderDecision(blocker),body);
  assert.match(body,/Предложения: 1\)/);
  assert.equal(validateDelivery(body,r,null,'123'),true);
  assert.throws(()=>validateDelivery('Блокер: просто причина',null,null,'123'));

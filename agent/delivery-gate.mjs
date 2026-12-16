@@ -6,6 +6,7 @@ import { assess } from "./quality-gate.mjs";
 import { validateCatalog } from "./material-catalog.mjs";
 const linePattern=/^MEDIA_(IMAGE|VIDEO): (https:\/\/chatgpt\.com\/library\?file_id=libfile_[a-zA-Z0-9]+&account_id=personal)$/;
 export function validateDelivery(body,report,catalog,taskRef){
+ if(report?.decision?.kind==="concept"||/^\s*Концепция №/u.test(body))throw new Error("Concept approval is disabled; deliver finished materials or an unavoidable blocker");
  const lines=body.split(/\r?\n/).map(l=>l.trim());
  const media=lines.filter(l=>l.startsWith("MEDIA_IMAGE:")||l.startsWith("MEDIA_VIDEO:")).map(l=>{
    const m=l.match(linePattern);if(!m)throw new Error("Invalid final media reference");return {kind:m[1]==="IMAGE"?"image":"video_review",url:m[2]};
@@ -13,7 +14,7 @@ export function validateDelivery(body,report,catalog,taskRef){
  if(!media.length){
    // Reject using an ordinary text body to bypass the media gate.
    if(lines.some(l=>/https:\/\/chatgpt\.com\/library\?file_id=libfile_[a-zA-Z0-9]+/i.test(l)))throw new Error("Private media link requires explicit MEDIA protocol");
-   if(taskRef&&(/^(?:Концепция №|Блокер:)/u.test(body.trim())||report?.decision)){
+   if(taskRef&&(/^Блокер:/u.test(body.trim())||report?.decision)){
      validateDecision(body,report,taskRef);
      if(/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(body))throw new Error("Obsolete public brand in decision");
      return true;

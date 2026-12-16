@@ -18,6 +18,11 @@ export function decisionText(d){
  check(Array.isArray(d.options)&&d.options.length>=1&&d.options.length<=2&&d.options.every(s=>line(s,130)&&!/https?:\/\//iu.test(s))&&new Set(d.options).size===d.options.length,"Blocker requires one or two distinct feasible alternatives");
  return `Блокер: ${d.reason}. Поручение №${d.task_ref}. Предложения: ${d.options.map((s,i)=>`${i+1}) ${s}`).join("; ")}. Напишите цифру варианта и номер поручения: ${d.options.map((_,i)=>`${i+1} ${d.task_ref}`).join(" или ")}.`;
 }
+// Historical concept receipts remain verifiable, but only blockers may be newly rendered.
+export function renderDecision(d){
+ check(d?.kind==="blocker","Concept approval is disabled");
+ return decisionText(d);
+}
 export function validateDecision(body,report,taskRef,{mixed=false}={}){
  check(report&&report.body_sha256===bodyHash(body),"Decision requires receipt bound to exact body");
  const d=report.decision;
@@ -67,7 +72,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const [mode,...args]=process.argv.slice(2);
   const json=p=>JSON.parse(readFileSync(p,"utf8"));
-  if(mode==="--render"&&args.length===1)console.log(decisionText(json(args[0])));
+  if(mode==="--render"&&args.length===1)console.log(renderDecision(json(args[0])));
   else if(mode==="--resolve"&&args.length===4)console.log(JSON.stringify(resolveDecision(readFileSync(args[0],"utf8"),json(args[1]),json(args[2]),json(args[3]))));
   else if(mode==="--claim-check"&&(args.length===1||args.length===2)){const result=claimDisposition(json(args[0]),args.length===2?json(args[1]):null);console.log(result);if(result==="duplicate")process.exitCode=1}
   else if(mode==="--can-start"&&args.length===1){console.log(canStartNext(json(args[0]))?"RUN_BUDGET_PASS":"RUN_BUDGET_STOP");if(!canStartNext(json(args[0])))process.exitCode=1}
