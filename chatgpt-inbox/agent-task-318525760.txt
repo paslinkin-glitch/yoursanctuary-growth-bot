@@ -1,0 +1,2 @@
+MEDIA_VIDEO: https://chatgpt.com/library?file_id=libfile_5d6e7b2861f88191becb18590be357a6&account_id=personal
+Блокер: это проверенный внутренний тест 1.4, финальный кириллический фирменный блок пока не утвержден.
