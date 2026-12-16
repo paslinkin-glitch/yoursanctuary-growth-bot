@@ -1287,5 +1287,33 @@
     "primaryMetric": "skipRate_at_72h",
     "decisionRule": "После минимум трёх готовых и отдельно одобренных к публикации роликов каждого варианта сравнить медианы skipRate в окне 60–84 часа. Снижение на 10 процентных пунктов — предварительный ориентир для дальнейшего теста, не утверждённый KPI/статистическое доказательство.",
     "noAutomaticPublishing": true
+  },
+  "lastCheck": {
+    "date": "2026-12-16",
+    "observedAt": "2026-12-16T01:01:34.980Z",
+    "source": {
+      "kind": "verified_private_workflow_log",
+      "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49688887262/job/153057193049"
+    },
+    "instagram": {
+      "date": "2026-12-16",
+      "observedAt": "2026-12-16T01:01:34.980Z",
+      "result": "verified",
+      "reason": "verified_account_scoped_post_metrics; providerUpdatedAt values already recorded, no duplicate observations",
+      "publicPosts": 25,
+      "metricRows": 23,
+      "reelMetricRows": 20,
+      "connection": "connected"
+    },
+    "telegram": {
+      "date": "2026-12-16",
+      "observedAt": "2026-12-16T01:01:34.980Z",
+      "result": "unavailable",
+      "reason": "telegram_bot_api_no_post_metrics",
+      "connection": "connected"
+    },
+    "newPosts": 0,
+    "newObservations": 0,
+    "newReelObservations": 0
   }
 }
