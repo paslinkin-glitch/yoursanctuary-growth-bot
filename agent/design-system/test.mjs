@@ -33,12 +33,17 @@ try{
   assert.throws(()=>validate({...valid,purpose:'ad',show_brand:false}));
   assert.throws(()=>validate({...valid,assets:[{...valid.assets[0],focus:[-1,2]}]}));
   assert.throws(()=>validate({...valid,template:'missing'}));
-  console.log('PASS: 20 presets, duration and nine negative validation cases');
+  const reel=spec('reel',tokens.reels[1]);
+  assert.equal(validate({...reel,title_anchor:'bottom-left',title_size:114,title_end:5,brand_tone:'light',brand_shade:.35,brand_size:58}),tokens.reels[1]);
+  for(const bad of [{title_anchor:'outside'},{title_size:20},{brand_size:80},{brand_tone:'red'},{brand_shade:1},{title_end:0},{title_end:10}])assert.throws(()=>validate({...reel,...bad}));
+  console.log('PASS: 20 presets, duration, 16 negative validation cases, adaptive title controls');
   if(real){
     const posts=full?tokens.posts:[tokens.posts[0],tokens.posts[1],tokens.posts[5]];
     const reels=full?tokens.reels:[tokens.reels[0],tokens.reels[1],tokens.reels[2]];
     for(const [kind,list] of [['post',posts],['reel',reels]])for(const p of list){
-      const ev=await render(spec(kind,p),f(kind+'-'+p.id));
+      const artwork=spec(kind,p);
+      if(kind==='reel'&&p.id==='threshold')Object.assign(artwork,{title_anchor:'bottom-left',title_size:114,title_end:5,brand_tone:'light',brand_shade:.35,brand_size:58});
+      const ev=await render(artwork,f(kind+'-'+p.id));
       assert.equal(ev.technical_export,'pass');assert.equal(ev.art_review,'unknown');
       assert.equal(ev.fixture,true);assert.equal(ev.publication_authorized,false);
       console.log('PASS: actual '+kind+' '+p.id);

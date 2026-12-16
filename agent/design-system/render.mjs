@@ -15,6 +15,8 @@ const probe = p=>JSON.parse(exec('ffprobe',['-v','error','-show_streams','-show_
 const file = p=>{check(typeof p==='string'&&fs.existsSync(p)&&fs.statSync(p).isFile(),'Локальный файл не найден: '+p);return path.resolve(p)};
 const mediaData = p=>{ const ext=path.extname(p).toLowerCase(); const mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[ext];check(mime,'Фото: PNG/JPEG/WebP');return 'data:'+mime+';base64,'+fs.readFileSync(p).toString('base64'); };
 const safe = s => typeof s==='string' && s.trim().length>0;
+const anchors=['top-left','center','bottom-left','bottom-center'];
+function overlayOptions(spec,preset,mode){return {tone:mode==='brand'?(spec.brand_tone??spec.tone??'light'):(spec.tone??'light'),shade:mode==='brand'?(spec.brand_shade??spec.shade??.18):(spec.shade??.18),anchor:mode==='brand'?'bottom-center':(spec.title_anchor??preset.anchor),titleSize:spec.title_size??(preset.layout==='paper'?96:preset.type==='serif'?118:88),brandSize:mode==='brand'?(spec.brand_size??42):35}}
 export function validate(spec){
   check(spec&&['post','reel'].includes(spec.kind),'kind: post или reel');
   const preset=tokens[spec.kind==='post'?'posts':'reels'].find(p=>p.id===spec.template);
@@ -36,7 +38,14 @@ export function validate(spec){
   if(spec.purpose==='ad')check(spec.show_brand!==false,'Бренд обязателен');
   check(spec.tone===undefined||['light','dark'].includes(spec.tone),'tone: light/dark');
   check(spec.shade===undefined||(Number.isFinite(spec.shade)&&spec.shade>=0&&spec.shade<=0.6),'shade: 0–0.6');
+  check(spec.title_anchor===undefined||anchors.includes(spec.title_anchor),'title_anchor: допустимый якорь');
+  check(spec.title_size===undefined||(Number.isFinite(spec.title_size)&&spec.title_size>=80&&spec.title_size<=140),'title_size: 80–140 px');
   if(spec.kind==='reel'){
+    check(spec.brand_tone===undefined||['light','dark'].includes(spec.brand_tone),'brand_tone: light/dark');
+    check(spec.brand_shade===undefined||(Number.isFinite(spec.brand_shade)&&spec.brand_shade>=0&&spec.brand_shade<=0.6),'brand_shade: 0–0.6');
+    check(spec.brand_size===undefined||(Number.isFinite(spec.brand_size)&&spec.brand_size>=36&&spec.brand_size<=64),'brand_size: 36–64 px');
+    const maxEnd=preset.seconds.reduce((a,b)=>a+b)-3;
+    check(spec.title_end===undefined||(safe(spec.title)&&Number.isFinite(spec.title_end)&&spec.title_end>(spec.title_start??0)&&spec.title_end<=maxEnd),'title_end: после начала титра, до финального бренда');
     for(const a of spec.assets)check(a.start===undefined||(Number.isFinite(a.start)&&a.start>=0),'start должен быть >= 0');
     check(spec.show_brand!==false,'Бренд обязателен в Reels');
     if(spec.title)check(Number.isFinite(spec.title_start??0)&&(spec.title_start??0)>=0&&(spec.title_start??0)<preset.seconds.reduce((a,b)=>a+b)-3,'Некорректное время титра');
@@ -45,14 +54,14 @@ export function validate(spec){
 }
 function doc(spec,preset,mode='post'){
   const post=mode==='post'; const dim=post?tokens.post:tokens.reel;
-  const dark=spec.tone==='dark';const fg=dark?tokens.palette.graphite:tokens.palette.milk;
-  const shade=spec.shade??0.18;const paper=post&&preset.layout==='paper';
+  const opts=overlayOptions(spec,preset,mode);const dark=opts.tone==='dark';const fg=dark?tokens.palette.graphite:tokens.palette.milk;
+  const shade=opts.shade;const paper=post&&preset.layout==='paper';
   const photos=post?spec.assets.map((a,i)=>`<img class="photo p${i+1}" src="${mediaData(file(a.path))}" style="object-position:${(a.focus?.[0]??0.5)*100}% ${(a.focus?.[1]??0.5)*100}%">`).join(''):'';
   const brand=mode==='brand'||(post&&preset.type!=='none'&&(spec.show_brand??spec.purpose==='ad'));
   const showTitle=mode!=='brand'&&preset.type!=='none'&&spec.title;
-  const copy=(showTitle||brand)?`<div class="copy ${mode==='brand'?'brandonly':preset.anchor}"><div class="copy-inner">${showTitle?`<div class="headline">${escape(spec.title)}</div>`:''}${showTitle&&spec.subtitle?`<div class="sub">${escape(spec.subtitle)}</div>`:''}${brand?`<div class="brand">${tokens.brand}</div>`:''}</div></div>`:'';
+  const copy=(showTitle||brand)?`<div class="copy ${mode==='brand'?'brandonly':opts.anchor}"><div class="copy-inner">${showTitle?`<div class="headline">${escape(spec.title)}</div>`:''}${showTitle&&spec.subtitle?`<div class="sub">${escape(spec.subtitle)}</div>`:''}${brand?`<div class="brand">${tokens.brand}</div>`:''}</div></div>`:'';
   const x=post?90:92,r=post?90:180,t=post?100:220,b=post?100:420;
-  const direction=mode!=='brand'&&preset.anchor.startsWith('top')?'to top':'to bottom';
+  const direction=mode!=='brand'&&opts.anchor.startsWith('top')?'to top':'to bottom';
   // For split layouts the agent must choose a suitable focal point and verify the final composition.
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>
 *{box-sizing:border-box}html,body{margin:0;width:${dim.width}px;height:${dim.height}px;overflow:hidden;background:transparent}
@@ -66,8 +75,8 @@ function doc(spec,preset,mode='post'){
 .shade.top{transform:rotate(180deg)}
 .copy{position:absolute;left:${x}px;right:${r}px;top:${t}px;bottom:${b}px;display:flex;justify-content:flex-start;flex-direction:column;gap:18px;text-align:left}
 .copy.bottom-left,.copy.bottom-center,.copy.brandonly{justify-content:flex-end}.copy.center{justify-content:center;text-align:center}.copy.bottom-center,.copy.brandonly{text-align:center}
-.copy-inner{max-width:100%;min-width:0;overflow-wrap:break-word}.headline{font-family:${preset.type==='serif'?'Cormorant Garamond':'Manrope'},serif;font-style:${preset.type==='serif'?'italic':'normal'};font-weight:${preset.type==='serif'?400:500};font-size:${paper?96:preset.type==='serif'?118:88}px;line-height:1.02;letter-spacing:-0.025em;white-space:pre-wrap}
-.sub{margin-top:25px;font-size:36px;font-weight:400;line-height:1.25;white-space:pre-wrap}.brand{margin-top:34px;font-size:35px;font-weight:600;letter-spacing:.13em;line-height:1.2}.brandonly .brand{font-size:42px}
+.copy-inner{max-width:100%;min-width:0;overflow-wrap:break-word}.headline{font-family:${preset.type==='serif'?'Cormorant Garamond':'Manrope'},serif;font-style:${preset.type==='serif'?'italic':'normal'};font-weight:${preset.type==='serif'?400:500};font-size:${opts.titleSize}px;line-height:1.02;letter-spacing:-0.025em;white-space:pre-wrap}
+.sub{margin-top:25px;font-size:36px;font-weight:400;line-height:1.25;white-space:pre-wrap}.brand{margin-top:34px;font-size:35px;font-weight:600;letter-spacing:.13em;line-height:1.2}.brandonly .brand{font-size:${opts.brandSize}px}
 </style></head><body><main class="page ${post?preset.layout:''}" data-document-role="page">${photos}${!paper&&(showTitle||brand)&&shade>0?`<div class="shade"></div>`:''}${copy}</main></body></html>`;
 }
 // Canvas is the authoritative rasterizer; HTML is a portable editable composition preview.
@@ -93,8 +102,8 @@ async function canvasPage(spec,preset,mode,output){
   const brand=mode==='brand'||(post&&preset.type!=='none'&&(spec.show_brand??spec.purpose==='ad'));
   const title=mode!=='brand'&&preset.type!=='none'&&spec.title;
   if(brand||title){
-    const dark=spec.tone==='dark',shade=spec.shade??.18;
-    const anchor=mode==='brand'?'bottom-center':preset.anchor;
+    const opts=overlayOptions(spec,preset,mode),dark=opts.tone==='dark',shade=opts.shade;
+    const anchor=opts.anchor;
     if(!paper&&shade>0){
       const top=anchor.startsWith('top'),g=ctx.createLinearGradient(0,top?h:0,0,top?0:h);
       const rgb=dark?'244,240,231':'0,0,0';g.addColorStop(0,'rgba('+rgb+',0)');g.addColorStop(.4,'rgba('+rgb+',0)');g.addColorStop(1,'rgba('+rgb+','+shade+')');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
@@ -119,8 +128,8 @@ async function canvasPage(spec,preset,mode,output){
       return {lines,fontSize,family,lineHeight,margin};
     }
     const blocks=[];
-    if(title){const size=paper?96:preset.type==='serif'?118:88;blocks.push(wrap(title,size,preset.type==='serif'?'YS Cormorant Italic':'YS Manrope',size*1.12));if(spec.subtitle)blocks.push(wrap(spec.subtitle,36,'YS Manrope',45,25));}
-    if(brand){const size=mode==='brand'?42:35;blocks.push(wrap(tokens.brand,size,'YS Manrope',size*1.3,title?34:0));}
+    if(title){const size=opts.titleSize;blocks.push(wrap(title,size,preset.type==='serif'?'YS Cormorant Italic':'YS Manrope',size*1.12));if(spec.subtitle)blocks.push(wrap(spec.subtitle,36,'YS Manrope',45,25));}
+    if(brand){const size=opts.brandSize;blocks.push(wrap(tokens.brand,size,'YS Manrope',size*1.3,title?34:0));}
     const total=blocks.reduce((n,j)=>n+j.margin+j.lines.length*j.lineHeight,0);
     check(total<=h-t-b,'Переполнение текста; сократите титр');
     let y=anchor==='center'?t+(h-t-b-total)/2:anchor.startsWith('bottom')?h-b-total:t;
@@ -167,8 +176,8 @@ export async function render(spec,outputDir){
       let finalMap='[br]';
       if(spec.title){
         const titleHtml=doc(spec,preset,'title');fs.writeFileSync(path.join(out,'title.html'),titleHtml);const tp=path.join(tmp,'title.png');await canvasPage(spec,preset,"title",tp);args.push('-i',tp);
-        const s=spec.title_start??0,e=Math.min(duration-3,s+4);
-        filter+=`;[br][2:v]overlay=enable='between(t,${s},${e})'[out]`; finalMap='[out]';
+        const s=spec.title_start??0,e=spec.title_end??Math.min(duration-3,s+4);
+        filter+=`;[br][2:v]overlay=enable='gte(t,${s})*lt(t,${e})'[out]`; finalMap='[out]';
       }
       result=path.join(out,'reel.mp4');
       exec('ffmpeg',[...args,'-filter_complex_threads','1','-filter_complex',filter,'-map',finalMap,'-an','-t',String(duration),'-c:v','libx264','-threads','2','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',result]);
