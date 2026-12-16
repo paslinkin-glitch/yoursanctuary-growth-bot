@@ -7,6 +7,7 @@ on:
       - 'agent/material-catalog.mjs'
       - 'agent/delivery-gate.mjs'
       - 'agent/telegram-control*.mjs'
+      - 'workers/telegram-review.mjs'
       - '.github/workflows/agent-regulation-check.yml'
   workflow_dispatch:
 permissions:
@@ -22,6 +23,12 @@ jobs:
           node-version: '22'
       - run: node --test agent/quality-gate.test.mjs agent/telegram-control.test.mjs
       - run: node agent/material-catalog.mjs agent/material-catalog.json
+      - run: node --check workers/telegram-review.mjs
+      - name: Verify no scheduled background GitHub workflows
+        run: |
+          if grep -nE '^ +schedule:' .github/workflows/*.yml; then
+            echo 'Background GitHub schedules are forbidden'; exit 1
+          fi
       - name: Confirm scoped pause access (read-only)
         run: |
           node --input-type=module <<'JS'
@@ -31,7 +38,9 @@ jobs:
           const tr=await fetch(tokenUrl,{headers:{Authorization:"Bearer "+auth}});
           if(!tr.ok)throw new Error("OIDC token unavailable");
           const {value:jwt}=await tr.json();
-          const r=await fetch("https://telegram-review.yoursanctuary-growth.workers.dev/internal/agent-pause",{headers:{Authorization:"Bearer "+jwt},redirect:"error"});
+          const endpoint="https://telegram-review.yoursanctuary-growth.workers.dev/internal/agent-pause";
+          const unauth=await fetch(endpoint,{redirect:"error"});if(unauth.status!==403)throw new Error("Pause route must reject anonymous requests");
+          const r=await fetch(endpoint,{headers:{Authorization:"Bearer "+jwt},redirect:"error"});
           if(!r.ok)throw new Error("Scoped pause read unavailable: HTTP "+r.status);
           const j=await r.json();if(!j.ok||![0,1].includes(j.paused))throw new Error("Pause state unavailable");
           console.log("D1_PAUSE_READ_CONFIRMED");

@@ -24,7 +24,7 @@ function equals(left, right) {
   return difference === 0;
 }
 
-async function trustedRunner(request) {
+async function trustedRunner(request, workflow="sanctuary-bot.yml") {
   const jwt = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9._-]{1,12000})$/)?.[1];
   const parts = jwt?.split(".");
   if (parts?.length !== 3) return false;
@@ -34,7 +34,8 @@ async function trustedRunner(request) {
     if (header.alg !== "RS256" || typeof header.kid !== "string" ||
         claims.iss !== issuer || claims.aud !== audience || claims.repository !== repo ||
         claims.repository_id !== "1472650090" || !refs.has(claims.ref) ||
-        claims.workflow_ref !== `${repo}/.github/workflows/sanctuary-bot.yml@${claims.ref}` ||
+        claims.workflow_ref !== `${repo}/.github/workflows/${workflow}@${claims.ref}` ||
+        (workflow !== "sanctuary-bot.yml" && (claims.ref !== "refs/heads/main" || !["push","workflow_dispatch"].includes(claims.event_name))) ||
         !["push", "schedule", "workflow_dispatch"].includes(claims.event_name) ||
         !Number.isInteger(claims.exp) || claims.exp <= now ||
         !Number.isInteger(claims.nbf) || claims.nbf > now + 30) return false;
@@ -74,6 +75,16 @@ function answer(callback, text) {
   return response({ method: "answerCallbackQuery", callback_query_id: callback.id, text, show_alert: true });
 }
 
+async function handleOwnerControl(raw,update,db,reply,response) {
+ const stop=/^(?:\/stop(?:@\w+)?|стоп)$/iu.test(raw),resume=/^(?:\/resume(?:@\w+)?|возобнови)$/iu.test(raw);
+ if(!stop&&!resume)return null;
+ const date=update.message?.date,id=update.update_id;
+ if(!Number.isSafeInteger(date)||date<=0||!Number.isSafeInteger(id))return response({ok:true});
+ const o=await db.prepare("UPDATE agent_control SET paused=?,last_event_at=?,last_update_id=? WHERE id=1 AND (last_event_at<? OR (last_event_at=? AND last_update_id<?)) RETURNING paused").bind(stop?1:0,date,id,date,date,id).first();
+ if(!o)return response({ok:true});
+ return reply(stop?"Агент на паузе. Новые поручения не будут исполняться.":"Разрешение на обработку сохранено. Поручения выполняются при включенном часовом обработчике.");
+}
+
 async function telegram(request, db) {
   const config = await db.prepare("SELECT admin, secret FROM webhook_config WHERE id=1").first();
   if (!config || !equals(request.headers.get("X-Telegram-Bot-Api-Secret-Token"), config.secret)) {
@@ -89,13 +100,16 @@ async function telegram(request, db) {
     }
     const reply = text => response({ method: "sendMessage", chat_id: config.admin, text, disable_web_page_preview: true });
     const raw = typeof incoming.text === "string" ? incoming.text.trim() : "";
+    const control = await handleOwnerControl(raw, update, db, reply, response);
+    if (control) return control;
     if (/^\/(?:start|help)(?:@\w+)?$/i.test(raw)) {
-      return reply("YOURSANCTUARY AI Agent. Напишите поручение обычным текстом. /status — очередь. Не отправляйте пароли и ключи. Публикации отдельно согласуются.");
+      return reply("Твое пространство. Напишите поручение обычным текстом. /status — очередь, /stop — пауза, /resume — разрешить обработку. Не отправляйте пароли и ключи.");
     }
-    if (/^\/status(?:@\w+)?$/i.test(raw)) {
+    if (/^(?:\/status(?:@\w+)?|статус)$/iu.test(raw)) {
+      const controlState = await db.prepare("SELECT paused FROM agent_control WHERE id=1").first();
       const counts = await db.prepare("SELECT status, COUNT(*) AS n FROM agent_tasks GROUP BY status").all();
       const n = Object.fromEntries(counts.results.map(row => [row.status, row.n]));
-      return reply("Очередь: ожидают " + (n.queued || 0) + ", подготовлены " + (n.drafted || 0) + ", доставлены " + (n.delivered || 0) + ", требуют внимания " + (n.blocked || 0) + ".");
+      return reply((controlState?.paused===0 ? "Обработка разрешена. " : "Пауза. ") + "Очередь: ожидают " + (n.queued || 0) + ", подготовлены " + (n.drafted || 0) + ", доставлены " + (n.delivered || 0) + ", требуют внимания " + (n.blocked || 0) + ".");
     }
     if (!raw) return reply("Пока принимаю только текстовые поручения.");
     const prompt = raw.replace(/^\/task(?:@\w+)?\s+/i, "").trim();
@@ -106,7 +120,7 @@ async function telegram(request, db) {
       "INSERT INTO agent_tasks(update_id,prompt,status) VALUES(?,?,'queued') ON CONFLICT(update_id) DO NOTHING RETURNING update_id"
     ).bind(update.update_id, prompt).first();
     if (!task) return response({ ok: true });
-    return reply("Поручение №" + task.update_id + " принято. Результат поступит в личный чат после обработки ChatGPT. Это не разрешение на публичную публикацию или расходы.");
+    return reply("Поручение №" + task.update_id + " принято. Результат поступит в личный чат после обработки ChatGPT. Публикация только по явной команде «Опубликуй».");
   }
   const callback = update.callback_query;
   if (typeof callback?.id !== "string") return response({ ok: true });
@@ -180,6 +194,12 @@ export default {
         return response({ ok: true, agent_queue: true });
       }
       if (pathname === "/telegram" && request.method === "POST") return await telegram(request, env.REVIEWS);
+      if (pathname === "/internal/agent-pause" && request.method === "GET") {
+        if (!(await trustedRunner(request,"chatgpt-text-inbox.yml")) && !(await trustedRunner(request,"agent-regulation-check.yml"))) return response({ok:false},403);
+        const control = await env.REVIEWS.prepare("SELECT paused FROM agent_control WHERE id=1").first();
+        if (!control || ![0,1].includes(control.paused)) return response({ok:false},503);
+        return response({ok:true,paused:control.paused});
+      }
       if (pathname.startsWith("/internal/")) return await runner(request, env.REVIEWS, pathname);
       return response({ ok: false }, 404);
     } catch {

@@ -1,8 +1,5 @@
 name: AI Agent · activate Telegram commands
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/agent-activate.yml', 'webhook_bridge.py', 'workers/telegram-review.mjs']
   workflow_dispatch:
 permissions:
   contents: read
