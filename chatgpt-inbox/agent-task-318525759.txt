@@ -1,0 +1,8 @@
+CAPTION_BEGIN
+Черновик на день подтвержденной публикации
+
+Новый горизонт. «Твое пространство» теперь в RuStore. Из идеи о коротких путешествиях среди повседневности выросло приложение: открой его, листай пейзажи, слушай музыку и меняй мир свайпом.
+https://www.rustore.ru/catalog/app/ru.yoursanctuary.android
+CAPTION_END
+MEDIA_IMAGE: https://chatgpt.com/library?file_id=libfile_6e82af168e6c8191b0e7225554de7c34&account_id=personal
+Блокер: Статус публикации новой версии 1.1 в RuStore пока не подтвержден.
