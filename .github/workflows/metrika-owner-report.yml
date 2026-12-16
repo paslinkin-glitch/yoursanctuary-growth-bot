@@ -1,0 +1,82 @@
+name: Yandex Metrika · owner report
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/metrika-owner-report.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ys-metrika-owner-report
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run readonly Metrika API report
+        env:
+          YANDEX_METRIKA_READONLY_TOKEN: ${{ secrets.YANDEX_METRIKA_READONLY_TOKEN }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {appendFileSync} from 'node:fs';
+          const token=process.env.YANDEX_METRIKA_READONLY_TOKEN;
+          if(!token){ console.log('METRIKA_REPORT missing_readonly_token'); process.exit(1); }
+          const origin='https://api-metrika.yandex.net', id='115057699';
+          const result={counter:id,checkedAt:new Date().toISOString(),management:{},periods:{}};
+          const safeText=x=>typeof x==='string'?x.replace(/[\r\n\t|]/g,' ').slice(0,100):null;
+          const number=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
+          async function get(path,params={}){
+            try {
+              const url=new URL(path,origin);
+              for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
+              const r=await fetch(url,{method:'GET',headers:{Authorization:'OAuth '+token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+              if(!r.ok)return {status:r.status};
+              return {status:r.status,data:await r.json()};
+            }catch{return {status:0}}
+          }
+          const base='/management/v1/counter/'+id;
+          const [c,g,f]=await Promise.all([get(base),get(base+'/goals'),get(base+'/filters')]);
+          const ct=c.data?.counter;
+          result.management.counter={status:c.status,info:ct?{id:ct.id,name:safeText(ct.name),site:safeText(ct.site),status:safeText(ct.status),permission:safeText(ct.permission),timeZone:safeText(ct.time_zone_name),webvisor:ct.code_options?.webvisor??null,filterRobots:ct.filter_robots??null}:null};
+          result.management.goals={status:g.status,items:Array.isArray(g.data?.goals)?g.data.goals.map(x=>({id:x.id,name:safeText(x.name),type:safeText(x.type),isRetargeting:x.is_retargeting??null})):null};
+          result.management.filters={status:f.status,items:Array.isArray(f.data?.filters)?f.data.filters.map(x=>({id:x.id,attr:safeText(x.attr),type:safeText(x.type),action:safeText(x.action),status:safeText(x.status)})):null};
+          const tz=ct?.time_zone_name||'Asia/Vladivostok'; 
+          let parts;
+          try {parts=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());}catch{parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Vladivostok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());}
+          const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+          const day=n=>new Date(Date.parse(p.year+'-'+p.month+'-'+p.day+'T00:00:00Z')-n*86400000).toISOString().slice(0,10);
+          const host="ym:s:startURLDomain=.('yoursanctuary.ru','www.yoursanctuary.ru')";
+          const metrics='ym:s:users,ym:s:visits,ym:s:pageviews,ym:s:avgVisitDurationSeconds,ym:s:bounceRate';
+          const groups={sources:'ym:s:lastTrafficSource',countries:'ym:s:regionCountry',cities:'ym:s:regionCity',devices:'ym:s:deviceCategory',os:'ym:s:operatingSystemRoot',newReturning:'ym:s:isNewUser',robots:'ym:s:isRobot'};
+          function summarize(r,dim){
+            const d=r.data;
+            return {status:r.status,sampled:d?.sampled??null,sampleShare:d?.sample_share??null,totals:Array.isArray(d?.totals)?d.totals.map(number):null,rows:dim&&Array.isArray(d?.data)?d.data.slice(0,20).map(x=>({label:safeText(x.dimensions?.[0]?.name)||safeText(x.dimensions?.[0]?.id)||'—',metrics:x.metrics.map(number)})):null};
+          }
+          async function report(params,dim,extraFilter){
+            const query={...params,metrics,...(dim?{dimensions:dim}:{}),...(extraFilter?{filters:host+' AND '+extraFilter}:{})};
+            return summarize(await get('/stat/v1/data',query),dim);
+          }
+          for(const n of [7,30]){
+            const params={ids:id,date1:day(n),date2:day(1),filters:host,accuracy:'full',limit:'20',lang:'ru'};
+            const period={date1:params.date1,date2:params.date2,referenceTimezone:tz,all:await report(params)};
+            period.humans=await report(params,null,"ym:s:isRobot=='No'");
+            for(const [key,dim] of Object.entries(groups))period[key]=await report(params,dim,key==='robots'?null:"ym:s:isRobot=='No'");
+            result.periods[n]=period;
+          }
+          console.log('YS_METRIKA_OWNER '+JSON.stringify(result));
+          const fmt=a=>Array.isArray(a)?a.map(x=>x===null?'—':Math.round(x*100)/100).join(' | '):'нет данных';
+          const lines=['# Твое пространство — аудитория','Счетчик '+id,'Данные по домену yoursanctuary.ru. Люди — визиты, не классифицированные Метрикой как роботы. Собственные посещения не исключены.',''];
+          for(const [n,p] of Object.entries(result.periods)){
+            lines.push('## '+n+' дней: '+p.date1+' — '+p.date2,'Посетители | Визиты | Просмотры | Среднее время (с) | Отказы (%)','--- | --- | --- | --- | ---',fmt(p.all.totals), '', 'Не роботы: '+fmt(p.humans.totals),'');
+            for(const k of Object.keys(groups)){
+              const r=p[k];lines.push('### '+({sources:'Источники',countries:'Страны',cities:'Города',devices:'Устройства',os:'Операционные системы',newReturning:'Новые и повторные визиты',robots:'Роботы'}[k])+' (HTTP '+r.status+')','Группа | Посетители | Визиты | Просмотры | Время (с) | Отказы (%)','--- | --- | --- | --- | --- | ---');
+              for(const row of r.rows||[])lines.push(row.label+' | '+fmt(row.metrics));lines.push('');
+            }
+          }
+          lines.push('Управление: HTTP счетчик '+c.status+', цели '+g.status+', фильтры '+f.status+'.','Только GET; право metrika:write не проверено изменением данных. Идентификаторы посетителей и секреты не выводятся.');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
+          if(!Object.values(result.periods).every(x=>x.all.status===200))process.exitCode=1;
+          JS
