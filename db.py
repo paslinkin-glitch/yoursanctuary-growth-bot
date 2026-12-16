@@ -831,7 +831,48 @@ class GrowthDB:
             )
         elif status:
             raise RuntimeError("Не удалось проверить изменения SQLite")
-        subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{ref}"], check=True)
+        # A scheduled checkout can become stale while the owner edits main.
+        # Never overwrite a newer SQLite database or force-push the branch.
+        def git(*args: str) -> str:
+            return subprocess.check_output(["git", *args], text=True).strip()
+
+        root = Path(git("rev-parse", "--show-toplevel"))
+        state_path = self.path.resolve().relative_to(root.resolve()).as_posix()
+        for attempt in range(3):
+            git("fetch", "--no-tags", "origin", f"refs/heads/{ref}")
+            remote = git("rev-parse", "FETCH_HEAD")
+            head = git("rev-parse", "HEAD")
+            base = git("merge-base", head, remote)
+            if head == base:
+                # No unpushed local commits, including an idle tick on an older HEAD.
+                print("CLOUD_STATE_OK no pending local commits")
+                return
+            if remote != base:
+                # Only replay bot-generated state commits over unrelated edits.
+                # A changed remote DB requires reconciliation, not blind overwrite.
+                local_commits = git("log", "--format=%s", f"{base}..{head}").splitlines()
+                local_paths = git("log", "--format=", "--name-only", f"{base}..{head}").splitlines()
+                if (not local_commits
+                        or any(s != "chore: update bot state [skip ci]" for s in local_commits)
+                        or any(p and p != state_path for p in local_paths)):
+                    raise RuntimeError("Unexpected local commits; refusing to reconcile bot state")
+                if subprocess.run(
+                    ["git", "diff", "--quiet", base, remote, "--", state_path]
+                ).returncode:
+                    raise RuntimeError("Remote SQLite state changed; refusing to overwrite")
+                result = subprocess.run(["git", "rebase", "--onto", remote, base])
+                if result.returncode:
+                    subprocess.run(["git", "rebase", "--abort"], check=True)
+                    raise RuntimeError("Unable to reconcile bot state safely")
+            result = subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{ref}"])
+            if result.returncode == 0:
+                print("CLOUD_STATE_OK pushed")
+                return
+            # A concurrent push may have advanced the remote after fetch.
+            # Retry from the latest remote tip; persistent errors remain visible.
+            if attempt == 2:
+                result.check_returncode()
+            print("CLOUD_STATE_RETRY remote may have advanced")
 
     def stats(self) -> Dict[str, int]:
         with self.connection() as conn:
