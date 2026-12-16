@@ -10,7 +10,8 @@ let jwks = [];
 let keysExpire = 0;
 
 function decodeBase64Url(value) {
-  return Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
+  const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
+  return Uint8Array.from(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")), c => c.charCodeAt(0));
 }
 
 function jsonPart(value) {
@@ -24,21 +25,23 @@ function equals(left, right) {
   return difference === 0;
 }
 
-async function trustedRunner(request, workflow="sanctuary-bot.yml") {
+async function trustedRunner(request, workflow="sanctuary-bot.yml", diagnose=()=>{}) {
   const jwt = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9._-]{1,12000})$/)?.[1];
   const parts = jwt?.split(".");
-  if (parts?.length !== 3) return false;
+  if (parts?.length !== 3) { diagnose("format"); return false; }
   try {
     const [header, claims] = parts.map((part, index) => index < 2 ? jsonPart(part) : null);
     const now = Math.floor(Date.now() / 1000);
+    const workflowNames=Array.isArray(workflow)?workflow:[workflow];
+    const authorizedWorkflow=workflowNames.find(name=>claims.workflow_ref===`${repo}/.github/workflows/${name}@${claims.ref}`);
     if (header.alg !== "RS256" || typeof header.kid !== "string" ||
         claims.iss !== issuer || claims.aud !== audience || claims.repository !== repo ||
         claims.repository_id !== "1472650090" || !refs.has(claims.ref) ||
-        claims.workflow_ref !== `${repo}/.github/workflows/${workflow}@${claims.ref}` ||
-        (workflow !== "sanctuary-bot.yml" && (claims.ref !== "refs/heads/main" || !["push","workflow_dispatch"].includes(claims.event_name))) ||
+        !authorizedWorkflow ||
+        (authorizedWorkflow !== "sanctuary-bot.yml" && (claims.ref !== "refs/heads/main" || !["push","workflow_dispatch"].includes(claims.event_name))) ||
         !["push", "schedule", "workflow_dispatch"].includes(claims.event_name) ||
         !Number.isInteger(claims.exp) || claims.exp <= now ||
-        !Number.isInteger(claims.nbf) || claims.nbf > now + 30) return false;
+        !Number.isInteger(claims.nbf) || claims.nbf > now + 30) { diagnose("scope-or-time"); return false; }
     if (Date.now() >= keysExpire || !jwks.some(key => key.kid === header.kid)) {
       try {
         const response = await fetch(`${issuer}/.well-known/jwks`, { redirect: "error" });
@@ -51,14 +54,17 @@ async function trustedRunner(request, workflow="sanctuary-bot.yml") {
       }
     }
     const key = jwks.find(entry => entry.kid === header.kid && entry.kty === "RSA");
-    if (!key) return false;
+    if (!key) { diagnose("signer-unavailable"); return false; }
     const imported = await crypto.subtle.importKey(
       "jwk", key, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
     );
-    return crypto.subtle.verify(
+    const verified = await crypto.subtle.verify(
       "RSASSA-PKCS1-v1_5", imported, decodeBase64Url(parts[2]), encoder.encode(parts.slice(0, 2).join("."))
     );
+    if (!verified) diagnose("signature-invalid");
+    return verified;
   } catch {
+    diagnose("verification-error");
     return false;
   }
 }
@@ -195,7 +201,13 @@ export default {
       }
       if (pathname === "/telegram" && request.method === "POST") return await telegram(request, env.REVIEWS);
       if (pathname === "/internal/agent-pause" && request.method === "GET") {
-        if (!(await trustedRunner(request,"chatgpt-text-inbox.yml")) && !(await trustedRunner(request,"agent-regulation-check.yml"))) return response({ok:false},403);
+        let stage="denied";
+        if (!(await trustedRunner(request,["chatgpt-text-inbox.yml","agent-regulation-check.yml"],reason=>{stage=reason;}))) {
+          // Fixed diagnostic categories only, never claim values, tokens, or secrets.
+          const denied=response({ok:false},403);
+          denied.headers.set("X-YS-Auth-Stage",stage);
+          return denied;
+        }
         const control = await env.REVIEWS.prepare("SELECT paused FROM agent_control WHERE id=1").first();
         if (!control || ![0,1].includes(control.paused)) return response({ok:false},503);
         return response({ok:true,paused:control.paused});
