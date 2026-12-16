@@ -1,0 +1,5 @@
+CAPTION_BEGIN
+Волна отступает, и мокрые камни на мгновение ловят свет. Открой YOURSANCTUARY: природа оживает под музыку, а каждый свайп меняет пейзаж.
+CAPTION_END
+MEDIA_IMAGE: https://chatgpt.com/library?file_id=libfile_25601c51f4888191839290ab82701311&account_id=personal
+MEDIA_VIDEO: https://chatgpt.com/library?file_id=libfile_25384384b250819187575fd14314e502&account_id=personal
