@@ -47,7 +47,7 @@ export function validate(spec,base=process.cwd()){
     return {...a,file,sha256:sha(file)};
   });
   fail(overlays.length<=12,'Too many overlays');
-  fail(Array.isArray(spec.audio??[])&&(spec.audio??[]).length<=8,'Invalid audio tracks');
+  fail(Array.isArray(spec.audio??[])&&(spec.audio??[]).length===0&&spec.experimental_audio!==true,'Added audio and music prohibited; this director exports silent videos');
   const audio=(spec.audio??[]).map(a=>{
     fail(spec.experimental_audio===true,'Audio disabled by default; internal demo only');
     fail(int(a.start_frame,0,cursor-1)&&int(a.source_start_frame,0,108000)&&int(a.frames,1,cursor-a.start_frame)&&num(a.gain,0,1),'Invalid audio track');

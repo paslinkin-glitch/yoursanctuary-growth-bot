@@ -8,9 +8,9 @@ export const OWNER_REJECTED_SHA256 = Object.freeze(["b6bcb358a1e1b1301d9f48909fb
 const mediaKinds = new Set(["image", "video_review"]);
 export const REQUIRED_CHECKS = Object.freeze({
   text: ["intent_and_brand", "facts_and_originality", "language_and_format"],
-  image: ["image_source_search", "production_preflight", "owner_benchmark", "actual_file_and_dimensions", "source_and_rights", "visual_quality", "anatomy_and_interaction", "brand_and_readability", "typography_mobile", "reference_calibration", "art_direction_and_compositing", "independent_art_review", "delivery_link"],
+  image: ["catalog_uniqueness", "image_source_search", "production_preflight", "owner_benchmark", "actual_file_and_dimensions", "source_and_rights", "visual_quality", "anatomy_and_interaction", "brand_and_readability", "typography_mobile", "reference_calibration", "art_direction_and_compositing", "independent_art_review", "delivery_link"],
   video_brief: ["intent_and_concept", "shot_plan_and_brand", "reference_calibration", "source_and_approval_conditions"],
-  video_review: ["production_preflight", "owner_benchmark", "temporal_review", "exact_file_and_full_review", "technical_format_and_audio", "dramaturgy_and_editing", "color_and_realism", "brand_and_readability", "typography_mobile", "reference_calibration", "screen_continuity_and_compositing", "independent_art_review", "rights_and_sources"],
+  video_review: ["catalog_uniqueness", "video_source_policy", "production_preflight", "owner_benchmark", "temporal_review", "exact_file_and_full_review", "technical_format_and_audio", "dramaturgy_and_editing", "color_and_realism", "brand_and_readability", "typography_mobile", "reference_calibration", "screen_continuity_and_compositing", "independent_art_review", "rights_and_sources"],
   video_handoff: ["exact_file_and_version", "access_and_private_link"],
   analytics: ["source_and_period", "calculation_and_denominator", "limitations_and_next_action"],
   publishing_draft: ["exact_media_and_rights", "channel_and_caption", "private_draft_package"],
@@ -84,6 +84,31 @@ export function assess(report) {
       checked(REQUIRED_CHECKS[expected.get(r.id)].includes(key), "unexpected check: " + key);
       checked(check && ["pass", "fail", "unknown"].includes(check.status) && nonempty(check.evidence), "check must have explicit status and evidence/reason: " + key);
       if (key === "image_source_search" && check.status === "pass") validateImageSearch(check);
+      if (key === "catalog_uniqueness" && check.status === "pass") {
+        checked(nonempty(r.catalog_id) && check.catalog_id === r.catalog_id && check.catalog_checked_before_production === true &&
+          check.cross_format_compared === true && check.no_duplicate_story_or_scene === true &&
+          check.same_artistic_language === true && nonempty(check.comparison_observation),
+          "Catalog and cross-format originality must be verified before production");
+      }
+      if (key === "video_source_policy" && check.status === "pass") {
+        checked(check.reviewed_sha256 === r.artifact_sha256 && Array.isArray(check.source_clips) && check.source_clips.length > 0 &&
+          check.source_clips.every(s => validSha256(s.sha256) && httpsRef(s.source_url) && httpsRef(s.license_url) &&
+            nonempty(s.author) && s.real_camera === true && s.commercial_and_adaptation_allowed === true && s.inspected === true) &&
+          check.ai_generated === false && check.animated_photo === false && check.no_added_music === true && check.no_added_audio === true,
+          "Video requires real inspected licensed camera footage, no AI video, no animated photo, no added audio or music");
+        checked(check.audio_checked === true && ["silent","original_nature"].includes(check.audio_mode) &&
+          (check.audio_mode==="silent" ? check.audio_streams===0 : check.audio_streams===1 &&
+            check.nature_audio_listened === true && check.music_absent === true &&
+            Array.isArray(check.original_audio_source_sha256s) && check.original_audio_source_sha256s.length>0 &&
+            check.original_audio_source_sha256s.every(h=>check.source_clips.some(s=>s.sha256===h))),
+          "Audio must be silent or verified original natural sound from the selected clips");
+      }
+      if (key === "brand_and_readability" && mediaKinds.has(kind) && check.status === "pass") {
+        checked(check.reviewed_sha256===r.artifact_sha256 && check.forbidden_slogan_absent===true &&
+          check.legacy_logo_absent===true && typeof check.public_name_visible==="boolean" &&
+          (!check.public_name_visible || check.public_name==="Твое пространство") && nonempty(check.observation),
+          "Final file must use the approved public name when visible, no obsolete slogan or logo");
+      }
       if (key === "anatomy_and_interaction" && check.status === "pass") {
         checked(check.reviewed_sha256 === r.artifact_sha256 && check.full_and_detail_inspected === true &&
           typeof check.people_visible === "boolean" && typeof check.hands_visible === "boolean" &&
@@ -156,7 +181,7 @@ export function assess(report) {
       if (key === "independent_art_review" && check.status === "pass") {
         checked(validSha256(r.artifact_sha256) && check.reviewed_sha256 === r.artifact_sha256, "Independent art review must identify the exact artifact SHA-256");
         checked(["separate_agent", "human"].includes(check.reviewer_kind), "Independent art review requires a separate reviewer, not self-review");
-        checked(nonempty(check.reviewer_ref), "Independent art review requires a reviewer reference");
+        checked(nonempty(check.reviewer_ref) && check.individual_observations && ["composition","realism","typography","originality","meaning","style"].every(k=>nonempty(check.individual_observations[k])), "Independent art review requires reviewer reference and concrete observations across all criteria");
       }
       checked(check.repairable === undefined || (check.status === "fail" && typeof check.repairable === "boolean"), "repairable only applies to failures");
     }

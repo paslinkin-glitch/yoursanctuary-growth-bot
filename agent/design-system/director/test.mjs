@@ -21,6 +21,6 @@ try{
   assert.throws(()=>render(spec,d,path.join(d,'silent')));
   const audio={...src,path:'audio.wav',start_frame:10,source_start_frame:0,frames:80,gain:.3,fade_in:10,fade_out:10};
   const sa={...spec,experimental_audio:true,audio:[audio,{...audio,start_frame:30,frames:60,gain:.2}]};
-  const a=render(sa,d,path.join(d,'audio'));assert.equal(a.audio.length,2);
-  console.log('PASS: 13 rejection cases, no overwrite, real 100-frame silent and 2-layer audio exports; full decode');
+  assert.throws(()=>validate(sa,d),/Added audio and music prohibited/);
+  console.log('PASS: 14 rejection cases incl. added music, no overwrite, real 100-frame silent export; full decode');
 }finally{fs.rmSync(d,{recursive:true,force:true})}

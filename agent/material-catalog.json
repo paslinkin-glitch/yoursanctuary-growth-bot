@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "entries": [],
+  "legacy_uninspected": [
+    {
+      "kind": "image",
+      "title": "YS_ZA_STEKLOM_INSTAGRAM.png",
+      "status": "rejected",
+      "artifact_sha256": "b6bcb358a1e1b1301d9f48909fbcc58d379269e499ed882881c2176de12e0d12"
+    },
+    {
+      "kind": "image",
+      "title": "YS_SMENI_MIR_INSTAGRAM.png",
+      "status": "unknown"
+    },
+    {
+      "kind": "image",
+      "title": "YS_K_MORYU_INSTAGRAM.png",
+      "status": "unknown"
+    },
+    {
+      "kind": "image",
+      "title": "YS_DO_PERVOI_NOTY_1_3.png",
+      "status": "unknown"
+    },
+    {
+      "kind": "video_review",
+      "title": "Tvoe_Prostranstvo_Vmesto_Lenty_Final_Alignment_TEST.mp4",
+      "status": "unknown"
+    },
+    {
+      "kind": "video_review",
+      "title": "Tvoe_Prostranstvo_Vmesto_Lenty_Editorial_TEST.mp4",
+      "status": "unknown"
+    },
+    {
+      "kind": "video_review",
+      "title": "Tvoe_Prostranstvo_Drugoy_Peyzazh_1_4_INTERNAL_TEST.mp4",
+      "status": "unknown"
+    },
+    {
+      "kind": "video_review",
+      "title": "YS_K_MORYU_REELS.mp4",
+      "status": "unknown"
+    },
+    {
+      "kind": "video_review",
+      "title": "YS_V_PROSTOR_1_3.mp4",
+      "status": "unknown"
+    },
+    {
+      "kind": "video_review",
+      "title": "YS_Coffee_v5.mp4",
+      "status": "unknown"
+    }
+  ]
+}

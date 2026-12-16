@@ -1,0 +1,36 @@
+name: Agent regulation checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agent/quality-gate*.mjs'
+      - 'agent/material-catalog.mjs'
+      - 'agent/delivery-gate.mjs'
+      - 'agent/telegram-control*.mjs'
+      - '.github/workflows/agent-regulation-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test agent/quality-gate.test.mjs agent/telegram-control.test.mjs
+      - run: node agent/material-catalog.mjs agent/material-catalog.json
+      - name: Confirm private delivery pause access (read-only)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          const {CF_TOKEN,CF_ACCOUNT}=process.env;
+          if(!CF_TOKEN||!CF_ACCOUNT)throw new Error("Missing D1 access credential");
+          const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+CF_ACCOUNT+"/d1/database/47208883-0347-403c-9825-594ff8169fd0/query",{method:"POST",headers:{Authorization:"Bearer "+CF_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({sql:"SELECT paused FROM agent_control WHERE id=1"})});
+          if(!r.ok)throw new Error("D1 read access unavailable");
+          const j=await r.json();if(!j.success||![0,1].includes(j.result[0]?.results[0]?.paused))throw new Error("Pause state unavailable");
+          console.log("D1_PAUSE_READ_CONFIRMED");
+          JS

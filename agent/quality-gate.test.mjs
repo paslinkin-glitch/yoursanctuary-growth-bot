@@ -4,13 +4,16 @@ import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256
 const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
 const fixtureFields = (key, kind) => ({
+ catalog_uniqueness:{catalog_id:"fixture-catalog",catalog_checked_before_production:true,cross_format_compared:true,no_duplicate_story_or_scene:true,same_artistic_language:true,comparison_observation:"fixture different narrative"},
+ video_source_policy:{reviewed_sha256:fixtureHash,source_clips:[{sha256:fixtureHash,source_url:"https://a.example/video",license_url:"https://a.example/license",author:"fixture",real_camera:true,commercial_and_adaptation_allowed:true,inspected:true}],ai_generated:false,animated_photo:false,no_added_music:true,no_added_audio:true,audio_checked:true,audio_mode:"silent",audio_streams:0},
+ brand_and_readability:{reviewed_sha256:fixtureHash,forbidden_slogan_absent:true,legacy_logo_absent:true,public_name_visible:true,public_name:"Твое пространство",observation:"fixture exact name and legibility"},
  image_source_search:{route:"licensed_photo",completed_before_production:true,searches:[{provider:"A",search_url:"https://a.example/search",query:"winter",completed:true,observation:"fixture candidate checked",candidates:[{url:"https://a.example/photo",disposition:"eligible",reason:"usable fixture",inspected:true,downloaded_sha256:fixtureHash,license_url:"https://a.example/license",author:"fixture author",commercial_and_adaptation_allowed:true}]},{provider:"B",search_url:"https://b.example/search",query:"winter",completed:true,observation:"fixture no relevant results",candidates:[]}],selected_url:"https://a.example/photo",source_sha256:fixtureHash},
  anatomy_and_interaction:{reviewed_sha256:fixtureHash,full_and_detail_inspected:true,people_visible:true,hands_visible:true,fingers_visible:true,object_contact_visible:true,critical_defects:0,body:"pass",hands:"pass",fingers:"pass",object_contact:"pass",observation:"fixture inspected body, grip and fingers"},
  production_preflight:{purpose:"ad",candidate_refs:["source-a","source-b"],selected_source_ref:"source-a",feasible_plan:"verified fixture plan",completed_before_export:true,new_interface_capture:false,interface_mode:"owner_provided_existing",owner_existing_source_authorized:true,product_source_ref:"actual-app",product_source_sha256:fixtureHash,composition_mode:kind==="image"?"integrated_scene":"motivated_screen_cut"},
  owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_measurement_basis:"visible_capture",reference_metrics:{dimensions:[720,1280],luma_p10_p50_p90:[20,100,200],title_bbox_pct:[25,40,50,8]},export_metrics:{dimensions:[1080,1920],luma_p10_p50_p90:[28,110,201],title_bbox_pct:[25,42,48,8]},adaptation_reason:"fixture original composition",reference_timed_observations:[{seconds:0,observation:"opening"},{seconds:3,observation:"cut"}],reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
 }[key]??{});
-const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
+const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash,individual_observations:{composition:"fixture composition",realism:"fixture realism",typography:"fixture typography",originality:"fixture original",meaning:"fixture meaning",style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
 test("all required checks accepted; delivery and public publication remain unassessed",()=>{
  const requested=[stage("t","text"),stage("p","publishing_draft")];
  const x=assess({requested,results:[pass("t","text"),pass("p","publishing_draft")]});
@@ -115,7 +118,7 @@ test("benchmark cannot be replaced by an unsupported self-rating",()=>{
 });
 test("owner rejected exact file stays blocked even with passing independent review",()=>{
  const r=pass("i","image");r.artifact_sha256=OWNER_REJECTED_SHA256[0];
- r.checks.independent_art_review.reviewed_sha256=r.artifact_sha256;r.checks.owner_benchmark.reviewed_sha256=r.artifact_sha256;r.checks.anatomy_and_interaction.reviewed_sha256=r.artifact_sha256;
+ r.checks.independent_art_review.reviewed_sha256=r.artifact_sha256;r.checks.owner_benchmark.reviewed_sha256=r.artifact_sha256;r.checks.anatomy_and_interaction.reviewed_sha256=r.artifact_sha256;r.checks.brand_and_readability.reviewed_sha256=r.artifact_sha256;
  const q=assess({requested:[stage("i","image")],results:[r]});
  assert.equal(q.status,"blocked");assert.equal(q.stages[0].issues[0].check,"owner_decision");
 });
@@ -189,13 +192,47 @@ test("a photo without people can pass when absence is explicitly inspected",()=>
 });
 
 test("Telegram delivery gate rejects media without exact accepted receipt", async()=>{
- const {validateDelivery}=await import("./delivery-gate.mjs");
+ const {validateDelivery,bodyHash}=await import("./delivery-gate.mjs");
  const url="https://chatgpt.com/library?file_id=libfile_fixture&account_id=personal",body="MEDIA_IMAGE: "+url;
- const r=pass("i","image"),report={requested:[stage("i","image")],results:[r]};
+ const r=pass("i","image"),report={requested:[stage("i","image")],results:[r],body_sha256:bodyHash(body)};
  assert.throws(()=>validateDelivery(body,null),/receipt/);
- assert.throws(()=>validateDelivery(body,report),/exact final/);
- r.delivery_url=url;assert.equal(validateDelivery(body,report),true);
+ const catalog={version:1,legacy_uninspected:[],entries:[{id:"fixture-catalog",task_ref:"1",kind:"image",purpose:"ad",status:"accepted",artifact_sha256:fixtureHash,delivery_url:url,title:"Fixture",story_key:"fixture story",scene_key:"fixture scene",description:"fixture",source_sha256s:[fixtureHash],source_refs:["https://a.example/photo"]}]};
+ assert.throws(()=>validateDelivery(body,report,catalog,"1"),/exact final/);
+ r.delivery_url=url;assert.equal(validateDelivery(body,report,catalog,"1"),true);
  r.checks.anatomy_and_interaction={status:"fail",evidence:"duplicate hand",repairable:true};
- assert.throws(()=>validateDelivery(body,report),/exact final/);
+ assert.throws(()=>validateDelivery(body,report,catalog,"1"),/exact final/);
  assert.equal(validateDelivery("ordinary text",null),true);
 });
+
+test("forbids generated video and added music",()=>{
+ const r=pass("v","video_review"),q={requested:[stage("v","video_review")],results:[r]},s=r.checks.video_source_policy;
+ s.ai_generated=true;assert.throws(()=>assess(q),/no AI video/);
+ s.ai_generated=false;s.no_added_music=false;assert.throws(()=>assess(q),/no added audio or music/);
+ s.no_added_music=true;s.audio_mode="original_nature";s.audio_streams=1;assert.throws(()=>assess(q),/original natural sound/);
+ s.nature_audio_listened=true;s.music_absent=true;s.original_audio_source_sha256s=[fixtureHash];assert.equal(assess(q).status,"ready");
+});
+test("superseded name and slogan block final media",()=>{
+ const r=pass("i","image"),q={requested:[stage("i","image")],results:[r]},s=r.checks.brand_and_readability;
+ s.public_name="YOURSANCTUARY";assert.throws(()=>assess(q),/approved public name/);
+ s.public_name="Твое пространство";s.forbidden_slogan_absent=false;assert.throws(()=>assess(q),/obsolete slogan/);
+});
+test("catalog check and independent concrete observations required",()=>{
+ const r=pass("i","image"),q={requested:[stage("i","image")],results:[r]};
+ delete r.checks.catalog_uniqueness;assert.equal(assess(q).status,"blocked");
+ r.checks.catalog_uniqueness=pass("i","image").checks.catalog_uniqueness;delete r.checks.independent_art_review.individual_observations;assert.throws(()=>assess(q),/concrete observations/);
+});
+test("catalog rejects cross-media source, story, scene and exact duplicates; permits owner revision",async()=>{
+ const {validateCatalog,validateAppend}=await import("./material-catalog.mjs");
+ const a={id:"one",task_ref:"1",kind:"image",purpose:"organic",status:"accepted",artifact_sha256:"a".repeat(64),delivery_url:"u1",title:"A",story_key:"rainy walk",scene_key:"window",description:"fixture",source_sha256s:["b".repeat(64)],source_refs:["https://a.example/1"]};
+ const b={...a,id:"two",task_ref:"2",kind:"video_review",artifact_sha256:"c".repeat(64),delivery_url:"u2",story_key:"forest journey",scene_key:"bridge",source_sha256s:["d".repeat(64)],source_refs:["https://b.example/2"]};
+ const first={version:1,legacy_uninspected:[],entries:[a]},both={...first,entries:[a,b]};
+ assert.equal(validateAppend(first,both),true);
+ for(const patch of [{artifact_sha256:a.artifact_sha256},{source_sha256s:a.source_sha256s},{source_refs:["https://a.example/1?x=2"]},{story_key:"RAINY WALK"},{scene_key:a.scene_key}]) assert.throws(()=>validateCatalog({...first,entries:[a,{...b,...patch}]}));
+ assert.throws(()=>validateAppend(both,first),/append-only/);
+ assert.equal(validateCatalog({...first,entries:[a,{...a,id:"revision",task_ref:"3",artifact_sha256:"e".repeat(64),delivery_url:"u3",revision_of:"one",owner_requested_revision:true}]}),true);
+});
+test("ordinary text cannot bypass media delivery gate",async()=>{
+ const {validateDelivery}=await import("./delivery-gate.mjs");assert.throws(()=>validateDelivery("https://chatgpt.com/library?file_id=libfile_example&account_id=personal",null,null),/MEDIA protocol/);
+});
+
+test("ready text needs exact accepted receipt; blocked reply permitted",async()=>{const {validateDelivery,bodyHash}=await import("./delivery-gate.mjs");const body="Теплый зимний свет.",r=pass("t","text"),report={requested:[stage("t","text")],results:[r],body_sha256:bodyHash(body)};assert.throws(()=>validateDelivery(body,null,null,"1"),/exact accepted/);assert.equal(validateDelivery(body,report,null,"1"),true);assert.throws(()=>validateDelivery(body+"!",report,null,"1"),/exact accepted/);assert.equal(validateDelivery("Блокер: недоступен источник.",null,null,"1"),true);});

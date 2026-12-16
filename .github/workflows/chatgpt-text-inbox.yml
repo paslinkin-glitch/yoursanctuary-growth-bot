@@ -31,9 +31,11 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
           YS_PUBLISH_APPROVED: 'false'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           python - <<'PY'
-          import os, subprocess, re, json
+          import os, subprocess, re, json, urllib.request
           from pathlib import Path
           from config import env
           from telegram_client import TelegramAPI
@@ -47,7 +49,29 @@ jobs:
           tg = TelegramAPI(env('TG_BOT_TOKEN'), '', admin)
           if tg.get_chat(tg.admin_chat_id).get('type') != 'private':
               raise RuntimeError('Private administrator chat required')
+          def require_active():
+              token = os.environ.get('CLOUDFLARE_API_TOKEN')
+              account = os.environ.get('CLOUDFLARE_ACCOUNT_ID')
+              if not token or not account:
+                  raise RuntimeError('Pause control unavailable; delivery blocked')
+              req = urllib.request.Request(
+                  f'https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/47208883-0347-403c-9825-594ff8169fd0/query',
+                  data=json.dumps({'sql':'SELECT paused FROM agent_control WHERE id=1'}).encode(),
+                  headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
+              with urllib.request.urlopen(req, timeout=15) as answer:
+                  data=json.load(answer)
+              if not data.get('success') or data['result'][0]['results'][0]['paused'] != 0:
+                  raise RuntimeError('Agent paused; delivery blocked')
+          require_active()
+          # Validate append-only catalog against the prior main version before any delivery.
+          if any(re.search(r'^\s*MEDIA_(IMAGE|VIDEO):',Path(p).read_text(encoding='utf-8'),re.M) for p in files):
+              import tempfile
+              with tempfile.NamedTemporaryFile(suffix='.json') as previous:
+                  previous.write(subprocess.check_output(['git','show',os.environ['BEFORE']+':agent/material-catalog.json']))
+                  previous.flush()
+                  subprocess.run(['node','agent/material-catalog.mjs',previous.name,'agent/material-catalog.json'],check=True)
           for p in files:
+              require_active()
               body = Path(p).read_text(encoding='utf-8').strip()
               if not body or len(body.encode('utf-16-le')) // 2 > 3700:
                   raise ValueError('Invalid draft length')
@@ -55,8 +79,8 @@ jobs:
               # Media protocol is explicit: only verified final Library media links.
               # Legacy text-only drafts retain their existing delivery behavior.
               media_lines = [line.strip() for line in body.splitlines() if line.strip().startswith(('MEDIA_IMAGE:', 'MEDIA_VIDEO:'))]
+              subprocess.run(['node', 'agent/delivery-gate.mjs', p], check=True)
               if media_lines:
-                  subprocess.run(['node', 'agent/delivery-gate.mjs', p], check=True)
                   buttons, seen = [], set()
                   for line in media_lines:
                       match = re.fullmatch(r'MEDIA_(IMAGE|VIDEO): (https://chatgpt\.com/library\?file_id=libfile_[a-zA-Z0-9]+&account_id=personal)', line)
@@ -96,7 +120,7 @@ jobs:
                       'reply_markup': json.dumps({'inline_keyboard': buttons}, ensure_ascii=False),
                   }, timeout=30)
               else:
-                  result = tg.send_message(tg.admin_chat_id, '<b>YOURSANCTUARY · на согласование</b>\n\n' + escape(body), parse_mode='HTML', disable_web_page_preview=True)
+                  result = tg.send_message(tg.admin_chat_id, '<b>Твое пространство</b>\n\n' + escape(body), parse_mode='HTML', disable_web_page_preview=True)
               if not result.get('message_id'):
                   raise RuntimeError('Telegram did not confirm delivery')
               print('CHATGPT_DRAFT_SENT', p, result['message_id'])
