@@ -2,7 +2,7 @@ name: ChatGPT private text inbox
 on:
   push:
     branches: [main]
-    paths: ['chatgpt-inbox/*.txt']
+    paths: ['chatgpt-inbox/*.txt', '.github/workflows/chatgpt-text-inbox.yml']
 permissions:
   contents: read
   id-token: write
@@ -40,28 +40,64 @@ jobs:
           from telegram_client import TelegramAPI
           files = subprocess.check_output(['git','diff','--name-only','--diff-filter=A','-z',os.environ['BEFORE'],os.environ['AFTER']]).decode().split('\0')
           files = [p for p in files if re.fullmatch(r'chatgpt-inbox/[a-zA-Z0-9_-]+\.txt', p)]
+          import urllib.parse, urllib.error, base64
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          def read_pause():
+              request_url=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL')
+              request_token=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
+              if not request_url or not request_token:
+                  raise RuntimeError('Narrow pause authorization unavailable')
+              url=urllib.parse.urlsplit(request_url)
+              query=[(k,v) for k,v in urllib.parse.parse_qsl(url.query,keep_blank_values=True) if k!='audience']
+              query.append(('audience','ys-growth-telegram-review'))
+              token_url=urllib.parse.urlunsplit(url._replace(query=urllib.parse.urlencode(query)))
+              token_req=urllib.request.Request(token_url,headers={'Authorization':'Bearer '+request_token})
+              with opener.open(token_req,timeout=15) as response:
+                  jwt=json.load(response)['value']
+              # Report only allowlist-match booleans, never the bearer token or raw claims.
+              def decode_part(part):
+                  return json.loads(base64.urlsafe_b64decode(part+'='*((-len(part))%4)))
+              claims=decode_part(jwt.split('.')[1])
+              expected_repo='paslinkin-glitch/yoursanctuary-growth-bot'
+              expected_ref='refs/heads/main'
+              matches={
+                  'iss':claims.get('iss')=='https://token.actions.githubusercontent.com',
+                  'aud':claims.get('aud')=='ys-growth-telegram-review',
+                  'repository':claims.get('repository')==expected_repo,
+                  'repository_id':claims.get('repository_id')=='1472650090',
+                  'ref':claims.get('ref')==expected_ref,
+                  'workflow_ref':claims.get('workflow_ref')==expected_repo+'/.github/workflows/chatgpt-text-inbox.yml@'+expected_ref,
+                  'event':claims.get('event_name')=='push',
+              }
+              print('OIDC_SCOPE_MATCH',json.dumps(matches),flush=True)
+              if not all(matches.values()):
+                  raise RuntimeError('Unexpected GitHub workflow identity')
+              pause_req=urllib.request.Request('https://telegram-review.yoursanctuary-growth.workers.dev/internal/agent-pause',headers={'Authorization':'Bearer '+jwt})
+              try:
+                  with opener.open(pause_req,timeout=15) as response:
+                      data=json.load(response)
+              except urllib.error.HTTPError as exc:
+                  raise RuntimeError('Scoped pause read unavailable: HTTP '+str(exc.code)) from None
+              if not data.get('ok') or type(data.get('paused')) is not int or data['paused'] not in (0,1):
+                  raise RuntimeError('Pause state unavailable')
+              return data['paused']
+          def require_active():
+              if read_pause()!=0:
+                  raise RuntimeError('Agent paused; delivery blocked')
           if not files:
-              raise RuntimeError('No new draft')
+              read_pause()
+              print('D1_INBOX_PAUSE_READ_CONFIRMED; no new drafts, no Telegram send')
+              raise SystemExit(0)
+          require_active()
           admin = env('TG_ADMIN_CHAT_ID')
           if not admin:
               raise RuntimeError('Missing admin destination')
           tg = TelegramAPI(env('TG_BOT_TOKEN'), '', admin)
           if tg.get_chat(tg.admin_chat_id).get('type') != 'private':
               raise RuntimeError('Private administrator chat required')
-          def require_active():
-              request_url=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL')
-              request_token=os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
-              if not request_url or not request_token:
-                  raise RuntimeError('Narrow pause authorization unavailable')
-              token_req=urllib.request.Request(request_url+('&' if '?' in request_url else '?')+'audience=ys-growth-telegram-review',headers={'Authorization':'Bearer '+request_token})
-              with urllib.request.urlopen(token_req,timeout=15) as response:
-                  jwt=json.load(response)['value']
-              pause_req=urllib.request.Request('https://telegram-review.yoursanctuary-growth.workers.dev/internal/agent-pause',headers={'Authorization':'Bearer '+jwt})
-              with urllib.request.urlopen(pause_req,timeout=15) as response:
-                  data=json.load(response)
-              if not data.get('ok') or data.get('paused') != 0:
-                  raise RuntimeError('Agent paused; delivery blocked')
-          require_active()
           # Validate append-only catalog against the prior main version before any delivery.
           if any(re.search(r'^\s*MEDIA_(IMAGE|VIDEO):',Path(p).read_text(encoding='utf-8'),re.M) for p in files):
               import tempfile
@@ -70,7 +106,6 @@ jobs:
                   previous.flush()
                   subprocess.run(['node','agent/material-catalog.mjs',previous.name,'agent/material-catalog.json'],check=True)
           for p in files:
-              require_active()
               body = Path(p).read_text(encoding='utf-8').strip()
               if not body or len(body.encode('utf-16-le')) // 2 > 3700:
                   raise ValueError('Invalid draft length')
@@ -112,6 +147,7 @@ jobs:
                       text += '\n\n' + blocker
                   if len(text.encode('utf-16-le')) // 2 > 600:
                       raise ValueError('Media message exceeds owner text limit')
+                  require_active()
                   result = tg.api_call('sendMessage', {
                       'chat_id': tg.admin_chat_id,
                       'text': text,
@@ -119,6 +155,7 @@ jobs:
                       'reply_markup': json.dumps({'inline_keyboard': buttons}, ensure_ascii=False),
                   }, timeout=30)
               else:
+                  require_active()
                   result = tg.send_message(tg.admin_chat_id, '<b>Твое пространство</b>\n\n' + escape(body), parse_mode='HTML', disable_web_page_preview=True)
               if not result.get('message_id'):
                   raise RuntimeError('Telegram did not confirm delivery')
