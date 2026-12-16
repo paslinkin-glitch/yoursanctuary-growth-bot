@@ -69,7 +69,22 @@ jobs:
                   # A single material blocker may remain, with no links.
                   blocker = next((line.strip() for line in body.splitlines() if line.strip().startswith('Блокер: ')), '')
                   blocker = re.sub(r'https?://\S+', '', blocker).strip()[:600]
-                  text = 'Медиа готово.' + ('\n\n' + blocker if len(blocker) > len('Блокер:') else '')
+                  # An explicit caption belongs to a mixed order, not a technical report.
+                  lines = body.splitlines()
+                  begins = [i for i, line in enumerate(lines) if line.strip() == 'CAPTION_BEGIN']
+                  ends = [i for i, line in enumerate(lines) if line.strip() == 'CAPTION_END']
+                  caption = ''
+                  if begins or ends:
+                      if len(begins) != 1 or len(ends) != 1 or begins[0] >= ends[0]:
+                          raise ValueError('Invalid caption boundaries')
+                      caption = '\n'.join(lines[begins[0]+1:ends[0]]).strip()
+                      if not caption or re.search(r'https?://|(?:^|\n)\s*(?:MEDIA_(?:IMAGE|VIDEO):|Блокер:)', caption):
+                          raise ValueError('Invalid publication caption')
+                  text = caption or 'Медиа готово.'
+                  if len(blocker) > len('Блокер:'):
+                      text += '\n\n' + blocker
+                  if len(text.encode('utf-16-le')) // 2 > 600:
+                      raise ValueError('Media message exceeds owner text limit')
                   result = tg.api_call('sendMessage', {
                       'chat_id': tg.admin_chat_id,
                       'text': text,
