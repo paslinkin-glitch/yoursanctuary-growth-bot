@@ -1,0 +1,513 @@
+{
+  "requested": [
+    {
+      "id": "image",
+      "kind": "image"
+    },
+    {
+      "id": "reels",
+      "kind": "video_review"
+    },
+    {
+      "id": "handoff",
+      "kind": "video_handoff"
+    },
+    {
+      "id": "caption",
+      "kind": "text"
+    }
+  ],
+  "results": [
+    {
+      "id": "image",
+      "attempts": 0,
+      "artifact_sha256": "2a9e5ab6c123eef1add31e009f7736147b8d4bfc1a497eca33c8f710bb87c8a5",
+      "catalog_id": "318525769-photo-bench-time",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_688cf4d42d908191b69d347c2d38d1a8&account_id=personal",
+      "checks": {
+        "catalog_uniqueness": {
+          "status": "pass",
+          "evidence": "Сверен действующий каталог до производства, исходник и сюжет отсутствуют. Фото — пустая скамья, видео — полет дрозда, отдельные исходники и композиция.",
+          "catalog_id": "318525769-photo-bench-time",
+          "catalog_checked_before_production": true,
+          "cross_format_compared": true,
+          "no_duplicate_story_or_scene": true,
+          "same_artistic_language": true,
+          "comparison_observation": "Изолированная заснеженная скамья без расписания отличается от предшествующих работ и двух отклоненных концепций (снежная ветка, следы животных); ролик имеет собственное событие полета и открытого неба. Единая спокойная холодная палитра."
+        },
+        "image_source_search": {
+          "status": "pass",
+          "evidence": "Два реальных поиска на разных банках до производства. Pexels: скачаны и визуально сопоставлены два оригинальных фото, Unsplash: результаты с парковой скамьей и туристической качелью не подходят. ImageGen не применялся.",
+          "route": "licensed_photo",
+          "completed_before_production": true,
+          "searches": [
+            {
+              "provider": "Pexels",
+              "search_url": "https://www.pexels.com/search/snow%20covered%20bench%20winter%20forest/",
+              "query": "snow covered bench winter forest",
+              "completed": true,
+              "observation": "Из результатов выбраны два реальных фото, лицензия Pexels проверена, файлы скачаны и просмотрены до выбора.",
+              "candidates": [
+                {
+                  "url": "https://www.pexels.com/photo/snow-covered-bench-in-winter-forest-landscape-30262246/",
+                  "disposition": "eligible",
+                  "reason": "Снег, открытое приглушенное небо, красноватая древесина, складной диагональный ритм и пустое поле для короткой надписи.",
+                  "inspected": true,
+                  "downloaded_sha256": "ea0eb0fdcb87ee0c37fe5b3e9b8892846a4108bca7bd3b496a16bb1ea400bd03",
+                  "license_url": "https://www.pexels.com/license/",
+                  "author": "winter visual",
+                  "commercial_and_adaptation_allowed": true
+                },
+                {
+                  "url": "https://www.pexels.com/photo/snow-covered-bench-in-snowy-forest-setting-35902129/",
+                  "disposition": "eligible",
+                  "reason": "Одинокая скамья в лесу, теплый темный тон и плотная перспектива; не выбран из-за менее убедительного свободного поля для титра и масштаба снега.",
+                  "inspected": true,
+                  "downloaded_sha256": "83223b7524a3cf532b025a98ea73461a8484cf3fb85f32d19fe5e642a28b54d8",
+                  "license_url": "https://www.pexels.com/license/",
+                  "author": "Vladislovas Sketerskis",
+                  "commercial_and_adaptation_allowed": true
+                }
+              ]
+            },
+            {
+              "provider": "Unsplash",
+              "search_url": "https://unsplash.com/s/photos/snow-bench-winter-forest",
+              "query": "snow bench snowy forest winter wooden bench trees",
+              "completed": true,
+              "observation": "Поиск обнаружил туристические качели и парковые скамейки; не изолированная природная сцена.",
+              "candidates": [
+                {
+                  "url": "https://unsplash.com/photos/snow-covered-trees-and-park-benches-on-a-winter-day-t0b3ET5hWvM",
+                  "disposition": "rejected",
+                  "reason": "Качель-скамья на туристической лыжной территории вместо простого деревянного природного объекта."
+                },
+                {
+                  "url": "https://unsplash.com/photos/a-snowy-park-with-trees-and-a-bench-BYuEaDeNnao",
+                  "disposition": "rejected",
+                  "reason": "Парк, а не ощущение удаления от города."
+                }
+              ]
+            }
+          ],
+          "selected_url": "https://www.pexels.com/photo/snow-covered-bench-in-winter-forest-landscape-30262246/",
+          "source_sha256": "ea0eb0fdcb87ee0c37fe5b3e9b8892846a4108bca7bd3b496a16bb1ea400bd03"
+        },
+        "production_preflight": {
+          "status": "pass",
+          "evidence": "До экспорта рассмотрены два скачанных фото Pexels с разной композицией.",
+          "purpose": "organic",
+          "candidate_refs": [
+            "https://www.pexels.com/photo/snow-covered-bench-in-winter-forest-landscape-30262246/",
+            "https://www.pexels.com/photo/snow-covered-bench-in-snowy-forest-setting-35902129/"
+          ],
+          "selected_source_ref": "https://www.pexels.com/photo/snow-covered-bench-in-winter-forest-landscape-30262246/",
+          "feasible_plan": "Кроп 5504×6880 из 5504×8256 с сохранением скамьи. Экспорт 1080×1350; спокойная приглушенная холодная обработка и две строки антиквы в чистом небе.",
+          "completed_before_export": true,
+          "new_interface_capture": false,
+          "interface_mode": "not_shown",
+          "composition_mode": "brand_story_no_screen",
+          "brand_connection": "Пауза от городской спешки: свободное пространство, где нет расписания и необязателен следующий шаг."
+        },
+        "owner_benchmark": {
+          "status": "pass",
+          "evidence": "Использована действительная датированная проверка конкретной публикации @goodmorning_helen 17.12.2026 из сохраненного receipt; сопоставлен текущий PNG на телефоне.",
+          "reference_account": "goodmorning_helen",
+          "reference_url": "https://www.instagram.com/p/DgIME4MEeAJ/",
+          "reference_observed_on": "2026-12-17",
+          "reference_inspected": true,
+          "reviewed_sha256": "2a9e5ab6c123eef1add31e009f7736147b8d4bfc1a497eca33c8f710bb87c8a5",
+          "mobile_comparison": true,
+          "reference_measurement_basis": "verified_dated_measurement",
+          "reference_metrics": {
+            "dimensions": [
+              480,
+              640
+            ],
+            "luma_p10_p50_p90": [
+              6,
+              116,
+              157
+            ],
+            "title_bbox_pct": [
+              27.5,
+              51.5,
+              50,
+              26.5
+            ]
+          },
+          "export_metrics": {
+            "dimensions": [
+              1080,
+              1350
+            ],
+            "luma_p10_p50_p90": [
+              63,
+              137,
+              160
+            ],
+            "title_bbox_pct": [
+              21.3,
+              10.74,
+              56.85,
+              12
+            ]
+          },
+          "composition_observation": "В эталоне центральный силуэт на серой стене и зеленая ветка с мягким освещением; здесь диагональ сугроба, невысокая скамья и чистый воздух неба, верхнее центрирование титра.",
+          "typography_observation": "Белая каллиграфия и вторичная строка в центре эталона; в новом фото кремовая классическая антиква и курсив, размещенные вместе в верхнем свободном поле без наложения на объект.",
+          "originality_observation": "Иные геометрия, место, объект, текст и смысл, без материала, надписи или копии композиции эталона.",
+          "adaptation_reason": "Снег отражает больше рассеянного света, нижняя часть не должна проваливаться в черный. Измерены перцентили декодированного PNG и бокс текста по яркостному порогу 225 в области 120–325px."
+        },
+        "actual_file_and_dimensions": {
+          "status": "pass",
+          "evidence": "PNG 1080×1350 RGB24, SHA-256 2a9e5ab6c123eef1add31e009f7736147b8d4bfc1a497eca33c8f710bb87c8a5; исходник был 5504×8256; полный экспорт и детали фактически просмотрены."
+        },
+        "source_and_rights": {
+          "status": "pass",
+          "evidence": "Pexels License допускает коммерческое использование и адаптацию; автор winter visual, точный источник и скачанный SHA зафиксированы. Нет лиц, чужих логотипов, товарных знаков; шрифт Cormorant Garamond OFL."
+        },
+        "visual_quality": {
+          "status": "pass",
+          "evidence": "Четкие иглы, дерево и снег, гладкое серо-синее небо с естественным светом, без растяжения или синтетических дефектов; PNG полный и кропы 100%."
+        },
+        "anatomy_and_interaction": {
+          "status": "pass",
+          "evidence": "Люди, руки, пальцы, контакт человека с предметом не видны; физические стойки скамьи устойчиво находятся в снегу.",
+          "reviewed_sha256": "2a9e5ab6c123eef1add31e009f7736147b8d4bfc1a497eca33c8f710bb87c8a5",
+          "full_and_detail_inspected": true,
+          "people_visible": false,
+          "hands_visible": false,
+          "fingers_visible": false,
+          "object_contact_visible": false,
+          "critical_defects": 0,
+          "observation": "Скамья самостоятельный природно-бытовой объект, стойки естественно погружены в снег, людей нет.",
+          "body": "not_visible",
+          "hands": "not_visible",
+          "fingers": "not_visible",
+          "object_contact": "not_visible"
+        },
+        "brand_and_readability": {
+          "status": "pass",
+          "evidence": "Видимый оригинальный заголовок, не слоган. Нет логотипов/старого слогана; публичное имя в подписи.",
+          "reviewed_sha256": "2a9e5ab6c123eef1add31e009f7736147b8d4bfc1a497eca33c8f710bb87c8a5",
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "public_name_visible": false,
+          "observation": "«Сюда не нужно / приходить вовремя.» — редакционная надпись, выдержана грамматика и ясность."
+        },
+        "typography_mobile": {
+          "status": "pass",
+          "evidence": "Просмотр 540×675 и 100% кроп титра: кремовая антиква 84 px, вторая строка курсив, чистое небо, обе читаются, свободные поля.",
+          "text_visible": true
+        },
+        "reference_calibration": {
+          "status": "pass",
+          "evidence": "Измеренный эталон и новый экспорт: приглушенная атмосферность реальной фотографии, баланс свободного пространства и типографики; не копируется сюжет или авторский кадр."
+        },
+        "art_direction_and_compositing": {
+          "status": "pass",
+          "evidence": "Объект, диагональ снега, холодная палитра с локальным теплым деревом и мягкой светлой надписью образуют одну композицию, без экрана и наклеенных элементов."
+        },
+        "independent_art_review": {
+          "status": "pass",
+          "evidence": "Отдельный рецензент осмотрел точный PNG на полном и мобильном масштабе и деталях; взвешенная оценка 8.85/10, критических дефектов 0.",
+          "reviewed_sha256": "2a9e5ab6c123eef1add31e009f7736147b8d4bfc1a497eca33c8f710bb87c8a5",
+          "reviewer_kind": "separate_agent",
+          "reviewer_ref": "/root/photo_independent_art_review (318525769)",
+          "artifact_inspected": true,
+          "critical_defects": 0,
+          "text_visible": true,
+          "artistic_scores": {
+            "meaning": 9,
+            "composition": 9,
+            "typography": 9,
+            "realism": 9,
+            "color": 9,
+            "originality": 8
+          },
+          "individual_observations": {
+            "meaning": "Связь «не нужно приходить вовремя» с пустой зимней скамьёй читается как освобождение от графика, без лишнего объяснения.",
+            "composition": "Ведущая вверх диагональ склона, свободная область неба для титра и скамья в нижней центральной части; лес задает глубину.",
+            "typography": "Белая контрастная антиква и курсивная строка считываются на мобильном, не конкурируют с лесом, аккуратное выравнивание и воздух.",
+            "realism": "Естественная снежная масса, логичные крепления и ракурс, контакт опор со снегом, реалистичные иглы и рассеянный свет.",
+            "color": "Приглушенный сине-серый зимний спектр, локальное теплое дерево и кремовый текст, читаемая сумеречная экспозиция.",
+            "originality": "Зимняя сцена узнаваема, но смысл пустой скамьи вне расписания самостоятелен и отличен от ветки и следов.",
+            "style": "Спокойная редакционная атмосфера, повседневное кино и минимализм; нет слогана, логотипа, рекламного CTA."
+          }
+        },
+        "delivery_link": {
+          "status": "pass",
+          "evidence": "Создан приватный Library ID libfile_688cf4d42d908191b69d347c2d38d1a8; зафиксированный backing file file_0000000054dc81f490cb5febe23d3cd7 материализован, cmp и SHA точно совпали с проверенным PNG."
+        }
+      }
+    },
+    {
+      "id": "reels",
+      "attempts": 2,
+      "artifact_sha256": "1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7",
+      "catalog_id": "318525769-video-winter-flight",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_3fc6fdf63410819196f436e1f85f65e0&account_id=personal",
+      "checks": {
+        "catalog_uniqueness": {
+          "status": "pass",
+          "evidence": "Каталог сверялся до производства; все три клипа новые, сюжет полета отдельный от фото скамьи.",
+          "catalog_id": "318525769-video-winter-flight",
+          "catalog_checked_before_production": true,
+          "cross_format_compared": true,
+          "no_duplicate_story_or_scene": true,
+          "same_artistic_language": true,
+          "comparison_observation": "Тихое наблюдение за дроздом, взлет и раскрытие неба, без следов, ручья, перехода по тропе и скамьи. Зимняя холодная обработка согласуется с фото."
+        },
+        "video_source_policy": {
+          "status": "pass",
+          "evidence": "Три источника Pexels прошли штатные сигнатурные пробы и скачивание; фактические кадры каждого просмотрены. Финал только видео, удален исходный аудиопоток птицы.",
+          "reviewed_sha256": "1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7",
+          "source_clips": [
+            {
+              "sha256": "5dfc940833c5468e3b8c30aedcb1c5a6b83d985f8d545287392d11c55e5c59f9",
+              "author": "Nihal Backer K K",
+              "source_url": "https://www.pexels.com/video/winter-forest-with-falling-snow-and-pine-trees-35454258/",
+              "license_url": "https://www.pexels.com/license/",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "984544a4ab73a5d005e740ae590edd1aed54582b65def563924a6e6e4cc3aeff",
+              "author": "Mid-Kerry Media",
+              "source_url": "https://www.pexels.com/video/thrush-flies-away-from-a-tree-on-a-frosty-morning-18478809/",
+              "license_url": "https://www.pexels.com/license/",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "dcb2e419b4754bad84ae68d5057862ac576bdb0fd2b4ef7d738fc4a420a554b7",
+              "author": "Anastasia Haritonov",
+              "source_url": "https://www.pexels.com/video/snowy-winter-forest-with-majestic-trees-30094527/",
+              "license_url": "https://www.pexels.com/license/",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            }
+          ],
+          "ai_generated": false,
+          "animated_photo": false,
+          "no_added_music": true,
+          "no_added_audio": true,
+          "audio_checked": true,
+          "audio_mode": "silent",
+          "audio_streams": 0
+        },
+        "production_preflight": {
+          "status": "pass",
+          "evidence": "Три реальные лицензированные съемки: 1080×1920, 3840×2160, 1080×1920, проинспектированы до экспорта; утвержден план 4.5+5.5+5 секунд.",
+          "purpose": "organic",
+          "candidate_refs": [
+            "https://www.pexels.com/video/winter-forest-with-falling-snow-and-pine-trees-35454258/",
+            "https://www.pexels.com/video/thrush-flies-away-from-a-tree-on-a-frosty-morning-18478809/",
+            "https://www.pexels.com/video/snowy-winter-forest-with-majestic-trees-30094527/"
+          ],
+          "selected_source_ref": "https://www.pexels.com/video/thrush-flies-away-from-a-tree-on-a-frosty-morning-18478809/",
+          "feasible_plan": "0–4.5 темный лес, 4.5–10 реальный дрозд и его взлет (портретный кроп без искажений), 10–15 небо/снежные ели с солнцем, единая ненавязчивая цветокоррекция и тишина.",
+          "completed_before_export": true,
+          "new_interface_capture": false,
+          "interface_mode": "not_shown",
+          "composition_mode": "brand_story_no_screen",
+          "brand_connection": "Выход из городской спешки через живое мгновение, свободное от расписания: неподвижность, движение, простор."
+        },
+        "owner_benchmark": {
+          "status": "pass",
+          "evidence": "Датированный просмотр и измерение конкретного Reel goodmorning_helen из прежнего receipt, 17.12.2026. Сопоставлен новый независимый органический сюжет в мобильном размере.",
+          "reference_account": "goodmorning_helen",
+          "reference_url": "https://www.instagram.com/reel/C-5fOmECJ_7/",
+          "reference_observed_on": "2026-12-17",
+          "reference_inspected": true,
+          "reviewed_sha256": "1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7",
+          "mobile_comparison": true,
+          "reference_media_kind": "video",
+          "reference_measurement_basis": "verified_dated_measurement",
+          "reference_metrics": {
+            "dimensions": [
+              1080,
+              1920
+            ],
+            "luma_p10_p50_p90": [
+              5,
+              22,
+              94
+            ],
+            "title_bbox_pct": [
+              21.4,
+              32.8,
+              57,
+              16
+            ]
+          },
+          "export_metrics": {
+            "dimensions": [
+              1080,
+              1920
+            ],
+            "luma_p10_p50_p90": [
+              29,
+              128,
+              170
+            ],
+            "title_bbox_pct": null,
+            "no_title_reason": "Метафора высвобождения раскрывается реальным полетом и светлым небом; без текста в движении, текст в отдельной подписи и на фото."
+          },
+          "composition_observation": "В референсе проход к морю и природные детали, в экспорте темная глубина леса, птица на ветви с ягодами, широкая зимняя крона и открытое небо.",
+          "typography_observation": "В эталоне белая центральная типографика, текущий ролик намеренно без надписи, чтобы не заслонять истинный взлет; типографика вынесена на самостоятельное фото.",
+          "originality_observation": "Новые оригинальные лицензированные съемки, зимний сюжет, ритм 4.5/5.5/5, нет повторения чужих кадров и текста.",
+          "motion_observation": "Из устойчивого глубинного плана к живым движениям птицы (8.3–8.7с) и затем спокойному открытию света и неба; эталон сочетал проход к морю, пену и листву.",
+          "reference_timed_observations": [
+            {
+              "seconds": 1,
+              "observation": "Женщина идет к открытому виду моря, спокойное движение камеры, короткая белая строка на небе."
+            },
+            {
+              "seconds": 4.5,
+              "observation": "Переход к пене воды и природным деталям, текст в центре."
+            },
+            {
+              "seconds": 5.5,
+              "observation": "Темно-зеленые мокрые листья, белая антиква и компактный набор."
+            }
+          ],
+          "adaptation_reason": "Зимний снег и небо делают экспорт светлее темного измеренного эталона. На 12с измерены перцентили декодированного кадра; отсутствует видимое название или титр."
+        },
+        "temporal_review": {
+          "status": "pass",
+          "evidence": "450 кадров целиком декодированы FFmpeg без ошибок, просмотрены 0–14.5с через 0.5с, отдельный последний 14.9667, границы и последовательность полета каждые 2 кадра.",
+          "reviewed_sha256": "1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7",
+          "decoded_all_frames": true,
+          "duration_seconds": 15,
+          "covered_from": 0,
+          "covered_to": 14.966667,
+          "method": "ordered_frame_review",
+          "max_sample_gap_seconds": 0.5,
+          "critical_windows": "134/135 (4.4667/4.5000), 248–268 (8.2667–8.9333) полет; 299/300 (9.9667/10.000), 449 (14.9667).",
+          "critical_frames_inspected": true
+        },
+        "exact_file_and_full_review": {
+          "status": "pass",
+          "evidence": "winter-flight-final.mp4 SHA-256 1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7. Фактически просмотрен полный ряд кадров и отдельно динамический взлет, склейки, последний кадр. Два технических исправления: единые метаданные concat и исключение преждевременного затемнения при seek."
+        },
+        "technical_format_and_audio": {
+          "status": "pass",
+          "evidence": "FFprobe: 1080×1920, H.264, 30fps, 450 кадров, 15.000000с, 22012343 байта, 1 видеопоток, 0 аудиопотоков. Полное декодирование прошло."
+        },
+        "dramaturgy_and_editing": {
+          "status": "pass",
+          "evidence": "Завязка — тихий темный лес; наблюдение — птица на инеистой ветви; кульминация — она естественно покидает кадр около 8.5с. В заключении 5 секунд раскрытия заснеженного леса и открытого неба, солнечный свет; в финале нет пустого или черного кадра."
+        },
+        "color_and_realism": {
+          "status": "pass",
+          "evidence": "Приглушены зеленые и синие, ландшафт холодный, свет зимний. Фактический взлет виден ясно, нет синтетического движения/анимации. Сохранена естественная разница освещенности между глубиной леса и небом."
+        },
+        "brand_and_readability": {
+          "status": "pass",
+          "evidence": "В ролике не показано текста, знаков, логотипов; имя в подписи.",
+          "reviewed_sha256": "1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7",
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "public_name_visible": false,
+          "observation": "Осмотр всех трех сцен и склеек: нет текста, прежнего слогана и графического брендинга."
+        },
+        "typography_mobile": {
+          "status": "pass",
+          "evidence": "В экспортированных кадрах 180×320, 270×480 и критических кадрах текста нет, сознательная чистая визуальная история.",
+          "text_visible": false
+        },
+        "reference_calibration": {
+          "status": "pass",
+          "evidence": "Сопоставление с датированным конкретным Reel, см. owner_benchmark: личное наблюдение, природная деталь как событие и открытие пространства, собственные клипы и отличный сюжет."
+        },
+        "screen_continuity_and_compositing": {
+          "status": "pass",
+          "evidence": "Нет записи или имитации интерфейса, нет наложенных мокапов. Портретный кроп только среднего реального широкого клипа; проверены поля, полный декод и склейки."
+        },
+        "rights_and_sources": {
+          "status": "pass",
+          "evidence": "Три реально скачанных файла, авторы, Pexels License (коммерческое использование и адаптация разрешены), точный source SHA в video_source_policy. Заблокированный размером исходник 35639282 не использовался. Нет людей, логотипов или музыки."
+        },
+        "independent_art_review": {
+          "status": "pass",
+          "evidence": "Отдельный рецензент независимо вычислил точный SHA, полностью декодировал все 450 кадров, осмотрел выборку 0.5с, склейки, момент взлета и финальный кадр. Вес 8.722222..., критических дефектов 0.",
+          "reviewed_sha256": "1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7",
+          "reviewer_kind": "separate_agent",
+          "reviewer_ref": "/root/reels_independent_art_review (318525769)",
+          "artifact_inspected": true,
+          "critical_defects": 0,
+          "text_visible": false,
+          "artistic_scores": {
+            "meaning": 9,
+            "composition": 8,
+            "typography": null,
+            "realism": 9,
+            "color": 8,
+            "originality": 9,
+            "dramaturgy": 9,
+            "ending": 9
+          },
+          "individual_observations": {
+            "meaning": "Из сумрачного ряда стволов к свободе полета, затем к небу — свобода передана без лозунгов.",
+            "composition": "Плотный темный лес и снег, птица среди инеистых ветвей и ягод, широкий воздух над елями; первый план немного перегружен и почти статичен, птица относительно небольшая, но считывается.",
+            "typography": "Титров и читаемых надписей нет; в нижней части последнего кадра маленький закрытый снегом и веткой объект похож на табличку, текста не читается и не мешает.",
+            "realism": "Естественный снег, ветви, поза птицы, движения головы и подлинный взлет, движение крыльев и оптическое размытие без деформаций.",
+            "color": "Сдержанная зимняя гамма от темно-зеленой к голубой и глубокой синевато-белой; при первой склейке заметен скачок освещенности, но это осмысленное раскрытие.",
+            "originality": "Конкретное живое событие и метафора полета важнее типового вида, иной сюжет по сравнению с фото пустой скамьи.",
+            "dramaturgy": "Ясное трехчастное движение, тишина 0–4.5, наблюдение и освобождение 4.5–10, открытый воздух 10–15, пауза после взлета оправдана.",
+            "ending": "Солнце между елями, спокойное небо и едва меняющиеся облака, последний кадр устойчивый и визуально освобождающий.",
+            "style": "Приглушенное зимнее настроение, естественная фактура, редакционная лаконичность, отказ от титров и эффектов оправдан."
+          }
+        }
+      }
+    },
+    {
+      "id": "handoff",
+      "attempts": 0,
+      "artifact_sha256": "1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_3fc6fdf63410819196f436e1f85f65e0&account_id=personal",
+      "checks": {
+        "exact_file_and_version": {
+          "status": "pass",
+          "evidence": "Точные 22012343 байта SHA-256 1e9584f7d4f2e1ad88d52edde5040bf5a557c8cac3aca7e7bf25da5590104ed7, финальный H.264. Library backing ID file_00000000276081f48dcf2f304dd98cb8 материализован; cmp и SHA-256 совпали с финальным локальным экспортом."
+        },
+        "access_and_private_link": {
+          "status": "pass",
+          "evidence": "Сохранен приватный Library ID libfile_3fc6fdf63410819196f436e1f85f65e0; доступ в аккаунте проверен фактической материализацией точной версии."
+        }
+      }
+    },
+    {
+      "id": "caption",
+      "attempts": 0,
+      "checks": {
+        "intent_and_brand": {
+          "status": "pass",
+          "evidence": "Две самостоятельные визуальные истории объединены зимним мотивом, свободой без городской спешки. Название «Твое пространство», без старого слогана."
+        },
+        "facts_and_originality": {
+          "status": "pass",
+          "evidence": "Авторская подпись без заимствованной цитаты или медицинских обещаний; снег и взлет соответствуют точным кадрам файлов."
+        },
+        "language_and_format": {
+          "status": "pass",
+          "evidence": "Естественная русская речь, короткие абзацы, без хештегов и лишнего рекламного призыва; текст помещен в CAPTION."
+        }
+      }
+    }
+  ],
+  "task_ref": "318525769",
+  "decision_resolution": {
+    "source_task_ref": "318525767",
+    "owner_update_id": "318525769",
+    "action": "revise",
+    "claim_commit": "a609dfe128b5c05a256e5ae8c9409c0b0d92c835",
+    "source_message_id": 212
+  },
+  "tokens_used": null,
+  "body_sha256": "eee1b93a9239c982d2316eb237b468a499186f7330449602059424ee1085873d"
+}
