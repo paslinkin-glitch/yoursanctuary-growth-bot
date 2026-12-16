@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
-import {tokens,validate,render} from './render.mjs';
+import {tokens,validate,render,brandBytes} from './render.mjs';
 
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ys-ds-test-'));
 const real=(process.argv.includes('--full')||process.argv.includes('--smoke'));
@@ -40,18 +40,31 @@ try{
   assert.equal(validate({...valid,typography_profile:'editorial-bold',title_y:.5,subtitle_size:38}),tokens.posts[1]);
   for(const bad of [{typography_profile:'unknown'},{typography_profile:'none'},{title_y:-.2},{subtitle_size:20},{title_size:25}])assert.throws(()=>validate({...valid,...bad}));
   assert.throws(()=>validate({...spec('post',tokens.posts[0]),typography_profile:'editorial-serif'}));
-  console.log('PASS: 20 presets, 22 negative validation cases, adaptive typography controls');
+  assert.equal(brandBytes.readUInt32BE(16),1244);assert.equal(brandBytes.readUInt32BE(20),116);
+  assert.equal(tokens.typography.brand.wordmark,'Bodoni Moda Bold');
+  assert.throws(()=>validate({...valid,brand_width:100}));assert.throws(()=>validate({...valid,brand_width:900}));
+  assert.throws(()=>validate({...reel,brand_y:.9}));assert.throws(()=>validate({...reel,brand_y:.05}));
+  assert.throws(()=>validate({...valid,brand_align:'invalid'}));assert.throws(()=>validate({...valid,brand_tone:'red'}));
+  assert.equal(validate({...reel,brand_width:650,brand_y:.60}),tokens.reels[1]);
+  console.log('PASS: 20 presets, 28 negative validation cases, adaptive type and lockup controls');
   if(real){
     const posts=full?tokens.posts:[tokens.posts[0],tokens.posts[1],tokens.posts[5]];
     const reels=full?tokens.reels:[tokens.reels[0],tokens.reels[1],tokens.reels[2]];
     for(const [kind,list] of [['post',posts],['reel',reels]])for(const p of list){
       const artwork=spec(kind,p);
+      if(kind==='post'&&p.type!=='none')Object.assign(artwork,{purpose:'ad',show_brand:true});
       if(kind==='reel'&&p.id==='threshold')Object.assign(artwork,{title_anchor:'bottom-left',title_size:114,title_end:5,brand_tone:'light',brand_shade:.35,brand_size:58});
       if(kind==='post'&&p.id==='threshold')Object.assign(artwork,{typography_profile:'editorial-serif',title_y:.51,subtitle:'Ещё несколько шагов',subtitle_size:38});
       const ev=await render(artwork,f(kind+'-'+p.id));
       assert.equal(ev.technical_export,'pass');assert.equal(ev.art_review,'unknown');
       assert.equal(ev.fixture,true);assert.equal(ev.publication_authorized,false);
+      if(kind==='reel'||p.type!=='none'){assert.equal(ev.brand_lockup.sha256,tokens.typography.brand.sha256);assert.ok(ev.brand_lockup.width>=360);if(p.layout==='paper')assert.equal(ev.brand_lockup.color,tokens.palette.graphite)}else assert.equal(ev.brand_lockup,null);
       console.log('PASS: actual '+kind+' '+p.id);
     }
+    const organic={...valid,purpose:'organic',show_brand:false};
+    const oe=await render(organic,f('organic-no-brand'));assert.equal(oe.brand_lockup,null);
+    const withBrand=await render({...organic,show_brand:true},f('organic-with-brand'));assert.equal(withBrand.brand_lockup.sha256,tokens.typography.brand.sha256);
+    assert.notEqual(oe.sha256,withBrand.sha256);
+    console.log('PASS: organic post opt-in brand; no watermark by default');
   }
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
