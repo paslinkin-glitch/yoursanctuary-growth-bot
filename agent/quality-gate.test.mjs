@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256, validateImageSearch } from "./quality-gate.mjs";
+import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256, ART_CRITERIA, validateImageSearch } from "./quality-gate.mjs";
 const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
 const fixtureFields = (key, kind) => ({
+ typography_mobile:{text_visible:true},
  catalog_uniqueness:{catalog_id:"fixture-catalog",catalog_checked_before_production:true,cross_format_compared:true,no_duplicate_story_or_scene:true,same_artistic_language:true,comparison_observation:"fixture different narrative"},
  video_source_policy:{reviewed_sha256:fixtureHash,source_clips:[{sha256:fixtureHash,source_url:"https://a.example/video",license_url:"https://a.example/license",author:"fixture",real_camera:true,commercial_and_adaptation_allowed:true,inspected:true}],ai_generated:false,animated_photo:false,no_added_music:true,no_added_audio:true,audio_checked:true,audio_mode:"silent",audio_streams:0},
  brand_and_readability:{reviewed_sha256:fixtureHash,forbidden_slogan_absent:true,legacy_logo_absent:true,public_name_visible:true,public_name:"Твое пространство",observation:"fixture exact name and legibility"},
@@ -13,7 +14,7 @@ const fixtureFields = (key, kind) => ({
  owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_measurement_basis:"visible_capture",reference_metrics:{dimensions:[720,1280],luma_p10_p50_p90:[20,100,200],title_bbox_pct:[25,40,50,8]},export_metrics:{dimensions:[1080,1920],luma_p10_p50_p90:[28,110,201],title_bbox_pct:[25,42,48,8]},adaptation_reason:"fixture original composition",reference_timed_observations:[{seconds:0,observation:"opening"},{seconds:3,observation:"cut"}],reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
 }[key]??{});
-const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash,individual_observations:{composition:"fixture composition",realism:"fixture realism",typography:"fixture typography",originality:"fixture original",meaning:"fixture meaning",style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
+const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash,artifact_inspected:true,critical_defects:0,text_visible:true,artistic_scores:Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,8])),individual_observations:{...Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,"fixture observation: "+k])),style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
 test("all required checks accepted; delivery and public publication remain unassessed",()=>{
  const requested=[stage("t","text"),stage("p","publishing_draft")];
  const x=assess({requested,results:[pass("t","text"),pass("p","publishing_draft")]});
@@ -236,3 +237,74 @@ test("ordinary text cannot bypass media delivery gate",async()=>{
 });
 
 test("ready text needs exact accepted receipt; blocked reply permitted",async()=>{const {validateDelivery,bodyHash}=await import("./delivery-gate.mjs");const body="Теплый зимний свет.",r=pass("t","text"),report={requested:[stage("t","text")],results:[r],body_sha256:bodyHash(body)};assert.throws(()=>validateDelivery(body,null,null,"1"),/exact accepted/);assert.equal(validateDelivery(body,report,null,"1"),true);assert.throws(()=>validateDelivery(body+"!",report,null,"1"),/exact accepted/);assert.equal(validateDelivery("Блокер: недоступен источник.",null,null,"1"),true);});
+
+
+// Synthetic receipts only; never media production or external delivery.
+const artReport=kind=>({requested:[stage("m",kind)],results:[pass("m",kind)]});
+const art=report=>report.results[0].checks.independent_art_review;
+for (const kind of ["image","video_review"]) {
+ test(kind+": every criterion at 8 passes, but each 7 or unknown blocks even when all other scores are 10",()=>{
+  for(const key of ART_CRITERIA[kind]){
+   const q=artReport(kind),a=art(q);
+   assert.equal(assess(q).status,"ready");
+   for(const k of ART_CRITERIA[kind])a.artistic_scores[k]=10;
+   for(const value of [7,1,0,11,8.5,"8","unknown",null,undefined]){
+    a.artistic_scores[key]=value;assert.throws(()=>assess(q),/Artistic score/);
+   }
+   a.artistic_scores[key]=8;assert.equal(assess(q).status,"ready");
+   delete a.artistic_scores[key];assert.throws(()=>assess(q),/all applicable artistic scores/);
+  }
+ });
+ test(kind+": missing score record, observation, inspection or zero-defect evidence blocks",()=>{
+  for(const key of ["artistic_scores","artifact_inspected","critical_defects","text_visible"]){
+   const q=artReport(kind);delete art(q)[key];assert.throws(()=>assess(q));
+  }
+  for(const key of [...ART_CRITERIA[kind],"style"]){
+   for(const value of ["", "unknown", "pass", "проверено", undefined]){
+    const q=artReport(kind);art(q).individual_observations[key]=value;assert.throws(()=>assess(q),/concrete observations/);
+   }
+  }
+  const q=artReport(kind);art(q).critical_defects=1;assert.throws(()=>assess(q),/zero critical defects/);
+ });
+ test(kind+": typography exemption requires corroborated absence of all text",()=>{
+  const q=artReport(kind),a=art(q),r=q.results[0];
+  a.artistic_scores.typography=null;assert.throws(()=>assess(q),/Artistic score/);
+  a.text_visible=false;assert.throws(()=>assess(q),/consistently/);
+  r.checks.typography_mobile.text_visible=false;
+  assert.throws(()=>assess(q),/corroborated absence/);
+  r.checks.brand_and_readability.public_name_visible=false;
+  r.checks.owner_benchmark.export_metrics.title_bbox_pct=null;
+  r.checks.owner_benchmark.export_metrics.no_title_reason="Fixture has no text of any kind";
+  a.individual_observations.typography="Full fixture inspected, no visible letters or titles";
+  assert.equal(assess(q).status,"ready");
+ });
+ test(kind+": exact delivery gate blocks weak or missing artistic evidence and accepts strong fixtures", async()=>{
+  const {validateDelivery,bodyHash}=await import("./delivery-gate.mjs");
+  const url="https://chatgpt.com/library?file_id=libfile_fixture&account_id=personal";
+  const q=artReport(kind),r=q.results[0],a=art(q);
+  const body=(kind==="image"?"MEDIA_IMAGE: ":"MEDIA_VIDEO: ")+url;
+  q.body_sha256=bodyHash(body);r.delivery_url=url;
+  if(kind==="video_review"){
+   q.requested.push(stage("h","video_handoff"));q.results.push({...pass("h","video_handoff"),delivery_url:url});
+  }
+  const catalog={version:1,legacy_uninspected:[],entries:[{id:r.catalog_id,task_ref:"1",kind,purpose:"ad",status:"accepted",artifact_sha256:fixtureHash,delivery_url:url,title:"Fixture",story_key:"fixture story",scene_key:"fixture scene",description:"fixture",source_sha256s:[fixtureHash],source_refs:[kind==="image"?"https://a.example/photo":"https://a.example/video"]}]};
+  assert.equal(validateDelivery(body,q,catalog,"1"),true);
+  for(const key of ART_CRITERIA[kind]){
+   a.artistic_scores[key]=7;assert.throws(()=>validateDelivery(body,q,catalog,"1"),/below 8/);
+   a.artistic_scores[key]=8;
+   const saved=a.individual_observations[key];delete a.individual_observations[key];
+   assert.throws(()=>validateDelivery(body,q,catalog,"1"),/concrete observations/);
+   a.individual_observations[key]=saved;
+  }
+  delete a.artistic_scores;assert.throws(()=>validateDelivery(body,q,catalog,"1"),/all applicable artistic scores/);
+ });
+}
+test("both exact owner-rejected trial artifacts stay blocked with synthetic perfect review",()=>{
+ const hashes=["2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889","9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e"];
+ for(const [i,kind] of ["image","video_review"].entries()){
+  const q=artReport(kind),r=q.results[0];r.artifact_sha256=hashes[i];
+  for(const c of Object.values(r.checks))if(c.reviewed_sha256)c.reviewed_sha256=r.artifact_sha256;
+  for(const k of ART_CRITERIA[kind])art(q).artistic_scores[k]=10;
+  const verdict=assess(q);assert.equal(verdict.status,"blocked");assert.equal(verdict.stages[0].issues[0].check,"owner_decision");
+ }
+});

@@ -4,7 +4,11 @@ import { pathToFileURL } from "node:url";
 // Structural acceptance gate. Actual evidence must be inspected by the agent.
 // Owner-confirmed calibration, not an artistic score. Keep exact rejected versions immutable.
 export const OWNER_BENCHMARK_ACCOUNT = "goodmorning_helen"; // owner-selected external artistic reference, never an earlier YS export
-export const OWNER_REJECTED_SHA256 = Object.freeze(["b6bcb358a1e1b1301d9f48909fbcc58d379269e499ed882881c2176de12e0d12"]); // rejected YS_ZA_STEKLOM_INSTAGRAM.png
+export const OWNER_REJECTED_SHA256 = Object.freeze([
+  "b6bcb358a1e1b1301d9f48909fbcc58d379269e499ed882881c2176de12e0d12", // YS_ZA_STEKLOM_INSTAGRAM.png
+  "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889", // 318525762 image
+  "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e" // 318525762 video
+]);
 const mediaKinds = new Set(["image", "video_review"]);
 export const REQUIRED_CHECKS = Object.freeze({
   text: ["intent_and_brand", "facts_and_originality", "language_and_format"],
@@ -28,6 +32,43 @@ function validVisualMetrics(m) {
   return Array.isArray(b) && b.length === 4 && b.every(n => Number.isFinite(n) && n >= 0 && n <= 100) && b[2] > 0 && b[3] > 0 && b[0]+b[2] <= 100.1 && b[1]+b[3] <= 100.1;
 }
 function checked(condition, message) { if (!condition) throw new Error(message); }
+
+// OPERATOR §6.1: each criterion is independently scored; no averaging.
+const COMMON_ART_CRITERIA = ["meaning", "composition", "typography", "realism", "color", "originality"];
+export const ART_CRITERIA = Object.freeze({
+  image: Object.freeze([...COMMON_ART_CRITERIA]),
+  video_review: Object.freeze([...COMMON_ART_CRITERIA, "dramaturgy", "ending"])
+});
+const concreteObservation = s => nonempty(s) && s.trim().length >= 12 &&
+  !/^(?:pass|ok|unknown|n\/?a|none|not applicable|проверено|норма|неизвестно|нет данных|не применимо|соответствует)[.!\s]*$/iu.test(s.trim());
+
+function validateArtScores(check, r, kind) {
+  checked(check.artifact_inspected === true && check.critical_defects === 0,
+    "Independent art review requires actual inspection and zero critical defects");
+  const criteria = ART_CRITERIA[kind];
+  const observations = check.individual_observations;
+  checked(observations && [...criteria, "style"].every(k => concreteObservation(observations[k])),
+    "Independent art review requires concrete observations for every criterion and style");
+  const scores = check.artistic_scores;
+  checked(scores && typeof scores === "object" && !Array.isArray(scores) &&
+    Object.keys(scores).length === criteria.length && criteria.every(k => Object.hasOwn(scores, k)),
+    "Independent art review requires exactly all applicable artistic scores");
+  checked(typeof check.text_visible === "boolean" &&
+    (r.checks.typography_mobile?.status !== "pass" || r.checks.typography_mobile.text_visible === check.text_visible),
+    "Typography evidence must explicitly and consistently identify visible text");
+  if (!check.text_visible) {
+    checked(r.checks.brand_and_readability?.public_name_visible === false &&
+      r.checks.owner_benchmark?.export_metrics?.title_bbox_pct === null &&
+      scores.typography === null,
+      "Typography may be not applicable only with corroborated absence of text");
+  }
+  for (const key of criteria) {
+    if (key === "typography" && !check.text_visible) continue;
+    checked(Number.isInteger(scores[key]) && scores[key] >= 1 && scores[key] <= 10,
+      "Artistic score must be an integer 1–10: " + key);
+    checked(scores[key] >= 8, "Artistic score below 8: " + key);
+  }
+}
 
 // Fail closed if source search has not been recorded before rendering/generation.
 // A structural receipt is not proof that the agent actually inspected a photo.
@@ -181,7 +222,8 @@ export function assess(report) {
       if (key === "independent_art_review" && check.status === "pass") {
         checked(validSha256(r.artifact_sha256) && check.reviewed_sha256 === r.artifact_sha256, "Independent art review must identify the exact artifact SHA-256");
         checked(["separate_agent", "human"].includes(check.reviewer_kind), "Independent art review requires a separate reviewer, not self-review");
-        checked(nonempty(check.reviewer_ref) && check.individual_observations && ["composition","realism","typography","originality","meaning","style"].every(k=>nonempty(check.individual_observations[k])), "Independent art review requires reviewer reference and concrete observations across all criteria");
+        checked(nonempty(check.reviewer_ref), "Independent art review requires reviewer reference");
+        validateArtScores(check, r, kind);
       }
       checked(check.repairable === undefined || (check.status === "fail" && typeof check.repairable === "boolean"), "repairable only applies to failures");
     }
