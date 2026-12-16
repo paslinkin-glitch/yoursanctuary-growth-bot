@@ -19,6 +19,14 @@ export const REQUIRED_CHECKS = Object.freeze({
 });
 const validSha256 = (s) => typeof s === "string" && /^[a-f0-9]{64}$/.test(s);
 const nonempty = (s) => typeof s === "string" && s.trim().length > 0;
+function validVisualMetrics(m) {
+  if (!m || !Array.isArray(m.dimensions) || m.dimensions.length !== 2 || !m.dimensions.every(n => Number.isInteger(n) && n > 0)) return false;
+  const p = m.luma_p10_p50_p90;
+  if (!Array.isArray(p) || p.length !== 3 || !p.every(n => Number.isFinite(n) && n >= 0 && n <= 255) || p[0] > p[1] || p[1] > p[2]) return false;
+  const b = m.title_bbox_pct;
+  if (b === null) return nonempty(m.no_title_reason);
+  return Array.isArray(b) && b.length === 4 && b.every(n => Number.isFinite(n) && n >= 0 && n <= 100) && b[2] > 0 && b[3] > 0 && b[0]+b[2] <= 100.1 && b[1]+b[3] <= 100.1;
+}
 function checked(condition, message) { if (!condition) throw new Error(message); }
 
 export function assess(report) {
@@ -66,6 +74,18 @@ export function assess(report) {
           nonempty(check.composition_observation) && nonempty(check.typography_observation) && nonempty(check.originality_observation) &&
           (kind !== "video_review" || (check.reference_media_kind === "video" && nonempty(check.motion_observation))),
           "Owner benchmark requires an inspected specific @goodmorning_helen photo/video, actual file comparison, mobile hierarchy, and original material");
+      }
+      if (key === "owner_benchmark" && check.status === "pass") {
+        checked(["original_media","visible_capture","verified_dated_measurement"].includes(check.reference_measurement_basis) &&
+          validVisualMetrics(check.reference_metrics) && validVisualMetrics(check.export_metrics) && nonempty(check.adaptation_reason),
+          "Benchmark must include concrete measured reference/export geometry and luminance, with reasoned adaptation");
+        if (kind === "video_review") {
+          checked(Array.isArray(check.reference_timed_observations) &&
+            check.reference_timed_observations.length >= 2 &&
+            new Set(check.reference_timed_observations.map(o=>o?.seconds)).size >= 2 &&
+            check.reference_timed_observations.every(o => Number.isFinite(o?.seconds) && o.seconds >= 0 && nonempty(o.observation)),
+            "Video benchmark requires at least two actually observed timestamped moments");
+        }
       }
       if (key === "temporal_review" && check.status === "pass") {
         checked(check.reviewed_sha256 === r.artifact_sha256 && check.decoded_all_frames === true &&
