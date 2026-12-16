@@ -4,7 +4,7 @@ import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256
 const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
 const fixtureFields = (key, kind) => ({
- production_preflight:{purpose:"ad",candidate_refs:["source-a","source-b"],selected_source_ref:"source-a",feasible_plan:"verified fixture plan",completed_before_export:true,product_source_ref:"actual-app",product_source_sha256:fixtureHash,composition_mode:kind==="image"?"integrated_scene":"motivated_screen_cut"},
+ production_preflight:{purpose:"ad",candidate_refs:["source-a","source-b"],selected_source_ref:"source-a",feasible_plan:"verified fixture plan",completed_before_export:true,new_interface_capture:false,interface_mode:"owner_provided_existing",owner_existing_source_authorized:true,product_source_ref:"actual-app",product_source_sha256:fixtureHash,composition_mode:kind==="image"?"integrated_scene":"motivated_screen_cut"},
  owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_measurement_basis:"visible_capture",reference_metrics:{dimensions:[720,1280],luma_p10_p50_p90:[20,100,200],title_bbox_pct:[25,40,50,8]},export_metrics:{dimensions:[1080,1920],luma_p10_p50_p90:[28,110,201],title_bbox_pct:[25,42,48,8]},adaptation_reason:"fixture original composition",reference_timed_observations:[{seconds:0,observation:"opening"},{seconds:3,observation:"cut"}],reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
 }[key]??{});
@@ -140,4 +140,20 @@ test("reference adjectives or ratings cannot replace measured geometry and brigh
 test("timestamped observations of the real video reference are required",()=>{
  const r=pass("v","video_review");r.checks.owner_benchmark.reference_timed_observations=[{seconds:0,observation:"cover"}];
  assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/timestamped moments/);
+});
+
+test("owner's temporary freeze allows branded ads without visible app screen",()=>{
+ const r=pass("v","video_review"), c=r.checks.production_preflight;
+ c.interface_mode="not_shown"; c.composition_mode="brand_story_no_screen";c.brand_connection="original cinematic journey with accurate product promise";
+ delete c.product_source_ref; delete c.product_source_sha256; delete c.owner_existing_source_authorized;
+ assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"ready");
+ delete c.brand_connection;assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/product-relevant story/);
+});
+test("new recording cannot pass while the owner's temporary freeze is active",()=>{
+ const r=pass("v","video_review");r.checks.production_preflight.new_interface_capture=true;
+ assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/prohibits any new interface capture/);
+});
+test("old authentic footage only if explicitly owner-authorized",()=>{
+ const r=pass("i","image");r.checks.production_preflight.owner_existing_source_authorized=false;
+ assert.throws(()=>assess({requested:[stage("i","image")],results:[r]}),/explicit owner authorization/);
 });
