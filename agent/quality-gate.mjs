@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 
 // Structural acceptance gate. Actual evidence must be inspected by the agent.
 // Owner-confirmed calibration, not an artistic score. Keep exact rejected versions immutable.
-export const OWNER_BENCHMARK_SHA256 = "a6c32127cfe5295850930d9f350ecf7660f39033726af16fa8de49b08ff96d10"; // approved YS_Coffee_v5.mp4
+export const OWNER_BENCHMARK_ACCOUNT = "goodmorning_helen"; // owner-selected external artistic reference, never an earlier YS export
 export const OWNER_REJECTED_SHA256 = Object.freeze(["b6bcb358a1e1b1301d9f48909fbcc58d379269e499ed882881c2176de12e0d12"]); // rejected YS_ZA_STEKLOM_INSTAGRAM.png
 const mediaKinds = new Set(["image", "video_review"]);
 export const REQUIRED_CHECKS = Object.freeze({
@@ -59,10 +59,13 @@ export function assess(report) {
         }
       }
       if (key === "owner_benchmark" && check.status === "pass") {
-        checked(check.benchmark_sha256 === OWNER_BENCHMARK_SHA256 &&
+        checked(check.reference_account === OWNER_BENCHMARK_ACCOUNT &&
+          typeof check.reference_url === "string" && /^https:\/\/(www\.)?instagram\.com\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+\/?(?:\?[^\s]*)?$/.test(check.reference_url) &&
+          typeof check.reference_observed_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(check.reference_observed_on) && check.reference_inspected === true &&
           check.reviewed_sha256 === r.artifact_sha256 && check.mobile_comparison === true &&
-          nonempty(check.composition_observation) && nonempty(check.typography_observation) && nonempty(check.originality_observation),
-          "Owner benchmark requires actual file comparison, mobile hierarchy, and new original material");
+          nonempty(check.composition_observation) && nonempty(check.typography_observation) && nonempty(check.originality_observation) &&
+          (kind !== "video_review" || (check.reference_media_kind === "video" && nonempty(check.motion_observation))),
+          "Owner benchmark requires an inspected specific @goodmorning_helen photo/video, actual file comparison, mobile hierarchy, and original material");
       }
       if (key === "temporal_review" && check.status === "pass") {
         checked(check.reviewed_sha256 === r.artifact_sha256 && check.decoded_all_frames === true &&
