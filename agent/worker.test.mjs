@@ -6,6 +6,8 @@ import worker from '../workers/telegram-review.mjs';
 function setup() {
   const db=new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../workers/telegram-review.sql',import.meta.url),'utf8'));
+  // The deployed queue already has agent_control; provision only the in-memory test fixture.
+  db.exec('CREATE TABLE IF NOT EXISTS agent_control (id INTEGER PRIMARY KEY, paused INTEGER NOT NULL, last_event_at INTEGER NOT NULL, last_update_id INTEGER NOT NULL); INSERT INTO agent_control VALUES (1,0,0,0);');
   db.prepare('INSERT INTO webhook_config(id,admin,secret,bridge_key) VALUES(1,?,?,?)').run('42','test-secret','test-bridge');
   const REVIEWS={prepare(sql){return make(sql,[]);}};
   function make(sql,args){return {bind(...a){return make(sql,a)},async first(){return db.prepare(sql).get(...args)||null},async all(){return {results:db.prepare(sql).all(...args)}},async run(){return db.prepare(sql).run(...args)}}}
@@ -38,4 +40,17 @@ test('reject long, slash and nontext requests',async()=>{
   let {db,req,message}=setup();
   for(const m of [message(10,'x'.repeat(1501)),message(11,'/publish'),message(12,undefined)]) assert.equal((await req(m)).status,200);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM agent_tasks').get().n,0);
+});
+
+test('Telegram decision keyboard replies are authenticated queued text and deduplicated',async()=>{
+  let {db,req,message}=setup();
+  await req(message(20,'✅ Утвердить 123'));
+  await req(message(20,'✅ Утвердить 123'));
+  await req(message(21,'❌ Другая 123'));
+  await req(message(22,'1 123'));
+  await req(message(23,'✅ Утвердить 123',99,99));
+  assert.deepEqual(db.prepare('SELECT update_id,prompt,status FROM agent_tasks ORDER BY update_id').all().map(x=>({...x})),[
+   {update_id:20,prompt:'✅ Утвердить 123',status:'queued'},
+   {update_id:21,prompt:'❌ Другая 123',status:'queued'},
+   {update_id:22,prompt:'1 123',status:'queued'}]);
 });

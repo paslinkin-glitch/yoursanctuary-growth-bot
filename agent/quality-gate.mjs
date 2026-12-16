@@ -33,11 +33,15 @@ function validVisualMetrics(m) {
 }
 function checked(condition, message) { if (!condition) throw new Error(message); }
 
-// OPERATOR §6.1: each criterion is independently scored; no averaging.
+// OPERATOR 3.1 §6.1: fatal-defect veto and unrounded weighted artistic score.
 const COMMON_ART_CRITERIA = ["meaning", "composition", "typography", "realism", "color", "originality"];
 export const ART_CRITERIA = Object.freeze({
   image: Object.freeze([...COMMON_ART_CRITERIA]),
   video_review: Object.freeze([...COMMON_ART_CRITERIA, "dramaturgy", "ending"])
+});
+export const ART_WEIGHTS = Object.freeze({
+  image: Object.freeze({meaning:25, composition:20, typography:15, realism:15, color:10, originality:15}),
+  video_review: Object.freeze({meaning:20, composition:15, typography:10, realism:15, color:10, originality:10, dramaturgy:15, ending:5})
 });
 const concreteObservation = s => nonempty(s) && s.trim().length >= 12 &&
   !/^(?:pass|ok|unknown|n\/?a|none|not applicable|проверено|норма|неизвестно|нет данных|не применимо|соответствует)[.!\s]*$/iu.test(s.trim());
@@ -62,12 +66,16 @@ function validateArtScores(check, r, kind) {
       scores.typography === null,
       "Typography may be not applicable only with corroborated absence of text");
   }
+  let weighted=0, weight=0;
   for (const key of criteria) {
     if (key === "typography" && !check.text_visible) continue;
     checked(Number.isInteger(scores[key]) && scores[key] >= 1 && scores[key] <= 10,
       "Artistic score must be an integer 1–10: " + key);
-    checked(scores[key] >= 9, "Artistic score below 9: " + key);
+    checked(scores[key] >= 5, "Fatal artistic score (1–4): " + key);
+    const w=ART_WEIGHTS[kind][key]; weighted+=scores[key]*w; weight+=w;
   }
+  // Integer comparison preserves the exact 8.5 boundary with no rounding.
+  checked(2*weighted >= 17*weight, "Weighted artistic score below 8.5: " + (weighted/weight));
 }
 
 // Fail closed if source search has not been recorded before rendering/generation.

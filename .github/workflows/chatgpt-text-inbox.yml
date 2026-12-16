@@ -107,7 +107,7 @@ jobs:
                   # Do not show sources, editable designs, packages or raw URLs.
                   # A single material blocker may remain, with no links.
                   blocker = next((line.strip() for line in body.splitlines() if line.strip().startswith('Блокер: ')), '')
-                  blocker = re.sub(r'https?://\S+', '', blocker).strip()[:600]
+                  blocker = blocker.strip()
                   # An explicit caption belongs to a mixed order, not a technical report.
                   lines = body.splitlines()
                   begins = [i for i, line in enumerate(lines) if line.strip() == 'CAPTION_BEGIN']
@@ -130,6 +130,15 @@ jobs:
                       'text': text,
                       'disable_web_page_preview': 'true',
                       'reply_markup': json.dumps({'inline_keyboard': buttons}, ensure_ascii=False),
+                  }, timeout=30)
+              elif re.match(r'^(?:Концепция №|Блокер:)', body) and re.fullmatch(r'chatgpt-inbox/agent-task-\d+(?:-retry1)?\.txt', p):
+                  decision = json.loads(Path(p).with_suffix('.quality.json').read_text(encoding='utf-8'))['decision']
+                  ref = decision['task_ref']
+                  labels = ['✅ Утвердить ' + ref, '❌ Другая ' + ref] if decision['kind'] == 'concept' else [str(i+1) + ' ' + ref for i in range(len(decision['options']))]
+                  require_active()
+                  result = tg.api_call('sendMessage', {
+                      'chat_id': tg.admin_chat_id, 'text': body, 'disable_web_page_preview': 'true',
+                      'reply_markup': json.dumps({'keyboard': [[{'text': label} for label in labels]], 'resize_keyboard': True, 'one_time_keyboard': True}, ensure_ascii=False),
                   }, timeout=30)
               else:
                   require_active()

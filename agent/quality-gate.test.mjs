@@ -236,21 +236,22 @@ test("ordinary text cannot bypass media delivery gate",async()=>{
  const {validateDelivery}=await import("./delivery-gate.mjs");assert.throws(()=>validateDelivery("https://chatgpt.com/library?file_id=libfile_example&account_id=personal",null,null),/MEDIA protocol/);
 });
 
-test("ready text needs exact accepted receipt; blocked reply permitted",async()=>{const {validateDelivery,bodyHash}=await import("./delivery-gate.mjs");const body="Теплый зимний свет.",r=pass("t","text"),report={requested:[stage("t","text")],results:[r],body_sha256:bodyHash(body)};assert.throws(()=>validateDelivery(body,null,null,"1"),/exact accepted/);assert.equal(validateDelivery(body,report,null,"1"),true);assert.throws(()=>validateDelivery(body+"!",report,null,"1"),/exact accepted/);assert.equal(validateDelivery("Блокер: недоступен источник.",null,null,"1"),true);});
+test("ready text and new constructive blockers require exact receipt",async()=>{const {validateDelivery,bodyHash}=await import("./delivery-gate.mjs");const body="Теплый зимний свет.",r=pass("t","text"),report={requested:[stage("t","text")],results:[r],body_sha256:bodyHash(body)};assert.throws(()=>validateDelivery(body,null,null,"1"),/exact accepted/);assert.equal(validateDelivery(body,report,null,"1"),true);assert.throws(()=>validateDelivery(body+"!",report,null,"1"),/exact accepted/);assert.throws(()=>validateDelivery("Блокер: недоступен источник.",null,null,"1"),/Decision requires receipt/);});
 
 
 // Synthetic receipts only; never media production or external delivery.
 const artReport=kind=>({requested:[stage("m",kind)],results:[pass("m",kind)]});
 const art=report=>report.results[0].checks.independent_art_review;
 for (const kind of ["image","video_review"]) {
- test(kind+": every criterion at 9 passes, but each 8 or unknown blocks even when all other scores are 10",()=>{
+ test(kind+": weighted scores tolerate 5–8, reject fatal or unknown scores and enforce exact threshold",()=>{
   for(const key of ART_CRITERIA[kind]){
    const q=artReport(kind),a=art(q);
    assert.equal(assess(q).status,"ready");
    for(const k of ART_CRITERIA[kind])a.artistic_scores[k]=10;
-   for(const value of [8,7,1,0,11,9.5,"9","unknown",null,undefined]){
-    a.artistic_scores[key]=value;assert.throws(()=>assess(q),/Artistic score/);
+   for(const value of [1,2,3,4,0,11,9.5,"9","unknown",null,undefined]){
+    a.artistic_scores[key]=value;assert.throws(()=>assess(q),/Artistic score|Fatal artistic score/);
    }
+   for(const value of [5,6,7,8]){a.artistic_scores[key]=value;assert.equal(assess(q).status,"ready");}
    a.artistic_scores[key]=9;assert.equal(assess(q).status,"ready");
    delete a.artistic_scores[key];assert.throws(()=>assess(q),/all applicable artistic scores/);
   }
@@ -290,7 +291,8 @@ for (const kind of ["image","video_review"]) {
   const catalog={version:1,legacy_uninspected:[],entries:[{id:r.catalog_id,task_ref:"1",kind,purpose:"ad",status:"accepted",artifact_sha256:fixtureHash,delivery_url:url,title:"Fixture",story_key:"fixture story",scene_key:"fixture scene",description:"fixture",source_sha256s:[fixtureHash],source_refs:[kind==="image"?"https://a.example/photo":"https://a.example/video"]}]};
   assert.equal(validateDelivery(body,q,catalog,"1"),true);
   for(const key of ART_CRITERIA[kind]){
-   a.artistic_scores[key]=8;assert.throws(()=>validateDelivery(body,q,catalog,"1"),/below 9/);
+   a.artistic_scores[key]=8;assert.equal(validateDelivery(body,q,catalog,"1"),true);
+   a.artistic_scores[key]=4;assert.throws(()=>validateDelivery(body,q,catalog,"1"),/Fatal artistic score/);
    a.artistic_scores[key]=9;
    const saved=a.individual_observations[key];delete a.individual_observations[key];
    assert.throws(()=>validateDelivery(body,q,catalog,"1"),/concrete observations/);
@@ -307,4 +309,15 @@ test("both exact owner-rejected trial artifacts stay blocked with synthetic perf
   for(const k of ART_CRITERIA[kind])art(q).artistic_scores[k]=10;
   const verdict=assess(q);assert.equal(verdict.status,"blocked");assert.equal(verdict.stages[0].issues[0].check,"owner_decision");
  }
+});
+
+test("weighted threshold: exact 8.5 passes, just below does not; no rounding",()=>{
+ const photo=artReport("image"), a=art(photo);
+ Object.assign(a.artistic_scores,{meaning:8,composition:9,typography:9,realism:8,color:8,originality:9});
+ assert.equal(assess(photo).status,"ready");
+ a.artistic_scores.color=7;assert.throws(()=>assess(photo),/Weighted artistic score below 8.5/);
+ const v=artReport("video_review"), b=art(v);
+ Object.assign(b.artistic_scores,{meaning:8,composition:8,typography:8,realism:9,color:9,originality:9,dramaturgy:9,ending:8});
+ assert.equal(assess(v).status,"ready");
+ b.artistic_scores.ending=7;assert.throws(()=>assess(v),/Weighted artistic score below 8.5/);
 });

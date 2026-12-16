@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
-export const bodyHash=s=>createHash("sha256").update(s.trim(),"utf8").digest("hex");
+import { bodyHash, validateDecision, decisionText } from "./decision-gate.mjs";
+export { bodyHash };
 import { pathToFileURL } from "node:url";
 import { assess } from "./quality-gate.mjs";
 import { validateCatalog } from "./material-catalog.mjs";
@@ -13,7 +13,12 @@ export function validateDelivery(body,report,catalog,taskRef){
  if(!media.length){
    // Reject using an ordinary text body to bypass the media gate.
    if(lines.some(l=>/https:\/\/chatgpt\.com\/library\?file_id=libfile_[a-zA-Z0-9]+/i.test(l)))throw new Error("Private media link requires explicit MEDIA protocol");
-   if(taskRef&&!/^Блокер:\s+\S/i.test(body.trim())) {
+   if(taskRef&&(/^(?:Концепция №|Блокер:)/u.test(body.trim())||report?.decision)){
+     validateDecision(body,report,taskRef);
+     if(/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(body))throw new Error("Obsolete public brand in decision");
+     return true;
+   }
+   if(taskRef) {
      if(!report||report.body_sha256!==bodyHash(body)||assess(report).status!=="ready")throw new Error("Ready text requires exact accepted Quality Gate receipt");
      if(report.requested.some(s=>s.kind==="text")&&/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(body))throw new Error("Obsolete slogan or public name in creative text");
    }
@@ -21,6 +26,10 @@ export function validateDelivery(body,report,catalog,taskRef){
  }
  if(!report||!Array.isArray(report.requested)||!Array.isArray(report.results))throw new Error("Media requires private Quality Gate receipt");
  if(taskRef&&report.body_sha256!==bodyHash(body))throw new Error("Receipt not bound to exact final message");
+ const blockers=lines.filter(l=>l.startsWith("Блокер:"));
+ if(blockers.length||report.decision){
+   if(blockers.length!==1||report.decision?.kind!=="blocker"||report.decision.task_ref!==taskRef||blockers[0]!==decisionText(report.decision))throw new Error("Mixed media blocker must match an exact constructive decision receipt");
+ }
  validateCatalog(catalog);
  const q=assess(report);
  if(lines.includes("CAPTION_BEGIN")&&(!q.stages.some(s=>s.kind==="text"&&s.state==="accepted")||/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(lines.slice(lines.indexOf("CAPTION_BEGIN")+1,lines.indexOf("CAPTION_END")).join(" "))))throw new Error("Caption must pass text gate without obsolete brand or slogan");
@@ -46,7 +55,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const body=readFileSync(path,"utf8"),hasMedia=/^\s*MEDIA_(IMAGE|VIDEO):/m.test(body);
   const task=path.match(/(?:^|\/)agent-task-(\d+)(?:-retry1)?\.txt$/);
   if(hasMedia&&!task)throw new Error("Media delivery requires a Telegram order id");
-  const requireReceipt=hasMedia||(task&&!/^Блокер:\s+\S/i.test(body.trim()));
+  const requireReceipt=hasMedia||!!task;
   validateDelivery(body,requireReceipt?JSON.parse(readFileSync(path.replace(/\.txt$/,".quality.json"),"utf8")):null,hasMedia?JSON.parse(readFileSync(new URL("./material-catalog.json",import.meta.url),"utf8")):null,task?.[1]);
   console.log("PRIVATE_DELIVERY_GATE_PASS");
  }catch(e){console.error("Delivery gate rejected:",e.message);process.exitCode=1}
