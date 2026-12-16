@@ -1,0 +1,471 @@
+{
+  "task_ref": "318525762",
+  "body_sha256": "19abcedf4d1c56b43f9cf2ed610bf86105f94ccb2e359387c1eaea57a3071d79",
+  "requested": [
+    {
+      "id": "text",
+      "kind": "text"
+    },
+    {
+      "id": "photo",
+      "kind": "image"
+    },
+    {
+      "id": "reels",
+      "kind": "video_review"
+    },
+    {
+      "id": "handoff",
+      "kind": "video_handoff"
+    }
+  ],
+  "results": [
+    {
+      "id": "text",
+      "attempts": 0,
+      "checks": {
+        "intent_and_brand": {
+          "status": "pass",
+          "evidence": "Самостоятельный органический Telegram-текст о замедлении на последних шагах домой; без рекламы, старого слогана и психологических терминов."
+        },
+        "facts_and_originality": {
+          "status": "pass",
+          "evidence": "Авторский образ снега, света и звуков; не цитата и не фактические обещания."
+        },
+        "language_and_format": {
+          "status": "pass",
+          "evidence": "Русский язык, две короткие смысловые части, ровно один вариант, CAPTION без URL."
+        }
+      }
+    },
+    {
+      "id": "photo",
+      "attempts": 0,
+      "catalog_id": "318525762-image-sunlit-steps",
+      "artifact_sha256": "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_2e5daa3973348191aad4b131d282a9c5&account_id=personal",
+      "final_file": "agent-task-318525762-photo.png",
+      "checks": {
+        "catalog_uniqueness": {
+          "status": "pass",
+          "evidence": "Каталог прочитан перед выбором; accepted entries ранее пусты. Legacy не переименованы и не дополнены выдуманными метаданными.",
+          "catalog_id": "318525762-image-sunlit-steps",
+          "catalog_checked_before_production": true,
+          "cross_format_compared": true,
+          "no_duplicate_story_or_scene": true,
+          "same_artistic_language": true,
+          "comparison_observation": "Фото о солнечном архитектурном пороге; конечное видео о дожде и керамике. Иные источники, композиция и событие; старые названия о море/стекле/ноте/кофе не указывают на тот же сюжет. Два потенциально близких старых ролика проверены отдельно; старые неосмотренные записи остаются legacy_uninspected."
+        },
+        "image_source_search": {
+          "status": "pass",
+          "evidence": "Две реальные site-restricted поисковые выдачи через веб-поиск до производства, права и авторство проверены, оригиналы обоих кандидатов скачаны и визуально осмотрены. Прямой Pexels search URL при контрольном открытии вернул 403, но индексированная выдача содержала доступную страницу выбранного фото, его оригинал получен. Прямой Unsplash search HTML доступен; точный кандидат найден через site-query.",
+          "route": "licensed_photo",
+          "completed_before_production": true,
+          "searches": [
+            {
+              "provider": "Pexels",
+              "search_url": "https://www.pexels.com/search/sunlit%20stone%20steps/",
+              "query": "site:pexels.com/photo warm sun shadow stone steps quiet architecture vertical Pexels free photo",
+              "completed": true,
+              "observation": "Выполнен фактический site-filtered поиск: фото Dillon Pena, 4284×5712; скачан оригинал, естественная архитектура и тени. Прямой URL страницы поиска дополнительно проверен, 403, поиск через веб-индекс успешен.",
+              "candidates": [
+                {
+                  "url": "https://www.pexels.com/photo/steps-in-sunlight-and-shadow-22027227/",
+                  "disposition": "eligible",
+                  "reason": "Свободное поле стены, естественные тени, нет людей/логотипов, реальный JPEG.",
+                  "inspected": true,
+                  "downloaded_sha256": "d470d4601c4c6986bc05fc27bb052e3f240e791c2f658509098c142552c0e6cf",
+                  "license_url": "https://www.pexels.com/license/",
+                  "author": "Dillon Pena",
+                  "commercial_and_adaptation_allowed": true
+                }
+              ]
+            },
+            {
+              "provider": "Unsplash",
+              "search_url": "https://unsplash.com/s/photos/sunlit-stone-stairs",
+              "query": "site:unsplash.com/photos stone steps sunlight shadow stairway architecture free",
+              "completed": true,
+              "observation": "Фактическая выдача Unsplash: Aspen Aroma, ступени с ажурными тенями. Скачан 3467×4334 JPEG; есть меньше свободного места для названия. Прямой HTML поиска также доступен.",
+              "candidates": [
+                {
+                  "url": "https://unsplash.com/photos/stone-stairs-ascend-with-dappled-sunlight-and-shadows-2dfWW6nQnck",
+                  "disposition": "eligible",
+                  "reason": "Лицензированное подходящее фото, уступает выбранному по свободному полю.",
+                  "inspected": true,
+                  "downloaded_sha256": "9c54c25eff614d13a86c24224c1fa42a3bf72eb465da159c2be2b76466a9a887",
+                  "license_url": "https://unsplash.com/license",
+                  "author": "Aspen Aroma",
+                  "commercial_and_adaptation_allowed": true
+                }
+              ]
+            }
+          ],
+          "selected_url": "https://www.pexels.com/photo/steps-in-sunlight-and-shadow-22027227/",
+          "source_sha256": "d470d4601c4c6986bc05fc27bb052e3f240e791c2f658509098c142552c0e6cf"
+        },
+        "production_preflight": {
+          "status": "pass",
+          "evidence": "До экспорта осмотрены скачанные исходники; выбор и план зафиксированы до рендера.",
+          "purpose": "organic",
+          "candidate_refs": [
+            "https://www.pexels.com/photo/steps-in-sunlight-and-shadow-22027227/",
+            "https://unsplash.com/photos/stone-stairs-ascend-with-dappled-sunlight-and-shadows-2dfWW6nQnck"
+          ],
+          "selected_source_ref": "https://www.pexels.com/photo/steps-in-sunlight-and-shadow-22027227/",
+          "feasible_plan": "Обрезать исходник 3:4 до 4:5, приглушить насыщенность, название на свободной правой плоскости, не затрагивать фототекстуру.",
+          "completed_before_export": true,
+          "new_interface_capture": false,
+          "interface_mode": "not_shown",
+          "composition_mode": "brand_story_no_screen",
+          "brand_connection": "Переход по освещенным ступеням из привычного пространства к тихому месту."
+        },
+        "owner_benchmark": {
+          "status": "pass",
+          "evidence": "Фактическая визуальная калибровка по конкретному посту 23.11.2026, JPEG 480×640 с видимого CDN-источника страницы https://adinblog.ru/блогер/goodmorning_helen; дата наблюдения 17.12.2026.",
+          "reference_account": "goodmorning_helen",
+          "reference_url": "https://www.instagram.com/p/DgIME4MEeAJ/",
+          "reference_observed_on": "2026-12-17",
+          "reference_inspected": true,
+          "reviewed_sha256": "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889",
+          "mobile_comparison": true,
+          "reference_measurement_basis": "visible_capture",
+          "reference_metrics": {
+            "dimensions": [
+              480,
+              640
+            ],
+            "luma_p10_p50_p90": [
+              6,
+              116,
+              157
+            ],
+            "title_bbox_pct": [
+              27.5,
+              51.5,
+              50,
+              26.5
+            ]
+          },
+          "export_metrics": {
+            "dimensions": [
+              1080,
+              1350
+            ],
+            "luma_p10_p50_p90": [
+              53,
+              133,
+              205
+            ],
+            "title_bbox_pct": [
+              69.1,
+              9.6,
+              27.4,
+              8
+            ]
+          },
+          "composition_observation": "У эталона центральный силуэт человека на серой стене, мягкий свет, зеленая ветка; в экспорте баланс крупного дерева слева и свободной штукатурки справа.",
+          "typography_observation": "У эталона белая каллиграфия и вторичная sans-строка в центре, в экспорте темная двухстрочная Cormorant Garamond справа; обе опираются на свободное поле.",
+          "originality_observation": "Другое событие, другой объект, другой визуальный ритм, нет заимствования исходника или надписи.",
+          "adaptation_reason": "Дневная архитектура требует более светлого каменного диапазона и спокойной антиквы без каллиграфических росчерков. Геометрия эталона приблизительно измерена по видимому JPEG, геометрия экспорта измерена по разнице PNG с базовым фото."
+        },
+        "actual_file_and_dimensions": {
+          "status": "pass",
+          "evidence": "В точном PNG 1080×1350, 2173660 байт; SHA 2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889. Полный файл открыт, просмотрен 360×450 и фрагменты 100–200%."
+        },
+        "source_and_rights": {
+          "status": "pass",
+          "evidence": "Dillon Pena, https://www.pexels.com/photo/steps-in-sunlight-and-shadow-22027227/; https://www.pexels.com/license/ разрешает бесплатное использование и изменение; изображение не содержит узнаваемых людей и читаемого стороннего бренда."
+        },
+        "visual_quality": {
+          "status": "pass",
+          "evidence": "Фактура дерева, штукатурки и каменных ступеней сохранена; естественные физически согласованные тени; нет синтетических элементов."
+        },
+        "anatomy_and_interaction": {
+          "status": "pass",
+          "evidence": "Полный PNG и детали 100–200% осмотрены: людей, рук, пальцев и человеческого контакта с объектом нет; анатомические дефекты отсутствуют.",
+          "reviewed_sha256": "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889",
+          "full_and_detail_inspected": true,
+          "people_visible": false,
+          "hands_visible": false,
+          "fingers_visible": false,
+          "object_contact_visible": false,
+          "critical_defects": 0,
+          "observation": "Архитектурная фотография без людей; перспективы и тени согласованы.",
+          "body": "not_visible",
+          "hands": "not_visible",
+          "fingers": "not_visible",
+          "object_contact": "not_visible"
+        },
+        "brand_and_readability": {
+          "status": "pass",
+          "evidence": "Точный экспорт содержит только название «Твое пространство», кириллица; старый знак и слоган отсутствуют.",
+          "reviewed_sha256": "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889",
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "public_name_visible": true,
+          "public_name": "Твое пространство",
+          "observation": "Редакционное название, не утвержденный логотип."
+        },
+        "typography_mobile": {
+          "status": "pass",
+          "evidence": "Cormorant Garamond, 54 px, две строки; название целиком читается на 360×450, достаточно свободного поля, небольшой но ненулевой правый отступ."
+        },
+        "reference_calibration": {
+          "status": "pass",
+          "evidence": "Сравнение с фактически видимым конкретным референсом, метрики в owner_benchmark; отказ от чужой каллиграфии и композиции."
+        },
+        "art_direction_and_compositing": {
+          "status": "pass",
+          "evidence": "Самостоятельное событие: архитектурный свет, тишина, направляющие линии. Сдержанная палитра, никаких имитаций интерфейса."
+        },
+        "independent_art_review": {
+          "status": "pass",
+          "evidence": "Отдельный агент самостоятельно осмотрел точный экспорт, вычислил SHA, вынес PASS.",
+          "reviewed_sha256": "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889",
+          "reviewer_kind": "separate_agent",
+          "reviewer_ref": "/root/photo_independent_art_review",
+          "individual_observations": {
+            "composition": "Ступени ведут взгляд вверх, дерево и свободная стена сбалансированы.",
+            "realism": "Фактура, тени и перспектива правдоподобны; людей и композитного шва нет.",
+            "typography": "Точная кириллица читается в мобильном размере, приглушенный контраст достаточен; правый отступ мал, некритично.",
+            "originality": "Архитектурный переход и природная тень — самостоятельное видимое решение.",
+            "meaning": "Движение в спокойный уголок без пояснений и CTA.",
+            "style": "Естественный свет, каменная и оливковая палитра, редакционная антиква, спокойная повседневность."
+          }
+        },
+        "delivery_link": {
+          "status": "pass",
+          "evidence": "Library ID libfile_2e5daa3973348191aad4b131d282a9c5, backing file_00000000c3ec82129df4526dcec55b6f, версия 0. Повторно материализован исходный точный файл; cmp и SHA совпали."
+        }
+      }
+    },
+    {
+      "id": "reels",
+      "attempts": 2,
+      "catalog_id": "318525762-video-rain-attention",
+      "artifact_sha256": "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_b8fccee78c008191a9a9f0020db41e60&account_id=personal",
+      "final_file": "agent-task-318525762-reels-v3.mp4",
+      "revision_history": [
+        "Первый монтаж: заметный дискретный dissolve заменен на обычный мягкий наплыв, титр укрупнен.",
+        "Второй монтаж: проверка точного исторического YS_V_PROSTOR_1_3 выявила смысловую близость травы/простора; конечный сюжет полностью заменен на дождь и влажный лист с керамикой."
+      ],
+      "checks": {
+        "catalog_uniqueness": {
+          "status": "pass",
+          "evidence": "Каталог прочитан перед выбором; accepted entries ранее пусты. Legacy не переименованы и не дополнены выдуманными метаданными.",
+          "catalog_id": "318525762-video-rain-attention",
+          "catalog_checked_before_production": true,
+          "cross_format_compared": true,
+          "no_duplicate_story_or_scene": true,
+          "same_artistic_language": true,
+          "comparison_observation": "До нового экспорта осмотрены старые YS_V_PROSTOR_1_3.mp4 (окно, злаки, поле; SHA d2497de11e4c598fb4c35ed1146435ae61cfd532c67005d882cc25e8a0896c06) и Tvoe_Prostranstvo_Drugoy_Peyzazh_1_4_INTERNAL_TEST.mp4 (дорога, горный пейзаж; SHA b3b17701bdd2a1c2caf3f19becc46a55eb3fccc4d82bb3f4bc9c6d3846e066db). Из-за сходства второго пробного сюжета с первым архивным роликом введен совершенно иной дождевой сюжет; не повторяет источники, архитектуру фото, композицию или событие. Остальные legacy не объявляются достоверно осмотренными."
+        },
+        "video_source_policy": {
+          "status": "pass",
+          "evidence": "Два скачанных, проверенных реальных камерных исходника; монтаж локальным FFmpeg, звуковой поток отсутствует.",
+          "reviewed_sha256": "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+          "source_clips": [
+            {
+              "sha256": "7b5e8fd29af202856614f0e31fadd3b936ab22a3644bf1be4345969e133c1e42",
+              "source_url": "https://www.pexels.com/video/a-photo-of-a-puddle-with-rain-drops-on-it-26051352/",
+              "license_url": "https://www.pexels.com/license/",
+              "author": "Alexey Chudin",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "e0190e185c2e109e115f1a3e4967c1e8c73dd3b75ad3255c725a6c86bde44ae2",
+              "source_url": "https://www.pexels.com/video/serene-water-drip-from-leaf-into-pot-34710675/",
+              "license_url": "https://www.pexels.com/license/",
+              "author": "Thái Trường Giang",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            }
+          ],
+          "ai_generated": false,
+          "animated_photo": false,
+          "no_added_music": true,
+          "no_added_audio": true,
+          "audio_checked": true,
+          "audio_mode": "silent",
+          "audio_streams": 0
+        },
+        "production_preflight": {
+          "status": "pass",
+          "evidence": "До экспорта осмотрены скачанные исходники; выбор и план зафиксированы до рендера.",
+          "purpose": "organic",
+          "candidate_refs": [
+            "https://www.pexels.com/video/a-photo-of-a-puddle-with-rain-drops-on-it-26051352/",
+            "https://www.pexels.com/video/serene-water-drip-from-leaf-into-pot-34710675/",
+            "https://www.pexels.com/video/rain-drops-in-a-pool-of-water-18036522/"
+          ],
+          "selected_source_ref": "https://www.pexels.com/video/serene-water-drip-from-leaf-into-pot-34710675/",
+          "feasible_plan": "Осмотрены три реальные вертикальные записи; дождевые круги 3.67 с и влажный лист над керамикой 6.5 с; наплыв 0.33 с; название в темном левом поле; аудио полностью удалено.",
+          "completed_before_export": true,
+          "new_interface_capture": false,
+          "interface_mode": "not_shown",
+          "composition_mode": "brand_story_no_screen",
+          "brand_connection": "Переход от множества внешних раздражителей к одной живой детали; спокойная микродраматургия внимания."
+        },
+        "owner_benchmark": {
+          "status": "pass",
+          "evidence": "Фактическое наблюдение конкретного Reel от 20.08.2024, оригинальная запись через свободную страницу https://blogway.pro/packs/item/o-chyom-tvoyo-kino (оригинальный автор goodmorning_helen), MP4 реально скачан и просмотрен.",
+          "reference_account": "goodmorning_helen",
+          "reference_url": "https://www.instagram.com/reel/C-5fOmECJ_7/",
+          "reference_observed_on": "2026-12-17",
+          "reference_inspected": true,
+          "reviewed_sha256": "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+          "mobile_comparison": true,
+          "reference_media_kind": "video",
+          "reference_measurement_basis": "original_media",
+          "reference_metrics": {
+            "dimensions": [
+              1080,
+              1920
+            ],
+            "luma_p10_p50_p90": [
+              5,
+              22,
+              94
+            ],
+            "title_bbox_pct": [
+              21.4,
+              32.8,
+              57,
+              16
+            ]
+          },
+          "export_metrics": {
+            "dimensions": [
+              1080,
+              1920
+            ],
+            "luma_p10_p50_p90": [
+              30,
+              70,
+              146
+            ],
+            "title_bbox_pct": [
+              7.8,
+              46.9,
+              33.6,
+              6.7
+            ]
+          },
+          "composition_observation": "Эталон от прохода к морю переходит к воде, листьям и мелочам; экспорту противопоставлены верхний ракурс лужи и диагональ одного листа с теплой керамикой.",
+          "typography_observation": "Эталон размещает белый заголовок и мелкий набор в центре; экспорт использует две строки теплой светлой антиквы слева, без объяснительного текста.",
+          "originality_observation": "Иное событие: дождь, переход от множества кругов к одной ботанической детали, другой материал, не скопированы кадры, порядок или текст.",
+          "motion_observation": "Эталон: первый план движется, затем короткие склейки бытовых деталей. Экспорт: длительные живые планы, короткий наплыв в 3.67–4.00 с, спокойное проявление названия.",
+          "reference_timed_observations": [
+            {
+              "seconds": 1,
+              "observation": "Женщина идет к открытому виду моря, спокойное движение камеры, короткая белая строка на небе."
+            },
+            {
+              "seconds": 4.5,
+              "observation": "Переход к пене воды и природным деталям, текст в центре."
+            },
+            {
+              "seconds": 5.5,
+              "observation": "Темно-зеленые мокрые листья, белая антиква и компактный набор."
+            }
+          ],
+          "adaptation_reason": "Кадр 5.5 с эталона и 8 с экспорта измерены по декодированным PNG, bbox приблизительно по видимым границам титра. Более светлая зелень и терракота позволяют сохранить мокрую фактуру без провала в черный; тише монтаж и одна строка бренда, а не чужое повествование."
+        },
+        "temporal_review": {
+          "status": "pass",
+          "evidence": "Точный MP4 декодирован целиком без ошибок; 305 кадров. Последовательная выборка 0.5 с, отдельно первый, 10.0 и последний кадр, покадровый переход 3.60–4.07 и титр 6.45–7.30.",
+          "reviewed_sha256": "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+          "decoded_all_frames": true,
+          "duration_seconds": 10.166667,
+          "covered_from": 0,
+          "covered_to": 10.133333,
+          "method": "ordered_frame_review",
+          "max_sample_gap_seconds": 0.5,
+          "critical_windows": "Покадровые окна 3.60–4.07 и 6.45–7.30 с, дополнительный независимый покадровый осмотр.",
+          "critical_frames_inspected": true
+        },
+        "exact_file_and_full_review": {
+          "status": "pass",
+          "evidence": "Export MP4 36948815 байт, SHA 9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e; ffprobe и полное декодирование, визуально весь ролик и критические окна."
+        },
+        "technical_format_and_audio": {
+          "status": "pass",
+          "evidence": "ffprobe: H.264 yuv420p 1080×1920, 30/1 fps, 10.166667 с, 305 кадров, только один видеопоток, ноль аудиопотоков."
+        },
+        "dramaturgy_and_editing": {
+          "status": "pass",
+          "evidence": "Завязка — много динамичных дождевых кругов; изменение — переход к одной мокрой детали; разрешение — спокойный кадр с названием. Живое движение капель, без буквальной рекламы."
+        },
+        "color_and_realism": {
+          "status": "pass",
+          "evidence": "Сдержанные серые, зеленые и терракотовые тона, естественный рассеянный свет и оптическая глубина резкости; физические капли, не называть сухие свисающие волокна струей."
+        },
+        "brand_and_readability": {
+          "status": "pass",
+          "evidence": "Точный экспорт содержит только название «Твое пространство», кириллица; старый знак и слоган отсутствуют.",
+          "reviewed_sha256": "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "public_name_visible": true,
+          "public_name": "Твое пространство",
+          "observation": "Редакционное название, не утвержденный логотип."
+        },
+        "typography_mobile": {
+          "status": "pass",
+          "evidence": "Cormorant Garamond, 82/66 px, в две строки, светлый цвет на темном свободном поле; просмотр 360×640, отступ около 8%; титр устойчив до конца."
+        },
+        "reference_calibration": {
+          "status": "pass",
+          "evidence": "Сопоставлены фактически декодированные кадры оригинального Reel и точного результата, показаны различия локации, ритма, геометрии, диапазона яркости и типографики в owner_benchmark."
+        },
+        "screen_continuity_and_compositing": {
+          "status": "pass",
+          "evidence": "Только локальное кадрирование и цвет исходных реальных записей; переход мягкий и короткий, нет нарисованного интерфейса, новых захватов, и фотокадра из другого результата."
+        },
+        "independent_art_review": {
+          "status": "pass",
+          "evidence": "Отдельный агент самостоятельно осмотрел точный экспорт, вычислил SHA, вынес PASS.",
+          "reviewed_sha256": "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+          "reviewer_kind": "separate_agent",
+          "reviewer_ref": "/root/reels_independent_art_review",
+          "individual_observations": {
+            "composition": "Динамические круги лужи переходят к диагонали листа и округлой керамике, слева свободная зона титра.",
+            "realism": "Естественно меняющиеся пересекающиеся круги и влага; короткий намеренный наплыв, нет деформации, людей нет.",
+            "typography": "Точное название в двух строках читаемо на 360×640, сохраняется до конца; старого слогана нет.",
+            "originality": "Новый ботанический сюжет не повторяет архитектурные ступени фото.",
+            "meaning": "Множество колец → один предмет внимания → спокойное завершение без CTA.",
+            "style": "Приглушенные зеленые и терракотовые оттенки, рассеянный свет, оптическое размытие, лаконичная антиква."
+          }
+        },
+        "rights_and_sources": {
+          "status": "pass",
+          "evidence": "Alexey Chudin (https://www.pexels.com/video/a-photo-of-a-puddle-with-rain-drops-on-it-26051352/), Thái Trường Giang (https://www.pexels.com/video/serene-water-drip-from-leaf-into-pot-34710675/); https://www.pexels.com/license/ разрешает бесплатное использование и адаптацию; оригинальные файлы осмотрены, сторонние знаки и люди отсутствуют."
+        }
+      }
+    },
+    {
+      "id": "handoff",
+      "attempts": 0,
+      "artifact_sha256": "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_b8fccee78c008191a9a9f0020db41e60&account_id=personal",
+      "checks": {
+        "exact_file_and_version": {
+          "status": "pass",
+          "evidence": "MP4 agent-task-318525762-reels-v3.mp4, SHA 9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e, версия Library 0; повторно материализованный файл побайтно совпал."
+        },
+        "access_and_private_link": {
+          "status": "pass",
+          "evidence": "ID libfile_b8fccee78c008191a9a9f0020db41e60; backing file_0000000039f88212bb90fbd6165e59fd; проверено авторизованное приватное получение именно этой версии."
+        }
+      }
+    }
+  ],
+  "catalog_path": "agent/material-catalog.json",
+  "catalog_task_ref": "318525762",
+  "reference_measurement_note": "BBox эталонов измерены приблизительно по пиксельным границам видимых титров; яркость P10/P50/P90 вычислена grayscale histogram из фактических файлов. Не копировались исходники эталонов."
+}
