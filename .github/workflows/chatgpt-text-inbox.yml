@@ -80,6 +80,11 @@ jobs:
                   with opener.open(pause_req,timeout=15) as response:
                       data=json.load(response)
               except urllib.error.HTTPError as exc:
+                  stage=exc.headers.get('X-YS-Auth-Stage')
+                  if stage in ('format','scope-or-time','signer-unavailable','signature-invalid','verification-error','denied'):
+                      print('OIDC_WORKER_AUTH_STAGE',stage,flush=True)
+                  else:
+                      print('OIDC_WORKER_AUTH_STAGE unavailable',flush=True)
                   header=decode_part(jwt.split('.')[0])
                   now=int(time.time())
                   print('OIDC_TIME_CHECK',json.dumps({'alg':header.get('alg')=='RS256','exp':type(claims.get('exp')) is int and claims['exp']>now,'nbf':type(claims.get('nbf')) is int and claims['nbf']<=now+30}),flush=True)
