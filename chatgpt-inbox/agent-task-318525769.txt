@@ -1,0 +1,9 @@
+MEDIA_IMAGE: https://chatgpt.com/library?file_id=libfile_688cf4d42d908191b69d347c2d38d1a8&account_id=personal
+MEDIA_VIDEO: https://chatgpt.com/library?file_id=libfile_3fc6fdf63410819196f436e1f85f65e0&account_id=personal
+CAPTION_BEGIN
+В городе всегда есть следующее дело. А здесь снег ложится на пустую скамью, птица улетает, когда захочет.
+
+Можно немного побыть здесь. Не сверяясь с часами.
+
+Твое пространство
+CAPTION_END
