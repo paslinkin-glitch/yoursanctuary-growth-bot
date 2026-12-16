@@ -5,7 +5,7 @@ const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
 const fixtureFields = (key, kind) => ({
  production_preflight:{purpose:"ad",candidate_refs:["source-a","source-b"],selected_source_ref:"source-a",feasible_plan:"verified fixture plan",completed_before_export:true,product_source_ref:"actual-app",product_source_sha256:fixtureHash,composition_mode:kind==="image"?"integrated_scene":"motivated_screen_cut"},
- owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
+ owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_measurement_basis:"visible_capture",reference_metrics:{dimensions:[720,1280],luma_p10_p50_p90:[20,100,200],title_bbox_pct:[25,40,50,8]},export_metrics:{dimensions:[1080,1920],luma_p10_p50_p90:[28,110,201],title_bbox_pct:[25,42,48,8]},adaptation_reason:"fixture original composition",reference_timed_observations:[{seconds:0,observation:"opening"},{seconds:3,observation:"cut"}],reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
 }[key]??{});
 const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
@@ -131,4 +131,13 @@ test("profile URL alone and unrelated content do not establish an inspected refe
 test("video benchmark requires observed motion, not only a still image",()=>{
  const r=pass("v","video_review");r.checks.owner_benchmark.reference_media_kind="photo";
  assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/@goodmorning_helen/);
+});
+
+test("reference adjectives or ratings cannot replace measured geometry and brightness",()=>{
+ const r=pass("i","image");delete r.checks.owner_benchmark.reference_metrics;
+ assert.throws(()=>assess({requested:[stage("i","image")],results:[r]}),/measured reference\/export/);
+});
+test("timestamped observations of the real video reference are required",()=>{
+ const r=pass("v","video_review");r.checks.owner_benchmark.reference_timed_observations=[{seconds:0,observation:"cover"}];
+ assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/timestamped moments/);
 });
