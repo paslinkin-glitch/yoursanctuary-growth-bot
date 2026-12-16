@@ -176,7 +176,24 @@ async function canvasPage(spec,preset,mode,output){
       y+=block.margin;if(block.role==='brand'){
         const align=spec.brand_align??(mode==='brand'?'center':head?'title-end':center?'center':'left');
         const xx=align==='title-end'&&head?Math.max(x,Math.min(x+max-block.width,titleEdge-block.width)):align==='left'?x:x+(max-block.width)/2;
-        if(opts.brandColor===brandToken.color){ctx.drawImage(block.img,xx,y,block.width,block.height)}else{const tint=createCanvas(brandToken.width,brandToken.height),tc=tint.getContext('2d');tc.drawImage(block.img,0,0);tc.globalCompositeOperation='source-in';tc.fillStyle=opts.brandColor;tc.fillRect(0,0,tint.width,tint.height);ctx.drawImage(tint,xx,y,block.width,block.height)}
+        if(opts.brandColor===brandToken.color){ctx.drawImage(block.img,xx,y,block.width,block.height)}else{
+          // Recolour the original alpha mask directly: source-in can silently
+          // yield a transparent canvas in this rasterizer.
+          const tint=createCanvas(brandToken.width,brandToken.height),tc=tint.getContext('2d');
+          tc.drawImage(block.img,0,0);const mask=tc.getImageData(0,0,tint.width,tint.height);
+          const [r,g,b]=opts.brandColor.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16));
+          let solid=0;
+          for(let i=0;i<mask.data.length;i+=4){if(mask.data[i+3]>127)solid++;mask.data[i]=r;mask.data[i+1]=g;mask.data[i+2]=b}
+          check(solid>10000,'Пустая альфа-маска фирменного блока');
+          tc.putImageData(mask,0,0);
+          const actual=tc.getImageData(0,0,tint.width,tint.height);
+          let visible=0;for(let i=0;i<actual.data.length;i+=4){if(actual.data[i+3]>127&&Math.abs(actual.data[i]-r)<3&&Math.abs(actual.data[i+1]-g)<3&&Math.abs(actual.data[i+2]-b)<3)visible++}
+          check(visible===solid,'Графитовый фирменный блок повреждён при отрисовке');
+          // Load the encoded tinted PNG as an image, avoiding the canvas-to-canvas
+          // drawing path that can lose pixels.
+          const colored=await loadImage(tint.toBuffer('image/png'));
+          ctx.drawImage(colored,xx,y,block.width,block.height)
+        }
         y+=block.height;continue;
       }ctx.font=block.fontSize+'px "'+block.family+'"';
       for(const line of block.lines){
@@ -187,12 +204,38 @@ async function canvasPage(spec,preset,mode,output){
   }
   fs.writeFileSync(output,c.toBuffer('image/png'));
 }
+// Verify the actual encoded final frames, not only the presence of a source PNG.
+export async function checkBrandPixels(video,overlay,color,duration){
+  const {createCanvas,loadImage}=createRequire(import.meta.url)('@napi-rs/canvas');
+  const img=await loadImage(overlay),c=createCanvas(img.width,img.height),ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+  const d=ctx.getImageData(0,0,c.width,c.height).data,[r,g,b]=color.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16));
+  const points=[];let minX=c.width,maxX=0,minY=c.height,maxY=0;
+  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+    const i=(y*c.width+x)*4;
+    if(d[i+3]>=245&&Math.abs(d[i]-r)<=12&&Math.abs(d[i+1]-g)<=12&&Math.abs(d[i+2]-b)<=12){
+      points.push([x,y]);minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+    }
+  }
+  check(points.length>=500,'Логотип не отрисован в PNG');
+  const x=minX&~1,y=minY&~1,w=(maxX-x+2)&~1,h=(maxY-y+2)&~1,bytes=w*h*3;
+  const raw=exec('ffmpeg',['-v','error','-ss',String(duration-3),'-i',video,'-vf','crop='+w+':'+h+':'+x+':'+y,'-frames:v','90','-f','rawvideo','-pix_fmt','rgb24','-threads','1','-'],{maxBuffer:32*1024*1024});
+  check(raw.length===90*bytes,'Не все 90 финальных кадров доступны для проверки');
+  const offsets=points.filter((_,i)=>i%3===0).map(([px,py])=>((py-y)*w+px-x)*3);
+  let minMatch=1;
+  for(let f=0;f<90;f++){
+    const start=f*bytes;let match=0;
+    for(const off of offsets){const i=start+off;if(Math.abs(raw[i]-r)<=45&&Math.abs(raw[i+1]-g)<=45&&Math.abs(raw[i+2]-b)<=45)match++}
+    minMatch=Math.min(minMatch,match/offsets.length);
+  }
+  check(minMatch>=.65,'Фирменный блок не проявился на всех 90 последних кадрах: '+minMatch.toFixed(3));
+  return {frames:90,min_match:Number(minMatch.toFixed(3)),sampled_mask_pixels:offsets.length};
+}
 export async function render(spec,outputDir){
   const preset=validate(spec);const out=path.resolve(outputDir);fs.mkdirSync(out,{recursive:true});
   check(fs.readdirSync(out).length===0,'Выходная папка должна быть пустой (не перезаписываем материалы)');
   for(const font of Object.values(tokens.fonts)){const got=exec('fc-match',['-f','%{family}',font+':lang=ru']).toString();check(got.split(',').includes(font),'Не установлен шрифт '+font)}
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ys-design-'));
-  let result;
+  let result,brandPixelCheck=null;
   try{
     if(spec.kind==='post'){
       const html=doc(spec,preset);fs.writeFileSync(path.join(out,'layout.html'),html);
@@ -215,21 +258,22 @@ export async function render(spec,outputDir){
       exec('ffmpeg',['-v','error','-f','concat','-safe','0','-i',path.join(tmp,'concat.txt'),'-c','copy',combined]);
       const brandHtml=doc(spec,preset,'brand');fs.writeFileSync(path.join(out,'brand.html'),brandHtml);
       const brandPng=path.join(tmp,'brand.png');await canvasPage(spec,preset,"brand",brandPng);
-      const args=['-v','error','-y','-i',combined,'-i',brandPng];
-      let filter=`[0:v][1:v]overlay=enable='gte(t,${duration-3})'[br]`;
+      const args=['-v','error','-y','-i',combined,'-loop','1','-framerate','30','-i',brandPng];
+      let filter=`[0:v][1:v]overlay=shortest=1:enable='gte(t,${duration-3})'[br]`;
       let finalMap='[br]';
       if(spec.title){
-        const titleHtml=doc(spec,preset,'title');fs.writeFileSync(path.join(out,'title.html'),titleHtml);const tp=path.join(tmp,'title.png');await canvasPage(spec,preset,"title",tp);args.push('-i',tp);
+        const titleHtml=doc(spec,preset,'title');fs.writeFileSync(path.join(out,'title.html'),titleHtml);const tp=path.join(tmp,'title.png');await canvasPage(spec,preset,"title",tp);args.push('-loop','1','-framerate','30','-i',tp);
         const s=spec.title_start??0,e=spec.title_end??Math.min(duration-3,s+4);
-        filter+=`;[br][2:v]overlay=enable='gte(t,${s})*lt(t,${e})'[out]`; finalMap='[out]';
+        filter+=`;[br][2:v]overlay=shortest=1:enable='gte(t,${s})*lt(t,${e})'[out]`; finalMap='[out]';
       }
       result=path.join(out,'reel.mp4');
       exec('ffmpeg',[...args,'-filter_complex_threads','1','-filter_complex',filter,'-map',finalMap,'-an','-t',String(duration),'-c:v','libx264','-threads','2','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',result]);
       const p=probe(result),v=p.streams.find(s=>s.codec_type==='video');
       check(v.width===1080&&v.height===1920&&v.codec_name==='h264'&&v.avg_frame_rate==='30/1'&&!p.streams.some(s=>s.codec_type==='audio')&&Math.abs(Number(p.format.duration)-duration)<0.11,'Экспорт не соответствует видеоформату');
       exec('ffmpeg',['-v','error','-xerror','-i',result,'-f','null','-']);
+      brandPixelCheck=await checkBrandPixels(result,brandPng,brandColor(spec,preset,'brand'),duration);
     }
-    const evidence={version:tokens.version,brand_lockup:brandOn(spec,preset,spec.kind==='reel'?'brand':'post')?{sha256:brandToken.sha256,width:brandWidth(spec,spec.kind==='reel'?'brand':'post'),color:brandColor(spec,preset,spec.kind==='reel'?'brand':'post')}:null,kind:spec.kind,template:preset.id,typography_profile:spec.typography_profile??preset.typography,media:path.basename(result),sha256:sha(result),technical_export:'pass',art_review:'unknown',publication_authorized:false,fixture:spec.fixture===true,brand_connection:spec.brand_connection,assets:spec.assets.map(a=>({...a,sha256:sha(file(a.path))}))};
+    const evidence={version:tokens.version,brand_pixel_check:brandPixelCheck,brand_lockup:brandOn(spec,preset,spec.kind==='reel'?'brand':'post')?{sha256:brandToken.sha256,width:brandWidth(spec,spec.kind==='reel'?'brand':'post'),color:brandColor(spec,preset,spec.kind==='reel'?'brand':'post')}:null,kind:spec.kind,template:preset.id,typography_profile:spec.typography_profile??preset.typography,media:path.basename(result),sha256:sha(result),technical_export:'pass',art_review:'unknown',publication_authorized:false,fixture:spec.fixture===true,brand_connection:spec.brand_connection,assets:spec.assets.map(a=>({...a,sha256:sha(file(a.path))}))};
     fs.writeFileSync(path.join(out,'spec.json'),JSON.stringify(spec,null,2)+'\n');fs.writeFileSync(path.join(out,'evidence.json'),JSON.stringify(evidence,null,2)+'\n');return evidence;
   }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 }

@@ -53,10 +53,12 @@ try{
     for(const [kind,list] of [['post',posts],['reel',reels]])for(const p of list){
       const artwork=spec(kind,p);
       if(kind==='post'&&p.type!=='none')Object.assign(artwork,{purpose:'ad',show_brand:true});
+      if(kind==='reel'&&p.id==='quiet-detail')Object.assign(artwork,{brand_tone:'dark',brand_shade:0,brand_y:.174});
       if(kind==='reel'&&p.id==='threshold')Object.assign(artwork,{title_anchor:'bottom-left',title_size:114,title_end:5,brand_tone:'light',brand_shade:.35,brand_size:58});
       if(kind==='post'&&p.id==='threshold')Object.assign(artwork,{typography_profile:'editorial-serif',title_y:.51,subtitle:'Ещё несколько шагов',subtitle_size:38});
       const ev=await render(artwork,f(kind+'-'+p.id));
       assert.equal(ev.technical_export,'pass');assert.equal(ev.art_review,'unknown');
+      if(kind==='reel'){assert.equal(ev.brand_pixel_check.frames,90);assert.ok(ev.brand_pixel_check.min_match>=.65)}
       assert.equal(ev.fixture,true);assert.equal(ev.publication_authorized,false);
       if(kind==='reel'||p.type!=='none'){assert.equal(ev.brand_lockup.sha256,tokens.typography.brand.sha256);assert.ok(ev.brand_lockup.width>=360);if(p.layout==='paper')assert.equal(ev.brand_lockup.color,tokens.palette.graphite)}else assert.equal(ev.brand_lockup,null);
       console.log('PASS: actual '+kind+' '+p.id);
