@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_SHA256, OWNER_REJECTED_SHA256 } from "./quality-gate.mjs";
+import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256 } from "./quality-gate.mjs";
 const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
 const fixtureFields = (key, kind) => ({
  production_preflight:{purpose:"ad",candidate_refs:["source-a","source-b"],selected_source_ref:"source-a",feasible_plan:"verified fixture plan",completed_before_export:true,product_source_ref:"actual-app",product_source_sha256:fixtureHash,composition_mode:kind==="image"?"integrated_scene":"motivated_screen_cut"},
- owner_benchmark:{benchmark_sha256:OWNER_BENCHMARK_SHA256,reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
+ owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
 }[key]??{});
 const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
@@ -108,7 +108,7 @@ test("no preflight approval without authentic product material and source select
  assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/two distinct/);
 });
 test("benchmark cannot be replaced by an unsupported self-rating",()=>{
- const r=pass("i","image");r.checks.owner_benchmark.benchmark_sha256=fixtureHash;
+ const r=pass("i","image");r.checks.owner_benchmark.reference_account="yoursanctuary";
  assert.throws(()=>assess({requested:[stage("i","image")],results:[r]}),/actual file comparison/);
 });
 test("owner rejected exact file stays blocked even with passing independent review",()=>{
@@ -122,4 +122,13 @@ test("video stills do not prove full temporal review",()=>{
  assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/dense temporal sampling/);
  r.checks.temporal_review.max_sample_gap_seconds=0.5;r.checks.temporal_review.covered_to=5;
  assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/end-to-end coverage/);
+});
+
+test("profile URL alone and unrelated content do not establish an inspected reference",()=>{
+ const r=pass("i","image"); r.checks.owner_benchmark.reference_url="https://www.instagram.com/goodmorning_helen/";
+ assert.throws(()=>assess({requested:[stage("i","image")],results:[r]}),/@goodmorning_helen/);
+});
+test("video benchmark requires observed motion, not only a still image",()=>{
+ const r=pass("v","video_review");r.checks.owner_benchmark.reference_media_kind="photo";
+ assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}),/@goodmorning_helen/);
 });
