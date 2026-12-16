@@ -88,5 +88,15 @@
       "endDate": "2026-12-15",
       "referenceTimezone": "Asia/Vladivostok"
     }
+  },
+  "lastCheck": {
+    "date": "2026-12-16",
+    "observedAt": "2026-12-16T01:01:30.162Z",
+    "source": {
+      "kind": "verified_private_workflow_log",
+      "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/49688887230/job/153057189904"
+    },
+    "result": "verified",
+    "reason": "counter_aggregate_report; same window and totals already recorded in manual observation"
   }
 }
