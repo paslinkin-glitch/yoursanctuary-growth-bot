@@ -59,9 +59,16 @@ export function assess(report) {
           "Preflight requires a selected inspected source");
         checked(nonempty(check.feasible_plan) && check.completed_before_export === true,
           "Preflight must confirm a feasible plan before export");
-        if (check.purpose === "ad") {
-          checked(nonempty(check.product_source_ref) && validSha256(check.product_source_sha256),
-            "Ad preflight requires the authentic product material actually inspected");
+        // Owner's temporary freeze: new interface recording/capture is prohibited.
+        checked(check.new_interface_capture === false &&
+          ["not_shown", "owner_provided_existing"].includes(check.interface_mode),
+          "Owner temporarily prohibits any new interface capture");
+        if (check.interface_mode === "not_shown") {
+          checked(check.composition_mode === "brand_story_no_screen" && nonempty(check.brand_connection),
+            "Screen-free content must have a concrete product-relevant story and brand connection");
+        } else {
+          checked(check.owner_existing_source_authorized === true && nonempty(check.product_source_ref) && validSha256(check.product_source_sha256),
+            "Existing authentic product material requires explicit owner authorization and the inspected source hash");
           checked((kind === "image" ? ["integrated_scene", "native_screen"] : ["motivated_screen_cut", "tracked_screen"]).includes(check.composition_mode),
             "Ad preflight rejects floating display, split collage, and unrelated shots");
         }
