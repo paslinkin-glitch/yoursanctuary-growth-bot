@@ -136,7 +136,10 @@ def render_editorial_photo(
     else:
         final_img = fitted
 
-    final_img.save(out, format="JPEG", quality=92, optimize=True, progressive=True)
+    if out.suffix.lower() == ".png":
+        final_img.save(out, format="PNG", optimize=True)
+    else:
+        final_img.save(out, format="JPEG", quality=92, optimize=True, progressive=True)
     return {
         "path": str(out),
         "width": target_w,
@@ -233,7 +236,7 @@ def build_video_reel(
     brand_line: str = "Твое пространство",
     total_seconds: float = 10.0,
 ) -> Dict[str, Any]:
-    """Монтирует вертикальный 1080x1920 30fps H.264 ролик с тихой стерео-дорожкой AAC 48 кГц."""
+    """Монтирует вертикальный 1080x1920 30fps H.264 без аудиопотока (OPERATOR §4–5)."""
     if not clip_paths:
         raise RuntimeError("Нет видеоклипов для монтажа")
     out = Path(output_path)
@@ -255,16 +258,15 @@ def build_video_reel(
     count = len(valid_clips)
     per_clip = max(2.2, round(total_seconds / count, 2))
     segments: List[Path] = []
+    boundaries: List[float] = []
 
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
         seg_len = min(per_clip, max(2.0, clip_dur - 0.1))
         seg_path = work / f"seg_{idx}.mp4"
-        fade_out_st = max(0.2, seg_len - 0.35)
         vf = (
             f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
             f"crop={REEL_W}:{REEL_H},setsar=1,fps=30,"
             "eq=contrast=1.04:saturation=0.92:brightness=-0.02,"
-            f"fade=t=in:st=0:d=0.35,fade=t=out:st={fade_out_st:.2f}:d=0.35,"
             "format=yuv420p"
         )
         _run_ffmpeg(
@@ -294,6 +296,7 @@ def build_video_reel(
             ]
         )
         segments.append(seg_path)
+        boundaries.append(round(sum(probe_video(seg)["duration"] for seg in segments),6))
 
     concat_list = work / "concat.txt"
     concat_list.write_text(
@@ -318,16 +321,11 @@ def build_video_reel(
                 "30",
                 "-i",
                 str(overlay_png),
-                "-f",
-                "lavfi",
-                "-i",
-                "anullsrc=channel_layout=stereo:sample_rate=48000",
                 "-filter_complex",
                 f"[0:v][1:v]overlay=0:0:shortest=1:enable='between(t,{t_start:.2f},{t_end:.2f})'[v]",
                 "-map",
                 "[v]",
-                "-map",
-                "2:a:0",
+                "-an",
                 "-shortest",
                 "-t",
                 f"{merged_dur:.2f}",
@@ -345,14 +343,6 @@ def build_video_reel(
                 "yuv420p",
                 "-r",
                 "30",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "96k",
-                "-ar",
-                "48000",
-                "-ac",
-                "2",
                 "-movflags",
                 "+faststart",
                 "-map_metadata",
@@ -365,14 +355,9 @@ def build_video_reel(
             [
                 "-i",
                 str(merged),
-                "-f",
-                "lavfi",
-                "-i",
-                "anullsrc=channel_layout=stereo:sample_rate=48000",
                 "-map",
                 "0:v:0",
-                "-map",
-                "1:a:0",
+                "-an",
                 "-shortest",
                 "-t",
                 f"{merged_dur:.2f}",
@@ -388,14 +373,6 @@ def build_video_reel(
                 "yuv420p",
                 "-r",
                 "30",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "96k",
-                "-ar",
-                "48000",
-                "-ac",
-                "2",
                 "-movflags",
                 "+faststart",
                 "-map_metadata",
@@ -413,6 +390,8 @@ def build_video_reel(
         "bytes": out.stat().st_size,
         "sha256": file_sha256(out),
         "clips_used": len(segments),
+        "cut_times": boundaries[:-1],
+        "title_start": t_start if (title or "").strip() or (brand_line or "").strip() else None,
     }
 
 

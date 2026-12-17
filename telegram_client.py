@@ -53,7 +53,7 @@ class TelegramAPI:
         url = f"{self.base_url}/{method}"
         last_error = ""
         # Never retry an ambiguous write: Telegram has no send idempotency key.
-        attempts = 1 if method in {"sendPhoto", "sendMessage", "copyMessage", "sendVideo", "sendMediaGroup", "createChatInviteLink"} else 3
+        attempts = 1 if method in {"sendPhoto", "sendMessage", "copyMessage", "sendVideo", "sendMediaGroup", "sendDocument", "createChatInviteLink"} else 3
         for attempt in range(attempts):
             try:
                 response = self.session.post(
@@ -289,6 +289,52 @@ class TelegramAPI:
             "message_id": message.get("message_id"),
             "file_id": video_obj.get("file_id") if isinstance(video_obj, dict) else None,
         }
+
+    def send_exact_private_document(self, path, expected_sha256, caption="", reply_markup=None):
+        """Single private upload, re-download exact bytes via Bot API. Never retry equivocal sends."""
+        import hashlib
+        import json
+        from urllib.parse import quote
+        p=Path(path)
+        if self.api_base != "https://api.telegram.org" or not self.admin_chat_id or not self.admin_chat_id.lstrip("-").isdigit():
+            raise TelegramError("Оригинал разрешено отправлять только в известный личный Telegram")
+        chat=self.get_chat(self.admin_chat_id)
+        if chat.get("type") != "private" or str(chat.get("id")) != self.admin_chat_id:
+            raise TelegramError("Получатель не является личным чатом владельца")
+        data=p.read_bytes()
+        if not data or len(data)>19_000_000 or hashlib.sha256(data).hexdigest()!=expected_sha256:
+            raise TelegramError("Файл изменился или превышает проверяемый лимит")
+        if len(caption.encode("utf-16-le"))//2 > 600:
+            raise TelegramError("Подпись не соответствует манифесту")
+        payload={"chat_id":self.admin_chat_id,"caption":caption,"disable_content_type_detection":"true"}
+        if reply_markup is not None:
+            payload["reply_markup"]=json.dumps(reply_markup,ensure_ascii=False)
+        # Must be invoked only after the full gate; sendDocument preserves the original.
+        res=self.api_call("sendDocument",payload,files={"document":(p.name,data,"application/octet-stream")},timeout=100)
+        obj=res.get("document") or {}
+        mid=res.get("message_id")
+        if not isinstance(mid,int) or not obj.get("file_id"):
+            raise TelegramError("Отправка не подтверждена; не повторять")
+        try:
+            meta=self.api_call("getFile",{"file_id":obj["file_id"]},timeout=30)
+            fp=meta.get("file_path") or ""
+            if not fp or fp.startswith("/") or ".." in fp.split("/") or any(c in fp for c in "\\?#"):
+                raise TelegramError("Не удалось подтвердить оригинал")
+            url="https://api.telegram.org/file/bot"+self.token+"/"+quote(fp,safe="/")
+            downloaded=self.session.get(url,timeout=(10,60),allow_redirects=False,stream=True)
+            with downloaded:
+                if downloaded.status_code!=200:raise TelegramError("Не удалось прочитать оригинал")
+                digest=hashlib.sha256(); count=0
+                for chunk in downloaded.iter_content(chunk_size=131072):
+                    count+=len(chunk)
+                    if count>19_000_000:raise TelegramError("Проверяемый файл слишком большой")
+                    digest.update(chunk)
+            if count!=len(data) or digest.hexdigest()!=expected_sha256:
+                raise TelegramError("Контрольная сумма не совпала")
+        except Exception:
+            raise TelegramError(f"Сообщение №{mid} принято Telegram, оригинал не подтверждён; не повторять") from None
+        return {"message_id":mid,"file_id":obj["file_id"],"file_unique_id":obj.get("file_unique_id"),
+                "sha256":expected_sha256,"verified_bytes":count,"private_chat_verified":True}
 
     def send_media_by_file_id(
         self,

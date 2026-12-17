@@ -246,7 +246,7 @@ class StockAggregator:
         for hit in hits:
             if not isinstance(hit, dict):
                 continue
-            page_url = str(hit.get("pageURL") or f"https://pixabay.com/photos/{hit.get('id')}/")
+            page_url = str(hit.get("pageURL") or "")
             if kind == "photo":
                 dl = str(hit.get("largeImageURL") or "")
                 w, h = int(hit.get("imageWidth") or 0), int(hit.get("imageHeight") or 0)
@@ -271,7 +271,7 @@ class StockAggregator:
                     page_url=page_url,
                     download_url=dl,
                     license_name="Pixabay Content License",
-                    author=str(hit.get("user") or "Pixabay"),
+                    author=str(hit.get("user") or ""),
                     width=w,
                     height=h,
                     duration=dur,
@@ -310,7 +310,7 @@ class StockAggregator:
                         page_url=page_url or dl,
                         download_url=dl,
                         license_name="Pexels License",
-                        author=str(item.get("photographer") or "Pexels"),
+                        author=str(item.get("photographer") or ""),
                         width=w,
                         height=h,
                     )
@@ -338,7 +338,7 @@ class StockAggregator:
                         page_url=page_url or dl,
                         download_url=dl,
                         license_name="Pexels License",
-                        author=str(user.get("name") or "Pexels"),
+                        author=str(user.get("name") or ""),
                         width=int(picked.get("width") or 0),
                         height=int(picked.get("height") or 0),
                         duration=dur,
@@ -354,7 +354,7 @@ class StockAggregator:
             url = "https://api.unsplash.com/search/photos"
             headers["Authorization"] = f"Client-ID {self.unsplash_key}"
         else:
-            url = "https://unsplash.com/napi/search/photos"
+            raise RuntimeError("UNSPLASH_ACCESS_KEY не задан")
         resp = self.session.get(
             url,
             params={"query": query, "per_page": 12},
@@ -382,7 +382,7 @@ class StockAggregator:
                     page_url=page_url or dl,
                     download_url=dl,
                     license_name="Unsplash License",
-                    author=str(user.get("name") or "Unsplash"),
+                    author=str(user.get("name") or ""),
                     width=w,
                     height=h,
                 )
@@ -532,9 +532,7 @@ class StockAggregator:
         if kind == "photo":
             adapters.append(("unsplash", lambda: self._search_unsplash(query, kind)))
         adapters.append(("wikimedia", lambda: self._search_wikimedia(query, kind)))
-        if kind == "video":
-            for web_id in ("mixkit", "coverr", "vidsplay", "dareful", "beachfront", "nps"):
-                adapters.append((web_id, lambda pid=web_id: self._search_public_video_catalog(pid, query)))
+        # Scraped previews have no per-file rights proof. Excluded from automatic acquisition.
 
         successful_providers = 0
         for provider_id, fn in adapters:
@@ -559,7 +557,7 @@ class StockAggregator:
                     "query": query,
                     "kind": kind,
                     "status": "unavailable",
-                    "reason": str(exc)[:140],
+                    "reason": type(exc).__name__,
                 })
 
         # Фиксируем остальные прописанные источники, требующие браузера/платного доступа, для прозрачного отчёта.
@@ -611,30 +609,7 @@ class StockAggregator:
                     if len(acquired) >= limit:
                         return acquired, logs
                 except Exception as exc:
-                    logs.append({"provider": cand.provider, "status": "download_failed", "reason": str(exc)[:140]})
-        # Последний локальный резерв — 6 проверенных студийных фото Pexels из assets/scenes/.
-        if not acquired:
-            scenes_dir = BASE_DIR / "assets" / "scenes"
-            for scene in sorted(scenes_dir.glob("*.jpg")):
-                data = scene.read_bytes()
-                sha = hashlib.sha256(data).hexdigest()
-                if sha.lower() in self.used_hashes:
-                    continue
-                acquired.append(
-                    StockCandidate(
-                        provider="local_pexels_scenes",
-                        kind="photo",
-                        title=scene.stem,
-                        page_url="https://www.pexels.com/license/",
-                        download_url=f"local://{scene.name}",
-                        license_name="Pexels License (repo assets/scenes)",
-                        author="Yoursanctuary curated scenes",
-                        local_path=str(scene),
-                        sha256=sha,
-                        bytes_size=len(data),
-                    )
-                )
-                break
+                    logs.append({"provider": cand.provider, "status": "download_failed", "reason": type(exc).__name__})
         return acquired, logs
 
     def acquire_videos(
