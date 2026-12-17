@@ -1,0 +1,74 @@
+{
+  "mode": "actual_module_qualification",
+  "request_id": "qualification-2026-12-17-owner-001",
+  "run_id": "50053003097",
+  "results": [
+    {
+      "module": "reels",
+      "status": "blocked",
+      "phase": "stock_scenario_edit_typography_qa",
+      "reason": "Попытка 1, независимый визуальный допуск: Временная проверка отклонила группу 1: ['наличие черного кадра в начале последовательности']; Попытка 1, предварительный осмотр: Неполное подтверждение выбора осмотренных источников",
+      "tokens_used": 17740
+    },
+    {
+      "module": "analytics",
+      "status": "verified",
+      "verified_sources": 2,
+      "summary": "postzen: Reels с фактическими метриками — 20. Снимки на 2026-12-17T12:31:20.662Z.\nhttps://www.instagram.com/reel/Dg9q57goJiB/: просмотры 8, охват 6\nhttps://www.instagram.com/reel/Dg65SjOIfRu/: просмотры 175, охват 155\nhttps://www.instagram.com/reel/Dg5Oc6PoUXI/: просмотры 141, охват 132\nСравнение эффективности требует одинакового возраста публикаций.\n\nЯндекс Метрика — кандидаты во внешнюю аудиторию после исключения классифицированных роботов и известных служебных посещений. \n30 дней (2026-11-17–2026-12-16): пользователей 23, визитов 40, просмотров 59\nИдентификация: owner_unidentified. Неотмеченные устройства владельца могут остаться; это верхняя оценка, не число гарантированно внешних людей."
+    },
+    {
+      "module": "photo",
+      "status": "delivered_verified",
+      "phase": "complete",
+      "score": 8.7,
+      "sha256": "a2456515451f3388c088bde59063bc74ceab91933f734e4ed9b3bc541be1aa55",
+      "sources": [
+        "https://pixabay.com/photos/ocean-sea-waves-dawn-dusk-1867285/"
+      ],
+      "stages": {
+        "stock_search_rounds": 1,
+        "export_attempts": 1,
+        "recovery": []
+      },
+      "artifact": "photo/q5737174678397_photo.png",
+      "evidence": "photo/quality.json",
+      "message_id": 270,
+      "tokens_used": 18800
+    },
+    {
+      "module": "text",
+      "status": "prepared_verified",
+      "tokens_used": 2532
+    },
+    {
+      "module": "publication",
+      "status": "not_executed",
+      "reason": "Без разрешения на конкретный материал ничего не публикуется; write-маршрут PostZen не подтверждён."
+    },
+    {
+      "module": "external_trends",
+      "status": "unverified",
+      "signals": {
+        "status": "insufficient_sample",
+        "external_market_trends": "unverified",
+        "observations": [],
+        "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+        "observed_as_of": "2026-12-17T12:34:12.516509+00:00"
+      },
+      "reason": "Нет фактической авторизованной внешней ленты трендов; собственные наблюдения не подтверждают рыночный тренд."
+    }
+  ],
+  "tokens_used": 39072,
+  "token_budget": 60000,
+  "daily_tokens_before": 151148,
+  "publications": 0,
+  "queue_claims": 0,
+  "private_delivery": [
+    {
+      "message_id": 270,
+      "sha256": "a2456515451f3388c088bde59063bc74ceab91933f734e4ed9b3bc541be1aa55",
+      "verified_bytes": 877090,
+      "private_chat_verified": true
+    }
+  ]
+}
