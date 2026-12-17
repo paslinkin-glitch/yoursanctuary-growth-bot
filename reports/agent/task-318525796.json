@@ -1,0 +1,92 @@
+{
+  "update_id": 318525796,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Попытка 1, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый; Попытка 2, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый; Попытка 3, предварительный осмотр: Исчерпан суточный лимит токенов (298460/300000)",
+  "tokens_used": 12304,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1041,
+      "completion_tokens": 141,
+      "total_tokens": 1182,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 752,
+      "completion_tokens": 46,
+      "total_tokens": 798,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 837,
+      "completion_tokens": 27,
+      "total_tokens": 864,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1431,
+      "completion_tokens": 149,
+      "total_tokens": 1580,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1431,
+      "completion_tokens": 166,
+      "total_tokens": 1597,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1431,
+      "completion_tokens": 139,
+      "total_tokens": 1570,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1431,
+      "completion_tokens": 153,
+      "total_tokens": 1584,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1431,
+      "completion_tokens": 130,
+      "total_tokens": 1561,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1431,
+      "completion_tokens": 137,
+      "total_tokens": 1568,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    }
+  ],
+  "run_tokens_used": 12304,
+  "telegram_message_id": 281
+}
