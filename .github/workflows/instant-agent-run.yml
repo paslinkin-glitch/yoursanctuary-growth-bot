@@ -83,7 +83,7 @@ jobs:
           MANUAL_PROMPT: ${{ inputs.prompt }}
           MANUAL_UPDATE_ID: ${{ inputs.update_id }}
           MANUAL_DRAFT_ID: ${{ inputs.draft_id }}
-          YS_MEDIA_PRODUCTION_ENABLED: '0'
+          YS_MEDIA_PRODUCTION_ENABLED: '1'
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: python -u agent_runner.py

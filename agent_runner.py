@@ -53,7 +53,7 @@ ROUTER_SYSTEM = (
     '"stock_queries": ["2-3 коротких английских запроса для стоков"], '
     '"visual_title": "короткий титр на русском до 5 слов или пусто", '
     '"visual_subtitle": "подзаголовок до 6 слов или пусто", '
-    '"needs_text_caption": true}\n'
+    '"needs_text_caption": true, "concept":"для медиа конкретная эмоция, визуальное событие и финал", "brand_connection":"для медиа связь с продуктом"}\n'
     "Правила: если просят ролик/видео/Reels/Shorts -> kind='video', aspect='9:16'; "
     "если просят фото/картинку/обложку/слайд -> kind='photo'; иначе kind='text'. "
     "complex=true только для сложных аналитических разборов или длинных стратегий."
@@ -279,7 +279,7 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     if not router.has_text_model:
         return base
     try:
-        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM, "3"), f"Поручение: {prompt[:1200]}", response_json=True)
+        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM, "3"), f"Поручение: {prompt[:1200]}", response_json=True, max_tokens=750 if base["kind"] in {"photo","video"} else None)
         parsed = extract_json_object(res.text)
         kind = str(parsed.get("kind") or base["kind"]).lower()
         if kind not in {"text", "photo", "video"}:
@@ -303,6 +303,8 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
             "visual_title": str(parsed.get("visual_title") or "")[:60],
             "visual_subtitle": str(parsed.get("visual_subtitle") or "")[:80],
             "needs_text_caption": bool(parsed.get("needs_text_caption", True)),
+            "concept": str(parsed.get("concept") or "")[:500],
+            "brand_connection": str(parsed.get("brand_connection") or "")[:400],
         }
     except TokenBudgetExceeded:
         raise
@@ -326,7 +328,8 @@ def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> 
     limit_hint = "до 500 символов" if route_info["kind"] in {"photo", "video"} else "до 1400 символов"
     user_msg = (
         f"Поручение владельца: {prompt}\n"
-        f"Формат: {route_info['kind']} ({limit_hint}).\n"
+        f"Формат: {route_info['kind']} ({limit_hint}).\n"+
+        ("Замысел медиа: "+str(route_info.get("concept") or "")+"\n" if route_info["kind"] in {"photo","video"} else "")+
         "Напиши готовый текст (без пояснений и без кавычек)."
     )
     res = router.complete(role, load_contract().prompt(WRITER_SYSTEM, "3"), user_msg, temperature=0.7)
