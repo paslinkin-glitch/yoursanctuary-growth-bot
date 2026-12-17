@@ -272,6 +272,7 @@ def _render_title_overlay_png(
     brand_line: str = "",
     *,
     samples=(),
+    typography_revision=0,
 ) -> Path:
     canvas = Image.new("RGBA", (REEL_W, REEL_H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
@@ -292,7 +293,10 @@ def _render_title_overlay_png(
 
     body = fit(title, "action", REEL["title"], 3)
     body += fit(subtitle, "support", [REEL["subtitle"]]*2, 2)
-    brand = fit(brand_line, "signature", [REEL["brand"]]*2, 1)
+    # Stay inside the same MDS safe area, strengthening the signature only
+    # when the previous version failed mobile readability.
+    brand_size=REEL["brand"]+min(2,max(0,typography_revision))*8
+    brand = fit(brand_line, "action" if typography_revision else "signature", [brand_size]*2, 1)
     def quiet(center):
         costs=[]
         for sample in samples:
@@ -326,12 +330,14 @@ def _render_title_overlay_png(
             hist=frame.crop((w//7,int(h*top/REEL_H),w-w//7,round(h*lower/REEL_H)+1)).histogram()
             peak=max(peak,next(i for i in range(256) if sum(hist[:i+1])>=.95*sum(hist)))
         strength=min(154,max(0,round(255*(1-101/max(1,peak))))) if samples else 148
+        if typography_revision:strength=max(strength,148)
         shade.putdata([round(strength*max(0,min(1,(y-top+250)/250,(lower+250-y)/250))) for y in range(REEL_H)])
         canvas.putalpha(shade.resize(canvas.size))
         draw = ImageDraw.Draw(canvas)
         for line,font,origin,_ in placements:
-            draw.text(origin,line,font=font,fill=ink)
-
+            draw.text(origin,line,font=font,fill=ink,stroke_width=min(2,typography_revision),
+                      stroke_fill=tuple(DESIGN["ink"]["graphite"])+(255,))
+ 
     canvas.save(output_png, format="PNG")
     return output_png
 
@@ -457,6 +463,7 @@ def build_video_reel(
     total_seconds: float = 10.0,
     edit_plan=None,
     edit_revision=0,
+    typography_revision=0,
 ) -> Dict[str, Any]:
     """Монтирует вертикальный 1080x1920 30fps H.264 без аудиопотока (OPERATOR §4–5)."""
     if not clip_paths:
@@ -572,7 +579,7 @@ def build_video_reel(
             "-vf","fps=2,scale=90:160,format=gray","-f","rawvideo","-"],timeout=90)
         samples=[Image.frombytes("L",(90,160),raw[i:i+14400]) for i in range(0,len(raw),14400)]
         if not samples:raise RuntimeError("Нет кадров для компоновки")
-        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line,samples=samples)
+        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line,samples=samples,typography_revision=typography_revision)
         with Image.open(overlay_png) as overlay:
             bbox=overlay.getchannel("A").point(lambda a:255 if a>160 else 0).getbbox()
             title_bbox=_bbox_pct([bbox] if bbox else [],REEL_W,REEL_H)

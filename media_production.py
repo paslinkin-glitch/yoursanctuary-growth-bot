@@ -12,7 +12,7 @@ import copy,hashlib,json,re,subprocess,tempfile,logging,itertools
 from pathlib import Path
 from PIL import Image, ImageOps
 from config import BASE_DIR,env
-from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,VideoReviewRejected,ReviewServiceUnavailable,design_issue
+from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,VideoReviewRejected,VideoTypographyRejected,ReviewServiceUnavailable,design_issue
 from licensed_media import acquire_verified,SourceExhausted
 from imagegen_bridge import request_imagegen
 from media_pipeline import DESIGN,render_editorial_photo,build_video_reel,probe_video,VideoContinuityError
@@ -328,9 +328,14 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
     sha=exact_hash(path)
     gate_assert(review["reviewed_sha256"]==sha and review["status"]=="pass","Точный экспорт не прошёл независимый контроль")
     gate_assert(type(review.get("public_name_visible")) is bool,"Не подтверждён видимый бренд")
-    gate_assert(review.get("text_visible")==bool(meta.get("title_bbox_pct")),"Независимый осмотр и наличие титра не совпали")
-    gate_assert(not meta.get("required_brand") or review.get("public_name_visible") is True,"Требуемое название бренда не видно")
-    gate_assert(not review.get("public_name_visible") or review.get("public_name")=="Твое пространство","Не подтверждено строгое публичное название")
+    visual_checks=(
+        (review.get("text_visible")==bool(meta.get("title_bbox_pct")),"Независимый осмотр и наличие титра не совпали"),
+        (not meta.get("required_brand") or review.get("public_name_visible") is True,"Требуемое название бренда не видно"),
+        (not review.get("public_name_visible") or review.get("public_name")=="Твое пространство","Не подтверждено строгое публичное название"))
+    for passed,reason in visual_checks:
+        if not passed:
+            if kind=="video":raise VideoTypographyRejected(reason)
+            raise RuntimeError(reason)
     for k in ("reference_comparison","catalog_comparison","adaptation_reason"): gate_assert(goodstr(review.get(k)),"Отсутствует подтверждённое сравнение: "+k)
     stock=[candidates[i] for i in selected]; k="image" if kind=="photo" else "video_review"
     link="telegram-private-document:sha256:"+sha
@@ -551,7 +556,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         # Separate search rounds from *export* attempts. No source is lost just
         # because a font, contrast or page layout failed. The catalog and exact
         # delivery gates remain downstream of the accepted final export.
-        search_rounds=0; render_attempts=0; iteration=0; layout_revision=0; retained_plan=None; recovery=[]; need_video_batch=False
+        search_rounds=0; render_attempts=0; iteration=0; layout_revision=0; typography_revision=0; retained_plan=None; recovery=[]; need_video_batch=False
         if kind=="video":
             requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
             seconds=int(requested.group(1)) if requested else 12
@@ -637,7 +642,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     else:
                         runner.router.tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock)))
                         checkpoint(runner)
-                        meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=int(layout_revision==1))
+                        meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=int(layout_revision==1),typography_revision=typography_revision)
                     if requested_count:gate_assert(len(stock)==requested_count,"Не выдержано заказанное число планов")
                     if requested:gate_assert(abs(meta["duration"]-seconds)<=.25,"Не выдержана порученная длительность")
                     if exact_hash(path) in memory.rejected:
@@ -650,7 +655,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                             usable=usable,candidates=[{**vars(c),"local_path":""} for c in candidates],
                             rounds=search_rounds,attempts=render_attempts,journal=resume["journal"] if resume else {}))
                     checkpoint(runner)
-                    review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"],edit_cuts=meta["cut_times"])
+                    review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"],edit_cuts=meta["cut_times"],expected_title=title,expected_subtitle=subtitle,expected_brand=brand,title_start=meta.get("title_start"))
                 meta["required_brand"]=bool(brand)
                 gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
                 stage="проверка доказательств и финального файла"
@@ -757,12 +762,19 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     if "cut" in causes and pos is not None and pos>0:
                         pair=[stock[pos-1].sha256,source]
                     options=["replace"] if pos is not None else ["replan"]
-                    if not layout_revision and "rights" not in causes and (pos is not None or isinstance(exc,VideoContinuityError)):
+                    # A missing native title/name is a layout problem, even if
+                    # detected by the final receipt after an artistic pass.
+                    if isinstance(exc,VideoTypographyRejected) and (title or subtitle or brand) and typography_revision<2:
+                        options=["strengthen_typography"]
+                    if not isinstance(exc,VideoTypographyRejected) and not layout_revision and "rights" not in causes and (pos is not None or isinstance(exc,VideoContinuityError)):
                         options.insert(0,"recut")
                     action=memory.record(failure,stage,options if render_attempts<limit else (),source=source,exclude=bool(source and "rights" in causes),
                                          pair=pair,export=export,frame=getattr(exc,"frame_number",None))
                     recovery.append(dict(stage=stage,action=action,reason=failure,position=pos))
                     if render_attempts>=limit:raise RuntimeError("; ".join(rejected)[-650:]) from exc
+                    if action=="strengthen_typography":
+                        typography_revision+=1
+                        continue
                     if action=="recut":
                         layout_revision=1
                         if pos is not None and pre.get("edit_plan"):

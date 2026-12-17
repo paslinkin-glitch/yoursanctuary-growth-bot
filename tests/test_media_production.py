@@ -116,7 +116,7 @@ class ProductionTests(unittest.TestCase):
                     data["text_visible"]=True
                     data["artistic_scores"]["typography"]=9
                 return data,proof
-        review=review_video(path,self.work/"full",Technical(),"fixture","caption","history","benchmark",critical_times=info["cut_times"])
+        review=review_video(path,self.work/"full",Technical(),"fixture","caption","history","benchmark",critical_times=info["cut_times"],expected_title="Первый свет",title_start=0)
         self.assertEqual(len(review["frame_groups"]),8)
         self.assertEqual(len(review["critical_frame_numbers"]),41)
 

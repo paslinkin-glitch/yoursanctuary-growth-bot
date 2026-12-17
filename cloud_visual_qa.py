@@ -2,7 +2,7 @@
 No external keys or fallback; exact artifact and evidence are fail-closed.
 """
 from __future__ import annotations
-import base64, hashlib, io, json, math, subprocess, unicodedata, logging
+import re, base64, hashlib, io, json, math, subprocess, unicodedata, logging
 from requests.exceptions import Timeout, ConnectionError
 from pathlib import Path
 from PIL import Image, ImageOps, ImageDraw
@@ -27,6 +27,9 @@ class VideoReviewRejected(RuntimeError):
     def __init__(self,message,frame_number=None):
         super().__init__(message)
         self.frame_number=frame_number
+
+class VideoTypographyRejected(VideoReviewRejected):
+    """Confirmed title or name defect; same footage can be re-rendered."""
 
 class PhotoReviewRejected(RuntimeError):
     def __init__(self,message,*,design=False):
@@ -421,7 +424,7 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None,number
             raise ReviewServiceUnavailable(f"{label}: кадр {index}/{expected} не подтверждён")
     return complete(2)
 
-def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None,edit_cuts=()):
+def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None,edit_cuts=(),expected_title="",expected_subtitle="",expected_brand="",title_start=None):
     sha=exact_hash(path)
     frames,duration=video_frames(path,workdir)
     context=(f" Границы планов на 30 fps {list(round(t*30) for t in edit_cuts)}. "
@@ -443,8 +446,15 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
             if index<len(frames)-1:
                 inspected_by_number[index*15]=(exact_hash(p),evidence["frame_proofs"][j])
     # Keep all frames, even at 18s, within the five-image API limit.
-    stride=max(5,math.ceil(len(frames)/5))
+    has_type=bool(expected_title or expected_subtitle or expected_brand)
+    stride=max(5,math.ceil(len(frames)/(4 if has_type else 5)))
     overview=[contact_sheet(frames[i:i+stride]) for i in range(0,len(frames),stride)]
+    if has_type:
+        # The overview alone reduces each frame to thumbnail size. Include a
+        # separate actual mobile frame for reading the typography.
+        index=min(len(frames)-1,max(0,math.ceil(float(title_start or 0)*2)+1))
+        with Image.open(frames[index]) as im:
+            overview.append(image_uri(im.copy(),(540,960)))
     # Inspect every adjacent frame in the editor's critical windows.
     total_frames=round(duration*30)
     if not total_frames or not critical_times or any(not isinstance(t,(int,float)) or t<=0 or t>=duration for t in critical_times):
@@ -481,6 +491,8 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
     # The complete ordered sequence is shown a second time for overall editorial assessment.
     art_prompt=(artistic_prompt("video",task,caption,history,reference)+
         "\nВходы: последовательные листы кадров, слева направо; оценить завязку, развитие, финал как одну целостную последовательность; авторская необязательная творческая деталь не является буквальным требованием владельца. Не требуй каждый сюжетный элемент в каждой группе. Не оценивать звук по картинкам, аудиопоток проверен технически.")
+    if has_type:
+        art_prompt+="\nПоследний вход — отдельный фактический мобильный кадр из этого экспорта, не продолжение сюжета. Прочитай видимые строки на нём; не делай вывод о читаемости только по миниатюрам. Проверь обязательные строки: "+json.dumps({"title":expected_title,"subtitle":expected_subtitle,"brand":expected_brand},ensure_ascii=False)+". Подпись публикации не должна дословно повторяться в кадре. Не считай запись интерфейса или показ устройства обязательными, если владелец этого не заказывал. Связь с продуктом может быть выражена сценой, титром и названием. Не приписывай отсутствующий текст. Если название видно, public_name — фактически прочитанная строка."
     data,evidence=reviewer.request(art_prompt,overview)
     if isinstance(data,dict) and data.get("passed") is True and not data.get("issues") and data.get("critical_defects")==0 and "design_verdict" not in data:
         data,evidence=reviewer.request(art_prompt+" Обязательно заполни design_verdict после проверки тех же кадров.",overview)
@@ -490,6 +502,10 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
             ((data.get("passed") is False and isinstance(data.get("issues"),list) and data["issues"]) or
              (type(data.get("critical_defects")) is int and data["critical_defects"]>0) or
              str(exc).startswith(("Художественная оценка ниже","Отклонено MDS")))):
+            issues=data.get("issues") or []
+            if has_type and issues and all(design_issue(i) and not re.search(
+                    r"(?i)сюжет|сценари|связ[ьи] с продукт|композиц|чужо|логотип|водян|анатом|монтаж",str(i)) for i in issues):
+                raise VideoTypographyRejected(str(exc)) from exc
             raise VideoReviewRejected(str(exc)) from exc
         raise ReviewServiceUnavailable("Не получена полная независимая художественная оценка: "+str(exc)) from exc
     for key in ("story_key","scene_key","brand_observation","anatomy_observation"):
@@ -497,6 +513,12 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
     if data.get("forbidden_slogan_absent") is not True or data.get("legacy_logo_absent") is not True:
         raise VideoReviewRejected("Визуальное нарушение бренда") if data.get("forbidden_slogan_absent") is False or data.get("legacy_logo_absent") is False else ReviewServiceUnavailable("Нет подтверждения брендинга")
     if exact_hash(path)!=sha:raise RuntimeError("Изменился проверенный ролик")
+    if type(data.get("public_name_visible")) is not bool:
+        raise ReviewServiceUnavailable("Нет подтверждения видимости названия")
+    if expected_brand and (data["public_name_visible"] is not True or data.get("public_name")!=expected_brand):
+        raise VideoTypographyRejected("Требуемое название бренда не видно или не читается дословно")
+    if has_type and data.get("text_visible") is not True:
+        raise VideoTypographyRejected("Обязательный титр не виден")
     return {**data,**evidence,"status":"pass","reviewed_sha256":sha,"reviewer_kind":"separate_agent","weighted_score":score,
         "decoded_all_frames":True,"sample_gap_seconds":0.5,"duration_seconds":duration,"audio_streams":0,
         "frame_groups":batch_evidence,"critical_transition_review":critical_evidence,"critical_frames_inspected":True,"critical_frame_numbers":critical_numbers}

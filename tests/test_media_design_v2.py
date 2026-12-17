@@ -47,6 +47,19 @@ class DesignCurrent(unittest.TestCase):
             x,y,r,b = overlay.getchannel("A").point(lambda a:255 if a>160 else 0).getbbox()
             self.assertTrue(92 <= x < r <= 910 and 270 <= y < b <= 1520)
 
+    def test_repaired_reel_brand_within_safe_area(self):
+        widths=[]
+        for revision in range(3):
+            path=m._render_title_overlay_png(self.root/f"brand-{revision}.png","",
+                brand_line="Твое пространство",samples=[Image.new("L",(90,160),255)],
+                typography_revision=revision)
+            with Image.open(path) as overlay:
+                x,y,r,b=overlay.getchannel("A").point(lambda a:255 if a>160 else 0).getbbox()
+                self.assertTrue(92<=x<r<=910 and 270<=y<b<=1520)
+                widths.append(r-x)
+        self.assertLess(widths[0],widths[1])
+        self.assertLess(widths[1],widths[2])
+
     def test_clear_background_preserved(self):
         info = self.photo("#c7c3b9",title="Свет")
         x,y,_,_ = info["text_boxes_px"][0]

@@ -70,3 +70,49 @@ class Recovery(unittest.TestCase):
         self.assertEqual(out["attempt"],5)
         self.assertEqual(review.call_count,6)
         self.assertTrue(all(e[0][0]==files[0].local_path for e in exports))
+
+    def test_final_brand_check_reworks_same_footage_after_artistic_pass(self):
+        files=[]
+        for i in range(2):
+            path=self.root/f"footage{i}"
+            path.write_text(str(i))
+            files.append(Obj(local_path=path,sha256=exact_hash(path),page_url=str(i),download_url=str(i)))
+        runner=Mock()
+        runner.d1.pause_state.return_value={"paused":0}
+        runner.started_at_ms=10**15
+        runner.router.tracker.remaining_run_tokens.return_value=100000
+        runner.router.tracker.remaining_daily_tokens.return_value=100000
+        revisions=[]
+        paths=[]
+        def render(clips,path,*a,**kwargs):
+            revisions.append(kwargs["typography_revision"])
+            paths.append(list(clips))
+            path.write_text(f"export {len(revisions)}")
+            return dict(cut_times=[4],continuity={},editorial_timeline=[],title_bbox_pct=[10,20,40,10])
+        plan=Mock(return_value=(dict(feasible_plan="Монтаж проверенных сцен",concept="Подробный сценарий",brand_connection="Подробная связь с проектом",edit_plan=[dict(start_fraction=.2) for _ in range(2)]),{},
+             {i:dict(source_sha256=c.sha256,roles=["hook","resolution"]) for i,c in enumerate(files)},[0,1],[0,1]))
+        def review(path,*a,**kwargs):
+            self.assertEqual(kwargs["expected_brand"],"Твое пространство")
+            return {"status":"pass","reviewed_sha256":exact_hash(path),"text_visible":True,
+                    "public_name_visible":len(revisions)>=3,"public_name":"Твое пространство" if len(revisions)>=3 else None}
+        actual=mp.construct_receipt
+        def receipt(*args,**kwargs):
+            if len(revisions)<3:return actual(*args,**kwargs)
+            return {},{},files
+        with patch.dict(os.environ,GITHUB_ACTIONS="true",GITHUB_REF_NAME="main"),patch.multiple(mp,
+            acquire_verified=Mock(return_value=(files,[])),build_video_reel=render,review_video=Mock(side_effect=review),
+            preflight=plan,luma_metrics=Mock(return_value={}),run_cli=Mock(),construct_receipt=Mock(side_effect=receipt)):
+            out=mp.prepare_media(runner,900003,"fixture","Сделай рекламный рилс",dict(kind="video",concept="Подробная концепция",brand_connection="Подробная связь с проектом",stock_queries=["forest"],visual_title="Время выдохнуть"),"caption",{},self.root,validate_only=True)
+        self.assertEqual(revisions,[0,1,2])
+        self.assertEqual(plan.call_count,1)
+        self.assertEqual(paths,[paths[0]]*3)
+        self.assertEqual(out["attempt"],2)
+        self.assertEqual([r["action"] for r in out["production_stages"]["recovery"]],["strengthen_typography"]*2)
+
+    def test_brand_repair_does_not_turn_corrupt_evidence_into_pass(self):
+        from cloud_visual_qa import VideoTypographyRejected
+        (self.root/"fixture").write_bytes(b"actual export")
+        with self.assertRaises(RuntimeError) as ctx:
+            mp.construct_receipt("video",1,"draft","",self.root/"fixture",[],[],{},[],[],{}, {},
+                {"status":"pass","reviewed_sha256":"wrong"}, {},{}, {},{}, "ad",0)
+        self.assertNotIsInstance(ctx.exception,VideoTypographyRejected)
