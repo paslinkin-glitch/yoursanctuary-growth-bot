@@ -7,7 +7,7 @@ from config import BASE_DIR
 from cloud_visual_qa import WEIGHTS,review_video,exact_hash
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
-from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight
 from licensed_media import select_license
 
 OBS="Concrete test fixture observation of different geometry and natural light."
@@ -67,6 +67,33 @@ class ProductionTests(unittest.TestCase):
         review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"])
         self.assertTrue(review["critical_frames_inspected"])
         self.verify_receipt("video",path,review,meta)
+    def test_each_source_is_inspected_separately_and_rejected_alternative_is_documented(self):
+        candidates=self.sources("photo")
+        for i,c in enumerate(candidates):
+            p=self.work/f"source{i}.png";Image.new("RGB",(1000,1200),"red" if i==0 else "blue").save(p);c.local_path=str(p)
+        class Reviewer:
+            def __init__(self):self.n=0
+            def request(self,prompt,images):
+                self.n+=1
+                ev={"reviewer_ref":"fixture-"+str(self.n),"model":"mock","usage":{}}
+                if self.n<=2:
+                    assert len(images)==1
+                    return {"inspected":True,"usable":self.n==1,"real_camera":True,"third_party_rights_risk":False,"observation":OBS},ev
+                assert len(images)==1
+                return {"passed":True,"same_artistic_language":True,"no_duplicate_story_or_scene":True,"selected_source_ids":["A"],"feasible_plan":OBS,"catalog_comparison":OBS},ev
+        reviewer=Reviewer()
+        _,_,rows,usable,selected=preflight(reviewer,candidates,"fixture","history","reference",self.work,"photo","organic")
+        self.assertEqual(reviewer.n,3);self.assertEqual(usable,[0]);self.assertEqual(selected,[0])
+        self.assertFalse(rows[1]["usable"]);self.assertEqual(rows[0]["source_sha256"],candidates[0].sha256)
+    def test_missing_inspection_still_blocks(self):
+        candidates=self.sources("photo")
+        for i,c in enumerate(candidates):
+            p=self.work/f"source{i}.png";Image.new("RGB",(1000,1200),"red").save(p);c.local_path=str(p)
+        class BadReviewer:
+            def request(self,prompt,images):
+                return {"inspected":False,"usable":True,"real_camera":True,"third_party_rights_risk":False,"observation":OBS},{"reviewer_ref":"mock","model":"mock","usage":{}}
+        with self.assertRaises(RuntimeError):
+            preflight(BadReviewer(),candidates,"fixture","history","reference",self.work,"photo","organic")
     def test_no_local_or_scraped_license(self):
         c=self.sources("photo")[0];c.provider="local_pexels_scenes"
         with self.assertRaises(RuntimeError):select_license(c)
