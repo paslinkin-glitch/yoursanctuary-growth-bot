@@ -1,0 +1,58 @@
+{
+  "update_id": 318525812,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Манифест запрещает новый логотип/захват интерфейса; требуется разрешённый готовый исходник",
+  "tokens_used": 3381,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1220,
+      "completion_tokens": 132,
+      "total_tokens": 1352,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 921,
+      "completion_tokens": 51,
+      "total_tokens": 972,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1030,
+      "completion_tokens": 27,
+      "total_tokens": 1057,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 1352,
+    "draft": 972,
+    "qa_text": 1057
+  },
+  "run_tokens_used": 3381,
+  "token_budget": 80000,
+  "remaining_run_tokens": 76619,
+  "daily_tokens_used": 647084,
+  "daily_token_budget": 800000,
+  "remaining_daily_tokens": 152916,
+  "kind": "video",
+  "causes": [
+    "rights",
+    "source"
+  ]
+}
