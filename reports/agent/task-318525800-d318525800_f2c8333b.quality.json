@@ -2,7 +2,7 @@
   "task_ref": "318525800",
   "body_sha256": "87d1cc03236ac28323d39441a54b17d81419bcb87cee46697b65c02902b7f265",
   "delivery_transport": "telegram_private_document",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_delivery_probe": {
     "run_id": 50015449367,
     "job_id": 154175326292,
@@ -1475,5 +1475,11 @@
     "black_intervals": [],
     "threshold_pct": 98,
     "normalized_pixel_threshold": 0.05
+  },
+  "delivery_proof": {
+    "message_id": 316,
+    "sha256": "ddb80dfdea4a407612e6b1faa93b9ff57a577cdf05db0f808ae8946dfe74df36",
+    "verified_bytes": 4715238,
+    "private_chat_verified": true
   }
 }
