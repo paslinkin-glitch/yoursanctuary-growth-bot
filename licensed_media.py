@@ -97,7 +97,7 @@ def verify_upstream(c,session):
 def normalize_source(url):
     p=urlsplit(url);return p.hostname.removeprefix("www.")+p.path.rstrip("/")
 def _cache_api(stock,provider,query,kind):
-    cache_key=hashlib.sha256((provider+"|"+kind+"|"+query).encode()).hexdigest()
+    cache_key=hashlib.sha256((provider+"|"+kind+"|"+query+("|rank-v2" if kind=="photo" else "")).encode()).hexdigest()
     path=CACHE_DIR/(cache_key+".json")
     if provider=="pixabay" and path.is_file():
         try:
@@ -114,6 +114,21 @@ def _cache_api(stock,provider,query,kind):
         temp.write_text(json.dumps({"timestamp":time.time(),"candidates":[asdict(c) for c in found]},ensure_ascii=False))
         temp.replace(path)
     return found,False
+
+def rank_photo_candidates(found,query):
+    """Rank available metadata, not purported visual quality; actual originals still go through review."""
+    ignored={"a","the","of","in","on","and","with","quiet","calm","cinematic","atmospheric","peaceful","beautiful","minimalist","soft"}
+    def terms(x):
+        return [w for w in re.findall(r"[a-z0-9]+",str(x).lower()) if w not in ignored and len(w)>2]
+    wanted=terms(query)
+    def score(c):
+        words=terms(str(c.title or "")+" "+str(c.tags or ""))
+        relevant=sum(any(w==q or (min(len(w),len(q))>=4 and (w.startswith(q) or q.startswith(w))) for w in words) for q in wanted)
+        ratio=c.width/c.height if c.width>0 and c.height>0 else 1.0
+        # 4:5 cropping retains more of a near-portrait original; never reject landscape solely for orientation.
+        crop=min(ratio/.8,.8/ratio)
+        return (relevant,crop,min(c.width,c.height))
+    return sorted(found,key=score,reverse=True)
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0):
     """At most 3 owner-derived queries; materialize 2–5 actual eligible choices."""
@@ -140,12 +155,16 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
             base=("https://pixabay.com/"+("images/search/" if kind=="photo" else "videos/search/") if provider=="pixabay"
                   else "https://www.pexels.com/"+("search/" if kind=="photo" else "search/videos/") if provider=="pexels"
                   else "https://commons.wikimedia.org/w/index.php")
-            search_url=("https://api.openverse.org/v1/images/?"+urlencode({"q":q,"source":provider,"license":"cc0","category":"photograph","page_size":20})) if provider in OPENVERSE_PROVIDERS else base+"?q="+quote_plus(q)
+            search_url=("https://api.openverse.org/v1/images/?"+urlencode({"q":q,"source":provider,"license":"cc0","category":"photograph","page_size":30})) if provider in OPENVERSE_PROVIDERS else base+"?q="+quote_plus(q)
             rec={"provider":provider,"query":q,"search_url":search_url,
                  "completed":True,"observation":f"Official API returned {len(found)} candidates after basic filters; cache_24h={cached}. Only downloaded and visually inspected files may be eligible.","candidates":[]}
             searches.append(rec)
+            if kind=="photo":
+                import logging
+                logging.getLogger("licensed_media").info("STOCK_SEARCH provider=%s query=%s discovered=%s cache=%s",provider," ".join(q.split())[:100],len(found),cached)
             # One retrieval from each source per query; no bulk downloads.
-            for cand in found[:12]:
+            shortlisted=rank_photo_candidates(found,q) if kind=="photo" else found
+            for cand in shortlisted[:16 if kind=="photo" else 12]:
                 if len(candidates)>=target:break
                 checkpoint()
                 reason_row=None

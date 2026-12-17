@@ -66,3 +66,32 @@ class BridgeTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):request_imagegen(1,"d1_deadbeef","brief","4:5",{},Path("."),Mock())
 
 if __name__=="__main__":unittest.main()
+
+class StockSelectionRegressionTests(unittest.TestCase):
+    def test_metadata_ranking_prioritizes_subject_without_rejecting_landscape(self):
+        from licensed_media import rank_photo_candidates
+        a=stock();a.title="summer beach sun";a.width=3000;a.height=4000
+        b=stock();b.title="snowy forest path";b.width=4000;b.height=3000
+        c=stock();c.title="snowy forest path";c.width=3000;c.height=4000
+        self.assertEqual(rank_photo_candidates([a,b,c],"quiet snow forest path"),[c,b,a])
+
+class VisualTransportRegressionTests(unittest.TestCase):
+    def test_retry_exact_packet_once_and_fail_closed(self):
+        from cloud_visual_qa import CloudVisualReviewer,MODEL
+        from requests.exceptions import ReadTimeout
+        tracker=Mock();tracker.remaining_run_tokens.return_value=5000;tracker.remaining_daily_tokens.return_value=5000
+        bridge=Mock()
+        response={"ok":True,"model":MODEL,"request_id":"test-fixture","usage":{"total_tokens":100},"review":{"inspected":True}}
+        bridge.fetch_pending_tasks.return_value={"paused":0}
+        bridge.vision_review.side_effect=[ReadTimeout("fixture"),response]
+        reviewer=CloudVisualReviewer(bridge,tracker)
+        row,evidence=reviewer.request("fixture",["data"])
+        self.assertEqual(row,{"inspected":True});self.assertEqual(evidence["reviewer_ref"],"test-fixture")
+        self.assertEqual(bridge.vision_review.call_count,2)
+        self.assertEqual(bridge.vision_review.call_args_list[0],bridge.vision_review.call_args_list[1])
+        bridge.vision_review.reset_mock();bridge.vision_review.side_effect=ReadTimeout("fixture")
+        with self.assertRaisesRegex(RuntimeError,"после двух попыток"):reviewer.request("fixture",["data"])
+        self.assertEqual(bridge.vision_review.call_count,2)
+        bridge.vision_review.reset_mock();bridge.fetch_pending_tasks.return_value={"paused":1}
+        with self.assertRaisesRegex(RuntimeError,"Пауза"):reviewer.request("fixture",["data"])
+        self.assertEqual(bridge.vision_review.call_count,1)

@@ -256,7 +256,7 @@ class StockAggregator:
             "q": query,
             "safesearch": "true",
             "order": "popular",
-            "per_page": 20,
+            "per_page": 40 if kind=="photo" else 20,
         }
         if kind == "photo":
             params["image_type"] = "photo"
@@ -317,7 +317,7 @@ class StockAggregator:
         endpoint = "https://api.pexels.com/v1/search" if kind == "photo" else "https://api.pexels.com/videos/search"
         resp = self.session.get(
             endpoint,
-            params={"query": query, "per_page": 15},
+            params={"query": query, "per_page": 30 if kind=="photo" else 15},
             headers={"Authorization": self.pexels_key, "User-Agent": USER_AGENT},
             timeout=(8, 25),
         )
@@ -429,7 +429,7 @@ class StockAggregator:
             "generator": "search",
             "gsrnamespace": "6",
             "gsrsearch": f"{query} filetype:{ftype}",
-            "gsrlimit": "12",
+            "gsrlimit": "24" if kind=="photo" else "12",
             "prop": "imageinfo",
             "iiprop": "url|size|mime|extmetadata",
             "format": "json",
@@ -494,7 +494,7 @@ class StockAggregator:
             return []
         resp = self.session.get(
             "https://api.openverse.org/v1/images/",
-            params={"q": query, "source": provider, "license": "cc0", "category": "photograph", "page_size": 20},
+            params={"q": query, "source": provider, "license": "cc0", "category": "photograph", "page_size": 30},
             headers={"User-Agent": USER_AGENT},
             timeout=(6, 15), allow_redirects=False,
         )
@@ -735,3 +735,4 @@ class StockAggregator:
             if len(acquired) >= limit:
                 break
         return acquired, logs
+

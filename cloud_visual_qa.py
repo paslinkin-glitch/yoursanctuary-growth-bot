@@ -2,7 +2,8 @@
 No external keys or fallback; exact artifact and evidence are fail-closed.
 """
 from __future__ import annotations
-import base64, hashlib, io, json, math, subprocess, unicodedata
+import base64, hashlib, io, json, math, subprocess, unicodedata, logging
+from requests.exceptions import Timeout
 from pathlib import Path
 from PIL import Image, ImageOps, ImageDraw
 
@@ -75,7 +76,17 @@ class CloudVisualReviewer:
         if len(images)>5 or sum(map(len,images))>2050000:
             raise RuntimeError("Визуальный пакет превышает лимит")
         self.tracker.ensure_available(min_reserve=2200)
-        response=self.bridge.vision_review(prompt,images)
+        try:
+            response=self.bridge.vision_review(prompt,images)
+        except Timeout:
+            # A transport failure is not a negative artwork review. Retry the exact same packet once.
+            # Never fabricate independent evidence; respect pause and the existing token reserve.
+            logging.getLogger("cloud_visual_qa").warning("VISION_TIMEOUT_RETRY_SAME_PACKET")
+            self.tracker.ensure_available(min_reserve=2200)
+            if self.bridge.fetch_pending_tasks().get("paused")!=0:
+                raise RuntimeError("Пауза агента; независимая проверка остановлена")
+            try:response=self.bridge.vision_review(prompt,images)
+            except Timeout as exc:raise RuntimeError("Независимая визуальная проверка временно недоступна после двух попыток") from exc
         if response.get("ok") is not True or response.get("model") not in {MODEL, MODEL+"-external"} or not response.get("request_id"):
             raise RuntimeError("Нет доказанного независимого ответа Cloudflare")
         usage=response.get("usage") or {}
@@ -246,3 +257,4 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
     return {**data,**evidence,"status":"pass","reviewed_sha256":sha,"reviewer_kind":"separate_agent","weighted_score":score,
         "decoded_all_frames":True,"sample_gap_seconds":0.5,"duration_seconds":duration,"audio_streams":0,
         "frame_groups":batch_evidence,"critical_transition_review":critical_evidence,"critical_frames_inspected":True,"critical_frame_numbers":critical_numbers}
+
