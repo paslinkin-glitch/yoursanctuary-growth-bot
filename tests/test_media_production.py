@@ -162,4 +162,74 @@ class ProductionTests(unittest.TestCase):
     def test_license_url_host(self):
         c=self.sources("photo")[0];c.download_url="https://untrusted.example/fixture.jpg"
         with self.assertRaises(RuntimeError):select_license(c)
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+from pathlib import Path
+from types import SimpleNamespace
+from stock_media import StockAggregator, StockCandidate
+from licensed_media import select_license, SourceExhausted
+from media_production import prepare_media, retry_stock_queries
+
+CC0="https://creativecommons.org/publicdomain/zero/1.0/"
+def candidate(provider="stocksnap"):
+    if provider=="stocksnap":
+        page="https://stocksnap.io/photo/winter-ABCDEFGHIJ"
+        download="https://cdn.stocksnap.io/img-thumbs/960w/ABCDEFGHIJ.jpg"
+    else:
+        page="https://wordpress.org/photos/photo/123abcdef/"
+        download="https://pd.w.org/2024/12/123abcdef.jpg"
+    return StockCandidate(provider,"photo","Winter scene",page,download,"CC0 1.0","Test Author",sha256="a"*64,license_url=CC0)
+
+class PhotoSourceTests(unittest.TestCase):
+    def test_openverse_filters_providers_and_licenses(self):
+        for provider in ("stocksnap","wordpress"):
+            c=candidate(provider)
+            item={"provider":provider,"source":provider,"license":"cc0","license_version":"1.0","license_url":CC0,
+                  "foreign_landing_url":c.page_url,"url":c.download_url,"creator":c.author,"title":c.title,"width":1000,"height":1300}
+            session=Mock()
+            session.get.return_value=Mock(status_code=200)
+            session.get.return_value.json.return_value={"results":[item,{**item,"license":"by-nc"},{**item,"source":"wrong"},{**item,"title":"AI-generated winter"}]}
+            stock=StockAggregator(session=session,pixabay_key="",pexels_key="",unsplash_key="")
+            found=getattr(stock,"_search_"+provider)("winter forest","photo")
+            self.assertEqual(len(found),1)
+            self.assertEqual(found[0].page_url,c.page_url)
+            self.assertEqual(session.get.call_args.kwargs["params"]["source"],provider)
+    def test_upstream_item_and_license_are_required(self):
+        for provider in ("stocksnap","wordpress"):
+            c=candidate(provider)
+            session=Mock()
+            session.get.return_value=Mock(status_code=200,text="<p>Test Author</p><p>CC0</p>")
+            self.assertEqual(select_license(c,session),CC0)
+            session.get.return_value.text="<p>Unrelated creator</p><p>CC0</p>"
+            with self.assertRaises(RuntimeError):select_license(c,session)
+            c.download_url=c.download_url.replace("ABCDEFGHIJ","wrong").replace("123abcdef","wrong")
+            with self.assertRaises(RuntimeError):select_license(c,session)
+    def test_query_variants_preserve_subject(self):
+        q=["quiet winter morning","cinematic forest trail","calm window light"]
+        self.assertEqual(retry_stock_queries(q,1),["winter morning","forest trail","window light"])
+    def run_retry(self,allsourcesfail):
+        tracker=Mock();tracker.remaining_run_tokens.return_value=9000
+        runner=SimpleNamespace(stock=Mock(),d1=Mock(),router=SimpleNamespace(tracker=tracker))
+        route={"kind":"photo","concept":"Detailed concept for test only","brand_connection":"Detailed brand relation for test only","visual_title":"Первый свет","stock_queries":["quiet winter morning","cinematic forest trail"]}
+        old=candidate()
+        new=candidate("wordpress");new.sha256="b"*64
+        batches=Mock(side_effect=SourceExhausted("No rights-verified files",[old])) if allsourcesfail else Mock(side_effect=[([old],[]),([new],[])])
+        review=Mock(side_effect=[SourceExhausted("No suitable images",[old]),RuntimeError("test stop before production")])
+        with tempfile.TemporaryDirectory() as directory, patch.multiple("media_production",env=lambda k,*_:{"GITHUB_ACTIONS":"true","GITHUB_REF_NAME":"main"}.get(k,""),checkpoint=Mock(),run_cli=Mock(),benchmark=Mock(return_value={}),CloudVisualReviewer=Mock(),acquire_verified=batches,preflight=review):
+            with self.assertRaises(RuntimeError) as err:
+                prepare_media(runner,987654321,"test-only","Подготовь рекламное изображение",route,"Fixture caption",None,Path(directory),validate_only=True)
+        self.assertEqual(batches.call_count,3 if allsourcesfail else 2)
+        first,second=batches.call_args_list[:2]
+        self.assertNotEqual(first.args[1],second.args[1])
+        self.assertIn(old.sha256,second.args[5])
+        self.assertIn(old.page_url,second.args[6])
+        self.assertEqual(second.kwargs["search_round"],1)
+        if allsourcesfail:self.assertIn("Попытка 3",str(err.exception))
+        else:self.assertEqual(review.call_count,2)
+    def test_rejected_first_batch_searches_new_files(self):
+        self.run_retry(False)
+    def test_missing_sources_get_three_bounded_attempts(self):
+        self.run_retry(True)
+
 if __name__=="__main__":unittest.main()

@@ -3,6 +3,16 @@ import assert from "node:assert/strict";
 import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256, ART_CRITERIA, validateImageSearch } from "./quality-gate.mjs";
 const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
+test("Openverse must bind CC0 search to its actual upstream bank",()=>{
+ const record=(provider,host)=>({provider,search_url:"https://api.openverse.org/v1/images/?q=winter&source="+provider+"&license=cc0",query:"winter",completed:true,observation:"official provider search",candidates:[{url:"https://"+host+"/photo/fixture",disposition:"rejected",reason:"rejected fixture"}]});
+ const c={status:"pass",evidence:"two real searches",route:"imagegen",completed_before_production:true,fallback_authorized:true,fallback_reason:"No suitable photos",searches:[record("stocksnap","stocksnap.io"),record("wordpress","wordpress.org")]};
+ assert.equal(validateImageSearch(c,true),true);
+ c.searches[1].candidates[0].url="https://other.example/photo/fixture";
+ assert.throws(()=>validateImageSearch(c,true));
+ c.searches[1]=record("wordpress","wordpress.org");
+ c.searches[1].search_url=c.searches[1].search_url.replace("source=wordpress","source=stocksnap");
+ assert.throws(()=>validateImageSearch(c,true));
+});
 const fixtureFields = (key, kind) => ({
  typography_mobile:{text_visible:true},
  catalog_uniqueness:{catalog_id:"fixture-catalog",catalog_checked_before_production:true,cross_format_compared:true,no_duplicate_story_or_scene:true,same_artistic_language:true,comparison_observation:"fixture different narrative"},

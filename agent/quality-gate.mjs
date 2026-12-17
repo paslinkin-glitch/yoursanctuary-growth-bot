@@ -82,19 +82,32 @@ function validateArtScores(check, r, kind) {
 // A structural receipt is not proof that the agent actually inspected a photo.
 const httpsRef = s => typeof s === "string" && /^https:\/\/[^\s]+$/.test(s);
 const host = s => { try { return new URL(s).hostname.replace(/^www\./, ""); } catch { return ""; } };
+// The discovery URL is Openverse but the linked asset must be from the named
+// upstream stock provider. Do not allow arbitrary cross-host search evidence.
+const upstreamPhotoHosts = Object.freeze({stocksnap:"stocksnap.io",wordpress:"wordpress.org"});
+const searchHost = s => {
+  const h=host(s.search_url);
+  if(h!=="api.openverse.org")return h;
+  try {
+    const u=new URL(s.search_url),provider=s.provider.trim().toLowerCase();
+    if(u.pathname!=="/v1/images/" || u.searchParams.get("source")!==provider ||
+       u.searchParams.get("license")!=="cc0" || u.searchParams.get("q")!==s.query)return "";
+    return upstreamPhotoHosts[provider] || "";
+  } catch{return "";}
+};
 export function validateImageSearch(c, generationOnly = false) {
   checked(c && c.status === "pass" && nonempty(c.evidence), "Source search requires real evidence");
   checked(["licensed_photo", "imagegen"].includes(c.route), "Image source route must be explicit");
   checked(c.completed_before_production === true, "Source search must precede production");
   checked(Array.isArray(c.searches) && c.searches.length >= 2 &&
     c.searches.every(s => nonempty(s.provider) && httpsRef(s.search_url) && nonempty(s.query) &&
-      s.completed === true && nonempty(s.observation) && Array.isArray(s.candidates) &&
-      s.candidates.every(a => httpsRef(a.url) && host(a.url) === host(s.search_url) &&
+      s.completed === true && nonempty(s.observation) && searchHost(s) && Array.isArray(s.candidates) &&
+      s.candidates.every(a => httpsRef(a.url) && host(a.url) === searchHost(s) &&
         ["eligible", "rejected"].includes(a.disposition) && nonempty(a.reason) &&
         (a.disposition !== "eligible" || (a.inspected === true && validSha256(a.downloaded_sha256) &&
           httpsRef(a.license_url) && nonempty(a.author) && a.commercial_and_adaptation_allowed === true)))),
       "Search receipt requires two completed documented searches with inspected, licensed eligible candidates or explicit rejection reasons");
-  checked(new Set(c.searches.map(s => host(s.search_url))).size >= 2 &&
+  checked(new Set(c.searches.map(s => searchHost(s))).size >= 2 &&
     new Set(c.searches.map(s => s.provider.trim().toLowerCase())).size >= 2,
     "Search at least two different licensed photo providers");
   const eligible = c.searches.flatMap(s => s.candidates).filter(a => a.disposition === "eligible");

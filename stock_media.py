@@ -28,6 +28,8 @@ STOCK_SOURCES: List[Dict[str, Any]] = [
     {"id": "pixabay", "name": "Pixabay", "kinds": ("photo", "video"), "mode": "api_key_or_public", "license": "Pixabay Content License"},
     {"id": "pexels", "name": "Pexels", "kinds": ("photo", "video"), "mode": "api_key", "license": "Pexels License"},
     {"id": "unsplash", "name": "Unsplash", "kinds": ("photo",), "mode": "api_key_or_public", "license": "Unsplash License"},
+    {"id": "stocksnap", "name": "StockSnap via Openverse", "kinds": ("photo",), "mode": "public_api", "license": "CC0 1.0"},
+    {"id": "wordpress", "name": "WordPress Photo Directory via Openverse", "kinds": ("photo",), "mode": "public_api", "license": "CC0 1.0"},
     {"id": "wikimedia", "name": "Wikimedia Commons", "kinds": ("photo", "video"), "mode": "public_api", "license": "CC0 / Public Domain / CC BY"},
     {"id": "mixkit", "name": "Mixkit", "kinds": ("video",), "mode": "public_web", "license": "Mixkit Stock Video Free License"},
     {"id": "coverr", "name": "Coverr", "kinds": ("video",), "mode": "public_web", "license": "Coverr Free License"},
@@ -287,7 +289,7 @@ class StockAggregator:
             if self._is_excluded(page_url, dl):
                 continue
             origin_url=str(hit.get("previewURL") or dl) if kind=="photo" else dl
-            historical=bool(re.search(r"cdn\\.pixabay\\.com/(?:photo|video)/(?:19[0-9]{2}|20(?:0[0-9]|1[0-9]|20|21))/",origin_url))
+            historical=bool(re.search(r"cdn\.pixabay\.com/(?:photo|video)/(?:19[0-9]{2}|20(?:0[0-9]|1[0-9]|20|21))/",origin_url))
             flags=[hit[k] for k in ("ai_generated","aiGenerated","isAiGenerated") if k in hit]
             origin_verified=not any(v is True for v in flags) and (historical or (bool(flags) and all(v is False for v in flags)))
             out.append(
@@ -485,6 +487,50 @@ class StockAggregator:
             )
         return out
 
+    def _search_openverse_photos(self, query: str, kind: str, provider: str) -> List[StockCandidate]:
+        """Discover real CC0 photographs from named upstream providers; validate the item page later."""
+        if kind != "photo":
+            return []
+        resp = self.session.get(
+            "https://api.openverse.org/v1/images/",
+            params={"q": query, "source": provider, "license": "cc0", "category": "photograph", "page_size": 20},
+            headers={"User-Agent": USER_AGENT},
+            timeout=(6, 15), allow_redirects=False,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Openverse {provider} HTTP {resp.status_code}")
+        out = []
+        for item in (resp.json() or {}).get("results") or []:
+            if not isinstance(item, dict) or item.get("provider") != provider or item.get("source") != provider:
+                continue
+            if item.get("license") != "cc0" or str(item.get("license_version")) != "1.0" or item.get("license_url") != "https://creativecommons.org/publicdomain/zero/1.0/":
+                continue
+            if item.get("category") not in (None, "photograph"):
+                continue
+            page = str(item.get("foreign_landing_url") or "")
+            dl = str(item.get("url") or "")
+            author = str(item.get("creator") or "").strip()
+            title = str(item.get("title") or query)
+            tags = " ".join(str(t.get("name") or "") for t in (item.get("tags") or []) if isinstance(t,dict))
+            if not author or not is_safe_public_https_url(page) or not is_safe_public_https_url(dl) or self._is_excluded(page, dl):
+                continue
+            if re.search(r"(?i)\b(?:ai.generated|generative ai|midjourney|stable diffusion|dall.e)\b", title+" "+tags):
+                continue
+            try:
+                w,h = int(item.get("width") or 0),int(item.get("height") or 0)
+            except (TypeError,ValueError):
+                continue
+            if w and h and min(w,h)<700:
+                continue
+            out.append(StockCandidate(provider,"photo",title,page,dl,"CC0 1.0",author,width=w,height=h,tags=tags,license_url=item["license_url"]))
+        return out
+
+    def _search_stocksnap(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_openverse_photos(query, kind, "stocksnap")
+
+    def _search_wordpress(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_openverse_photos(query, kind, "wordpress")
+
     def _search_public_video_catalog(self, provider_id: str, query: str) -> List[StockCandidate]:
         tokens = re.findall(r"[a-z0-9]+", query.lower())
         stop = {"a", "an", "the", "on", "in", "at", "of", "and", "or", "with", "for", "to", "by", "from"}
@@ -562,6 +608,8 @@ class StockAggregator:
         ]
         if kind == "photo":
             adapters.append(("unsplash", lambda: self._search_unsplash(query, kind)))
+        if kind == "photo":
+            adapters.extend([("stocksnap", lambda: self._search_stocksnap(query, kind)), ("wordpress", lambda: self._search_wordpress(query, kind))])
         adapters.append(("wikimedia", lambda: self._search_wikimedia(query, kind)))
         # Scraped previews have no per-file rights proof. Excluded from automatic acquisition.
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 from config import BASE_DIR,env
 from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash
-from licensed_media import acquire_verified
+from licensed_media import acquire_verified,SourceExhausted
 from media_pipeline import render_editorial_photo,build_video_reel,probe_video
 from qa_gate import audit_photo
 from operator_contract import photo_no_text_exception,photo_title_valid,load_contract
@@ -90,10 +90,12 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         by=cached_inspections
         gate_assert(set(by)==set(range(len(candidates))) and all(by[i].get("source_sha256")==exact_hash(c.local_path)==c.sha256 for i,c in enumerate(candidates)),"Изменился уже осмотренный оригинал")
     usable=[i for i,row in by.items() if row["usable"] and row["real_camera"] and not row["third_party_rights_risk"]]
-    gate_assert(len(usable)>=(1 if kind=="photo" else 2),"После независимого осмотра не осталось достаточного числа пригодных исходников")
+    if len(usable)<(1 if kind=="photo" else 2):
+        raise SourceExhausted("После независимого осмотра не осталось достаточного числа пригодных исходников",candidates)
     ids=["A","B","C","D","E"]
     selectable=[i for i in usable if kind!="photo" or [i] not in excluded_sequences]
-    gate_assert(len(selectable)>=(1 if kind=="photo" else 2),"Других пригодных осмотренных исходников для доработки нет")
+    if len(selectable)<(1 if kind=="photo" else 2):
+        raise SourceExhausted("Других пригодных осмотренных исходников для доработки нет",candidates)
     # Keep a review packet within the service limits; all alternatives were separately inspected.
     if kind=="photo":selectable=selectable[:4]
     choice={ids[i]:i for i in selectable}
@@ -104,7 +106,7 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     selected=None
     for attempt in range(2):
         review,evidence=reviewer.request(prompt+("\nОтвет должен содержать только указанные ключи и реальные буквенные ID." if attempt else ""),[images[i] for i in selectable])
-        if review.get("passed") is False:raise RuntimeError("Предварительный художественный отбор отклонён")
+        if review.get("passed") is False:raise SourceExhausted("Предварительный художественный отбор отклонён",candidates)
         keys=review.get("selected_source_ids")
         if (review.get("passed") is True and review.get("same_artistic_language") is True and review.get("no_duplicate_story_or_scene") is True
             and all(goodstr(review.get(k)) for k in ("feasible_plan","catalog_comparison"))
@@ -232,6 +234,20 @@ def resolve_photo_typography(runner,prompt,route):
     if len(subtitle)>60 or len(subtitle.split())>6 or re.search(r"(?iu)смени мир свайпом|yoursanctuary",subtitle):subtitle=""
     return title,subtitle,{"policy":"photo_title_v1","required":True,"owner_no_text":False,"owner_exception":""}
 
+def retry_stock_queries(queries,attempt):
+    """Broaden only owner-derived search terms, keeping the original mandatory brief for QA."""
+    original=list(dict.fromkeys(str(q).strip() for q in queries if str(q).strip()))[:3]
+    if attempt==0:return original
+    stop={"quiet","calm","cinematic","minimalist","atmospheric","peaceful","gentle","soft","beautiful","moody","dramatic","a","the","with","in","on","and"}
+    terms=[]
+    for q in original:
+        words=re.findall(r"[\w-]+",q.lower())
+        meaningful=[w for w in words if w not in stop]
+        if attempt==1:variant=" ".join(meaningful or words)
+        else:variant=" ".join((meaningful or words)[:2])
+        if variant and variant!=q.lower():terms.append(variant)
+    return list(dict.fromkeys(terms+original[attempt%len(original):]+original[:attempt%len(original)]))[:3] if original else []
+
 def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,excluded_hashes=(),*,validate_only=False):
     gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main","Медиа только в штатном GitHub исполнителе")
     gate_assert(len(caption.encode("utf-16-le"))//2<=600,"Подпись превышает манифест")
@@ -254,7 +270,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
     directory.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ys-media-") as tmp:
         work=Path(tmp);checkpoint(runner)
-        candidates,searches=acquire_verified(runner.stock,route["stock_queries"],kind,work,lambda:checkpoint(runner),excluded,excluded_refs)
+        candidates=[];searches=[];attempted_hashes=set(excluded);attempted_refs=list(excluded_refs)
         path=directory/(draft_id+(".png" if kind=="photo" else ".mp4"))
         # The owner explicitly approved a mandatory editorial title for every new photograph.
         photo_policy=None
@@ -273,8 +289,12 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         for attempt in range(3):
             checkpoint(runner)
             attempt_work=work/("attempt-"+str(attempt));attempt_work.mkdir()
-            stage="предварительный осмотр"
+            stage="поиск исходников"
             try:
+                if not candidates:
+                    batch=attempt_work/"sources"
+                    candidates,searches=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],attempt),kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,search_round=attempt)
+                stage="предварительный осмотр"
                 revised_prompt=producer_brief if not previous else producer_brief+"\nВнутренняя доработка после отказа: не повторяй точную последовательность индексов "+str(previous)+". Причина: "+failure[:180]
                 pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,excluded_sequences=previous,cached_inspections=cached_by)
                 cached_by=by
@@ -320,8 +340,19 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 failure=str(exc)[:200]
                 rejected.append(f"Попытка {attempt+1}, {stage}: {failure}")
                 log.warning("MEDIA_ATTEMPT_REJECTED %s",rejected[-1])
-                if attempt>=2 or runner.router.tracker.remaining_run_tokens()<4600 or not previous or ("Других пригодных" in failure):
-                    raise RuntimeError("; ".join(rejected)[:500]) from exc
+                if isinstance(exc,SourceExhausted):
+                    # Exclude EVERY prior candidate, including alternatives, in the next search batch.
+                    # A failed independent inspection is never reclassified as usable.
+                    for c in list(candidates)+exc.candidates:
+                        if c.sha256:attempted_hashes.add(c.sha256)
+                        if c.page_url:attempted_refs.append(c.page_url)
+                        if c.download_url:attempted_refs.append(c.download_url)
+                    candidates=[];searches=[];previous=[];cached_by=None
+                if attempt>=2 or runner.router.tracker.remaining_run_tokens()<4600 or (not previous and not isinstance(exc,SourceExhausted)):
+                    reason="; ".join(rejected)[:500]
+                    if kind=="photo" and isinstance(exc,SourceExhausted) and attempt>=2:
+                        reason+="; бесплатный ImageGen в GitHub-исполнителе не подключён"
+                    raise RuntimeError(reason) from exc
         else:raise RuntimeError("Не удалось получить принятый материал")
         if validate_only:
             # Technical diagnostic: the actual gate is already satisfied, but no catalog, queue, Git or Telegram write is allowed.
