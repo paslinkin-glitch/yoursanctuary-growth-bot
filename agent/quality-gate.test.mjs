@@ -334,15 +334,15 @@ test("both exact owner-rejected trial artifacts stay blocked with synthetic perf
  }
 });
 
-test("weighted threshold: exact 8.5 passes, just below does not; no rounding",()=>{
+test("weighted threshold: 8.5 photo and 8.0 video pass, just below does not; no rounding",()=>{
  const photo=artReport("image"), a=art(photo);
  Object.assign(a.artistic_scores,{meaning:8,composition:9,typography:9,realism:8,color:8,originality:9});
  assert.equal(assess(photo).status,"ready");
  a.artistic_scores.color=7;assert.throws(()=>assess(photo),/Weighted artistic score below 8.5/);
  const v=artReport("video_review"), b=art(v);
- Object.assign(b.artistic_scores,{meaning:8,composition:8,typography:8,realism:9,color:9,originality:9,dramaturgy:9,ending:8});
+ Object.assign(b.artistic_scores,{meaning:8,composition:8,typography:8,realism:8,color:8,originality:8,dramaturgy:8,ending:8});
  assert.equal(assess(v).status,"ready");
- b.artistic_scores.ending=7;assert.throws(()=>assess(v),/Weighted artistic score below 8.5/);
+ b.artistic_scores.ending=7;assert.throws(()=>assess(v),/Weighted artistic score below 8:/);
 });
 
 

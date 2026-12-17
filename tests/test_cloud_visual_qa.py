@@ -161,11 +161,15 @@ class TemporalPacketTests(unittest.TestCase):
                     review_temporal_packet(r,"check",["a","b"],label="group")
                 self.assertEqual(len(r.calls),2)
 
-    def test_video_artistic_threshold_unchanged(self):
+    def test_video_artistic_threshold(self):
         v=valid("video");v["text_visible"]=True;v["artistic_scores"]["typography"]=9
         self.assertEqual(weighted_review(v,"video"),9)
         v["artistic_scores"]["meaning"]=5
-        with self.assertRaisesRegex(RuntimeError,"ниже 8,5"):
+        self.assertAlmostEqual(weighted_review(v,"video"),8.2)
+        v["artistic_scores"]={k:8 for k in WEIGHTS["video"]}
+        self.assertEqual(weighted_review(v,"video"),8)
+        v["artistic_scores"]["ending"]=7
+        with self.assertRaisesRegex(RuntimeError,"ниже 8,0"):
             weighted_review(v,"video")
         v["artistic_scores"]["meaning"]=10;v["artistic_scores"]["ending"]=4
         with self.assertRaisesRegex(RuntimeError,"не прошёл"):

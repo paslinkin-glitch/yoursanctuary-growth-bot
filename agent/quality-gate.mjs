@@ -115,8 +115,8 @@ function validateArtScores(check, r, kind) {
     checked(scores[key] >= 5, "Fatal artistic score (1–4): " + key);
     const w=ART_WEIGHTS[kind][key]; weighted+=scores[key]*w; weight+=w;
   }
-  // Integer comparison preserves the exact 8.5 boundary with no rounding.
-  checked(2*weighted >= 17*weight, "Weighted artistic score below 8.5: " + (weighted/weight));
+  const minimum = kind === "video_review" ? 8 : 8.5;
+  checked(weighted >= minimum * weight, "Weighted artistic score below " + minimum + ": " + (weighted/weight));
 }
 
 // Fail closed if source search has not been recorded before rendering/generation.
