@@ -607,14 +607,15 @@ def next_video_queries(queries,attempt,inspections,*,prompt="",concept="",used_q
 def source_batch_key(candidates):
     return tuple(sorted(c.sha256 for c in candidates))
 
-def video_search_blocker(candidates,inspections,requested_count,searches):
+def video_search_blocker(candidates,inspections,requested_count,searches,search_rounds=3):
     by=inspections or {}
     usable=[i for i,row in by.items() if row.get("usable") and row.get("real_camera") and not row.get("third_party_rights_risk")]
     roles={r:sum(r in by[i].get("roles",[]) for i in usable) for r in ("hook","transition","resolution")}
     missing=[r for r in ("hook","transition","resolution") if roles[r]==0]
     queries=_unique_queries(s.get("query","") for s in searches if s.get("query"))
     need=str(requested_count) if requested_count else "2–8"
-    detail=(f"Три цикла поиска исчерпаны: осмотрено {len(candidates)}, пригодно {len(usable)}; "
+    cycle_text="Три цикла поиска исчерпаны" if search_rounds==3 else f"Циклов поиска: {search_rounds}"
+    detail=(f"{cycle_text}: осмотрено {len(candidates)}, пригодно {len(usable)}; "
             f"роли hook={roles['hook']}, transition={roles['transition']}, resolution={roles['resolution']}; "
             f"нужно планов: {need}; не хватает: {', '.join(missing) if missing else 'совместимой последовательности'}")
     if queries:detail+="; темы: "+"; ".join(queries[-4:])
@@ -964,7 +965,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     if search_rounds<3 and render_attempts<limit and runner.router.tracker.remaining_run_tokens()>=4600:
                         recovery.append({"stage":"source_search","action":"new_batch","round":search_rounds});continue
                     if kind=="video":
-                        raise RuntimeError(video_search_blocker(candidates,cached_by,requested_count,searches)+"; "+"; ".join(rejected)[-260:]) from exc
+                        raise RuntimeError(video_search_blocker(candidates,cached_by,requested_count,searches,search_rounds=search_rounds)+"; "+"; ".join(rejected)[-260:]) from exc
                     raise RuntimeError("; ".join(rejected)[-650:]) from exc
                 # Infrastructure/proof validation failures are not artistic rejections.
                 repairable=(stage=="техническая сборка" and design_issue(failure)) or (stage=="независимый визуальный допуск" and isinstance(exc,PhotoReviewRejected) and exc.design)
