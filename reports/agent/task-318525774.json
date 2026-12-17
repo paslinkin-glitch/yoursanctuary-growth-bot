@@ -1,0 +1,93 @@
+{
+  "update_id": 318525774,
+  "draft_id": "d318525774_7f70f3b8",
+  "prompt": "Напиши рекламный пост о проекте",
+  "kind": "text",
+  "route": {
+    "kind": "text",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "cozy meditation space interior",
+      "calm minimalist room sunlight",
+      "woman relaxing at home"
+    ],
+    "visual_title": "Твое пространство",
+    "visual_subtitle": "Место силы внутри тебя",
+    "needs_text_caption": true
+  },
+  "tokens_used": 3145,
+  "run_tokens_used": 3145,
+  "token_budget": 30000,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 240,
+      "completion_tokens": 77,
+      "total_tokens": 317,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 212,
+      "completion_tokens": 238,
+      "total_tokens": 450,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 424,
+      "completion_tokens": 506,
+      "total_tokens": 930,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 494,
+      "completion_tokens": 266,
+      "total_tokens": 760,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 452,
+      "completion_tokens": 236,
+      "total_tokens": 688,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    }
+  ],
+  "qa_passed": true,
+  "qa_checks": {
+    "deterministic": {
+      "passed": true,
+      "issues": [],
+      "chars": 874
+    },
+    "ai_qa": {
+      "status": "pass",
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "score": 8,
+      "issues": [
+        "Слово «упражнения» может считываться как отсылка к практикам/терапии — лучше заменить на нейтральное («простые вещи», «привычки внимания»)",
+        "Финальный CTA «Подробности и запись» — на грани формального, но допустим; можно сделать чуть теплее и конкретнее",
+        "Есть лёгкая смысловая тавтология: «без осуждения и без спешки» / «устал от спешки» — повторы «спешки» в соседних абзацах"
+      ],
+      "tokens": 688
+    }
+  },
+  "artifact_sha256": "",
+  "stock_sources": [],
+  "stock_search_summary": [],
+  "telegram_message_id": 231
+}

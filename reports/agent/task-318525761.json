@@ -1,0 +1,349 @@
+{
+  "update_id": 318525761,
+  "draft_id": "d318525761_d87df320",
+  "prompt": "Ролик оценен на 6/10. Качество съемки и монтаж приемлемые. Усиль художественный замысел, режиссуру, типографику по референсу @goodmorning_helen и узнаваемость бренда. Этот ролик не переделывай. Примени замечания при создании следующего нового атмосферного Reels. Не публикуй. В сообщениях используй понятный язык без технической терминологии.",
+  "kind": "video",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "cozy morning ritual atmosphere",
+      "calm aesthetic interior morning light",
+      "slow living wellness lifestyle"
+    ],
+    "visual_title": "Твое пространство",
+    "visual_subtitle": "Атмосфера, в которой дышится легко",
+    "needs_text_caption": true
+  },
+  "tokens_used": 3364,
+  "run_tokens_used": 6509,
+  "token_budget": 30000,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 339,
+      "completion_tokens": 84,
+      "total_tokens": 423,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 309,
+      "completion_tokens": 118,
+      "total_tokens": 427,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 402,
+      "completion_tokens": 527,
+      "total_tokens": 929,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 494,
+      "completion_tokens": 286,
+      "total_tokens": 780,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 570,
+      "completion_tokens": 235,
+      "total_tokens": 805,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    }
+  ],
+  "qa_passed": true,
+  "qa_checks": {
+    "technical": {
+      "ok": true,
+      "failures": [],
+      "checks": [
+        {
+          "code": "FILE_PRESENT",
+          "ok": true,
+          "value": null
+        },
+        {
+          "code": "SIZE_UNDER_50MB",
+          "ok": true,
+          "value": 5557015
+        },
+        {
+          "code": "DURATION_IN_RANGE",
+          "ok": true,
+          "value": 10.0
+        },
+        {
+          "code": "WIDTH_1080",
+          "ok": true,
+          "value": 1080
+        },
+        {
+          "code": "HEIGHT_1920",
+          "ok": true,
+          "value": 1920
+        },
+        {
+          "code": "FPS_30",
+          "ok": true,
+          "value": 30.0
+        },
+        {
+          "code": "CODEC_H264",
+          "ok": true,
+          "value": "h264"
+        },
+        {
+          "code": "PIX_FMT_YUV420P",
+          "ok": true,
+          "value": "yuv420p"
+        },
+        {
+          "code": "AUDIO_AAC_48K",
+          "ok": true,
+          "value": "aac/48000"
+        },
+        {
+          "code": "AUDIO_STEREO",
+          "ok": true,
+          "value": 2
+        },
+        {
+          "code": "FASTSTART",
+          "ok": true,
+          "value": true
+        },
+        {
+          "code": "DECODE_CLEAN",
+          "ok": true,
+          "value": 0
+        },
+        {
+          "code": "NO_BLACK_FRAMES",
+          "ok": true,
+          "value": []
+        },
+        {
+          "code": "NO_FROZEN_FRAMES",
+          "ok": true,
+          "value": []
+        }
+      ],
+      "metadata": {
+        "duration": 10.0,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30.0,
+        "video_codec": "h264",
+        "pix_fmt": "yuv420p",
+        "profile": "High",
+        "audio_codec": "aac",
+        "audio_sample_rate": 48000,
+        "audio_channels": 2,
+        "bytes": 5557015,
+        "faststart": true,
+        "nb_frames": 300
+      }
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    },
+    "contact_sheet": {
+      "path": "/tmp/ys-instant-0sbppnor/qa_contact_sheet.jpg",
+      "width": 1080,
+      "height": 1920,
+      "luma_p10_p50_p90": [
+        18,
+        110,
+        217
+      ],
+      "edge_energy": 9.28,
+      "bytes": 293170
+    },
+    "vision_qa": {
+      "status": "skipped_no_vision_key"
+    }
+  },
+  "artifact_sha256": "674811ff8a08294e0f2ca752640514a6b164e12edb8d65ee74681e766f2e7fcf",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-2337/",
+      "license": "Pixabay Content License",
+      "author": "Life-Of-Vids",
+      "sha256": "00133e553117d455070fb26c7ffb581592ac935b5ae308542c2b4e9e01ebf9da"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-199001/",
+      "license": "Pixabay Content License",
+      "author": "Matthias_Groeneveld",
+      "sha256": "88b7387b946d31fc6309427a805288e2d1cd704416a3bf7cc757a432fa8a2801"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-200657/",
+      "license": "Pixabay Content License",
+      "author": "MULTIPLECONTENTHERE",
+      "sha256": "9fbb52f3cde3d6dacab5545ce3e2100a9e7b6e1a42d0bdd4911cb0be87ce7922"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "ok",
+      "count": 20
+    },
+    {
+      "provider": "pexels",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "unavailable",
+      "reason": "PEXELS_API_KEY не задан"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "empty",
+      "count": 0
+    },
+    {
+      "provider": "mixkit",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "empty",
+      "count": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "ok",
+      "count": 8
+    },
+    {
+      "provider": "pikwizard",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "vecteezy",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "videezy",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "motionarray",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "motionelements",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "magnific",
+      "query": "cozy morning ritual atmosphere",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "ok",
+      "count": 20
+    },
+    {
+      "provider": "pexels",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "unavailable",
+      "reason": "PEXELS_API_KEY не задан"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "empty",
+      "count": 0
+    },
+    {
+      "provider": "mixkit",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "empty",
+      "count": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "ok",
+      "count": 8
+    },
+    {
+      "provider": "pikwizard",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "vecteezy",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "videezy",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    },
+    {
+      "provider": "motionarray",
+      "query": "calm aesthetic interior morning light",
+      "kind": "video",
+      "status": "skipped_no_api",
+      "reason": "requires browser/manual catalog access"
+    }
+  ],
+  "telegram_message_id": 232
+}
