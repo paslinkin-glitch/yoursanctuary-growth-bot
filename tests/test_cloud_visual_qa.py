@@ -189,4 +189,51 @@ class TemporalPacketTests(unittest.TestCase):
         self.assertEqual(len(r.calls),2)
 
 
+
+class FinalReviewTests(unittest.TestCase):
+    def test_missing_reading_retries_once_but_a_typo_is_not_retried(self):
+        from unittest.mock import Mock
+        from cloud_visual_qa import final_reel_review, VideoTypographyRejected
+        r=valid("video")
+        r.update(text_visible=True,public_name_visible=False,forbidden_slogan_absent=True,legacy_logo_absent=True,
+                 story_key="An open skylight",scene_key="A bird behind a tree",brand_observation="No brand visible",
+                 anatomy_observation="There are no people")
+        r["artistic_scores"]["typography"]=9
+        reviewer=Mock()
+        reviewer.request.side_effect=[(r,{}),({**r,"visible_title":"Первый свет"},{})]
+        args=(reviewer,"prompt",["overview","mobile"],"Первый свет","","")
+        self.assertEqual(final_reel_review(*args)[2],9)
+        self.assertEqual(reviewer.request.call_count,2)
+        reviewer.request=Mock(return_value=({**r,"visible_title":"Первый след"},{}))
+        with self.assertRaises(VideoTypographyRejected):final_reel_review(*args)
+        reviewer.request.assert_called_once()
+
+    def test_low_score_is_not_a_service_failure(self):
+        from cloud_visual_qa import validate_reel_review
+        r=valid("video")
+        r["artistic_scores"]["ending"]=4
+        with self.assertRaises(VideoReviewRejected):validate_reel_review(r,{},"","","")
+
+    def test_unchanged_details_only(self):
+        from unittest.mock import Mock
+        r=valid()
+        r.update(public_name_visible=False,people_visible=False,hands_visible=False,fingers_visible=False,
+                 object_contact_visible=False,forbidden_slogan_absent=True,legacy_logo_absent=True,
+                 anatomy_observation="No human figures visible",brand_observation="No brand visible",
+                 story_key="The first soft light",scene_key="An open window at dawn")
+        def answer(prompt,images):
+            if "artistic_scores" in prompt:return r,{"reviewer_ref":"test"}
+            return dict(inspected=True,passed=True,issues=[],critical_defects=0,
+                        observation="A clear surface without any marks."),{"reviewer_ref":"test"}
+        reviewer=Mock(photo_details={})
+        reviewer.request.side_effect=answer
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"plate.png"
+            Image.new("RGB",(1080,1350),"green").save(p)
+            for _ in range(2):review_photo(p,reviewer,"test","","","")
+            self.assertEqual(reviewer.request.call_count,8)
+            Image.new("RGB",(1080,1350),"blue").save(p)
+            review_photo(p,reviewer,"test","","","")
+            self.assertEqual(reviewer.request.call_count,14)
+
 if __name__=="__main__":unittest.main()

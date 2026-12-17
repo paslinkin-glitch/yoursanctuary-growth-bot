@@ -125,11 +125,11 @@ def inspect_source(reviewer,candidate,image,task,kind,history=''):
             return inspected
     raise ReviewServiceUnavailable(f"Не получен полный независимый осмотр исходника {candidate.provider}")
 def video_sequences(by,usable,excluded=()):
-    rejected={frozenset(seq) for seq in excluded}
+    rejected={tuple(seq) for seq in excluded}
     pairs=[]
     for n,roles in ((2,("hook","resolution")),(3,("hook","transition","resolution"))):
         for seq in itertools.permutations(usable,n):
-            if frozenset(seq) in rejected:continue
+            if tuple(seq) in rejected:continue
             if all(role in by[idx].get("roles",[]) for idx,role in zip(seq,roles)):pairs.append(seq)
     # Bound alternatives rather than enumerating 9! permutations.
     for n in range(4,min(len(usable),8)+1):
@@ -139,7 +139,7 @@ def video_sequences(by,usable,excluded=()):
             middle=[j for j in usable if j not in (a,b) and "transition" in by[j]["roles"]]
             for mid in itertools.combinations(middle,n-2):
                 seq=(a,*mid,b)
-                if frozenset(seq) not in rejected:longer.append(seq)
+                if tuple(seq) not in rejected:longer.append(seq)
                 if len(longer)>=5:break
             if len(longer)>=5:break
         pairs.extend(longer)
@@ -239,8 +239,9 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
         correction="\nПовтори проверку того же пакета. Для монтажа верни только один sequence_id из списка без параметров нарезки. Сохрани все обязательные художественные поля. Исправь поля: "+", ".join(errors)+". Не угадывай."
     raise ReviewServiceUnavailable("Неполный независимый сценарный допуск ("+", ".join(errors)+"); новый поиск/монтаж не обоснован")
 
-def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None):
-    if not 2<=len(candidates)<=(5 if kind=="photo" else 9):
+def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None,review_budget=None,explicit_shots=None):
+    minimum=1 if kind=="photo" and all(c.provider!="chatgpt_imagegen" for c in candidates) else 2
+    if not minimum<=len(candidates)<=(5 if kind=="photo" else 9):
         raise SourceExhausted("Недостаточно разных исходников для предварительной проверки",candidates,inspections=cached_inspections)
     images=[source_view(c,work) for c in candidates]
     by=dict(cached_inspections or {})
@@ -264,14 +265,22 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         feasible=video_sequences(by,usable,excluded_sequences)
         if not feasible:
             raise SourceExhausted("Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый",candidates,inspections=by)
-        requested_shots=reel_control.shot_count(task.split("\nЭмоциональная тема")[0])
+        requested_shots=explicit_shots if review_budget else reel_control.shot_count(task.split("\nЭмоциональная тема")[0])
         if requested_shots:
             feasible=[seq for seq in feasible if len(seq)==requested_shots]
             if not feasible:raise SourceExhausted("Нет подходящей последовательности заказанной длины",candidates,inspections=by)
+        if review_budget:
+            tracker, duration, title = review_budget
+            available=reel_control.available(tracker)
+            feasible=[seq for seq in feasible if reel_control.choose_duration(
+                available,duration,title,len(seq),overhead=4200)]
+            if not feasible:
+                raise TokenBudgetExceeded("Не хватает резерва на проверку доступных вариантов монтажа")
         if memory:
             feasible=memory.filter(feasible,by,anchor)
             if not feasible:raise SourceExhausted("Нет новой допустимой комбинации",candidates,inspections=by)
-        feasible=[seq for n in range(2,9) for seq in [r for r in feasible if len(r)==n][:8]]
+        lengths=list(dict.fromkeys(map(len,feasible)))
+        feasible=[seq for n in lengths for seq in [r for r in feasible if len(r)==n][:8]]
         prioritized=sorted(feasible,key=lambda seq:(-len(seq),-max(seq)))
         selectable=list(dict.fromkeys(i for seq in prioritized for i in seq))[:9]
         feasible=[seq for seq in feasible if set(seq)<=set(selectable)]
@@ -302,7 +311,7 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
             selected=[choice[k.strip().upper()] for k in keys]
             if len(selected)==1 and selected not in excluded_sequences:break
         selected=None
-    gate_assert(selected is not None,"Неполное подтверждение выбора осмотренных источников")
+    if selected is None:raise ReviewServiceUnavailable("Неполное подтверждение выбора осмотренных источников")
     return review,evidence,by,usable,selected
 def luma_metrics(path,kind,meta,work):
     p=Path(path)
@@ -362,6 +371,8 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
         "shots":len(stock),"cuts":meta.get("cut_times",[]),"contrast":meta.get("text_contrast_p10",[])}
     checks["brand_and_readability"]=check(review["brand_observation"],reviewed_sha256=sha,forbidden_slogan_absent=True,legacy_logo_absent=True,public_name_visible=review["public_name_visible"],public_name=review.get("public_name"),observation=review["brand_observation"])
     checks["typography_mobile"]=check(obs["typography"],text_visible=review["text_visible"],reviewed_sha256=sha)
+    if kind=="video" and meta.get("authored_lines"):
+        checks["typography_mobile"]["authored_lines"]=meta["authored_lines"]
     if kind=="photo":
         policy=meta.get("photo_typography")
         gate_assert(policy and policy.get("policy")=="photo_title_v1" and type(policy.get("required")) is bool and type(policy.get("owner_no_text")) is bool and policy["owner_no_text"] is not policy["required"],"Нет обязательного правила типографики фото")
@@ -558,6 +569,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         # delivery gates remain downstream of the accepted final export.
         search_rounds=0; render_attempts=0; iteration=0; layout_revision=0; typography_revision=0; retained_plan=None; recovery=[]; need_video_batch=False
         if kind=="video":
+            reviewer.temporal_journal=resume["journal"] if resume else {}
             requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
             seconds=int(requested.group(1)) if requested else 12
             requested_count=reel_control.shot_count(prompt)
@@ -569,19 +581,32 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
             candidates=reel_resume.revalidate(resume,runner,work,excluded,checkpoint)
             retained_plan=(resume["pre"],resume["pre_ref"],{int(k):v for k,v in resume["by"].items()},
                            resume["usable"],resume["selected"])
+            seconds=int(round(resume["meta"].get("duration",seconds))) if not requested else seconds
             render_attempts=resume["attempts"]-1
             search_rounds=resume["rounds"]
             recovery.append({"stage":"visual_review","action":"resume","from":resume["uid"]})
         while True:
             checkpoint(runner)
             if kind=="video" and not resume:
-                required=reel_control.reserve(seconds,bool(title or brand),reel_control.shot_count(prompt) or 2)
-                if retained_plan is None:required+=4200
-                if not candidates or need_video_batch:
-                    batch_limit=min(9-len(candidates),max(3,reel_control.shot_count(prompt) or (5 if seconds>=14 else 3)),(reel_control.available(runner.router.tracker)-required)//1700)
-                    gate_assert(batch_limit>0,"Нет резерва на дополнительный осмотр")
-                    required+=1700*max(1,batch_limit)
-                runner.router.tracker.ensure_available(required)
+                tracker=runner.router.tracker
+                available=reel_control.available(tracker)
+                shots=len(retained_plan[-1]) if retained_plan else requested_count or 2
+                planning=4200 if retained_plan is None else 0
+                need_sources=not candidates or need_video_batch
+                minimum=max(1,shots-len(candidates)) if need_sources else 0
+                fixed=int(requested.group(1)) if requested else None
+                # Keep a retained cut's duration unchanged when repairing only the layout.
+                if retained_plan:fixed=seconds
+                seconds=reel_control.choose_duration(available,fixed,bool(title or brand),shots,
+                                                     overhead=planning+1700*minimum)
+                if not seconds:
+                    raise TokenBudgetExceeded("Нет резерва на полную проверку Reels с заданными параметрами")
+                required=planning+reel_control.reserve(seconds,bool(title or brand),shots)
+                if need_sources:
+                    batch_limit=min(9-len(candidates),max(shots,3),(available-required)//1700)
+                    gate_assert(batch_limit>=minimum,"Нет резерва на дополнительный осмотр")
+                    required+=1700*batch_limit
+                tracker.ensure_available(required)
             iteration+=1
             attempt_work=work/("attempt-"+str(iteration));attempt_work.mkdir()
             stage="поиск исходников"
@@ -606,8 +631,14 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     pre,pre_ref,by,usable,selected=retained_plan
                     gate_assert(all(exact_hash(candidates[i].local_path)==candidates[i].sha256==by[i]["source_sha256"] for i in selected),"Изменился ранее утверждённый исходник")
                 else:
-                    revised_prompt=source_brief if not previous else source_brief+"\nВнутренняя доработка после отказа: не повторяй отклонённые источники "+str(previous)+". Причина: "+failure[:180]
-                    pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,excluded_sequences=previous,cached_inspections=cached_by,**({"memory":memory,"anchor":anchor} if memory else {}))
+                    revised_prompt=source_brief if not previous else source_brief+"\nВнутренняя доработка после отказа: не повторяй отклонённую последовательность "+str(previous)+". Причина: "+failure[:180]
+                    options={}
+                    if memory:
+                        options=dict(memory=memory,anchor=anchor,explicit_shots=requested_count,
+                                     review_budget=(tracker,fixed,bool(title or brand)))
+                    pre,pre_ref,by,usable,selected=preflight(
+                        reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,
+                        excluded_sequences=previous,cached_inspections=cached_by,**options)
                     cached_by=by
                     if generation_auth is None and usable:had_eligible=True
                     gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
@@ -640,7 +671,9 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         gate_assert(exact_hash(path)==resume["sha"],"Оригинал изменён")
                         meta["continuity"]=verify_video_continuity(path)
                     else:
-                        runner.router.tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock)))
+                        seconds=reel_control.choose_duration(reel_control.available(tracker),fixed,bool(title or brand),len(stock))
+                        if not seconds:raise TokenBudgetExceeded("План не помещается в остаток бюджета проверки")
+                        tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock)))
                         checkpoint(runner)
                         meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=int(layout_revision==1),typography_revision=typography_revision)
                     if requested_count:gate_assert(len(stock)==requested_count,"Не выдержано заказанное число планов")
@@ -653,10 +686,12 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         reel_resume.begin(uid,path,reviewer,dict(prompt=prompt,route=route,caption=caption,
                             catalog=exact_hash(CAT),meta=meta,pre=pre,pre_ref=pre_ref,by=by,selected=selected,
                             usable=usable,candidates=[{**vars(c),"local_path":""} for c in candidates],
-                            rounds=search_rounds,attempts=render_attempts,journal=resume["journal"] if resume else {}))
+                            rounds=search_rounds,attempts=render_attempts,journal=reviewer.temporal_journal))
                     checkpoint(runner)
                     review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"],edit_cuts=meta["cut_times"],expected_title=title,expected_subtitle=subtitle,expected_brand=brand,title_start=meta.get("title_start"))
                 meta["required_brand"]=bool(brand)
+                if kind=="video":
+                    meta["authored_lines"]={"visible_title":title,"visible_subtitle":subtitle,"public_name":brand}
                 gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
                 stage="проверка доказательств и финального файла"
                 metrics=luma_metrics(path,kind,meta,attempt_work)
@@ -674,7 +709,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 rp=attempt_work/"quality.json";dump(rp,report);run_cli(["agent/quality-gate.mjs",rp])
                 body=attempt_work/"caption.txt";body.write_text(caption,encoding="utf-8")
                 run_cli(["agent/delivery-gate.mjs","--prepare-telegram",body,rp,newcat_path,str(uid)])
-                if memory:memory.outcome("pass")
+                if memory:memory.accepted(len(stock))
                 if kind=="video" and not validate_only:reel_resume.discard(uid)
                 break
             except Exception as exc:
@@ -705,6 +740,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 failure=str(exc)[:400]
                 if isinstance(exc,ReviewServiceUnavailable) or "Независимая визуальная проверка временно недоступна" in str(exc):
                     raise RuntimeError("Нет подтверждённого независимого визуального допуска: "+str(exc)+". Генерация и отправка приостановлены.") from exc
+                if isinstance(exc,TokenBudgetExceeded):raise
                 number=render_attempts if stage in ("техническая сборка","независимый визуальный допуск","проверка доказательств и финального файла") else search_rounds
                 rejected.append(f"Попытка {number}, {stage}: {failure}")
                 log.warning("MEDIA_ATTEMPT_REJECTED %s",rejected[-1])
@@ -764,8 +800,10 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     options=["replace"] if pos is not None else ["replan"]
                     # A missing native title/name is a layout problem, even if
                     # detected by the final receipt after an artistic pass.
-                    if isinstance(exc,VideoTypographyRejected) and (title or subtitle or brand) and typography_revision<2:
-                        options=["strengthen_typography"]
+                    if isinstance(exc,VideoTypographyRejected) and (title or subtitle or brand):
+                        # A text defect is not evidence against the stock clip underneath.
+                        source=None;pair=None
+                        options=["strengthen_typography"] if typography_revision<2 else ["replan"]
                     if not isinstance(exc,VideoTypographyRejected) and not layout_revision and "rights" not in causes and (pos is not None or isinstance(exc,VideoContinuityError)):
                         options.insert(0,"recut")
                     action=memory.record(failure,stage,options if render_attempts<limit else (),source=source,exclude=bool(source and "rights" in causes),

@@ -840,8 +840,8 @@ class InstantAgentRunner:
             uid = int(item["update_id"])
             if requested_kind(item["prompt"])=="video":
                 match=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",item["prompt"])
-                seconds=int(match.group(1)) if match else 12
-                title=bool(re.search(r"(?i)реклам|промо|титр|надпись|заголовок|текст на",item["prompt"]))
+                seconds=int(match.group(1)) if match else 8
+                title=bool(re.search(r"(?i)реклам|баннер|промо|титр|надпись|заголовок|текст на",item["prompt"]))
                 shots=reel_control.shot_count(item["prompt"])
                 required=reel_control.admission(seconds,title,shots) if 8<=seconds<=18 and (shots is None or 2<=shots<=8) else 600
                 if reel_resume.requested(item["prompt"]):required=4500

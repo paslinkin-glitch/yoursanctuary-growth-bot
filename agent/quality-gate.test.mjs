@@ -410,3 +410,28 @@ test("carousel requires every slide plus the independently reviewed order",()=>{
  x.artifact_sha256s.reverse();
  assert.equal(assess(q).stages[3].state,"blocked");
 });
+
+test("one inspected licensed original still needs two providers and the exact selected hash",()=>{
+ const q=artReport("image"), c=q.results[0].checks, search=c.image_source_search;
+ const source={source_url:search.selected_url,source_sha256:search.source_sha256};
+ Object.assign(c.source_and_rights,source);
+ Object.assign(c.production_preflight,{candidate_refs:[source.source_url],selected_source_ref:source.source_url,
+   source_inspections:[{...source,inspected:true,usable:true,real_camera:true,third_party_rights_risk:false,
+     reviewer_ref:"review-1",observation:"Natural light across the lake."}]});
+ assert.equal(assess(q).status,"ready");
+ const inspection=c.production_preflight.source_inspections[0];
+ inspection.source_sha256="a".repeat(64)===source.source_sha256?"b".repeat(64):"a".repeat(64);
+ assert.throws(()=>assess(q),/Single licensed/);
+ inspection.source_sha256=source.source_sha256;
+ search.searches.pop();
+ assert.throws(()=>assess(q),/two completed/);
+});
+
+test("Reel subtitle must match independent mobile reading",()=>{
+ const q=artReport("video_review"), c=q.results[0].checks;
+ c.typography_mobile.authored_lines={visible_title:"Первый свет",visible_subtitle:"За окном",public_name:"Твое пространство"};
+ Object.assign(c.independent_art_review,c.typography_mobile.authored_lines);
+ assert.equal(assess(q).status,"ready");
+ c.independent_art_review.visible_subtitle="За стеклом";
+ assert.throws(()=>assess(q),/transcription/);
+});

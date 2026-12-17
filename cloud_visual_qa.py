@@ -131,6 +131,7 @@ def weighted_review(review, kind):
 class CloudVisualReviewer:
     def __init__(self, bridge, tracker):
         self.bridge=bridge; self.tracker=tracker; self.calls=[]
+        self.photo_details={}
     def fallback_frame(self,prompt,images):
         from reel_backup import inspect_frame
         if self.bridge.pause_state().get("paused")!=0:raise RuntimeError("Агент на паузе")
@@ -160,10 +161,10 @@ class CloudVisualReviewer:
             try:response=self.bridge.vision_review(prompt,images)
             except (Timeout,ConnectionError,VisualTransportError) as exc:raise ReviewServiceUnavailable("Независимая визуальная проверка временно недоступна после двух попыток") from exc
         if response.get("ok") is not True or response.get("model") not in {MODEL, MODEL+"-external"} or not response.get("request_id"):
-            raise RuntimeError("Нет доказанного независимого ответа Cloudflare")
+            raise ReviewServiceUnavailable("Нет доказанного независимого ответа Cloudflare")
         usage=response.get("usage") or {}
         if type(usage.get("total_tokens")) is not int or usage["total_tokens"]<=0:
-            raise RuntimeError("Визуальная модель не сообщила расход токенов")
+            raise ReviewServiceUnavailable("Визуальная модель не сообщила расход токенов")
         self.tracker.record(usage, model=response["model"],provider="cloudflare",role="qa_vision",prompt_text=prompt)
         evidence={"reviewer_ref":response["request_id"],"model":response["model"],"usage":usage}
         self.calls.append(evidence)
@@ -208,6 +209,11 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
             score=weighted_review(data,"photo")
             break
         except RuntimeError as exc:
+            if isinstance(data,dict) and data.get("design_verdict")!="fail" and not data.get("critical_defects") and not data.get("issues") and (
+                data.get("artifact_inspected") is not True or data.get("passed") is not True or
+                type(data.get("critical_defects")) is not int or data.get("issues")!=[]):
+                if n or data.get("passed") is False:raise ReviewServiceUnavailable("Неполный ответ по фото") from exc
+                continue
             incomplete=str(exc).startswith(("Визуальная оценка неполная","Нет конкретного наблюдения по критерию","Визуальный ответ неизвестен"))
             if incomplete:
                 if n:raise ReviewServiceUnavailable(str(exc)) from exc
@@ -237,7 +243,25 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
             edges=[edge for edge,match in (("верхний",y0==0),("нижний",y1==h),("левый",x0==0),("правый",x1==w)) if match]
             real=" и ".join(edges)
             detail_prompt+=f"\nВАЖНО: это увеличенный фрагмент точного финального изображения, координаты {list(bounds)} из {w}×{h}. Только {real} края фрагмента совпадают с реальными краями финального холста. Остальные края — искусственная граница увеличения. Фрагмент программно расширен так, чтобы каждая пересекающаяся авторская строка входила целиком. Предмет за внутренней границей не обрезан в финальном файле. Целостность и читаемость также проверяются отдельно по полному виду. Реальные края, водяной знак, локальный дефект анатомии, искажение глифов внутри фрагмента или действительно нечитаемый участок остаются основанием для отказа. При дефекте укажи точное видимое нарушение."
-        detail,proof=reviewer.request(detail_prompt,[view])
+        cache=getattr(reviewer,"photo_details",{})
+        key=hashlib.sha256(json.dumps([DESIGN_HASH,MODEL,detail_prompt,bounds,view]).encode()).hexdigest()
+        for attempt in range(2):
+            detail,proof=cache[key] if key in cache else reviewer.request(detail_prompt,[view])
+            if not isinstance(detail,dict):raise ReviewServiceUnavailable("Нет результата осмотра "+name)
+            if detail.get("issues") or detail.get("critical_defects"):
+                if detail.get("inspected") is not True:raise ReviewServiceUnavailable("Нет подтверждения осмотра "+name)
+                break
+            readable=(name!="полный мобильный вид" or not expected_title or
+                      (type(detail.get("title_readable")) is bool and all(
+                          not expected or isinstance(detail.get(key),str)
+                          for key,expected in (("visible_title",expected_title),("visible_subtitle",expected_subtitle),("visible_brand",expected_brand)))))
+            if (detail.get("inspected") is True and type(detail.get("passed")) is bool and
+                    type(detail.get("critical_defects")) is int and detail["critical_defects"]==0 and
+                    detail.get("issues")==[] and isinstance(detail.get("observation"),str) and len(detail["observation"].strip())>=25 and readable):
+                break
+            if attempt or detail.get("passed") is False:
+                raise ReviewServiceUnavailable("Неполное подтверждение осмотра "+name)
+            detail_prompt+="\nВерни все требуемые поля осмотра этого же изображения."
         if not (detail.get("inspected") is True and detail.get("passed") is True and type(detail.get("critical_defects")) is int and detail["critical_defects"]==0 and detail.get("issues")==[] and isinstance(detail.get("observation"),str) and len(detail["observation"].strip())>=25):
             raise PhotoReviewRejected("Отдельный осмотр "+name+" не пройден: "+str(detail.get("issues",[]))[:150],design=design_issue(detail.get("issues")))
         if name=="полный мобильный вид" and expected_title:
@@ -260,6 +284,8 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
                               "; отдельный независимый мобильный осмотр прочитал фирменную строку: "+mobile_brand_transcription}
                 elif data.get("public_name_visible") is not True or data.get("public_name")!=expected_brand:
                     raise PhotoReviewRejected("Несогласованные наблюдения фактически видимого названия",design=True)
+        if index and not attempt:
+            cache[key]=(detail,proof)
         details.append({"view":name,"observation":detail["observation"],"bounds_px":list(bounds),**proof})
     if not all(type(data.get(x)) is bool for x in ("public_name_visible","people_visible","hands_visible","fingers_visible","object_contact_visible")):
         raise RuntimeError("Нет полной проверки деталей и бренда")
@@ -387,6 +413,9 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None,number
             if black_only and not attempt:
                 correction="\nПроверь тень и чёрный экран повторно: полный декод не обнаружил чёрного интервала."
                 continue
+            if all(re.search(r"(?i)титр|подзаголов|надпис|шрифт",str(r.get("observation"))) and
+                   not re.search(r"(?i)чужо|логотип|водян|анатом|монтаж|переход|скачок",str(r.get("observation"))) for r in defects):
+                raise VideoTypographyRejected(label+": "+str(defects)[:400],locate(defects[0].get("frame")))
             raise VideoReviewRejected(label+": "+str(defects)[:400],locate(defects[0].get("frame")))
         if errors:
             reported={r.get("frame") for r in rows if isinstance(r,dict) and type(r.get("frame")) is int} if isinstance(rows,list) else set()
@@ -425,6 +454,69 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None,number
         if str(index) not in entries:
             raise ReviewServiceUnavailable(f"{label}: кадр {index}/{expected} не подтверждён")
     return complete(2)
+
+def check_reel_text(data, title, subtitle, brand):
+    """Compare the independent mobile reading with the authored lines locally."""
+    def norm(value):
+        return " ".join(unicodedata.normalize("NFKC",value).casefold().split())
+    for key,expected in (("visible_title",title),("visible_subtitle",subtitle),("public_name",brand)):
+        if not expected:continue
+        if not isinstance(data.get(key),str):
+            raise ReviewServiceUnavailable("Нет мобильной транскрипции "+key)
+        if norm(data[key])!=norm(expected):
+            raise VideoTypographyRejected("Не читается дословно: "+key)
+
+
+def final_reel_review(reviewer,prompt,overview,title,subtitle,brand):
+    correction=""
+    for attempt in range(2):
+        data,evidence=reviewer.request(prompt+correction,overview)
+        try:
+            return validate_reel_review(data,evidence,title,subtitle,brand)
+        except ReviewServiceUnavailable:
+            # Never use a format retry to erase a negative decision.
+            if (attempt or not isinstance(data,dict) or data.get("issues") or
+                    data.get("passed") is False or data.get("design_verdict")=="fail" or
+                    data.get("critical_defects") or data.get("artifact_inspected") is False or
+                    data.get("legacy_logo_absent") is False or data.get("forbidden_slogan_absent") is False):
+                raise
+            correction="\nПовторно проверь тот же экспорт. Заполни недостающие поля без догадок. Проверь design_verdict, баллы, наблюдения и транскрипцию мобильного кадра."
+
+
+def validate_reel_review(data,evidence,expected_title,expected_subtitle,expected_brand):
+    has_type=bool(expected_title or expected_subtitle or expected_brand)
+    scores=data.get("artistic_scores") if isinstance(data,dict) else None
+    if isinstance(scores,dict) and data.get("artifact_inspected") is True:
+        low=[k for k,v in scores.items() if k in WEIGHTS["video"] and type(v) is int and 1<=v<=4]
+        if low:
+            if low==["typography"] and has_type and not data.get("critical_defects") and not data.get("issues"):
+                raise VideoTypographyRejected("Оценка типографики 1–4")
+            raise VideoReviewRejected("Художественная оценка 1–4: "+", ".join(low))
+    try:score=weighted_review(data,"video")
+    except RuntimeError as exc:
+        if (isinstance(data,dict) and data.get("artifact_inspected") is True and
+            ((data.get("passed") is False and isinstance(data.get("issues"),list) and data["issues"]) or
+             (type(data.get("critical_defects")) is int and data["critical_defects"]>0) or
+             str(exc).startswith(("Художественная оценка ниже","Отклонено MDS")))):
+            issues=data.get("issues") or []
+            if has_type and issues and all(design_issue(i) and not re.search(
+                    r"(?i)сюжет|сценари|связ[ьи] с продукт|композиц|чужо|логотип|водян|анатом|монтаж",str(i)) for i in issues):
+                raise VideoTypographyRejected(str(exc)) from exc
+            raise VideoReviewRejected(str(exc)) from exc
+        raise ReviewServiceUnavailable("Не получена полная независимая художественная оценка: "+str(exc)) from exc
+    for key in ("story_key","scene_key","brand_observation","anatomy_observation"):
+        if not isinstance(data.get(key),str) or len(data[key].strip())<12:raise ReviewServiceUnavailable("Нет наблюдения: "+key)
+    if data.get("forbidden_slogan_absent") is not True or data.get("legacy_logo_absent") is not True:
+        raise VideoReviewRejected("Визуальное нарушение бренда") if data.get("forbidden_slogan_absent") is False or data.get("legacy_logo_absent") is False else ReviewServiceUnavailable("Нет подтверждения брендинга")
+    if type(data.get("public_name_visible")) is not bool:
+        raise ReviewServiceUnavailable("Нет подтверждения видимости названия")
+    if expected_brand and data["public_name_visible"] is not True:
+        raise VideoTypographyRejected("Требуемое название бренда не видно или не читается дословно")
+    if has_type and data.get("text_visible") is not True:
+        raise VideoTypographyRejected("Обязательный титр не виден")
+    check_reel_text(data,expected_title,expected_subtitle,expected_brand)
+    return data,evidence,score
+
 
 def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None,edit_cuts=(),expected_title="",expected_subtitle="",expected_brand="",title_start=None):
     sha=exact_hash(path)
@@ -494,33 +586,9 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
     art_prompt=(artistic_prompt("video",task,caption,history,reference)+
         "\nВходы: последовательные листы кадров, слева направо; оценить завязку, развитие, финал как одну целостную последовательность; авторская необязательная творческая деталь не является буквальным требованием владельца. Не требуй каждый сюжетный элемент в каждой группе. Не оценивать звук по картинкам, аудиопоток проверен технически.")
     if has_type:
-        art_prompt+="\nПоследний вход — отдельный фактический мобильный кадр из этого экспорта, не продолжение сюжета. Прочитай видимые строки на нём; не делай вывод о читаемости только по миниатюрам. Проверь обязательные строки: "+json.dumps({"title":expected_title,"subtitle":expected_subtitle,"brand":expected_brand},ensure_ascii=False)+". Подпись публикации не должна дословно повторяться в кадре. Не считай запись интерфейса или показ устройства обязательными, если владелец этого не заказывал. Связь с продуктом может быть выражена сценой, титром и названием. Не приписывай отсутствующий текст. Если название видно, public_name — фактически прочитанная строка."
-    data,evidence=reviewer.request(art_prompt,overview)
-    if isinstance(data,dict) and data.get("passed") is True and not data.get("issues") and data.get("critical_defects")==0 and "design_verdict" not in data:
-        data,evidence=reviewer.request(art_prompt+" Обязательно заполни design_verdict после проверки тех же кадров.",overview)
-    try:score=weighted_review(data,"video")
-    except RuntimeError as exc:
-        if (isinstance(data,dict) and data.get("artifact_inspected") is True and
-            ((data.get("passed") is False and isinstance(data.get("issues"),list) and data["issues"]) or
-             (type(data.get("critical_defects")) is int and data["critical_defects"]>0) or
-             str(exc).startswith(("Художественная оценка ниже","Отклонено MDS")))):
-            issues=data.get("issues") or []
-            if has_type and issues and all(design_issue(i) and not re.search(
-                    r"(?i)сюжет|сценари|связ[ьи] с продукт|композиц|чужо|логотип|водян|анатом|монтаж",str(i)) for i in issues):
-                raise VideoTypographyRejected(str(exc)) from exc
-            raise VideoReviewRejected(str(exc)) from exc
-        raise ReviewServiceUnavailable("Не получена полная независимая художественная оценка: "+str(exc)) from exc
-    for key in ("story_key","scene_key","brand_observation","anatomy_observation"):
-        if not isinstance(data.get(key),str) or len(data[key].strip())<12:raise ReviewServiceUnavailable("Нет наблюдения: "+key)
-    if data.get("forbidden_slogan_absent") is not True or data.get("legacy_logo_absent") is not True:
-        raise VideoReviewRejected("Визуальное нарушение бренда") if data.get("forbidden_slogan_absent") is False or data.get("legacy_logo_absent") is False else ReviewServiceUnavailable("Нет подтверждения брендинга")
+        art_prompt+="\nПоследний вход — отдельный мобильный кадр этого экспорта. Дословно прочитай строки с него. Добавь в JSON visible_title (заголовок), visible_subtitle (подзаголовок), public_name (название продукта). Для отсутствующих строк укажи пустую строку. Не восстанавливай текст по подписи. Подпись публикации не обязана появляться в кадре. Связь с продуктом может быть выражена сценой, титром и названием. Не требуй экран устройства без заказа."
+    data,evidence,score=final_reel_review(reviewer,art_prompt,overview,expected_title,expected_subtitle,expected_brand)
     if exact_hash(path)!=sha:raise RuntimeError("Изменился проверенный ролик")
-    if type(data.get("public_name_visible")) is not bool:
-        raise ReviewServiceUnavailable("Нет подтверждения видимости названия")
-    if expected_brand and (data["public_name_visible"] is not True or data.get("public_name")!=expected_brand):
-        raise VideoTypographyRejected("Требуемое название бренда не видно или не читается дословно")
-    if has_type and data.get("text_visible") is not True:
-        raise VideoTypographyRejected("Обязательный титр не виден")
     return {**data,**evidence,"status":"pass","reviewed_sha256":sha,"reviewer_kind":"separate_agent","weighted_score":score,
         "decoded_all_frames":True,"sample_gap_seconds":0.5,"duration_seconds":duration,"audio_streams":0,
         "frame_groups":batch_evidence,"critical_transition_review":critical_evidence,"critical_frames_inspected":True,"critical_frame_numbers":critical_numbers}

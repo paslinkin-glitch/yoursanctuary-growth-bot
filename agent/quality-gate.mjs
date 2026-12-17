@@ -24,6 +24,14 @@ function validateDesign(r,kind,art) {
       "MDS 3.0: typography outside safe area");
   }
   if(video){
+    const lines=c.typography_mobile?.authored_lines;
+    if (lines) {
+      const normalize=s=>s.normalize("NFKC").trim().replace(/\s+/gu," ").toLowerCase();
+      checked(c.typography_mobile.reviewed_sha256===r.artifact_sha256 &&
+        ["visible_title","visible_subtitle","public_name"].every(k=>typeof lines[k]==="string" &&
+          (!lines[k] || (nonempty(art[k]) && normalize(lines[k])===normalize(art[k])))),
+        "Reel mobile transcription does not match the authored lines");
+    }
     const time=c.temporal_review?.duration_seconds;
     const sources=c.video_source_policy?.source_clips;
     checked(time>=standard.reel.seconds[0] && time<=standard.reel.seconds[1] &&
@@ -255,7 +263,19 @@ export function assess(report,{requirePhotoTypography=false}={}) {
       }
       if (key === "production_preflight" && check.status === "pass") {
         checked(["ad", "organic"].includes(check.purpose), "Preflight requires the actual content purpose");
-        checked(Array.isArray(check.candidate_refs) && new Set(check.candidate_refs.filter(nonempty)).size >= 2,
+        const search = r.checks.image_source_search;
+        const single = kind === "image" && search?.route === "licensed_photo" &&
+          search.status === "pass" && check.candidate_refs?.length === 1;
+        if (single) {
+          const ins = check.source_inspections?.[0], rights = r.checks.source_and_rights;
+          checked(check.source_inspections?.length === 1 && ins?.inspected === true &&
+            ins.usable === true && ins.real_camera === true && ins.third_party_rights_risk === false &&
+            nonempty(ins.reviewer_ref) && nonempty(ins.observation) && ins.source_url === search.selected_url &&
+            search.selected_url === check.selected_source_ref && rights?.source_url === search.selected_url &&
+            ins.source_sha256 === search.source_sha256 && rights.source_sha256 === search.source_sha256,
+            "Single licensed photograph requires inspection of the selected original");
+        }
+        checked(Array.isArray(check.candidate_refs) && new Set(check.candidate_refs.filter(nonempty)).size >= (single ? 1 : 2),
           "Preflight requires two distinct inspected source choices");
         checked(nonempty(check.selected_source_ref) && check.candidate_refs.includes(check.selected_source_ref),
           "Preflight requires a selected inspected source");

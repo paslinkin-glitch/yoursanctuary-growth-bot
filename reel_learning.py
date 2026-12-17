@@ -39,6 +39,7 @@ class Memory:
         self.readonly=readonly
         self.rows=load(self.path).get("events",[])
         self.stats=defaultdict(Counter)
+        self.accepted_plans=Counter()
         self.counts=Counter()
         self.banned=set()
         self.bad_pairs=set()
@@ -63,6 +64,10 @@ class Memory:
                         if part.strip(" ;"):self.counts.update(causes(part))
 
     def observe(self,e,local):
+        if e.get("stage")=="accepted_plan":
+            if type(e.get("shots")) is int and 2<=e["shots"]<=8:
+                self.accepted_plans[e["shots"]]+=1
+            return
         self.counts.update(e["causes"])
         if local and e.get("export"):self.rejected.add(e["export"])
         if e.get("exclude") and e.get("source") and (local or "rights" in e["causes"]):
@@ -103,6 +108,11 @@ class Memory:
         self.save()
         return action
 
+    def accepted(self,shots):
+        self.outcome("pass")
+        self.rows.append(dict(stage="accepted_plan",shots=shots,causes=[]))
+        self.save()
+
     def guidance(self):
         hints={"rights":"проверь даже мелкие марки на одежде и обуви","focus":"чёткий главный объект во всём плане",
                "cut":"совмести свет, направление движения и фокус на стыке","light":"без провалов экспозиции",
@@ -118,7 +128,8 @@ class Memory:
             def cost(s):return abs(len(s)-len(anchor))+sum(i!=j for i,j in zip(s,anchor))
             best=min(map(cost,choices))
             choices=[s for s in choices if cost(s)==best]
-        return choices
+        # Tie-break only among feasible, inspected plans. Never reuse footage here.
+        return sorted(choices,key=lambda seq:-self.accepted_plans[len(seq)])
 
 def target(exc,meta,selected):
     import bisect

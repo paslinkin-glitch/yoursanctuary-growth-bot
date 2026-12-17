@@ -116,3 +116,32 @@ class Recovery(unittest.TestCase):
             mp.construct_receipt("video",1,"draft","",self.root/"fixture",[],[],{},[],[],{}, {},
                 {"status":"pass","reviewed_sha256":"wrong"}, {},{}, {},{}, "ad",0)
         self.assertNotIsInstance(ctx.exception,VideoTypographyRejected)
+
+class BudgetAndHistory(unittest.TestCase):
+    def test_preserve_explicit_duration_and_fit_default(self):
+        from reel_control import choose_duration,reserve,admission
+        amount=reserve(8,True,2)
+        self.assertEqual(choose_duration(amount,None,True,2),9)
+        self.assertEqual(choose_duration(amount,12,True,2),0)
+        self.assertEqual(choose_duration(amount-1,None,True,2),0)
+        self.assertEqual(choose_duration(80000,18,True,5),18)
+        self.assertEqual(admission(12,False,2),26600)
+        self.assertLessEqual(admission(8,True,3),30000)
+
+    def test_history_prioritizes_only_feasible_choices(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            m=Memory(11,root/"lessons",root)
+            m.accepted(3)
+            m=Memory(12,root/"lessons",root)
+            by={i:dict(source_sha256=str(i)) for i in range(4)}
+            self.assertEqual(m.filter([(0,1),(0,2,1)],by)[0],(0,2,1))
+            m.banned.add("2")
+            self.assertEqual(m.filter([(0,1),(0,2,1)],by),[(0,1)])
+
+    def test_visible_title_defect_targets_layout(self):
+        from cloud_visual_qa import VideoTypographyRejected
+        r=Mock(spec=["request"])
+        r.request.return_value=({"frames":[dict(frame=1,status="defect",observation="Титр обрезан справа у края кадра")]},{})
+        with self.assertRaises(VideoTypographyRejected):
+            review_temporal_packet(r,"test",["a"],label="review",numbers=[0])

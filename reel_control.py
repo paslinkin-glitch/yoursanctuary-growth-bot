@@ -34,8 +34,8 @@ def shot_count(prompt):
 
 
 def admission(seconds, title, shots=None):
-    # Route, copy, three inspections, one editorial decision and full review.
-    return 3000 + max(3,shots or 0) * 1700 + 4200 + reserve(seconds, title, shots or 2)
+    # Route, copy, minimum inspections, one editorial decision and full review.
+    return 3000 + source_count(shots) * 1700 + 4200 + reserve(seconds, title, shots or 2)
 
 
 def inspection_key(candidate, prompt, image, model):
@@ -82,3 +82,14 @@ def best_opening(frames, length, proposed):
     options = range(max(0,at-4), min(last,at+4)+1)
     best = max(options, key=score, default=at)
     return best/4 if score(best)>max(3,score(at)+2) else proposed
+
+
+def choose_duration(available_tokens, requested, title, shots, *, overhead=0):
+    """Only shorten an unspecified duration. A zero result means no safe plan."""
+    lengths = (requested,) if requested is not None else range(12, 7, -1)
+    return next((n for n in lengths if 8 <= n <= 18 and
+                 overhead + reserve(n, title, shots) <= available_tokens), 0)
+
+
+def source_count(shots):
+    return max(2, shots or 0)

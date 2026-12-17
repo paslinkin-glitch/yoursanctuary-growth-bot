@@ -32,8 +32,10 @@ class ProductionTests(unittest.TestCase):
         return [StockCandidate("pexels",kind,"fixture","https://www.pexels.com/"+("photo" if kind=="photo" else "video")+"/fixture-"+str(i)+"/",
                      "https://images.pexels.com/fixture"+str(i),"Pexels License","TEST AUTHOR",
                      sha256=str(i+1)*64,license_url="https://www.pexels.com/license/") for i in range(2)]
-    def verify_receipt(self,kind,path,review,meta):
-        candidates=self.sources(kind)
+    def verify_receipt(self,kind,path,review,meta,*,single=False):
+        candidates=self.sources(kind)[:1 if single else 2]
+        inspections={i:dict(observation=OBS,inspected=True,usable=True,real_camera=True,third_party_rights_risk=False,
+                            source_url=c.page_url,source_sha256=c.sha256,reviewer_ref="mock") for i,c in enumerate(candidates)}
         search=[{"provider":"pexels","query":"fixture test","search_url":"https://www.pexels.com/search/fixture/","completed":True,"observation":OBS,
                  "candidates":[{"url":c.page_url,"reason":OBS,"disposition":"eligible","downloaded_sha256":c.sha256} for c in candidates]},
                 {"provider":"wikimedia","query":"fixture test","search_url":"https://commons.wikimedia.org/w/index.php","completed":True,"observation":OBS,"candidates":[]}]
@@ -41,7 +43,7 @@ class ProductionTests(unittest.TestCase):
         text_qa=SimpleNamespace(checks={"ai_qa":{"model":"mock","score":9}})
         metrics=luma_metrics(path,kind,meta,self.work)
         report,entry,_=construct_receipt(kind,9999999,"TEST_FIXTURE_"+kind,"A technical fixture.",path,candidates,search,
-                {0:{"observation":OBS},1:{"observation":OBS}},[0,1],[0] if kind=="photo" else [0,1],pre,
+                inspections,list(inspections),[0] if kind=="photo" else [0,1],pre,
                 {"reviewer_ref":"mock"},review,meta,metrics,benchmark(kind),text_qa,"organic",0)
         cat=json.loads(CAT.read_text());cat["entries"].append(entry)
         rp=self.work/"receipt.json";cp=self.work/"catalog.json";bp=self.work/"caption.txt"
@@ -66,6 +68,31 @@ class ProductionTests(unittest.TestCase):
         meta["photo_typography"]={"policy":"photo_title_v1","required":False,"owner_no_text":True,"owner_exception":"без текста"}
         with Image.open(out) as im:self.assertEqual(im.format,"PNG")
         self.verify_receipt("photo",out,{**art("photo"),"reviewed_sha256":exact_hash(out)},meta)
+    def test_single_licensed_photo_to_delivery_gate(self):
+        from unittest.mock import Mock,patch
+        from licensed_media import acquire_verified
+        c=self.sources("photo")[0]
+        src=self.work/"one.png"
+        Image.new("RGB",(1200,1600),"green").save(src)
+        stock=SimpleNamespace(used_hashes=set(),used_urls=set(),session=None)
+        def results(stock,provider,q,kind):
+            return ([c] if provider=="pexels" else []),False
+        with patch("licensed_media._cache_api",side_effect=results),patch("licensed_media.select_license",return_value=c.license_url),patch(
+                "licensed_media.download_stock_file",return_value=(src,exact_hash(src),src.stat().st_size)):
+            candidates,records=acquire_verified(stock,["fixture"],"photo",self.work,lambda:None)
+        self.assertEqual(len(candidates),1)
+        self.assertGreaterEqual(len({r["provider"] for r in records if r["completed"]}),2)
+        review=Mock()
+        proof=dict(reviewer_ref="fixture",model="test",usage={})
+        review.request.side_effect=[(dict(inspected=True,usable=True,real_camera=True,third_party_rights_risk=False,observation=OBS),proof),
+            (dict(passed=True,same_artistic_language=True,no_duplicate_story_or_scene=True,selected_source_ids=["A"],
+                  crop_anchor="center",color_grade="neutral",feasible_plan=OBS,catalog_comparison=OBS),proof)]
+        self.assertEqual(preflight(review,candidates,"test","","",self.work,"photo","organic")[-1],[0])
+        out=self.work/"single.png"
+        meta=render_editorial_photo(src,out)
+        meta["photo_typography"]={"policy":"photo_title_v1","required":False,"owner_no_text":True,"owner_exception":"без текста"}
+        self.verify_receipt("photo",out,{**art("photo"),"reviewed_sha256":exact_hash(out)},meta,single=True)
+
     def test_photo_title_required_and_explicit_exception(self):
         self.assertFalse(photo_no_text_exception("Подготовь зимнее утро согласно манифесту"))
         self.assertTrue(photo_no_text_exception("Фото без каких-либо надписей"))
@@ -115,6 +142,7 @@ class ProductionTests(unittest.TestCase):
                 if "artistic_scores" in data:
                     data["text_visible"]=True
                     data["artistic_scores"]["typography"]=9
+                    data["visible_title"]="Первый свет"
                 return data,proof
         review=review_video(path,self.work/"full",Technical(),"fixture","caption","history","benchmark",critical_times=info["cut_times"],expected_title="Первый свет",title_start=0)
         self.assertEqual(len(review["frame_groups"]),8)
@@ -141,12 +169,14 @@ class ProductionTests(unittest.TestCase):
         retry=next_video_queries(queries,1,checked)
         self.assertEqual(retry,["open window curtains movement","walk outside doorway movement","forest sunrise movement"])
         self.assertNotEqual(next_video_queries(queries,2,checked),retry)
-    def test_reels_role_complementarity_and_no_reversed_repeat(self):
+    def test_reels_role_complementarity_and_ordered_repair(self):
         rows={0:{"roles":["hook"]},1:{"roles":["resolution"]},2:{"roles":["transition"]},3:{"roles":["resolution"]}}
         self.assertEqual(video_sequences(rows,[1,2]),[])
         self.assertIn((0,1),video_sequences(rows,[0,1,2]))
         self.assertIn((0,2,1),video_sequences(rows,[0,1,2]))
-        self.assertNotIn((0,1),video_sequences(rows,[0,1,3],[[1,0]]))
+        self.assertNotIn((0,1),video_sequences(rows,[0,1,3],[[0,1]]))
+        rows[0]["roles"].append("resolution");rows[1]["roles"].append("hook")
+        self.assertIn((1,0),video_sequences(rows,[0,1,3],[[0,1]]))
         self.assertIn((0,3),video_sequences(rows,[0,1,3],[[1,0]]))
     def test_reels_role_reviewer_is_not_full_story_reviewer(self):
         c=self.sources("video")[0]
