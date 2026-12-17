@@ -141,7 +141,7 @@ def run_limits_at(now: datetime | None = None) -> dict:
             for key in ("token_budget", "max_daily_tokens"):
                 ceiling = 2 * BASE_RUN_LIMITS[key]
                 if policy["starts_at"] == "2026-12-17T00:00:00Z" and policy["expires_at"] == "2026-12-18T00:00:00Z":
-                    ceiling = 500000 if key == "max_daily_tokens" else 100000
+                    ceiling = 600000 if key == "max_daily_tokens" else 100000
                 if type(policy[key]) is not int or not BASE_RUN_LIMITS[key] <= policy[key] <= ceiling:
                     return dict(BASE_RUN_LIMITS)
             limits.update(token_budget=policy["token_budget"], max_daily_tokens=policy["max_daily_tokens"])
