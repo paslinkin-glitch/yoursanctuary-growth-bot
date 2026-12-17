@@ -1,0 +1,158 @@
+{
+  "update_id": 318525809,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Нет резерва на дополнительный осмотр",
+  "tokens_used": 18773,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 847,
+      "completion_tokens": 27,
+      "total_tokens": 874,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 630,
+      "completion_tokens": 34,
+      "total_tokens": 664,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 398,
+      "completion_tokens": 39,
+      "total_tokens": 437,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 630,
+      "completion_tokens": 37,
+      "total_tokens": 667,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 630,
+      "completion_tokens": 34,
+      "total_tokens": 664,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1725,
+      "completion_tokens": 34,
+      "total_tokens": 1759,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 534,
+      "completion_tokens": 30,
+      "total_tokens": 564,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 534,
+      "completion_tokens": 29,
+      "total_tokens": 563,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1815,
+      "completion_tokens": 30,
+      "total_tokens": 1845,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 624,
+      "completion_tokens": 27,
+      "total_tokens": 651,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1512,
+      "completion_tokens": 173,
+      "total_tokens": 1685,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1512,
+      "completion_tokens": 179,
+      "total_tokens": 1691,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1512,
+      "completion_tokens": 158,
+      "total_tokens": 1670,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1512,
+      "completion_tokens": 156,
+      "total_tokens": 1668,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1512,
+      "completion_tokens": 188,
+      "total_tokens": 1700,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1512,
+      "completion_tokens": 159,
+      "total_tokens": 1671,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    }
+  ],
+  "run_tokens_used": 18773,
+  "kind": "video",
+  "causes": [
+    "budget"
+  ]
+}
