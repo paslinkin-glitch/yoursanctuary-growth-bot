@@ -554,15 +554,71 @@ def retry_stock_queries(queries,attempt):
         if variant and variant!=q.lower():terms.append(variant)
     return list(dict.fromkeys(terms+original[attempt%len(original):]+original[:attempt%len(original)]))[:3] if original else []
 
-def next_video_queries(queries,attempt,inspections):
-    initial=list(dict.fromkeys(str(q).strip() for q in queries if str(q).strip()))[:3]
-    if not attempt or not initial:return initial
+_VIDEO_THEME_CUES={
+    "rush":re.compile(r"(?i)спеш|тороп|бег(?:у|ом|ут|ает)?|опозд|rush|hast|hurry|commut|на работу|to work|office|офис"),
+    "morning":re.compile(r"(?i)утр|рассвет|morning|sunrise|dawn"),
+    "city":re.compile(r"(?i)город|улиц|urban|city|street|метро|metro"),
+    "person":re.compile(r"(?i)девушк|женщ|мужчин|человек|люд|пешеход|прохож|woman|girl|man|person|people|walk"),
+}
+_VIDEO_THEME_QUERIES={
+    "hook":("person walking briskly city","woman walking street morning","busy sidewalk commuter","silhouette walking city"),
+    "transition":("city street movement","urban commute morning","rushing feet city"),
+    "resolution":("morning city light wide","city skyline morning","soft morning street","urban morning atmosphere"),
+}
+def _unique_queries(items):
+    return list(dict.fromkeys(str(q).strip() for q in items if str(q).strip()))
+def video_search_themes(prompt,concept=""):
+    """Owner-authorized semantic video themes, never only the literal object."""
+    text=(str(prompt or "")+" "+str(concept or "")).casefold()
+    cues={name for name,pattern in _VIDEO_THEME_CUES.items() if pattern.search(text)}
+    if not cues:return {}
+    if "rush" in cues:cues.update({"morning","city","person"})
+    themes={}
+    if "person" in cues:themes["hook"]=list(_VIDEO_THEME_QUERIES["hook"])
+    if "city" in cues or "morning" in cues:
+        themes["transition"]=list(_VIDEO_THEME_QUERIES["transition"])
+        themes["resolution"]=list(_VIDEO_THEME_QUERIES["resolution"])
+    return themes
+def next_video_queries(queries,attempt,inspections,*,prompt="",concept="",used_queries=()):
+    initial=_unique_queries(queries)[:3]
+    used={str(q).strip().casefold() for q in used_queries if str(q).strip()}
+    themes=video_search_themes(prompt,concept)
+    def fresh(items):
+        return [q for q in _unique_queries(items) if q.casefold() not in used]
+    if not attempt:
+        picks=[]
+        if initial:picks.append(initial[0])
+        if themes.get("hook"):picks.append(themes["hook"][0])
+        if themes.get("resolution"):picks.append(themes["resolution"][0])
+        picks+=initial+themes.get("hook",[])+themes.get("transition",[])+themes.get("resolution",[])
+        return fresh(picks)[:3]
     roles={r for row in (inspections or {}).values() if row.get("usable") and row.get("real_camera") and not row.get("third_party_rights_risk") for r in row.get("roles",[])}
     if "hook" not in roles:
-        return list(dict.fromkeys([q+(" movement" if attempt==1 else " motion") for q in initial]))[:3]
-    if "resolution" not in roles:
-        return list(dict.fromkeys([q+(" wide" if attempt==1 else " wide shot") for q in initial]))[:3]
-    return retry_stock_queries(initial,attempt)
+        priority=themes.get("hook",[])+themes.get("transition",[])+themes.get("resolution",[])
+    elif "resolution" not in roles:
+        priority=themes.get("resolution",[])+themes.get("transition",[])+themes.get("hook",[])
+    else:
+        priority=themes.get("transition",[])+themes.get("hook",[])+themes.get("resolution",[])
+    fallback=[q+(" movement" if attempt==1 else " motion") for q in initial]
+    fallback+=[q+(" wide" if attempt==1 else " wide shot") for q in initial]
+    fallback+=initial+retry_stock_queries(initial,attempt)
+    return fresh(priority+fallback)[:3]
+
+def source_batch_key(candidates):
+    return tuple(sorted(c.sha256 for c in candidates))
+
+def video_search_blocker(candidates,inspections,requested_count,searches):
+    by=inspections or {}
+    usable=[i for i,row in by.items() if row.get("usable") and row.get("real_camera") and not row.get("third_party_rights_risk")]
+    roles={r:sum(r in by[i].get("roles",[]) for i in usable) for r in ("hook","transition","resolution")}
+    missing=[r for r in ("hook","transition","resolution") if roles[r]==0]
+    queries=_unique_queries(s.get("query","") for s in searches if s.get("query"))
+    need=str(requested_count) if requested_count else "2–8"
+    detail=(f"Три цикла поиска исчерпаны: осмотрено {len(candidates)}, пригодно {len(usable)}; "
+            f"роли hook={roles['hook']}, transition={roles['transition']}, resolution={roles['resolution']}; "
+            f"нужно планов: {need}; не хватает: {', '.join(missing) if missing else 'совместимой последовательности'}")
+    if queries:detail+="; темы: "+"; ".join(queries[-4:])
+    return detail
 
 def exhaustion_receipt(records,candidates,inspections):
     """Every downloaded candidate must be inspected independently, not presumed rejected."""
@@ -662,7 +718,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
             attempted_hashes.update(memory.banned)
             # Do not invalidate per-clip inspections when the editing strategy changes.
         previous=[]; failure=""; rejected=[]; cached_by=None
-        failed_searches=[]; had_eligible=False; generation_auth=None
+        failed_searches=[]; had_eligible=False; generation_auth=None; failed_source_sets=set()
         # Separate search rounds from *export* attempts. No source is lost just
         # because a font, contrast or page layout failed. The catalog and exact
         # delivery gates remain downstream of the accepted final export.
@@ -717,8 +773,12 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     search_round=search_rounds;search_rounds+=1
                     if kind=="video":
                         need_video_batch=False
+                        used_queries={str(s.get("query") or "") for s in searches if s.get("query")}
+                        queries=next_video_queries(route["stock_queries"],search_round,cached_by,
+                                                   prompt=prompt,concept=route.get("concept",""),used_queries=used_queries)
+                        log.info("VIDEO_SEARCH_QUERIES round=%s queries=%s",search_round,queries)
                         try:
-                            fresh,logs=acquire_verified(runner.stock,next_video_queries(route["stock_queries"],search_round,cached_by),kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,search_round=search_round,video_limit=batch_limit)
+                            fresh,logs=acquire_verified(runner.stock,queries,kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,search_round=search_round,video_limit=batch_limit)
                         except SourceExhausted as exhausted:
                             fresh,logs=exhausted.candidates,exhausted.searches
                         candidates.extend(fresh);searches.extend(logs)
@@ -726,6 +786,9 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                             attempted_hashes.add(c.sha256);attempted_refs.extend([c.page_url,c.download_url])
                     else:
                         candidates,searches=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],search_round),kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,search_round=search_round)
+                batch_key=source_batch_key(candidates)
+                if batch_key in failed_source_sets:
+                    raise SourceExhausted("Новый поисковый цикл не дал новых исходников: ранее отклонённый набор не повторяется.",candidates,inspections=cached_by)
                 stage="предварительный осмотр"
                 if retained_plan is not None:
                     pre,pre_ref,by,usable,selected=retained_plan
@@ -879,6 +942,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         if c.page_url:attempted_refs.append(c.page_url)
                         if c.download_url:attempted_refs.append(c.download_url)
                     if kind=="video":
+                        failed_source_sets.add(source_batch_key(candidates or exc.candidates))
                         cached_by=exc.inspections or cached_by
                         retained_plan=None;layout_revision=0;need_video_batch=True
                     else:
@@ -899,6 +963,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         continue
                     if search_rounds<3 and render_attempts<limit and runner.router.tracker.remaining_run_tokens()>=4600:
                         recovery.append({"stage":"source_search","action":"new_batch","round":search_rounds});continue
+                    if kind=="video":
+                        raise RuntimeError(video_search_blocker(candidates,cached_by,requested_count,searches)+"; "+"; ".join(rejected)[-260:]) from exc
                     raise RuntimeError("; ".join(rejected)[-650:]) from exc
                 # Infrastructure/proof validation failures are not artistic rejections.
                 repairable=(stage=="техническая сборка" and design_issue(failure)) or (stage=="независимый визуальный допуск" and isinstance(exc,PhotoReviewRejected) and exc.design)

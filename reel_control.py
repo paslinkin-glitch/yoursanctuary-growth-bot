@@ -34,7 +34,10 @@ def reserve(seconds, title, clips=3):
 
 def shot_count(prompt):
     import re
-    match=re.search(r"(?i)\b(\d+)\s*(?:план(?:а|ов)?|клип(?:а|ов)?)\b",prompt)
+    # A range such as «2–8 планов» is a permission, not a demand for 8 plans.
+    if re.search(r"(?i)\b\d+\s*[-–—]\s*\d+\s*(?:план(?:а|ов)?|клип(?:а|ов)?)\b",str(prompt or "")):
+        return None
+    match=re.search(r"(?i)\b(\d+)\s*(?:план(?:а|ов)?|клип(?:а|ов)?)\b",str(prompt or ""))
     return int(match[1]) if match else None
 
 

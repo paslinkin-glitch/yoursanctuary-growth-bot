@@ -46,6 +46,11 @@ STOCK_SOURCES: List[Dict[str, Any]] = [
     {"id": "magnific", "name": "Magnific / Freepik", "kinds": ("video", "photo"), "mode": "catalog_only", "license": "Freepik Free License"},
 ]
 
+# Owner-authorized open video catalogs whose official pages link directly to
+# the original MP4. They still require an exact license receipt and visual
+# inspection before a clip can enter a plan.
+PUBLIC_VIDEO_PROVIDERS = ("mixkit", "coverr", "vidsplay", "dareful", "beachfront", "nps")
+
 OWNER_REJECTED_SHA256 = {
     "b6bcb358a1e1b1301d9f48909fbcc58d379269e499ed882881c2176de12e0d12",
     "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889",
@@ -602,9 +607,28 @@ class StockAggregator:
                     download_url=full_url,
                     license_name=cfg["license"],
                     author=provider_id,
+                    origin_verified=True,
                 )
             )
         return out
+
+    def _search_mixkit(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_public_video_catalog("mixkit", query) if kind == "video" else []
+
+    def _search_coverr(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_public_video_catalog("coverr", query) if kind == "video" else []
+
+    def _search_vidsplay(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_public_video_catalog("vidsplay", query) if kind == "video" else []
+
+    def _search_dareful(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_public_video_catalog("dareful", query) if kind == "video" else []
+
+    def _search_beachfront(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_public_video_catalog("beachfront", query) if kind == "video" else []
+
+    def _search_nps(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_public_video_catalog("nps", query) if kind == "video" else []
 
     def search(self, query: str, kind: str, *, min_providers: int = 2) -> StockSearchResult:
         res = StockSearchResult()
@@ -617,7 +641,14 @@ class StockAggregator:
         if kind == "photo":
             adapters.extend([("stocksnap", lambda: self._search_stocksnap(query, kind)), ("wordpress", lambda: self._search_wordpress(query, kind)), ("flickr", lambda: self._search_flickr(query, kind))])
         adapters.append(("wikimedia", lambda: self._search_wikimedia(query, kind)))
-        # Scraped previews have no per-file rights proof. Excluded from automatic acquisition.
+        if kind == "video":
+            for provider_id in PUBLIC_VIDEO_PROVIDERS:
+                adapters.append((
+                    provider_id,
+                    lambda p=provider_id: self._search_public_video_catalog(p, query),
+                ))
+        # These open catalogs are now owner-authorized; license URL, source
+        # page, exact file URL and independent visual inspection still apply.
 
         successful_providers = 0
         for provider_id, fn in adapters:

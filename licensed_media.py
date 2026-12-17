@@ -7,20 +7,39 @@ from pathlib import Path
 from html.parser import HTMLParser
 from PIL import Image,ImageOps
 from urllib.parse import urlsplit,quote_plus,urlencode,urljoin
-from stock_media import StockCandidate, download_stock_file, USER_AGENT
+from stock_media import StockCandidate, download_stock_file, USER_AGENT, PUBLIC_VIDEO_PROVIDERS
 from config import BASE_DIR
 
 LICENSES={"pixabay":"https://pixabay.com/service/license-summary/",
-          "pexels":"https://www.pexels.com/license/"}
+          "pexels":"https://www.pexels.com/license/",
+          "mixkit":"https://mixkit.co/license/#videoFree",
+          "coverr":"https://coverr.co/license",
+          "vidsplay":"https://www.vidsplay.com/terms-of-use/",
+          "dareful":"https://creativecommons.org/licenses/by/4.0/",
+          "beachfront":"https://creativecommons.org/licenses/by/3.0/",
+          "nps":"https://www.nps.gov/aboutus/disclaimer.htm"}
 HOSTS={"pixabay":{"pixabay.com","www.pixabay.com","cdn.pixabay.com"},
        "pexels":{"pexels.com","www.pexels.com","images.pexels.com","videos.pexels.com"},
        "wikimedia":{"commons.wikimedia.org","upload.wikimedia.org"},
        "stocksnap":{"cdn.stocksnap.io","stocksnap.io","www.stocksnap.io"},
        "wordpress":{"pd.w.org"},
-       "flickr":{"live.staticflickr.com","staticflickr.com","farm1.staticflickr.com","farm2.staticflickr.com","farm3.staticflickr.com","farm4.staticflickr.com","farm5.staticflickr.com","farm6.staticflickr.com","farm7.staticflickr.com","farm8.staticflickr.com","farm9.staticflickr.com"}}
+       "flickr":{"live.staticflickr.com","staticflickr.com","farm1.staticflickr.com","farm2.staticflickr.com","farm3.staticflickr.com","farm4.staticflickr.com","farm5.staticflickr.com","farm6.staticflickr.com","farm7.staticflickr.com","farm8.staticflickr.com","farm9.staticflickr.com"},
+       "mixkit":{"mixkit.co","www.mixkit.co","assets.mixkit.co"},
+       "coverr":{"coverr.co","www.coverr.co","cdn.coverr.co"},
+       "vidsplay":{"vidsplay.com","www.vidsplay.com"},
+       "dareful":{"dareful.com","www.dareful.com"},
+       "beachfront":{"beachfrontbroll.com","www.beachfrontbroll.com"},
+       "nps":{"nps.gov","www.nps.gov"}}
 PAGE_HOSTS={"pixabay":{"pixabay.com","www.pixabay.com"},
             "pexels":{"pexels.com","www.pexels.com"},"wikimedia":{"commons.wikimedia.org"},
-            "stocksnap":{"stocksnap.io","www.stocksnap.io"}, "wordpress":{"wordpress.org"},"flickr":{"www.flickr.com","flickr.com"}}
+            "stocksnap":{"stocksnap.io","www.stocksnap.io"}, "wordpress":{"wordpress.org"},"flickr":{"www.flickr.com","flickr.com"},
+            "mixkit":{"mixkit.co","www.mixkit.co"},
+            "coverr":{"coverr.co","www.coverr.co"},
+            "vidsplay":{"vidsplay.com","www.vidsplay.com"},
+            "dareful":{"dareful.com","www.dareful.com"},
+            "beachfront":{"beachfrontbroll.com","www.beachfrontbroll.com"},
+            "nps":{"nps.gov","www.nps.gov"}}
+VIDEO_PROVIDERS=("pexels","mixkit","pixabay","coverr","wikimedia","dareful","vidsplay","beachfront","nps")
 CACHE_DIR=BASE_DIR/"state"/"stock-cache"
 OPENVERSE_PROVIDERS=("stocksnap","wordpress","flickr")
 CC0="https://creativecommons.org/publicdomain/zero/1.0/"
@@ -96,6 +115,19 @@ def verify_upstream(c,session):
         c.download_url=stocksnap_original(c,resp.text,item.group(1))
 def normalize_source(url):
     p=urlsplit(url);return p.hostname.removeprefix("www.")+p.path.rstrip("/")
+
+def public_video_search_url(provider,query):
+    stop={"a","an","the","on","in","at","of","and","or","with","for","to","by","from"}
+    fillers={"calm","quiet","minimalist","warm","empty","dark","soft","slow","gentle","peaceful","misty"}
+    tokens=[t for t in re.findall(r"[a-z0-9]+",query.lower()) if t not in stop and t not in fillers]
+    if provider=="mixkit":
+        return "https://mixkit.co/free-stock-video/"+quote_plus((tokens or re.findall(r"[a-z0-9]+",query.lower()) or ["nature"])[0])+"/"
+    if provider=="coverr":return "https://coverr.co/s?q="+quote_plus(query)
+    if provider=="vidsplay":return "https://www.vidsplay.com/?s="+quote_plus(query)
+    if provider=="dareful":return "https://dareful.com/?s="+quote_plus(query)
+    if provider=="beachfront":return "https://www.beachfrontbroll.com/search?q="+quote_plus(query)
+    if provider=="nps":return "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm"
+    return ""
 def _cache_api(stock,provider,query,kind):
     cache_key=hashlib.sha256((provider+"|"+kind+"|"+query+("|rank-v2" if kind=="photo" else "")).encode()).hexdigest()
     path=CACHE_DIR/(cache_key+".json")
@@ -149,26 +181,36 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
     excluded_u|={normalize_source(u) for u in stock.used_urls if u.startswith("https://")}
     candidates=[]; searches=[]; refs=set(); downloaded_hashes=set()
-    # Unsplash API guidelines disallow automated use. Other catalog scrapes lack individual proof.
+    # Unsplash API guidelines disallow automated use. Open video catalogs are
+    # used only through the exact official MP4 URL and still require inspection.
     limit=max(1,min(8,video_limit)) if kind=="video" else 3  # bounded shortlist; each candidate still gets an independent review
     unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:3]
-    providers=("pexels","pixabay","wikimedia") if kind=="video" else ("pixabay","pexels","wordpress","flickr","wikimedia","stocksnap")
+    providers=VIDEO_PROVIDERS if kind=="video" else ("pixabay","pexels","wordpress","flickr","wikimedia","stocksnap")
     if search_round:
-        offset=(2*search_round if kind=="photo" else search_round)%len(providers)
+        offset=(2*search_round if kind=="photo" else 3*search_round)%len(providers)
         providers=providers[offset:]+providers[:offset]
     for position,q in enumerate(unique_queries):
         # Reserve one slot for each later search idea; avoid three near-identical picks from query one.
         target=limit if position==len(unique_queries)-1 else min(limit,len(candidates)+(2 if kind=='photo' else 1))
-        for provider in providers:
+        ordered=providers
+        if kind=="video":
+            shift=(position*3)%len(providers)
+            ordered=providers[shift:]+providers[:shift]
+        for provider in ordered:
             checkpoint()
             try:found,cached=_cache_api(stock,provider,q,kind)
             except Exception as e:
                 searches.append({"provider":provider,"completed":False,"reason":type(e).__name__,"query":q})
                 continue
-            base=("https://pixabay.com/"+("images/search/" if kind=="photo" else "videos/search/") if provider=="pixabay"
-                  else "https://www.pexels.com/"+("search/" if kind=="photo" else "search/videos/") if provider=="pexels"
-                  else "https://commons.wikimedia.org/w/index.php")
-            search_url=("https://api.openverse.org/v1/images/?"+urlencode({"q":q,"source":provider,"license":"cc0","category":"photograph","page_size":30})) if provider in OPENVERSE_PROVIDERS else base+"?q="+quote_plus(q)
+            if provider in PUBLIC_VIDEO_PROVIDERS:
+                search_url=public_video_search_url(provider,q)
+            elif provider in OPENVERSE_PROVIDERS:
+                search_url="https://api.openverse.org/v1/images/?"+urlencode({"q":q,"source":provider,"license":"cc0","category":"photograph","page_size":30})
+            else:
+                base=("https://pixabay.com/"+("images/search/" if kind=="photo" else "videos/search/") if provider=="pixabay"
+                      else "https://www.pexels.com/"+("search/" if kind=="photo" else "search/videos/") if provider=="pexels"
+                      else "https://commons.wikimedia.org/w/index.php")
+                search_url=base+"?q="+quote_plus(q)
             rec={"provider":provider,"query":q,"search_url":search_url,
                  "completed":True,"observation":f"Official API returned {len(found)} candidates after basic filters; cache_24h={cached}. Only downloaded and visually inspected files may be eligible.","candidates":[]}
             searches.append(rec)
@@ -192,7 +234,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     if cand.provider=="pixabay" and cand.origin_verified is not True:
                         # Provider allows AI-generated media; require historical camera-source metadata or an explicit non-AI flag.
                         reason_row["reason"]="Камерное происхождение не подтверждено.";continue
-                    if kind=="video" and (cand.provider not in ("pixabay","pexels","wikimedia") or cand.origin_verified is not True):
+                    if kind=="video" and (cand.provider not in VIDEO_PROVIDERS or cand.origin_verified is not True):
                         reason_row["reason"]="Камерное происхождение видеозаписи не подтверждено.";continue
                     path,sha,size=download_stock_file(cand.download_url,kind,Path(workdir),"source-"+str(len(candidates)+1),session=stock.session,allowed_hosts=HOSTS[provider])
                     if sha in excluded_h or sha in downloaded_hashes:
