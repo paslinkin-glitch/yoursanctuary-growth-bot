@@ -1,8 +1,5 @@
 name: Agent visual review diagnostic
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/agent-vision-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
