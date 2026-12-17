@@ -24,6 +24,11 @@ test('only private authenticated owner can queue; dedup same update; /status no 
   const dup=await (await req(message(4,'Напиши пост'))).json();assert.equal(dup.ok,true);
   const status=await (await req(message(5,'/status'))).json();assert.match(status.text,/ожидают 1/);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM agent_tasks').get().n,1);
+  db.prepare("UPDATE agent_tasks SET status='blocked' WHERE update_id=4").run();
+  const blocked=await (await req(message(6,'/status'))).json();
+  assert.match(blocked.text,/не выполнены 1/);
+  assert.doesNotMatch(blocked.text,/требуют внимания/);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM agent_tasks').get().n,1);
 });
 test('old callbacks still recorded and acknowledged',async()=>{
   let {db,req}=setup();

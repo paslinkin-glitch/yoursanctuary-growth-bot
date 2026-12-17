@@ -217,7 +217,7 @@ async function telegram(request, db, env = {}) {
         "Очередь: ожидают " + (n.queued || 0) +
         ", подготовлены " + (n.drafted || 0) +
         ", доставлены " + (n.delivered || 0) +
-        ", требуют внимания " + (n.blocked || 0) + "."
+        ", не выполнены " + (n.blocked || 0) + "."
       );
     }
     const publishMatch = raw.match(/^\/publish(?:@\w+)?(?:\s+([A-Za-z0-9_.-]{1,64}))?$/iu);
