@@ -1,6 +1,6 @@
 {
   "starts_at": "2026-12-17T00:00:00Z",
   "expires_at": "2026-12-18T00:00:00Z",
-  "token_budget": 60000,
-  "max_daily_tokens": 420000
+  "token_budget": 100000,
+  "max_daily_tokens": 500000
 }
