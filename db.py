@@ -159,6 +159,21 @@ CREATE TABLE IF NOT EXISTS webhook_decisions (
     choice TEXT NOT NULL,
     UNIQUE(kind, item)
 );
+
+CREATE TABLE IF NOT EXISTS instant_drafts (
+    draft_id TEXT PRIMARY KEY,
+    task_update_id INTEGER,
+    kind TEXT NOT NULL,
+    caption TEXT NOT NULL,
+    artifact_path TEXT,
+    admin_message_id INTEGER,
+    telegram_file_id TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    tokens_used INTEGER NOT NULL DEFAULT 0,
+    published_message_id INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 """
 
 
@@ -888,3 +903,98 @@ class GrowthDB:
             "discussions_found": int(found),
             "discussions_sent": int(sent),
         }
+
+    def get_daily_tokens(self, day_iso: str) -> int:
+        raw = self.get_meta(f"tokens_used_day:{day_iso}", "0")
+        try:
+            return max(0, int(raw or 0))
+        except ValueError:
+            return 0
+
+    def add_daily_tokens(self, day_iso: str, delta: int) -> int:
+        current = self.get_daily_tokens(day_iso)
+        updated = current + max(0, int(delta))
+        self.set_meta(f"tokens_used_day:{day_iso}", str(updated))
+        return updated
+
+    def remember_stock_url(self, url: str, media_id: str = "", stage: str = "instant") -> None:
+        if not url:
+            return
+        with self.connection() as conn:
+            self._mark_media_used(conn, url, media_id, stage)
+
+    def save_instant_draft(
+        self,
+        *,
+        draft_id: str,
+        task_update_id: Optional[int],
+        kind: str,
+        caption: str,
+        artifact_path: str = "",
+        admin_message_id: Optional[int] = None,
+        telegram_file_id: Optional[str] = None,
+        status: str = "pending",
+        tokens_used: int = 0,
+    ) -> None:
+        now = utcnow_iso()
+        with self.connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO instant_drafts(
+                    draft_id, task_update_id, kind, caption, artifact_path,
+                    admin_message_id, telegram_file_id, status, tokens_used,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(draft_id) DO UPDATE SET
+                    kind = excluded.kind,
+                    caption = excluded.caption,
+                    artifact_path = CASE WHEN excluded.artifact_path != '' THEN excluded.artifact_path ELSE instant_drafts.artifact_path END,
+                    admin_message_id = COALESCE(excluded.admin_message_id, instant_drafts.admin_message_id),
+                    telegram_file_id = COALESCE(excluded.telegram_file_id, instant_drafts.telegram_file_id),
+                    status = excluded.status,
+                    tokens_used = excluded.tokens_used,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    draft_id,
+                    task_update_id,
+                    kind,
+                    caption,
+                    artifact_path,
+                    admin_message_id,
+                    telegram_file_id,
+                    status,
+                    max(0, int(tokens_used)),
+                    now,
+                    now,
+                ),
+            )
+
+    def get_instant_draft(self, draft_id: str = "latest") -> Optional[Dict[str, Any]]:
+        with self.connection() as conn:
+            if not draft_id or draft_id == "latest":
+                row = conn.execute(
+                    """
+                    SELECT * FROM instant_drafts
+                     WHERE status IN ('approved', 'pending')
+                     ORDER BY CASE status WHEN 'approved' THEN 0 ELSE 1 END, created_at DESC
+                     LIMIT 1
+                    """
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT * FROM instant_drafts WHERE draft_id = ?",
+                    (draft_id,),
+                ).fetchone()
+        return dict(row) if row else None
+
+    def mark_instant_draft_published(self, draft_id: str, channel_message_id: Optional[int]) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """
+                UPDATE instant_drafts
+                   SET status = 'published', published_message_id = ?, updated_at = ?
+                 WHERE draft_id = ?
+                """,
+                (channel_message_id, utcnow_iso(), draft_id),
+            )

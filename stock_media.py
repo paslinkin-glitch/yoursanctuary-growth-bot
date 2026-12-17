@@ -1,0 +1,679 @@
+"""Мульти-источниковый поиск и загрузка бесплатных стоковых фото и видео.
+
+Реализует работу с прописанными в репозитории бесплатными стоками (Pexels,
+Pixabay, Unsplash, Mixkit, Coverr, Pikwizard, Vecteezy, Vidsplay, Motion Array,
+MotionElements, Magnific, Videezy, Dareful, Beachfront B-Roll, Wikimedia Commons,
+National Park Service), проверку лицензий, magic bytes и защиту от дублей.
+"""
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+import json
+import logging
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
+from urllib.parse import quote_plus, urljoin, urlsplit
+
+import requests
+
+from config import BASE_DIR, env
+
+log = logging.getLogger(__name__)
+
+# Все 15+ бесплатных источников из регламента репозитория + локальные студийные сцены.
+STOCK_SOURCES: List[Dict[str, Any]] = [
+    {"id": "pixabay", "name": "Pixabay", "kinds": ("photo", "video"), "mode": "api_key_or_public", "license": "Pixabay Content License"},
+    {"id": "pexels", "name": "Pexels", "kinds": ("photo", "video"), "mode": "api_key", "license": "Pexels License"},
+    {"id": "unsplash", "name": "Unsplash", "kinds": ("photo",), "mode": "api_key_or_public", "license": "Unsplash License"},
+    {"id": "wikimedia", "name": "Wikimedia Commons", "kinds": ("photo", "video"), "mode": "public_api", "license": "CC0 / Public Domain / CC BY"},
+    {"id": "mixkit", "name": "Mixkit", "kinds": ("video",), "mode": "public_web", "license": "Mixkit Stock Video Free License"},
+    {"id": "coverr", "name": "Coverr", "kinds": ("video",), "mode": "public_web", "license": "Coverr Free License"},
+    {"id": "vidsplay", "name": "Vidsplay", "kinds": ("video",), "mode": "public_web", "license": "Vidsplay Free License"},
+    {"id": "dareful", "name": "Dareful", "kinds": ("video",), "mode": "public_web", "license": "CC BY 4.0"},
+    {"id": "beachfront", "name": "Beachfront B-Roll", "kinds": ("video",), "mode": "public_web", "license": "CC BY 3.0"},
+    {"id": "nps", "name": "National Park Service", "kinds": ("video", "photo"), "mode": "public_web", "license": "Public Domain"},
+    {"id": "pikwizard", "name": "Pikwizard", "kinds": ("video", "photo"), "mode": "catalog_only", "license": "Pikwizard Free License"},
+    {"id": "vecteezy", "name": "Vecteezy", "kinds": ("video", "photo"), "mode": "catalog_only", "license": "Vecteezy Free License"},
+    {"id": "videezy", "name": "Videezy", "kinds": ("video",), "mode": "catalog_only", "license": "Videezy Free License"},
+    {"id": "motionarray", "name": "Motion Array Free", "kinds": ("video",), "mode": "catalog_only", "license": "Motion Array Free"},
+    {"id": "motionelements", "name": "MotionElements Free", "kinds": ("video",), "mode": "catalog_only", "license": "MotionElements Free"},
+    {"id": "magnific", "name": "Magnific / Freepik", "kinds": ("video", "photo"), "mode": "catalog_only", "license": "Freepik Free License"},
+]
+
+OWNER_REJECTED_SHA256 = {
+    "b6bcb358a1e1b1301d9f48909fbcc58d379269e499ed882881c2176de12e0d12",
+    "2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889",
+    "9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e",
+}
+
+MAX_BYTES = {"photo": 35 * 1024 * 1024, "video": 180 * 1024 * 1024}
+USER_AGENT = "YoursanctuaryGrowth/2.0 (+https://yoursanctuary.ru)"
+BAD_LICENSE_MARKERS = ("noncommercial", "non-commercial", "-nc", "fair use", "all rights reserved", "restricted", "editorial")
+
+
+@dataclass
+class StockCandidate:
+    provider: str
+    kind: str  # "photo" | "video"
+    title: str
+    page_url: str
+    download_url: str
+    license_name: str
+    author: str
+    width: int = 0
+    height: int = 0
+    duration: float = 0.0
+    tags: str = ""
+    local_path: str = ""
+    sha256: str = ""
+    bytes_size: int = 0
+
+
+@dataclass
+class StockSearchResult:
+    candidates: List[StockCandidate] = field(default_factory=list)
+    search_log: List[Dict[str, Any]] = field(default_factory=list)
+
+
+def is_safe_public_https_url(raw_url: str) -> bool:
+    try:
+        parsed = urlsplit(str(raw_url or "").strip())
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return False
+    host = parsed.hostname.lower().strip("[]")
+    if host in {"localhost", "127.0.0.1", "::1"} or host.endswith(".local") or host.endswith(".internal"):
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return False
+    except ValueError:
+        pass
+    return True
+
+
+def verify_media_signature(head: bytes, kind: str) -> Optional[str]:
+    if len(head) < 12:
+        return None
+    if kind == "photo":
+        if head[:3] == b"\xff\xd8\xff":
+            return "jpg"
+        if head[:8] == b"\x89PNG\r\n\x1a\n":
+            return "png"
+        if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+            return "webp"
+        return None
+    if head[4:8] == b"ftyp":
+        return "mp4"
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        return "webm"
+    return None
+
+
+def load_catalog_exclusions(catalog_path: Optional[Path] = None) -> tuple[set[str], set[str]]:
+    path = catalog_path or (BASE_DIR / "agent" / "material-catalog.json")
+    used_hashes = set(OWNER_REJECTED_SHA256)
+    used_urls: set[str] = set()
+    if not path.is_file():
+        return used_hashes, used_urls
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return used_hashes, used_urls
+    for entry in data.get("entries") or []:
+        for h in entry.get("source_sha256s") or []:
+            if isinstance(h, str):
+                used_hashes.add(h.lower())
+        if isinstance(entry.get("artifact_sha256"), str):
+            used_hashes.add(entry["artifact_sha256"].lower())
+        for ref in entry.get("source_refs") or []:
+            if isinstance(ref, str):
+                used_urls.add(ref.rstrip("/").lower())
+    for legacy in data.get("legacy_uninspected") or []:
+        if isinstance(legacy.get("artifact_sha256"), str):
+            used_hashes.add(legacy["artifact_sha256"].lower())
+    return used_hashes, used_urls
+
+
+def download_stock_file(
+    url: str,
+    kind: str,
+    dest_dir: Path,
+    stem: str,
+    *,
+    session: Optional[requests.Session] = None,
+    timeout: tuple[int, int] = (10, 60),
+) -> tuple[Path, str, int]:
+    if kind not in MAX_BYTES:
+        raise ValueError(f"Неизвестный тип стока: {kind}")
+    if not is_safe_public_https_url(url):
+        raise RuntimeError(f"Небезопасный URL стока: {url}")
+
+    sess = session or requests.Session()
+    headers = {"User-Agent": USER_AGENT}
+    with sess.get(url, headers=headers, timeout=timeout, stream=True, allow_redirects=True) as resp:
+        final_url = resp.url or url
+        if not is_safe_public_https_url(final_url):
+            raise RuntimeError("Небезопасный редирект стока")
+        if resp.status_code != 200:
+            raise RuntimeError(f"HTTP {resp.status_code}")
+        content_len = resp.headers.get("Content-Length")
+        if content_len and content_len.isdigit() and int(content_len) > MAX_BYTES[kind]:
+            raise RuntimeError("Размер стока превышает лимит")
+
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        tmp_path = dest_dir / f"{stem}.part"
+        total = 0
+        head = bytearray()
+        digest = hashlib.sha256()
+        try:
+            with tmp_path.open("wb") as fh:
+                for chunk in resp.iter_content(chunk_size=131072):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > MAX_BYTES[kind]:
+                        raise RuntimeError("Файл стока превысил лимит размера")
+                    if len(head) < 16:
+                        need = 16 - len(head)
+                        head.extend(chunk[:need])
+                    digest.update(chunk)
+                    fh.write(chunk)
+            ext = verify_media_signature(bytes(head), kind)
+            if not ext:
+                raise RuntimeError("Файл стока не прошёл проверку сигнатуры magic bytes")
+            if total < (15_000 if kind == "photo" else 40_000):
+                raise RuntimeError("Файл стока подозрительно маленький")
+            final_path = dest_dir / f"{stem}.{ext}"
+            if final_path.exists():
+                final_path.unlink()
+            tmp_path.replace(final_path)
+            return final_path, digest.hexdigest(), total
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
+
+
+class StockAggregator:
+    """Поиск по прописанным стокам с честным логом каждого провайдера."""
+
+    def __init__(
+        self,
+        *,
+        session: Optional[requests.Session] = None,
+        pixabay_key: Optional[str] = None,
+        pexels_key: Optional[str] = None,
+        unsplash_key: Optional[str] = None,
+        used_hashes: Optional[Iterable[str]] = None,
+        used_urls: Optional[Iterable[str]] = None,
+    ):
+        self.session = session or requests.Session()
+        self.pixabay_key = (pixabay_key if pixabay_key is not None else env("PIXABAY_API_KEY")).strip()
+        self.pexels_key = (pexels_key if pexels_key is not None else env("PEXELS_API_KEY")).strip()
+        self.unsplash_key = (unsplash_key if unsplash_key is not None else env("UNSPLASH_ACCESS_KEY")).strip()
+        cat_hashes, cat_urls = load_catalog_exclusions()
+        self.used_hashes = cat_hashes | {h.lower() for h in (used_hashes or ())}
+        self.used_urls = cat_urls | {u.rstrip("/").lower() for u in (used_urls or ())}
+
+    def _is_excluded(self, page_url: str, download_url: str) -> bool:
+        p_norm = (page_url or "").rstrip("/").lower()
+        d_norm = (download_url or "").rstrip("/").lower()
+        return (bool(p_norm) and p_norm in self.used_urls) or (bool(d_norm) and d_norm in self.used_urls)
+
+    def _search_pixabay(self, query: str, kind: str) -> List[StockCandidate]:
+        if not self.pixabay_key:
+            raise RuntimeError("PIXABAY_API_KEY не задан")
+        endpoint = "https://pixabay.com/api/" if kind == "photo" else "https://pixabay.com/api/videos/"
+        params: Dict[str, Any] = {
+            "key": self.pixabay_key,
+            "q": query,
+            "safesearch": "true",
+            "order": "popular",
+            "per_page": 20,
+        }
+        if kind == "photo":
+            params["image_type"] = "photo"
+        resp = self.session.get(endpoint, params=params, headers={"User-Agent": USER_AGENT}, timeout=(8, 25))
+        if resp.status_code != 200:
+            raise RuntimeError(f"Pixabay HTTP {resp.status_code}")
+        hits = (resp.json() or {}).get("hits") or []
+        out: List[StockCandidate] = []
+        for hit in hits:
+            if not isinstance(hit, dict):
+                continue
+            page_url = str(hit.get("pageURL") or f"https://pixabay.com/photos/{hit.get('id')}/")
+            if kind == "photo":
+                dl = str(hit.get("largeImageURL") or "")
+                w, h = int(hit.get("imageWidth") or 0), int(hit.get("imageHeight") or 0)
+                if not dl or min(w, h) < 700:
+                    continue
+                dur = 0.0
+            else:
+                videos = hit.get("videos") or {}
+                stream = videos.get("large") or videos.get("medium") or {}
+                dl = str(stream.get("url") or "")
+                w, h = int(stream.get("width") or 0), int(stream.get("height") or 0)
+                dur = float(hit.get("duration") or 0)
+                if not dl or max(w, h) < 720 or dur < 3.0:
+                    continue
+            if self._is_excluded(page_url, dl):
+                continue
+            out.append(
+                StockCandidate(
+                    provider="pixabay",
+                    kind=kind,
+                    title=str(hit.get("tags") or query),
+                    page_url=page_url,
+                    download_url=dl,
+                    license_name="Pixabay Content License",
+                    author=str(hit.get("user") or "Pixabay"),
+                    width=w,
+                    height=h,
+                    duration=dur,
+                    tags=str(hit.get("tags") or ""),
+                )
+            )
+        return out
+
+    def _search_pexels(self, query: str, kind: str) -> List[StockCandidate]:
+        if not self.pexels_key:
+            raise RuntimeError("PEXELS_API_KEY не задан")
+        endpoint = "https://api.pexels.com/v1/search" if kind == "photo" else "https://api.pexels.com/videos/search"
+        resp = self.session.get(
+            endpoint,
+            params={"query": query, "per_page": 15},
+            headers={"Authorization": self.pexels_key, "User-Agent": USER_AGENT},
+            timeout=(8, 25),
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Pexels HTTP {resp.status_code}")
+        data = resp.json() or {}
+        out: List[StockCandidate] = []
+        if kind == "photo":
+            for item in data.get("photos") or []:
+                src = item.get("src") or {}
+                dl = str(src.get("large2x") or src.get("large") or src.get("original") or "")
+                page_url = str(item.get("url") or "")
+                w, h = int(item.get("width") or 0), int(item.get("height") or 0)
+                if not dl or min(w, h) < 700 or self._is_excluded(page_url, dl):
+                    continue
+                out.append(
+                    StockCandidate(
+                        provider="pexels",
+                        kind="photo",
+                        title=str(item.get("alt") or query),
+                        page_url=page_url or dl,
+                        download_url=dl,
+                        license_name="Pexels License",
+                        author=str(item.get("photographer") or "Pexels"),
+                        width=w,
+                        height=h,
+                    )
+                )
+        else:
+            for item in data.get("videos") or []:
+                dur = float(item.get("duration") or 0)
+                if dur < 3.0:
+                    continue
+                files = [f for f in (item.get("video_files") or []) if f.get("file_type") == "video/mp4" and f.get("link")]
+                files.sort(key=lambda f: (abs(int(f.get("height") or 0) - 1920), -int(f.get("width") or 0)))
+                picked = next((f for f in files if max(int(f.get("width") or 0), int(f.get("height") or 0)) >= 720), None)
+                if not picked:
+                    continue
+                page_url = str(item.get("url") or "")
+                dl = str(picked.get("link") or "")
+                if self._is_excluded(page_url, dl):
+                    continue
+                user = item.get("user") or {}
+                out.append(
+                    StockCandidate(
+                        provider="pexels",
+                        kind="video",
+                        title=query,
+                        page_url=page_url or dl,
+                        download_url=dl,
+                        license_name="Pexels License",
+                        author=str(user.get("name") or "Pexels"),
+                        width=int(picked.get("width") or 0),
+                        height=int(picked.get("height") or 0),
+                        duration=dur,
+                    )
+                )
+        return out
+
+    def _search_unsplash(self, query: str, kind: str) -> List[StockCandidate]:
+        if kind != "photo":
+            return []
+        headers = {"User-Agent": USER_AGENT}
+        if self.unsplash_key:
+            url = "https://api.unsplash.com/search/photos"
+            headers["Authorization"] = f"Client-ID {self.unsplash_key}"
+        else:
+            url = "https://unsplash.com/napi/search/photos"
+        resp = self.session.get(
+            url,
+            params={"query": query, "per_page": 12},
+            headers=headers,
+            timeout=(8, 20),
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Unsplash HTTP {resp.status_code}")
+        results = (resp.json() or {}).get("results") or []
+        out: List[StockCandidate] = []
+        for item in results:
+            urls = item.get("urls") or {}
+            dl = str(urls.get("regular") or urls.get("full") or "")
+            links = item.get("links") or {}
+            page_url = str(links.get("html") or "")
+            w, h = int(item.get("width") or 0), int(item.get("height") or 0)
+            if not dl or min(w, h) < 700 or self._is_excluded(page_url, dl):
+                continue
+            user = item.get("user") or {}
+            out.append(
+                StockCandidate(
+                    provider="unsplash",
+                    kind="photo",
+                    title=str(item.get("alt_description") or query),
+                    page_url=page_url or dl,
+                    download_url=dl,
+                    license_name="Unsplash License",
+                    author=str(user.get("name") or "Unsplash"),
+                    width=w,
+                    height=h,
+                )
+            )
+        return out
+
+    def _search_wikimedia(self, query: str, kind: str) -> List[StockCandidate]:
+        ftype = "bitmap" if kind == "photo" else "video"
+        params = {
+            "action": "query",
+            "generator": "search",
+            "gsrnamespace": "6",
+            "gsrsearch": f"{query} filetype:{ftype}",
+            "gsrlimit": "12",
+            "prop": "imageinfo",
+            "iiprop": "url|size|mime|extmetadata",
+            "format": "json",
+        }
+        resp = self.session.get(
+            "https://commons.wikimedia.org/w/api.php",
+            params=params,
+            headers={"User-Agent": USER_AGENT},
+            timeout=(8, 25),
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Wikimedia HTTP {resp.status_code}")
+        pages = ((resp.json() or {}).get("query") or {}).get("pages") or {}
+        out: List[StockCandidate] = []
+        for page in pages.values():
+            infos = page.get("imageinfo") or []
+            if not infos:
+                continue
+            info = infos[0]
+            mime = str(info.get("mime") or "").lower()
+            dl = str(info.get("url") or "")
+            page_url = str(info.get("descriptionurl") or dl)
+            w, h = int(info.get("width") or 0), int(info.get("height") or 0)
+            dur = float(info.get("duration") or 0)
+            if kind == "photo":
+                if mime not in {"image/jpeg", "image/png", "image/webp"} or min(w, h) < 700:
+                    continue
+            else:
+                if mime not in {"video/mp4", "video/webm"} or max(w, h) < 640 or (dur and dur < 3.0):
+                    continue
+            meta = info.get("extmetadata") or {}
+            lic = str((meta.get("LicenseShortName") or {}).get("value") or "").strip()
+            lic_low = lic.lower()
+            if not lic or any(bad in lic_low for bad in BAD_LICENSE_MARKERS):
+                continue
+            if not any(ok in lic_low for ok in ("cc0", "public domain", "cc by", "cc-by")):
+                continue
+            author_raw = str((meta.get("Artist") or {}).get("value") or "Wikimedia Commons")
+            author = re.sub(r"<[^>]+>", "", author_raw).strip()[:80] or "Wikimedia Commons"
+            if self._is_excluded(page_url, dl):
+                continue
+            out.append(
+                StockCandidate(
+                    provider="wikimedia",
+                    kind=kind,
+                    title=str(page.get("title") or query),
+                    page_url=page_url,
+                    download_url=dl,
+                    license_name=lic,
+                    author=author,
+                    width=w,
+                    height=h,
+                    duration=dur,
+                )
+            )
+        return out
+
+    def _search_public_video_catalog(self, provider_id: str, query: str) -> List[StockCandidate]:
+        tokens = re.findall(r"[a-z0-9]+", query.lower())
+        stop = {"a", "an", "the", "on", "in", "at", "of", "and", "or", "with", "for", "to", "by", "from"}
+        fillers = {"calm", "quiet", "minimalist", "warm", "empty", "dark", "soft", "slow", "gentle", "peaceful", "misty"}
+        meaningful = [t for t in tokens if t not in stop and t not in fillers]
+        if not meaningful:
+            meaningful = [t for t in tokens if t not in stop]
+        mixkit_kw = (meaningful or tokens or ["nature"])[0]
+        configs = {
+            "mixkit": {
+                "url": f"https://mixkit.co/free-stock-video/{mixkit_kw}/",
+                "pattern": r"https://assets\.mixkit\.co/videos/[A-Za-z0-9/_-]+\.mp4",
+                "license": "Mixkit Stock Video Free License",
+            },
+            "coverr": {
+                "url": f"https://coverr.co/s?q={quote_plus(query)}",
+                "pattern": r"https://cdn\.coverr\.co/videos/[A-Za-z0-9/_-]+\.mp4",
+                "license": "Coverr Free License",
+            },
+            "vidsplay": {
+                "url": f"https://www.vidsplay.com/?s={quote_plus(query)}",
+                "pattern": r"https://www\.vidsplay\.com/wp-content/uploads/[A-Za-z0-9/_-]+\.mp4",
+                "license": "Vidsplay Free License",
+            },
+            "dareful": {
+                "url": f"https://dareful.com/?s={quote_plus(query)}",
+                "pattern": r"https://[A-Za-z0-9.-]*dareful\.com/[A-Za-z0-9/_-]+\.mp4",
+                "license": "CC BY 4.0",
+            },
+            "beachfront": {
+                "url": f"https://www.beachfrontbroll.com/search?q={quote_plus(query)}",
+                "pattern": r"https://(?:www\.)?beachfrontbroll\.com/[A-Za-z0-9/_.-]+\.mp4",
+                "license": "CC BY 3.0",
+            },
+            "nps": {
+                "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+                "pattern": r"https://www\.nps\.gov/[A-Za-z0-9/_.-]+\.mp4",
+                "license": "Public Domain (NPS)",
+            },
+        }
+        cfg = configs.get(provider_id)
+        if not cfg:
+            return []
+        resp = self.session.get(
+            cfg["url"],
+            headers={"User-Agent": "Mozilla/5.0 (compatible; YoursanctuaryBot/2.0)"},
+            timeout=(6, 15),
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"{provider_id} HTTP {resp.status_code}")
+        urls = list(dict.fromkeys(re.findall(cfg["pattern"], resp.text)))
+        out: List[StockCandidate] = []
+        for mp4_url in urls[:8]:
+            full_url = urljoin(cfg["url"], mp4_url)
+            if not is_safe_public_https_url(full_url) or self._is_excluded(cfg["url"], full_url):
+                continue
+            out.append(
+                StockCandidate(
+                    provider=provider_id,
+                    kind="video",
+                    title=query,
+                    page_url=cfg["url"],
+                    download_url=full_url,
+                    license_name=cfg["license"],
+                    author=provider_id,
+                )
+            )
+        return out
+
+    def search(self, query: str, kind: str, *, min_providers: int = 2) -> StockSearchResult:
+        res = StockSearchResult()
+        adapters: List[tuple[str, Callable[[], List[StockCandidate]]]] = [
+            ("pixabay", lambda: self._search_pixabay(query, kind)),
+            ("pexels", lambda: self._search_pexels(query, kind)),
+        ]
+        if kind == "photo":
+            adapters.append(("unsplash", lambda: self._search_unsplash(query, kind)))
+        adapters.append(("wikimedia", lambda: self._search_wikimedia(query, kind)))
+        if kind == "video":
+            for web_id in ("mixkit", "coverr", "vidsplay", "dareful", "beachfront", "nps"):
+                adapters.append((web_id, lambda pid=web_id: self._search_public_video_catalog(pid, query)))
+
+        successful_providers = 0
+        for provider_id, fn in adapters:
+            try:
+                found = fn()
+                res.search_log.append({
+                    "provider": provider_id,
+                    "query": query,
+                    "kind": kind,
+                    "status": "ok" if found else "empty",
+                    "count": len(found),
+                })
+                if found:
+                    successful_providers += 1
+                    res.candidates.extend(found)
+                # Если нашли достаточно кандидатов минимум на 2 источниках, экономим время.
+                if successful_providers >= min_providers and len(res.candidates) >= 6:
+                    break
+            except Exception as exc:
+                res.search_log.append({
+                    "provider": provider_id,
+                    "query": query,
+                    "kind": kind,
+                    "status": "unavailable",
+                    "reason": str(exc)[:140],
+                })
+
+        # Фиксируем остальные прописанные источники, требующие браузера/платного доступа, для прозрачного отчёта.
+        checked_ids = {entry["provider"] for entry in res.search_log}
+        for spec in STOCK_SOURCES:
+            if spec["id"] not in checked_ids and kind in spec["kinds"] and spec["mode"] == "catalog_only":
+                res.search_log.append({
+                    "provider": spec["id"],
+                    "query": query,
+                    "kind": kind,
+                    "status": "skipped_no_api",
+                    "reason": "requires browser/manual catalog access",
+                })
+        return res
+
+    def acquire_photos(
+        self,
+        queries: Sequence[str],
+        dest_dir: Path,
+        *,
+        limit: int = 2,
+    ) -> tuple[List[StockCandidate], List[Dict[str, Any]]]:
+        acquired: List[StockCandidate] = []
+        logs: List[Dict[str, Any]] = []
+        seen_urls: set[str] = set()
+        for q in queries:
+            sr = self.search(q, "photo")
+            logs.extend(sr.search_log)
+            for cand in sr.candidates:
+                if cand.download_url in seen_urls:
+                    continue
+                seen_urls.add(cand.download_url)
+                try:
+                    path, sha, size = download_stock_file(
+                        cand.download_url,
+                        "photo",
+                        dest_dir,
+                        f"stock-{cand.provider}-{len(acquired)+1}",
+                        session=self.session,
+                    )
+                    if sha.lower() in self.used_hashes:
+                        path.unlink(missing_ok=True)
+                        continue
+                    self.used_hashes.add(sha.lower())
+                    cand.local_path = str(path)
+                    cand.sha256 = sha
+                    cand.bytes_size = size
+                    acquired.append(cand)
+                    if len(acquired) >= limit:
+                        return acquired, logs
+                except Exception as exc:
+                    logs.append({"provider": cand.provider, "status": "download_failed", "reason": str(exc)[:140]})
+        # Последний локальный резерв — 6 проверенных студийных фото Pexels из assets/scenes/.
+        if not acquired:
+            scenes_dir = BASE_DIR / "assets" / "scenes"
+            for scene in sorted(scenes_dir.glob("*.jpg")):
+                data = scene.read_bytes()
+                sha = hashlib.sha256(data).hexdigest()
+                if sha.lower() in self.used_hashes:
+                    continue
+                acquired.append(
+                    StockCandidate(
+                        provider="local_pexels_scenes",
+                        kind="photo",
+                        title=scene.stem,
+                        page_url="https://www.pexels.com/license/",
+                        download_url=f"local://{scene.name}",
+                        license_name="Pexels License (repo assets/scenes)",
+                        author="Yoursanctuary curated scenes",
+                        local_path=str(scene),
+                        sha256=sha,
+                        bytes_size=len(data),
+                    )
+                )
+                break
+        return acquired, logs
+
+    def acquire_videos(
+        self,
+        queries: Sequence[str],
+        dest_dir: Path,
+        *,
+        limit: int = 3,
+    ) -> tuple[List[StockCandidate], List[Dict[str, Any]]]:
+        acquired: List[StockCandidate] = []
+        logs: List[Dict[str, Any]] = []
+        seen_urls: set[str] = set()
+        for q in queries:
+            sr = self.search(q, "video")
+            logs.extend(sr.search_log)
+            for cand in sr.candidates:
+                if cand.download_url in seen_urls:
+                    continue
+                seen_urls.add(cand.download_url)
+                try:
+                    path, sha, size = download_stock_file(
+                        cand.download_url,
+                        "video",
+                        dest_dir,
+                        f"clip-{cand.provider}-{len(acquired)+1}",
+                        session=self.session,
+                        timeout=(10, 90),
+                    )
+                    if sha.lower() in self.used_hashes:
+                        path.unlink(missing_ok=True)
+                        continue
+                    self.used_hashes.add(sha.lower())
+                    cand.local_path = str(path)
+                    cand.sha256 = sha
+                    cand.bytes_size = size
+                    acquired.append(cand)
+                    break  # Берём по 1 уникальному клипу на каждый сценарный запрос, чтобы не дублировать сцену.
+                except Exception as exc:
+                    logs.append({"provider": cand.provider, "status": "download_failed", "reason": str(exc)[:140]})
+            if len(acquired) >= limit:
+                break
+        return acquired, logs

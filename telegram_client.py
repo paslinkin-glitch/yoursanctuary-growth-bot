@@ -112,7 +112,10 @@ class TelegramAPI:
         *,
         parse_mode: Optional[str] = None,
         disable_web_page_preview: bool = True,
+        reply_markup: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
+        import json
+
         payload: Dict[str, Any] = {
             "chat_id": chat_id,
             "text": text[:4096],
@@ -120,6 +123,8 @@ class TelegramAPI:
         }
         if parse_mode:
             payload["parse_mode"] = parse_mode
+        if reply_markup is not None:
+            payload["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
         return self.api_call("sendMessage", payload, timeout=30)
 
     def _send_photo_url(self, photo_url: str, caption: str) -> Dict[str, Any]:
@@ -177,16 +182,23 @@ class TelegramAPI:
         *,
         chat_id: Optional[str] = None,
         parse_mode: Optional[str] = None,
+        reply_markup: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
+        import json
+
         path = Path(image_path)
         if not path.exists() or path.stat().st_size < 1:
             raise TelegramError("файл изображения не найден")
-        files = {"photo": (path.name, path.read_bytes(), "image/jpeg")}
+        ext = path.suffix.lower()
+        mime = "image/png" if ext == ".png" else ("image/webp" if ext == ".webp" else "image/jpeg")
+        files = {"photo": (path.name, path.read_bytes(), mime)}
         payload: Dict[str, Any] = {"chat_id": chat_id or self.channel_id}
         if caption:
             payload["caption"] = caption[:1024]
             if parse_mode:
                 payload["parse_mode"] = parse_mode
+        if reply_markup is not None:
+            payload["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
         return self.api_call(
             "sendPhoto",
             payload,
@@ -214,6 +226,7 @@ class TelegramAPI:
         caption: str = "",
         *,
         parse_mode: Optional[str] = None,
+        reply_markup: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Отправляет только статичный кадр в личку."""
         message = self._send_photo_file(
@@ -221,8 +234,86 @@ class TelegramAPI:
             caption,
             chat_id=chat_id,
             parse_mode=parse_mode,
+            reply_markup=reply_markup,
         )
-        return {"kind": "photo_file", "message_id": message.get("message_id")}
+        photos = message.get("photo") or []
+        file_id = photos[-1].get("file_id") if isinstance(photos, list) and photos else None
+        return {"kind": "photo_file", "message_id": message.get("message_id"), "file_id": file_id}
+
+    def send_video_file(
+        self,
+        chat_id: str,
+        video_path: str,
+        caption: str = "",
+        *,
+        width: Optional[int] = None,
+        height: Optional[int] = None,
+        duration: Optional[int] = None,
+        parse_mode: Optional[str] = None,
+        reply_markup: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Отправляет готовый MP4-файл напрямую в Telegram."""
+        import json
+
+        path = Path(video_path)
+        if not path.is_file() or path.stat().st_size < 1:
+            raise TelegramError("файл видео не найден")
+        if path.stat().st_size > 50_000_000:
+            raise TelegramError("видео превышает лимит 50 МБ для Bot API")
+        payload: Dict[str, Any] = {
+            "chat_id": chat_id,
+            "supports_streaming": "true",
+        }
+        if caption:
+            payload["caption"] = caption[:1024]
+            if parse_mode:
+                payload["parse_mode"] = parse_mode
+        if width:
+            payload["width"] = str(int(width))
+        if height:
+            payload["height"] = str(int(height))
+        if duration:
+            payload["duration"] = str(int(round(duration)))
+        if reply_markup is not None:
+            payload["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+        with path.open("rb") as video_fh:
+            message = self.api_call(
+                "sendVideo",
+                payload,
+                files={"video": (path.name, video_fh, "video/mp4")},
+                timeout=180,
+            )
+        video_obj = message.get("video") or message.get("animation") or {}
+        return {
+            "kind": "video_file",
+            "message_id": message.get("message_id"),
+            "file_id": video_obj.get("file_id") if isinstance(video_obj, dict) else None,
+        }
+
+    def send_media_by_file_id(
+        self,
+        chat_id: str,
+        kind: str,
+        file_id: str,
+        caption: str = "",
+        *,
+        parse_mode: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Публикует уже загруженное фото или видео по сохранённому Telegram file_id."""
+        if kind == "photo":
+            payload: Dict[str, Any] = {"chat_id": chat_id, "photo": file_id}
+            method = "sendPhoto"
+        elif kind == "video":
+            payload = {"chat_id": chat_id, "video": file_id, "supports_streaming": "true"}
+            method = "sendVideo"
+        else:
+            raise TelegramError(f"Неподдерживаемый тип медиа для file_id: {kind}")
+        if caption:
+            payload["caption"] = caption[:1024]
+            if parse_mode:
+                payload["parse_mode"] = parse_mode
+        message = self.api_call(method, payload, timeout=60)
+        return {"kind": kind, "message_id": message.get("message_id")}
 
     def publish_channel_post(
         self,

@@ -68,6 +68,10 @@ export function canStartNext({started_at_ms,now_ms,tasks_started,tokens_used=nul
  check(tokens_used===null||(Number.isSafeInteger(tokens_used)&&tokens_used>=0),"Invalid token accounting");
  return tasks_started<RUN_LIMITS.max_tasks&&now_ms-started_at_ms<RUN_LIMITS.max_ms&&(tokens_used===null||tokens_used<RUN_LIMITS.token_budget);
 }
+export function canStartNextStrict({started_at_ms,now_ms,tasks_started,tokens_used}){
+ check(Number.isSafeInteger(tokens_used)&&tokens_used>=0,"Strict run accounting requires measured non-null tokens_used");
+ return canStartNext({started_at_ms,now_ms,tasks_started,tokens_used});
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const [mode,...args]=process.argv.slice(2);
@@ -75,7 +79,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(mode==="--render"&&args.length===1)console.log(renderDecision(json(args[0])));
   else if(mode==="--resolve"&&args.length===4)console.log(JSON.stringify(resolveDecision(readFileSync(args[0],"utf8"),json(args[1]),json(args[2]),json(args[3]))));
   else if(mode==="--claim-check"&&(args.length===1||args.length===2)){const result=claimDisposition(json(args[0]),args.length===2?json(args[1]):null);console.log(result);if(result==="duplicate")process.exitCode=1}
-  else if(mode==="--can-start"&&args.length===1){console.log(canStartNext(json(args[0]))?"RUN_BUDGET_PASS":"RUN_BUDGET_STOP");if(!canStartNext(json(args[0])))process.exitCode=1}
-  else throw new Error("Usage: --render decision.json | --resolve request.txt receipt.json delivery.json reply.json | --claim-check candidate.json [existing.json] | --can-start budget.json");
+  else if(mode==="--can-start"&&args.length===1){const ok=canStartNext(json(args[0]));console.log(ok?"RUN_BUDGET_PASS":"RUN_BUDGET_STOP");if(!ok)process.exitCode=1}
+  else if(mode==="--can-start-strict"&&args.length===1){const ok=canStartNextStrict(json(args[0]));console.log(ok?"RUN_BUDGET_PASS":"RUN_BUDGET_STOP");if(!ok)process.exitCode=1}
+  else throw new Error("Usage: --render decision.json | --resolve request.txt receipt.json delivery.json reply.json | --claim-check candidate.json [existing.json] | --can-start budget.json | --can-start-strict budget.json");
  }catch(e){console.error("DECISION_GATE_REJECTED:",e.message);process.exitCode=1}
 }

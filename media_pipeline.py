@@ -1,0 +1,454 @@
+"""Сборка фото (Pillow) и вертикальных Reels (FFmpeg) из стоковых материалов."""
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+
+from config import BASE_DIR
+
+FONTS_DIR = BASE_DIR / "assets" / "fonts"
+REEL_W = 1080
+REEL_H = 1920
+POST_W = 1080
+POST_H = 1350
+
+
+def file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _load_font(preferred: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    candidates = [
+        FONTS_DIR / preferred,
+        FONTS_DIR / "CormorantGaramond-Regular.ttf",
+        FONTS_DIR / "Manrope-Light.ttf",
+        FONTS_DIR / "Inter-Regular.ttf",
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        Path(r"C:\Windows\Fonts\georgia.ttf"),
+        Path(r"C:\Windows\Fonts\arial.ttf"),
+    ]
+    for path in candidates:
+        if path.is_file():
+            try:
+                return ImageFont.truetype(str(path), size)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def _wrap_lines(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int) -> List[str]:
+    words = (text or "").split()
+    if not words:
+        return []
+    lines: List[str] = []
+    cur = words[0]
+    for w in words[1:]:
+        cand = f"{cur} {w}"
+        if draw.textlength(cand, font=font) <= max_width:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+    lines.append(cur)
+    return lines[:3]
+
+
+def _add_top_bottom_gradient(rgba: Image.Image, alpha_max: int = 125) -> Image.Image:
+    w, h = rgba.size
+    grad = Image.new("RGBA", (1, h), (0, 0, 0, 0))
+    px = grad.load()
+    for y in range(h):
+        ratio = y / max(1, h - 1)
+        if ratio < 0.25:
+            a = int(alpha_max * ((0.25 - ratio) / 0.25) ** 1.3)
+        elif ratio > 0.70:
+            a = int(alpha_max * ((ratio - 0.70) / 0.30) ** 1.3)
+        else:
+            a = 0
+        px[0, y] = (10, 10, 12, a)
+    return Image.alpha_composite(rgba, grad.resize((w, h), Image.Resampling.BILINEAR))
+
+
+def render_editorial_photo(
+    source_path: Path | str,
+    output_path: Path | str,
+    *,
+    size: Tuple[int, int] = (POST_W, POST_H),
+    title: str = "",
+    subtitle: str = "",
+    brand_line: str = "",
+) -> Dict[str, Any]:
+    """Готовит фото 1080x1350 (4:5) или 1080x1920 (9:16) с аккуратной типографикой."""
+    src = Path(source_path)
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    target_w, target_h = size
+
+    with Image.open(src) as im:
+        im = ImageOps.exif_transpose(im)
+        im.load()
+        orig_w, orig_h = im.size
+        if min(orig_w, orig_h) < 400:
+            raise RuntimeError(f"Исходное фото слишком маленькое: {orig_w}x{orig_h}")
+        fitted = ImageOps.fit(im.convert("RGB"), (target_w, target_h), method=Image.Resampling.LANCZOS, centering=(0.5, 0.5))
+
+    # Мягкая редакционная коррекция Quiet Luxury без перешарпа.
+    fitted = ImageEnhance.Contrast(fitted).enhance(1.06)
+    fitted = ImageEnhance.Color(fitted).enhance(0.92)
+    fitted = ImageEnhance.Brightness(fitted).enhance(0.96)
+
+    clean_title = (title or "").strip()
+    clean_sub = (subtitle or "").strip()
+    clean_brand = (brand_line or "").strip()
+
+    if clean_title or clean_sub or clean_brand:
+        canvas = _add_top_bottom_gradient(fitted.convert("RGBA"), alpha_max=135)
+        draw = ImageDraw.Draw(canvas)
+        pad_x = 84
+        max_w = target_w - pad_x * 2
+
+        if clean_title:
+            title_font = _load_font("CormorantGaramond-Regular.ttf", 72 if target_w >= 1000 else 56)
+            lines = _wrap_lines(draw, clean_title, title_font, max_w)
+            y = int(target_h * 0.72) if not clean_sub else int(target_h * 0.68)
+            for line in lines:
+                draw.text((pad_x, y), line, font=title_font, fill=(241, 237, 227, 248))
+                y += 80
+            if clean_sub:
+                sub_font = _load_font("Manrope-Light.ttf", 32)
+                for sline in _wrap_lines(draw, clean_sub, sub_font, max_w)[:2]:
+                    draw.text((pad_x, y + 10), sline, font=sub_font, fill=(214, 199, 178, 235))
+                    y += 42
+        if clean_brand:
+            b_font = _load_font("Manrope-Light.ttf", 24)
+            draw.text((pad_x, target_h - 68), clean_brand, font=b_font, fill=(201, 196, 184, 210))
+        final_img = canvas.convert("RGB")
+    else:
+        final_img = fitted
+
+    final_img.save(out, format="JPEG", quality=92, optimize=True, progressive=True)
+    return {
+        "path": str(out),
+        "width": target_w,
+        "height": target_h,
+        "source_width": orig_w,
+        "source_height": orig_h,
+        "bytes": out.stat().st_size,
+        "sha256": file_sha256(out),
+    }
+
+
+def _render_title_overlay_png(
+    output_png: Path,
+    title: str,
+    subtitle: str = "",
+    brand_line: str = "",
+) -> Path:
+    canvas = Image.new("RGBA", (REEL_W, REEL_H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    pad_x = 92
+    max_w = REEL_W - pad_x * 2
+
+    # Деликатная тёмная дымка снизу, чтобы текст читался на любом кадре.
+    grad = Image.new("RGBA", (1, REEL_H), (0, 0, 0, 0))
+    px = grad.load()
+    for y in range(REEL_H):
+        ratio = y / (REEL_H - 1)
+        a = int(145 * ((ratio - 0.55) / 0.45) ** 1.4) if ratio > 0.55 else 0
+        px[0, y] = (8, 8, 10, a)
+    canvas = Image.alpha_composite(canvas, grad.resize((REEL_W, REEL_H), Image.Resampling.BILINEAR))
+    draw = ImageDraw.Draw(canvas)
+
+    y = 1220
+    if title.strip():
+        t_font = _load_font("CormorantGaramond-Regular.ttf", 84)
+        for line in _wrap_lines(draw, title.strip(), t_font, max_w):
+            draw.text((pad_x, y), line, font=t_font, fill=(241, 237, 227, 250))
+            y += 92
+    if subtitle.strip():
+        s_font = _load_font("Manrope-Light.ttf", 34)
+        y += 12
+        for line in _wrap_lines(draw, subtitle.strip(), s_font, max_w)[:2]:
+            draw.text((pad_x, y), line, font=s_font, fill=(214, 199, 178, 240))
+            y += 44
+    if brand_line.strip():
+        b_font = _load_font("Manrope-Light.ttf", 28)
+        draw.text((pad_x, REEL_H - 250), brand_line.strip(), font=b_font, fill=(201, 196, 184, 225))
+
+    canvas.save(output_png, format="PNG")
+    return output_png
+
+
+def probe_video(path: Path | str) -> Dict[str, Any]:
+    proc = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffprobe error: {proc.stderr[:200]}")
+    info = json.loads(proc.stdout)
+    streams = info.get("streams") or []
+    v = next((s for s in streams if s.get("codec_type") == "video"), None)
+    if not v:
+        raise RuntimeError("В файле нет видеопотока")
+    duration = float((info.get("format") or {}).get("duration") or v.get("duration") or 0)
+    return {
+        "duration": duration,
+        "width": int(v.get("width") or 0),
+        "height": int(v.get("height") or 0),
+        "codec": v.get("codec_name"),
+    }
+
+
+def _run_ffmpeg(args: Sequence[str], timeout: int = 300) -> None:
+    proc = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-y", *args],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"FFmpeg error: {proc.stderr[:300]}")
+
+
+def build_video_reel(
+    clip_paths: Sequence[Path | str],
+    output_path: Path | str,
+    workdir: Path | str,
+    *,
+    title: str = "",
+    subtitle: str = "",
+    brand_line: str = "Твое пространство",
+    total_seconds: float = 10.0,
+) -> Dict[str, Any]:
+    """Монтирует вертикальный 1080x1920 30fps H.264 ролик с тихой стерео-дорожкой AAC 48 кГц."""
+    if not clip_paths:
+        raise RuntimeError("Нет видеоклипов для монтажа")
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(workdir)
+    work.mkdir(parents=True, exist_ok=True)
+
+    valid_clips: List[Tuple[Path, float]] = []
+    for raw_p in clip_paths:
+        p = Path(raw_p)
+        if not p.is_file():
+            continue
+        meta = probe_video(p)
+        if meta["duration"] >= 1.5 and meta["width"] >= 240 and meta["height"] >= 240:
+            valid_clips.append((p, meta["duration"]))
+    if not valid_clips:
+        raise RuntimeError("Ни один из клипов не прошёл базовую проверку ffprobe")
+
+    count = len(valid_clips)
+    per_clip = max(2.2, round(total_seconds / count, 2))
+    segments: List[Path] = []
+
+    for idx, (clip_path, clip_dur) in enumerate(valid_clips):
+        seg_len = min(per_clip, max(2.0, clip_dur - 0.1))
+        seg_path = work / f"seg_{idx}.mp4"
+        fade_out_st = max(0.2, seg_len - 0.35)
+        vf = (
+            f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+            f"crop={REEL_W}:{REEL_H},setsar=1,fps=30,"
+            "eq=contrast=1.04:saturation=0.92:brightness=-0.02,"
+            f"fade=t=in:st=0:d=0.35,fade=t=out:st={fade_out_st:.2f}:d=0.35,"
+            "format=yuv420p"
+        )
+        _run_ffmpeg(
+            [
+                "-ss",
+                "0",
+                "-t",
+                f"{seg_len:.2f}",
+                "-i",
+                str(clip_path),
+                "-map",
+                "0:v:0",
+                "-an",
+                "-vf",
+                vf,
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "19",
+                "-pix_fmt",
+                "yuv420p",
+                "-r",
+                "30",
+                str(seg_path),
+            ]
+        )
+        segments.append(seg_path)
+
+    concat_list = work / "concat.txt"
+    concat_list.write_text(
+        "\n".join(f"file '{seg.resolve().as_posix()}'" for seg in segments),
+        encoding="utf-8",
+    )
+    merged = work / "merged.mp4"
+    _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(merged)])
+    merged_dur = probe_video(merged)["duration"]
+
+    if (title or "").strip() or (brand_line or "").strip():
+        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line)
+        t_start = max(1.0, round(merged_dur * 0.2, 2))
+        t_end = round(merged_dur, 2)
+        _run_ffmpeg(
+            [
+                "-i",
+                str(merged),
+                "-loop",
+                "1",
+                "-framerate",
+                "30",
+                "-i",
+                str(overlay_png),
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=channel_layout=stereo:sample_rate=48000",
+                "-filter_complex",
+                f"[0:v][1:v]overlay=0:0:shortest=1:enable='between(t,{t_start:.2f},{t_end:.2f})'[v]",
+                "-map",
+                "[v]",
+                "-map",
+                "2:a:0",
+                "-shortest",
+                "-t",
+                f"{merged_dur:.2f}",
+                "-c:v",
+                "libx264",
+                "-profile:v",
+                "high",
+                "-level",
+                "4.1",
+                "-preset",
+                "medium",
+                "-crf",
+                "19",
+                "-pix_fmt",
+                "yuv420p",
+                "-r",
+                "30",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "96k",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
+                "-movflags",
+                "+faststart",
+                "-map_metadata",
+                "-1",
+                str(out),
+            ]
+        )
+    else:
+        _run_ffmpeg(
+            [
+                "-i",
+                str(merged),
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=channel_layout=stereo:sample_rate=48000",
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
+                "-shortest",
+                "-t",
+                f"{merged_dur:.2f}",
+                "-c:v",
+                "libx264",
+                "-profile:v",
+                "high",
+                "-preset",
+                "medium",
+                "-crf",
+                "19",
+                "-pix_fmt",
+                "yuv420p",
+                "-r",
+                "30",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "96k",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
+                "-movflags",
+                "+faststart",
+                "-map_metadata",
+                "-1",
+                str(out),
+            ]
+        )
+
+    final_meta = probe_video(out)
+    return {
+        "path": str(out),
+        "width": final_meta["width"],
+        "height": final_meta["height"],
+        "duration": round(final_meta["duration"], 3),
+        "bytes": out.stat().st_size,
+        "sha256": file_sha256(out),
+        "clips_used": len(segments),
+    }
+
+
+def extract_contact_sheet(
+    video_path: Path | str,
+    output_jpg: Path | str,
+    *,
+    frame_count: int = 4,
+) -> Path:
+    """Извлекает реальные кадры по таймлайну и склеивает их в контакт-лист 2x2."""
+    vpath = Path(video_path)
+    out = Path(output_jpg)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    dur = max(1.0, probe_video(vpath)["duration"])
+    timestamps = [
+        round(min(dur - 0.15, max(0.2, dur * (i + 0.5) / frame_count)), 2)
+        for i in range(frame_count)
+    ]
+
+    thumbs: List[Image.Image] = []
+    for idx, ts in enumerate(timestamps):
+        frame_file = out.parent / f"_frame_{idx}.jpg"
+        _run_ffmpeg(["-ss", f"{ts:.2f}", "-i", str(vpath), "-frames:v", "1", "-q:v", "3", str(frame_file)])
+        with Image.open(frame_file) as im:
+            thumbs.append(ImageOps.fit(im.convert("RGB"), (540, 960), method=Image.Resampling.LANCZOS))
+        frame_file.unlink(missing_ok=True)
+
+    sheet = Image.new("RGB", (1080, 1920), (14, 14, 16))
+    positions = [(0, 0), (540, 0), (0, 960), (540, 960)]
+    draw = ImageDraw.Draw(sheet)
+    font = _load_font("Manrope-Light.ttf", 28)
+    for idx, thumb in enumerate(thumbs[:4]):
+        x, y = positions[idx]
+        sheet.paste(thumb, (x, y))
+        draw.rectangle((x + 12, y + 12, x + 130, y + 54), fill=(0, 0, 0))
+        draw.text((x + 22, y + 18), f"{timestamps[idx]:.1f}s", font=font, fill=(240, 238, 232))
+
+    sheet.save(out, format="JPEG", quality=88, optimize=True)
+    return out

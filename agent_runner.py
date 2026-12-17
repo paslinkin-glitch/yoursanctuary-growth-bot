@@ -1,0 +1,814 @@
+"""Мгновенный раннер задач из Telegram (замена часовому циклу ChatGPT).
+
+Запускается из .github/workflows/instant-agent-run.yml по repository_dispatch
+или workflow_dispatch. Использует компактные ролевые промпты (без 38-КБ
+OPERATOR.md), разведение моделей, реальный учёт usage.total_tokens, поиск по
+прописанным стокам + FFmpeg/Pillow, реальный авто-QA и прямую отправку файлов
+в Telegram с кнопками согласования и публикации.
+"""
+from __future__ import annotations
+
+import ipaddress
+import json
+import logging
+import os
+import re
+import tempfile
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
+
+import requests
+
+from ai_client import (
+    DeepSeekError,
+    ModelRouter,
+    TokenBudgetExceeded,
+    TokenBudgetTracker,
+    extract_json_object,
+)
+from config import BASE_DIR, RUN_LIMITS, db_path, ensure_runtime_dirs, env, env_bool, load_env
+from db import GrowthDB
+from media_pipeline import build_video_reel, render_editorial_photo
+from qa_gate import QAResult, audit_photo, audit_text, audit_video
+from stock_media import StockAggregator, StockCandidate
+from telegram_client import TelegramAPI, TelegramError
+from webhook_bridge import AUDIENCE, review_key
+
+log = logging.getLogger("instant_agent_runner")
+
+REPORTS_DIR = BASE_DIR / "reports" / "agent"
+DRAFTS_MEDIA_DIR = BASE_DIR / "state" / "media" / "instant"
+
+ROUTER_SYSTEM = (
+    "Ты — компактный роутер поручений для проекта «Твое пространство» (yoursanctuary.ru).\n"
+    "Определи тип задачи по сообщению владельца и верни строго JSON:\n"
+    '{"kind": "text|photo|video", "complex": false, "aspect": "4:5|9:16", '
+    '"stock_queries": ["2-3 коротких английских запроса для стоков"], '
+    '"visual_title": "короткий титр на русском до 5 слов или пусто", '
+    '"visual_subtitle": "подзаголовок до 6 слов или пусто", '
+    '"needs_text_caption": true}\n'
+    "Правила: если просят ролик/видео/Reels/Shorts -> kind='video', aspect='9:16'; "
+    "если просят фото/картинку/обложку/слайд -> kind='photo'; иначе kind='text'. "
+    "complex=true только для сложных аналитических разборов или длинных стратегий."
+)
+
+WRITER_SYSTEM = (
+    "Ты — редактор бренда «Твое пространство» (yoursanctuary.ru).\n"
+    "Пиши живым, спокойным, современным русским языком в эстетике Quiet Luxury / кино повседневности.\n"
+    "Правила: не используй термины «медитация», «терапия», «лечит», «психоанализ», «эзотерика», "
+    "эмодзи, хэштеги, агрессивные призывы («успей», «подпишись»), старый слоган и латинское имя.\n"
+    "Для фото и видео подпись должна быть компактной (до 750 символов, чтобы поместиться в подпись Telegram)."
+)
+
+REWRITE_SYSTEM = (
+    "Ты — редактор. Переработай черновик строго по замечаниям QA, сохраняя смысл поручения владельца "
+    "и чистоту стиля (без эмодзи, без клише, до 750 символов для медиа-подписи)."
+)
+
+
+DEFAULT_REVIEW_WEBHOOK_URL = "https://telegram-review.yoursanctuary-growth.workers.dev"
+
+
+def _is_valid_worker_url(raw_url: str) -> bool:
+    try:
+        parsed = urlsplit(str(raw_url or "").strip())
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return False
+    if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+        return False
+    host = parsed.hostname.lower().strip("[]")
+    if host == "localhost" or host.endswith(".internal"):
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return False
+    except ValueError:
+        pass
+    return True
+
+
+class D1Bridge:
+    """Клиент к Cloudflare Worker (/internal/tasks/* и /internal/drafts/*) через OIDC или X-Review-Key."""
+
+    def __init__(self, base_url: str, *, bot_token: str = "", session: Optional[requests.Session] = None):
+        self.base_url = (base_url or "").strip().rstrip("/")
+        self.bot_token = (bot_token or "").strip()
+        self.session = session or requests.Session()
+        self._oidc_token = ""
+
+    @classmethod
+    def from_env(cls, payload: Optional[Dict[str, Any]] = None) -> Optional["D1Bridge"]:
+        if payload is None:
+            payload = build_event_payload_from_env()
+        payload_url = str((payload or {}).get("worker_url") or "").strip().rstrip("/")
+        env_url = env("YS_REVIEW_WEBHOOK_URL").rstrip("/")
+        if payload_url:
+            if _is_valid_worker_url(payload_url):
+                return cls(payload_url, bot_token=env("TG_BOT_TOKEN"))
+            log.warning("Некорректный worker_url в payload, используем YS_REVIEW_WEBHOOK_URL")
+        if not env_url:
+            return None
+        return cls(env_url, bot_token=env("TG_BOT_TOKEN"))
+
+    def _headers(self) -> Dict[str, str]:
+        headers: Dict[str, str] = {"Content-Type": "application/json"}
+        oidc_url = env("ACTIONS_ID_TOKEN_REQUEST_URL")
+        oidc_auth = env("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+        if oidc_url and oidc_auth:
+            if not self._oidc_token:
+                res = self.session.get(
+                    oidc_url,
+                    params={"audience": AUDIENCE},
+                    headers={"Authorization": f"Bearer {oidc_auth}"},
+                    timeout=(5, 15),
+                    allow_redirects=False,
+                )
+                if res.status_code == 200:
+                    self._oidc_token = str(res.json().get("value") or "")
+            if self._oidc_token:
+                headers["Authorization"] = f"Bearer {self._oidc_token}"
+        if self.bot_token:
+            headers["X-Review-Key"] = review_key(self.bot_token, "review-bridge")
+        return headers
+
+    def _request(self, method: str, path: str, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        if not self.base_url:
+            raise RuntimeError("YS_REVIEW_WEBHOOK_URL не задан")
+        res = self.session.request(
+            method,
+            f"{self.base_url}{path}",
+            json=payload,
+            headers=self._headers(),
+            timeout=(5, 20),
+            allow_redirects=False,
+        )
+        if res.status_code != 200:
+            raise RuntimeError(f"D1 bridge {path} HTTP {res.status_code}")
+        return res.json()
+
+    def fetch_pending_tasks(self) -> Dict[str, Any]:
+        return self._request("GET", "/internal/tasks/pending")
+
+    def claim_task(self, update_id: int) -> Dict[str, Any]:
+        return self._request("POST", "/internal/tasks/claim", {"update_id": int(update_id)})
+
+    def finish_task(
+        self,
+        update_id: int,
+        status: str,
+        *,
+        result_path: Optional[str] = None,
+        commit_sha: Optional[str] = None,
+    ) -> None:
+        self._request(
+            "POST",
+            "/internal/tasks/finish",
+            {
+                "update_id": int(update_id),
+                "status": status,
+                "result_path": result_path,
+                "commit_sha": commit_sha,
+            },
+        )
+
+    def save_draft(
+        self,
+        *,
+        draft_id: str,
+        task_update_id: Optional[int],
+        kind: str,
+        caption: str,
+        artifact_path: str = "",
+        admin_message_id: Optional[int] = None,
+        telegram_file_id: Optional[str] = None,
+        status: str = "pending",
+    ) -> None:
+        self._request(
+            "POST",
+            "/internal/drafts/save",
+            {
+                "draft_id": draft_id,
+                "task_update_id": task_update_id,
+                "kind": kind,
+                "caption": caption,
+                "artifact_path": artifact_path,
+                "admin_message_id": admin_message_id,
+                "telegram_file_id": telegram_file_id,
+                "status": status,
+            },
+        )
+
+    def get_draft(self, draft_id: str = "latest") -> Optional[Dict[str, Any]]:
+        res = self._request("GET", f"/internal/drafts/get?draft_id={draft_id or 'latest'}")
+        return res.get("draft")
+
+    def mark_published(self, draft_id: str, channel_message_id: Optional[int]) -> None:
+        self._request(
+            "POST",
+            "/internal/drafts/mark-published",
+            {"draft_id": draft_id, "channel_message_id": channel_message_id},
+        )
+
+
+def fallback_route_prompt(prompt: str) -> Dict[str, Any]:
+    low = (prompt or "").lower()
+    if any(w in low for w in ("видео", "рилс", "reels", "shorts", "ролик", "клип", "монтаж")):
+        kind = "video"
+        aspect = "9:16"
+    elif any(w in low for w in ("фото", "картин", "изображ", "облож", "слайд", "постер", "визуал")):
+        kind = "photo"
+        aspect = "9:16" if any(s in low for s in ("9:16", "сторис", "stories", "вертикал")) else "4:5"
+    else:
+        kind = "text"
+        aspect = "4:5"
+
+    # Базовые безопасные запросы на английском для стоков.
+    if any(w in low for w in ("дожд", "ливн", "окн")):
+        queries = ["rain on window", "misty window dark", "quiet evening rain"]
+    elif any(w in low for w in ("туман", "лес", "природ", "утро")):
+        queries = ["misty forest morning", "fog landscape calm", "morning light trees"]
+    elif any(w in low for w in ("город", "улиц", "ночь", "свет")):
+        queries = ["night city quiet street", "minimalist architecture light", "evening lamp shadow"]
+    elif any(w in low for w in ("кофе", "комнат", "дом", "тишин")):
+        queries = ["minimalist interior calm", "warm morning coffee shadow", "empty quiet room light"]
+    else:
+        queries = ["minimalist light shadow", "calm misty nature", "quiet interior architecture"]
+
+    return {
+        "kind": kind,
+        "complex": len(prompt) > 600 or "аналитик" in low or "стратег" in low,
+        "aspect": aspect,
+        "stock_queries": queries,
+        "visual_title": "",
+        "visual_subtitle": "",
+        "needs_text_caption": True,
+    }
+
+
+def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
+    base = fallback_route_prompt(prompt)
+    if not router.has_text_model:
+        return base
+    try:
+        res = router.complete("route", ROUTER_SYSTEM, f"Поручение: {prompt[:1200]}", response_json=True)
+        parsed = extract_json_object(res.text)
+        kind = str(parsed.get("kind") or base["kind"]).lower()
+        if kind not in {"text", "photo", "video"}:
+            kind = base["kind"]
+        aspect = str(parsed.get("aspect") or base["aspect"])
+        if aspect not in {"4:5", "9:16"}:
+            aspect = "9:16" if kind == "video" else "4:5"
+        raw_queries = [str(q).strip() for q in (parsed.get("stock_queries") or []) if str(q).strip()]
+        # Если в самом промпте явный маркер видео/фото, доверяем и ему.
+        if base["kind"] == "video" and kind != "video":
+            kind = "video"
+            aspect = "9:16"
+        return {
+            "kind": kind,
+            "complex": bool(parsed.get("complex", base["complex"])),
+            "aspect": aspect,
+            "stock_queries": (raw_queries[:3] or base["stock_queries"]),
+            "visual_title": str(parsed.get("visual_title") or "")[:60],
+            "visual_subtitle": str(parsed.get("visual_subtitle") or "")[:80],
+            "needs_text_caption": bool(parsed.get("needs_text_caption", True)),
+        }
+    except TokenBudgetExceeded:
+        raise
+    except Exception as exc:
+        log.warning("Fallback маршрутизации (%s): %s", type(exc).__name__, exc)
+        return base
+
+
+def _fallback_copy(prompt: str) -> str:
+    return (
+        "Вечер становится тише, когда не нужно принимать лишних решений.\n\n"
+        "Одна законченная сцена без бесконечной ленты и шума.\n\n"
+        "Твое пространство · yoursanctuary.ru"
+    )
+
+
+def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> str:
+    if not router.has_text_model:
+        return _fallback_copy(prompt)
+    role = "complex" if (route_info.get("complex") and route_info["kind"] == "text") else "draft"
+    limit_hint = "до 650 символов" if route_info["kind"] in {"photo", "video"} else "до 1400 символов"
+    user_msg = (
+        f"Поручение владельца: {prompt}\n"
+        f"Формат: {route_info['kind']} ({limit_hint}).\n"
+        "Напиши готовый текст (без пояснений и без кавычек)."
+    )
+    res = router.complete(role, WRITER_SYSTEM, user_msg, temperature=0.7)
+    return res.text.strip()
+
+
+def rewrite_copy(prompt: str, draft_text: str, qa_hint: str, kind: str, router: ModelRouter) -> str:
+    if not router.has_text_model:
+        return draft_text
+    limit_hint = "до 650 символов" if kind in {"photo", "video"} else "до 1400 символов"
+    res = router.complete(
+        "rewrite",
+        REWRITE_SYSTEM,
+        f"Поручение: {prompt[:600]}\nПредыдущий текст:\n{draft_text[:1500]}\nЗамечания QA: {qa_hint}\nЛимит: {limit_hint}.",
+        temperature=0.5,
+    )
+    return res.text.strip()
+
+
+def approval_keyboard(draft_id: str) -> Dict[str, Any]:
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "✅ Утвердить", "callback_data": f"draft:yes:{draft_id}"},
+                {"text": "🔄 Переделать", "callback_data": f"draft:no:{draft_id}"},
+            ],
+            [
+                {"text": "📢 Опубликовать в канал", "callback_data": f"publish:go:{draft_id}"},
+            ],
+        ]
+    }
+
+
+def _save_report(task_id: str, payload: Dict[str, Any]) -> Path:
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    path = REPORTS_DIR / f"task-{task_id}.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+class InstantAgentRunner:
+    def __init__(
+        self,
+        *,
+        db: GrowthDB,
+        telegram: Optional[TelegramAPI],
+        router: ModelRouter,
+        stock: StockAggregator,
+        d1: Optional[D1Bridge] = None,
+    ):
+        self.db = db
+        self.telegram = telegram
+        self.router = router
+        self.stock = stock
+        self.d1 = d1
+        self.started_at_ms = int(time.time() * 1000)
+
+    def _require_private_admin(self) -> str:
+        if not self.telegram:
+            raise RuntimeError("TelegramAPI не настроен")
+        admin = self.telegram.admin_chat_id
+        if not admin:
+            raise RuntimeError("TG_ADMIN_CHAT_ID не задан")
+        return admin
+
+    def _deliver_draft_to_admin(
+        self,
+        *,
+        draft_id: str,
+        kind: str,
+        caption: str,
+        artifact_path: Optional[Path],
+        media_meta: Dict[str, Any],
+    ) -> Tuple[Optional[int], Optional[str]]:
+        admin = self._require_private_admin()
+        kb = approval_keyboard(draft_id)
+        if kind == "photo" and artifact_path and artifact_path.is_file():
+            if len(caption) <= 1024:
+                res = self.telegram.send_media_to(admin, str(artifact_path), caption=caption, reply_markup=kb)
+                return res.get("message_id"), res.get("file_id")
+            res = self.telegram.send_media_to(admin, str(artifact_path), caption=caption[:1000])
+            msg = self.telegram.send_message(admin, caption, reply_markup=kb)
+            return msg.get("message_id") or res.get("message_id"), res.get("file_id")
+
+        if kind == "video" and artifact_path and artifact_path.is_file():
+            w = int(media_meta.get("width") or 1080)
+            h = int(media_meta.get("height") or 1920)
+            dur = int(round(float(media_meta.get("duration") or 10)))
+            if len(caption) <= 1024:
+                res = self.telegram.send_video_file(
+                    admin, str(artifact_path), caption=caption, width=w, height=h, duration=dur, reply_markup=kb
+                )
+                return res.get("message_id"), res.get("file_id")
+            res = self.telegram.send_video_file(admin, str(artifact_path), caption=caption[:1000], width=w, height=h, duration=dur)
+            msg = self.telegram.send_message(admin, caption, reply_markup=kb)
+            return msg.get("message_id") or res.get("message_id"), res.get("file_id")
+
+        msg = self.telegram.send_message(admin, caption, reply_markup=kb)
+        return msg.get("message_id"), None
+
+    def process_task(
+        self,
+        *,
+        update_id: int,
+        prompt: str,
+        revision_context: str = "",
+        extra_used_hashes: Optional[set[str]] = None,
+    ) -> Dict[str, Any]:
+        tokens_before = self.router.tracker.used_tokens
+        calls_before = len(self.router.tracker.history)
+        effective_prompt = prompt if not revision_context else f"{prompt}\n\n[Переделка]: {revision_context}"
+        route_info = classify_prompt(effective_prompt, self.router)
+        kind = route_info["kind"]
+        draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"
+
+        caption = draft_copy(effective_prompt, route_info, self.router)
+        text_qa = audit_text(effective_prompt, caption, self.router, max_chars=1024 if kind != "text" else 3700)
+        if not text_qa.passed and self.router.tracker.remaining_run_tokens() >= 600:
+            caption = rewrite_copy(effective_prompt, caption, text_qa.fix_hint, kind, self.router)
+            text_qa = audit_text(effective_prompt, caption, self.router, max_chars=1024 if kind != "text" else 3700)
+        if not text_qa.passed:
+            raise RuntimeError("Текст не прошёл авто-QA: " + "; ".join(text_qa.issues))
+
+        artifact_path: Optional[Path] = None
+        media_meta: Dict[str, Any] = {}
+        stock_used: List[StockCandidate] = []
+        stock_logs: List[Dict[str, Any]] = []
+        qa_report: QAResult = text_qa
+
+        used_hashes = set(extra_used_hashes or set())
+
+        if kind in {"photo", "video"}:
+            with tempfile.TemporaryDirectory(prefix="ys-instant-") as tmp_str:
+                workdir = Path(tmp_str)
+                DRAFTS_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+                if kind == "photo":
+                    target_size = (1080, 1920) if route_info.get("aspect") == "9:16" else (1080, 1350)
+                    candidates, stock_logs = self.stock.acquire_photos(
+                        route_info["stock_queries"], workdir, limit=2
+                    )
+                    if not candidates:
+                        raise RuntimeError("Не удалось подобрать подходящее фото на стоках")
+                    for cand in candidates:
+                        stock_used = [cand]
+                        out_file = DRAFTS_MEDIA_DIR / f"{draft_id}.jpg"
+                        media_meta = render_editorial_photo(
+                            cand.local_path,
+                            out_file,
+                            size=target_size,
+                            title=route_info.get("visual_title") or "",
+                            subtitle=route_info.get("visual_subtitle") or "",
+                        )
+                        qa_report = audit_photo(
+                            out_file,
+                            effective_prompt,
+                            caption,
+                            self.router,
+                            expected_size=target_size,
+                            used_hashes=used_hashes,
+                        )
+                        if qa_report.passed:
+                            artifact_path = out_file
+                            break
+                        out_file.unlink(missing_ok=True)
+                    if artifact_path is None:
+                        raise RuntimeError("Фото не прошло авто-QA: " + "; ".join(qa_report.issues))
+                else:
+                    candidates, stock_logs = self.stock.acquire_videos(
+                        route_info["stock_queries"], workdir, limit=3
+                    )
+                    if not candidates:
+                        raise RuntimeError("Не удалось подобрать видеоклипы на стоках (проверьте PIXABAY_API_KEY / сеть)")
+                    stock_used = list(candidates)
+                    out_file = DRAFTS_MEDIA_DIR / f"{draft_id}.mp4"
+                    media_meta = build_video_reel(
+                        [c.local_path for c in candidates],
+                        out_file,
+                        workdir,
+                        title=route_info.get("visual_title") or "",
+                        subtitle=route_info.get("visual_subtitle") or "",
+                        brand_line="Твое пространство",
+                        total_seconds=10.0,
+                    )
+                    qa_report = audit_video(
+                        out_file,
+                        effective_prompt,
+                        caption,
+                        self.router,
+                        workdir=workdir,
+                        used_hashes=used_hashes,
+                    )
+                    if not qa_report.passed:
+                        out_file.unlink(missing_ok=True)
+                        raise RuntimeError("Видео не прошло авто-QA: " + "; ".join(qa_report.issues))
+                    artifact_path = out_file
+
+        if not qa_report.passed:
+            raise RuntimeError("Текст не прошёл авто-QA: " + "; ".join(qa_report.issues))
+
+        admin_msg_id, tg_file_id = self._deliver_draft_to_admin(
+            draft_id=draft_id,
+            kind=kind,
+            caption=caption,
+            artifact_path=artifact_path,
+            media_meta=media_meta,
+        )
+
+        budget_summary = self.router.tracker.summary()
+        task_tokens_used = max(0, budget_summary["tokens_used"] - tokens_before)
+        task_breakdown = budget_summary["breakdown"][calls_before:]
+        day_iso = datetime.now(timezone.utc).date().isoformat()
+        self.db.add_daily_tokens(day_iso, task_tokens_used)
+        for used_cand in stock_used:
+            self.db.remember_stock_url(used_cand.page_url or used_cand.download_url, used_cand.provider, kind)
+        self.db.save_instant_draft(
+            draft_id=draft_id,
+            task_update_id=update_id,
+            kind=kind,
+            caption=caption,
+            artifact_path=str(artifact_path.relative_to(BASE_DIR)) if artifact_path and artifact_path.is_relative_to(BASE_DIR) else str(artifact_path or ""),
+            admin_message_id=admin_msg_id,
+            telegram_file_id=tg_file_id,
+            status="pending",
+            tokens_used=task_tokens_used,
+        )
+
+        report_data = {
+            "update_id": update_id,
+            "draft_id": draft_id,
+            "prompt": prompt[:1500],
+            "kind": kind,
+            "route": route_info,
+            "tokens_used": task_tokens_used,
+            "run_tokens_used": budget_summary["tokens_used"],
+            "token_budget": budget_summary["token_budget"],
+            "token_breakdown": task_breakdown,
+            "qa_passed": qa_report.passed,
+            "qa_checks": qa_report.checks,
+            "artifact_sha256": qa_report.artifact_sha256,
+            "stock_sources": [
+                {
+                    "provider": c.provider,
+                    "page_url": c.page_url,
+                    "license": c.license_name,
+                    "author": c.author,
+                    "sha256": c.sha256,
+                }
+                for c in stock_used
+            ],
+            "stock_search_summary": stock_logs[:20],
+            "telegram_message_id": admin_msg_id,
+        }
+        report_path = _save_report(str(update_id), report_data)
+        rel_report = (
+            str(report_path.relative_to(BASE_DIR))
+            if report_path.is_relative_to(BASE_DIR)
+            else str(report_path)
+        ).replace("\\", "/")
+
+        if self.d1:
+            try:
+                self.d1.save_draft(
+                    draft_id=draft_id,
+                    task_update_id=update_id,
+                    kind=kind,
+                    caption=caption,
+                    artifact_path=rel_report,
+                    admin_message_id=admin_msg_id,
+                    telegram_file_id=tg_file_id,
+                    status="pending",
+                )
+                self.d1.finish_task(
+                    update_id,
+                    "delivered",
+                    result_path=rel_report,
+                    commit_sha=env("GITHUB_SHA") or None,
+                )
+            except Exception as exc:
+                log.warning("Не удалось обновить D1 после доставки: %s", exc)
+
+        return report_data
+
+    def publish_draft(self, draft_id: str = "latest") -> Dict[str, Any]:
+        if env_bool("GITHUB_ACTIONS") and env("GITHUB_REF_NAME") != "main":
+            raise RuntimeError("Публикация в канал разрешена только из ветки main")
+        admin = self._require_private_admin()
+        channel_id = self.telegram.channel_id or env("TG_CHANNEL_ID", "@yoursanctuary_ru")
+        if not channel_id:
+            raise RuntimeError("TG_CHANNEL_ID не задан")
+
+        draft: Optional[Dict[str, Any]] = None
+        if self.d1:
+            try:
+                draft = self.d1.get_draft(draft_id)
+            except Exception as exc:
+                log.warning("Не удалось прочитать черновик из D1: %s", exc)
+        if not draft:
+            draft = self.db.get_instant_draft(draft_id)
+        if not draft:
+            self.telegram.send_message(admin, "Черновик для публикации не найден.")
+            return {"ok": False, "reason": "draft_not_found"}
+
+        resolved_id = str(draft["draft_id"])
+        if draft.get("status") == "published":
+            self.telegram.send_message(admin, f"Черновик {resolved_id} уже опубликован в {channel_id}.")
+            return {"ok": True, "already_published": True, "draft_id": resolved_id}
+        if draft.get("status") == "rejected":
+            self.telegram.send_message(admin, f"Черновик {resolved_id} был отклонён и не может быть опубликован.")
+            return {"ok": False, "reason": "draft_rejected", "draft_id": resolved_id}
+
+        kind = str(draft.get("kind") or "text")
+        caption = str(draft.get("caption") or "").strip()
+        file_id = draft.get("telegram_file_id")
+        admin_msg_id = draft.get("admin_message_id")
+        art_rel = str(draft.get("artifact_path") or "")
+        art_file = (BASE_DIR / art_rel) if art_rel and not art_rel.endswith(".json") else None
+
+        if kind in {"photo", "video"} and file_id:
+            pub = self.telegram.send_media_by_file_id(channel_id, kind, str(file_id), caption=caption)
+        elif kind == "photo" and art_file and art_file.is_file():
+            pub = self.telegram.publish_generated_post(caption, str(art_file), parse_mode=None)
+        elif kind == "video" and art_file and art_file.is_file():
+            pub = self.telegram.send_video_file(channel_id, str(art_file), caption=caption)
+        elif admin_msg_id:
+            pub = self.telegram.api_call(
+                "copyMessage",
+                {
+                    "chat_id": channel_id,
+                    "from_chat_id": admin,
+                    "message_id": int(admin_msg_id),
+                },
+            )
+        elif kind == "text" and caption:
+            pub = self.telegram.send_message(channel_id, caption)
+        else:
+            raise RuntimeError(f"Нет данных медиа/текста для публикации черновика {resolved_id}")
+
+        channel_msg_id = pub.get("message_id")
+        self.db.mark_instant_draft_published(resolved_id, channel_msg_id)
+        if self.d1:
+            try:
+                self.d1.mark_published(resolved_id, channel_msg_id)
+            except Exception as exc:
+                log.warning("Не удалось отметить публикацию в D1: %s", exc)
+
+        self.telegram.send_message(
+            admin,
+            f"Опубликовано в {channel_id} (черновик {resolved_id}, сообщение №{channel_msg_id}).",
+        )
+        return {"ok": True, "draft_id": resolved_id, "channel_message_id": channel_msg_id}
+
+    def run_event(self, payload: Dict[str, Any]) -> int:
+        action = str(payload.get("action") or "drain").strip().lower()
+        if action == "publish":
+            self.publish_draft(str(payload.get("draft_id") or "latest"))
+            return 0
+
+        if action == "revise":
+            draft_id = str(payload.get("draft_id") or "")
+            draft = None
+            if self.d1 and draft_id:
+                try:
+                    draft = self.d1.get_draft(draft_id)
+                except Exception:
+                    draft = None
+            if not draft and draft_id:
+                draft = self.db.get_instant_draft(draft_id)
+            if not draft:
+                if self.telegram and self.telegram.admin_chat_id:
+                    self.telegram.send_message(self.telegram.admin_chat_id, "Не найден черновик для переделки.")
+                return 1
+            orig_id = int(draft.get("task_update_id") or payload.get("update_id") or int(time.time()))
+            orig_report = REPORTS_DIR / f"task-{orig_id}.json"
+            orig_prompt = str(draft.get("caption") or "")
+            used: set[str] = set()
+            if orig_report.is_file():
+                try:
+                    old = json.loads(orig_report.read_text(encoding="utf-8"))
+                    if old.get("prompt"):
+                        orig_prompt = str(old["prompt"])
+                    if old.get("artifact_sha256"):
+                        used.add(str(old["artifact_sha256"]).lower())
+                    for s in old.get("stock_sources") or []:
+                        if s.get("sha256"):
+                            used.add(str(s["sha256"]).lower())
+                except Exception:
+                    pass
+            self.process_task(
+                update_id=orig_id,
+                prompt=orig_prompt,
+                revision_context="Предыдущий вариант отклонён владельцем. Подбери другой стоковый материал и напиши свежую подачу.",
+                extra_used_hashes=used,
+            )
+            return 0
+
+        tasks: List[Dict[str, Any]] = []
+        if payload.get("prompt") and payload.get("update_id"):
+            uid = int(payload["update_id"])
+            claimed_ok = True
+            if self.d1:
+                try:
+                    claim_res = self.d1.claim_task(uid)
+                    claimed_ok = bool(claim_res.get("claimed"))
+                except Exception as exc:
+                    log.warning("Claim в D1 недоступен, продолжаем по payload: %s", exc)
+            if claimed_ok:
+                tasks.append({"update_id": uid, "prompt": str(payload["prompt"])})
+
+        if self.d1 and len(tasks) < RUN_LIMITS["max_tasks"]:
+            try:
+                pending = self.d1.fetch_pending_tasks()
+                if pending.get("paused") == 1:
+                    log.info("AGENT_PAUSED_IN_D1")
+                    return 0
+                for row in pending.get("tasks") or []:
+                    if len(tasks) >= RUN_LIMITS["max_tasks"]:
+                        break
+                    uid = int(row["update_id"])
+                    if any(t["update_id"] == uid for t in tasks):
+                        continue
+                    claim_res = self.d1.claim_task(uid)
+                    if claim_res.get("claimed"):
+                        tasks.append({"update_id": uid, "prompt": str(row["prompt"])})
+            except Exception as exc:
+                log.warning("Чтение очереди D1 пропущено: %s", exc)
+
+        if not tasks:
+            log.info("NO_QUEUED_TASKS")
+            return 0
+
+        for idx, item in enumerate(tasks):
+            if idx >= RUN_LIMITS["max_tasks"]:
+                break
+            if self.router.tracker.used_tokens >= RUN_LIMITS["token_budget"]:
+                log.warning("TOKEN_BUDGET_REACHED %s", self.router.tracker.used_tokens)
+                break
+            uid = int(item["update_id"])
+            try:
+                self.process_task(update_id=uid, prompt=str(item["prompt"]))
+            except Exception as exc:
+                log.exception("Ошибка выполнения поручения №%s", uid)
+                if self.d1:
+                    try:
+                        self.d1.finish_task(uid, "blocked")
+                    except Exception:
+                        pass
+                if self.telegram and self.telegram.admin_chat_id:
+                    try:
+                        self.telegram.send_message(
+                            self.telegram.admin_chat_id,
+                            f"Поручение №{uid}: не удалось собрать материал ({str(exc)[:300]}).",
+                        )
+                    except TelegramError:
+                        pass
+        return 0
+
+
+def build_event_payload_from_env() -> Dict[str, Any]:
+    raw_dispatch = os.getenv("DISPATCH_PAYLOAD", "").strip()
+    if raw_dispatch and raw_dispatch != "null":
+        try:
+            data = json.loads(raw_dispatch)
+            if isinstance(data, dict) and data:
+                return data
+        except ValueError:
+            pass
+    action = env("MANUAL_ACTION", "drain") or "drain"
+    payload: Dict[str, Any] = {"action": action}
+    if env("MANUAL_PROMPT"):
+        payload["prompt"] = env("MANUAL_PROMPT")
+        payload["action"] = "telegram_task"
+    if env("MANUAL_UPDATE_ID"):
+        payload["update_id"] = int(env("MANUAL_UPDATE_ID"))
+    elif payload.get("prompt"):
+        payload["update_id"] = int(time.time())
+    if env("MANUAL_DRAFT_ID"):
+        payload["draft_id"] = env("MANUAL_DRAFT_ID")
+    return payload
+
+
+def main() -> int:
+    load_env()
+    ensure_runtime_dirs()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
+
+    db = GrowthDB(db_path())
+    db.init()
+    day_iso = datetime.now(timezone.utc).date().isoformat()
+    tracker = TokenBudgetTracker(
+        run_budget=RUN_LIMITS["token_budget"],
+        daily_budget=RUN_LIMITS["max_daily_tokens"],
+        daily_used_start=db.get_daily_tokens(day_iso),
+    )
+    router = ModelRouter(tracker=tracker)
+    tg = (
+        TelegramAPI(env("TG_BOT_TOKEN"), env("TG_CHANNEL_ID", "@yoursanctuary_ru"), env("TG_ADMIN_CHAT_ID"))
+        if env("TG_BOT_TOKEN")
+        else None
+    )
+    stock = StockAggregator(used_urls=db.used_media_urls())
+    payload = build_event_payload_from_env()
+    d1 = D1Bridge.from_env(payload)
+    runner = InstantAgentRunner(db=db, telegram=tg, router=router, stock=stock, d1=d1)
+    code = runner.run_event(payload)
+    db.checkpoint()
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -15,8 +15,20 @@ export function stockURL(raw, kind) {
   assert(![...u.searchParams.keys()].some(k=>/token|signature|secret|auth|password|api.?key|credential/i.test(k)), 'Credential-bearing URLs are prohibited');
   const host = u.hostname, p = u.pathname;
   const allowed = kind === 'image'
-    ? (host === 'images.pexels.com' && /^\/photos\/\d+\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$/i.test(p)) || (host === 'images.unsplash.com' && /^\/photo-[A-Za-z0-9-]+$/.test(p))
-    : (host === 'www.pexels.com' && /^\/download\/video\/\d+\/?$/.test(p)) || (host === 'videos.pexels.com' && /^\/video-files\/\d+\/[A-Za-z0-9._-]+\.mp4$/i.test(p));
+    ? (host === 'images.pexels.com' && /^\/photos\/\d+\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$/i.test(p))
+      || (host === 'images.unsplash.com' && /^\/photo-[A-Za-z0-9-]+$/.test(p))
+      || (host === 'cdn.pixabay.com' && /^\/photo\/[A-Za-z0-9/_-]+\.(?:jpe?g|png|webp)$/i.test(p))
+      || (host === 'pixabay.com' && /^\/get\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$/i.test(p))
+      || (host === 'upload.wikimedia.org' && /^\/wikipedia\/commons\/[A-Za-z0-9/%._-]+\.(?:jpe?g|png|webp)$/i.test(p))
+    : (host === 'www.pexels.com' && /^\/download\/video\/\d+\/?$/.test(p))
+      || (host === 'videos.pexels.com' && /^\/video-files\/\d+\/[A-Za-z0-9._-]+\.mp4$/i.test(p))
+      || (host === 'cdn.pixabay.com' && /^\/video\/[A-Za-z0-9/_-]+\.mp4$/i.test(p))
+      || (host === 'assets.mixkit.co' && /^\/videos\/[A-Za-z0-9/_-]+\.mp4$/i.test(p))
+      || (host === 'cdn.coverr.co' && /^\/videos\/[A-Za-z0-9/_-]+\.mp4$/i.test(p))
+      || (host === 'www.vidsplay.com' && /^\/wp-content\/uploads\/[A-Za-z0-9/_-]+\.mp4$/i.test(p))
+      || (host === 'upload.wikimedia.org' && /^\/wikipedia\/commons\/[A-Za-z0-9/%._-]+\.(?:mp4|webm)$/i.test(p))
+      || ((host === 'dareful.com' || /^[A-Za-z0-9-]+\.dareful\.com$/.test(host)) && /^\/[A-Za-z0-9/_.-]+\.mp4$/i.test(p))
+      || (host === 'www.nps.gov' && /^\/[A-Za-z0-9/_.-]+\.mp4$/i.test(p));
   assert(allowed, 'Unsupported official stock host or asset path for kind: ' + host);
   return u;
 }
