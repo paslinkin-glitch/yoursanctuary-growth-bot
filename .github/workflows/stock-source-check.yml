@@ -21,6 +21,7 @@ jobs:
       - name: Check two public sources without production, queue or Telegram
         run: |
           python -u - <<'PY'
+          import re,html
           from pathlib import Path
           from tempfile import TemporaryDirectory
           from PIL import Image
@@ -40,6 +41,11 @@ jobs:
                   for c in found[:4]:
                       try:
                           license_url=select_license(c,stock.session)
+                          if provider=="stocksnap" and query=="winter forest" and c is found[0]:
+                              page=stock.session.get(c.page_url,timeout=(5,10),allow_redirects=False)
+                              print("STOCKSNAP_PAGE",c.page_url,"INDEXED_FILE",c.download_url)
+                              links=[html.unescape(v) for v in re.findall(r"""(?:href|src)\s*=\s*[\x27\x22]([^\x27\x22]+)""",page.text,re.I)]
+                              print("STOCKSNAP_DOWNLOAD_LINKS", [v for v in links if "download" in v.lower() or "/img/" in v.lower() or c.page_url.rsplit("-",1)[-1].lower() in v.lower()][:18])
                           with TemporaryDirectory() as tmp:
                               p,sha,size=download_stock_file(c.download_url,"photo",Path(tmp),"stock-probe",
                                   session=stock.session,allowed_hosts=HOSTS[provider],timeout=(5,12))
