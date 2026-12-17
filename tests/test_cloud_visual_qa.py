@@ -58,4 +58,18 @@ class VisualGateTests(unittest.TestCase):
             self.assertEqual(result["reviewer_ref"],"confirmed")
             self.assertEqual(len(result["detail_inspections"]),5)
             self.assertTrue(all(x["reviewer_ref"]=="detail-confirmed" for x in result["detail_inspections"]))
+    def test_catalog_collision_blocks_before_detail_requests(self):
+        v=valid()
+        v.update({"story_key":"Winter Bench","scene_key":"Quiet Snow"})
+        class Reviewer:
+            def __init__(self):self.calls=0
+            def request(self,prompt,images):
+                self.calls+=1
+                return v,{"reviewer_ref":"confirmed","model":"test","usage":{}}
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"fixture.jpg";Image.new("RGB",(1080,1350),"red").save(p)
+            reviewer=Reviewer()
+            with self.assertRaisesRegex(RuntimeError,"Повтор ранее принятого"):
+                review_photo(p,reviewer,"test","","","",accepted_catalog=[{"id":"prior","story_key":"winter-bench","scene_key":"other"}])
+            self.assertEqual(reviewer.calls,1)
 if __name__=="__main__":unittest.main()
