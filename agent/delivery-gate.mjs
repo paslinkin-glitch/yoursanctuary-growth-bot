@@ -50,8 +50,49 @@ export function validateDelivery(body,report,catalog,taskRef){
  if(lines.some(l=>!l.startsWith("MEDIA_")&&/https:\/\/chatgpt\.com\/library\?file_id=libfile_[a-zA-Z0-9]+/i.test(l)))throw new Error("Additional unverified media link");
  return true;
 }
+
+// Direct private Telegram documents use an explicit two-phase receipt.
+// Never treat the preparation as proof of delivery; existing Library protocol is unchanged.
+export function validateTelegramAttachment(body,report,catalog,taskRef,confirm=false){
+ if(!/^\d+$/.test(taskRef)||report?.task_ref!==taskRef||report.body_sha256!==bodyHash(body)||
+    report.delivery_transport!=="telegram_private_document"||report.decision)
+   throw new Error("Direct document receipt not bound to exact owner task/description");
+ if(body.trim().length===0||body.trim().length>600||/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(body))
+   throw new Error("Invalid direct document caption");
+ const probe=report.technical_delivery_probe;
+ if(!probe||probe.run_id!==50015449367||probe.job_id!==154175326292||probe.message_id!==240||probe.verified_bytes!==380)
+   throw new Error("Verified original-document transport required");
+ validateCatalog(catalog);
+ const assessed=assess(report);
+ if(assessed.status!=="ready"||!assessed.stages.some(s=>s.kind==="text"&&s.state==="accepted"))
+   throw new Error("Direct delivery requires every stage accepted");
+ const stages=assessed.stages.filter(s=>["image","video_review"].includes(s.kind));
+ if(stages.length!==1)throw new Error("Exactly one selected final artifact is required");
+ const s=stages[0],r=report.results.find(x=>x.id===s.id),hash=r.artifact_sha256,url="telegram-private-document:sha256:"+hash;
+ if(!/^[a-f0-9]{64}$/.test(hash)||r.delivery_url!==url)throw new Error("Exact attachment hash missing");
+ const entry=catalog.entries.find(e=>e.id===r.catalog_id&&e.task_ref===taskRef&&e.kind===s.kind&&e.artifact_sha256===hash&&e.delivery_url===url);
+ if(!entry)throw new Error("Exact accepted catalog entry missing");
+ if(s.kind==="image"&&!entry.source_sha256s.includes(r.checks.image_source_search.source_sha256))throw new Error("Selected photograph hash missing");
+ if(s.kind==="video_review"){
+    if(!r.checks.video_source_policy.source_clips.every(c=>entry.source_sha256s.includes(c.sha256)))throw new Error("Missing exact original clip");
+    if(!report.results.some(h=>h.delivery_url===url&&h.artifact_sha256===hash&&assessed.stages.some(x=>x.id===h.id&&x.kind==="video_handoff"&&x.state==="accepted")))throw new Error("Missing accepted video handoff");
+ }
+ if(confirm){
+    const p=report.delivery_proof;
+    if(report.delivery_status!=="verified"||p?.private_chat_verified!==true||p.sha256!==hash||!Number.isInteger(p.message_id)||p.message_id<=0||
+       !Number.isInteger(p.verified_bytes)||p.verified_bytes<=0||p.verified_bytes>19000000)
+       throw new Error("No verified original bytes in private Telegram");
+ }else if(report.delivery_status!=="prepared"||report.delivery_proof)throw new Error("Preparation cannot claim delivery");
+ return true;
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
+  if(["--prepare-telegram","--confirm-telegram"].includes(process.argv[2])){
+    const [mode,body,receipt,catalog,task]=process.argv.slice(2);
+    validateTelegramAttachment(readFileSync(body,"utf8"),JSON.parse(readFileSync(receipt,"utf8")),JSON.parse(readFileSync(catalog,"utf8")),task,mode==="--confirm-telegram");
+    console.log(mode==="--confirm-telegram"?"PRIVATE_DOCUMENT_DELIVERY_PASS":"PRIVATE_DOCUMENT_PREPARATION_PASS");
+  }else{
   const path=process.argv[2];if(!path||!path.endsWith(".txt"))throw new Error("Expected inbox TXT path");
   const body=readFileSync(path,"utf8"),hasMedia=/^\s*MEDIA_(IMAGE|VIDEO):/m.test(body);
   const task=path.match(/(?:^|\/)agent-task-(\d+)(?:-retry1)?\.txt$/);
@@ -59,5 +100,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const requireReceipt=hasMedia||!!task;
   validateDelivery(body,requireReceipt?JSON.parse(readFileSync(path.replace(/\.txt$/,".quality.json"),"utf8")):null,hasMedia?JSON.parse(readFileSync(new URL("./material-catalog.json",import.meta.url),"utf8")):null,task?.[1]);
   console.log("PRIVATE_DELIVERY_GATE_PASS");
+  }
  }catch(e){console.error("Delivery gate rejected:",e.message);process.exitCode=1}
 }

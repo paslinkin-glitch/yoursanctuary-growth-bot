@@ -34,7 +34,9 @@ from config import BASE_DIR, RUN_LIMITS, db_path, ensure_runtime_dirs, env, env_
 from db import GrowthDB
 from media_pipeline import build_video_reel, render_editorial_photo
 from qa_gate import QAResult, audit_photo, audit_text, audit_video
-from operator_contract import load_contract, text_gate_passed, media_blocker
+from operator_contract import load_contract, text_gate_passed
+from media_production import prepare_media, checkpoint as media_checkpoint, run_cli as media_cli, dump as media_dump, CAT as MEDIA_CATALOG, git_run as media_git
+from cloud_visual_qa import exact_hash
 from stock_media import StockAggregator, StockCandidate
 from telegram_client import TelegramAPI, TelegramError
 from webhook_bridge import AUDIENCE, review_key
@@ -62,12 +64,12 @@ WRITER_SYSTEM = (
     "Пиши живым, спокойным, современным русским языком в эстетике Quiet Luxury / кино повседневности.\n"
     "Правила: не используй термины «медитация», «терапия», «лечит», «психоанализ», «эзотерика», "
     "эмодзи, хэштеги, агрессивные призывы («успей», «подпишись»), старый слоган и латинское имя.\n"
-    "Для фото и видео подпись должна быть компактной (до 750 символов, чтобы поместиться в подпись Telegram)."
+    "Для фото и видео подпись должна быть компактной (до 500 символов, чтобы поместиться в подпись Telegram)."
 )
 
 REWRITE_SYSTEM = (
     "Ты — редактор. Переработай черновик строго по замечаниям QA, сохраняя смысл поручения владельца "
-    "и чистоту стиля (без эмодзи, без клише, до 750 символов для медиа-подписи)."
+    "и чистоту стиля (без эмодзи, без клише, до 500 символов для медиа-подписи)."
 )
 
 
@@ -158,6 +160,7 @@ class D1Bridge:
         """Independent visual inspection. OIDC only; never forward credentials to an event-supplied host."""
         if self.base_url != DEFAULT_REVIEW_WEBHOOK_URL:
             raise RuntimeError("Недоверенный адрес независимого визуального рецензента")
+        self._oidc_token = ""
         headers = self._headers()
         authorization = headers.get("Authorization")
         if not authorization:
@@ -320,7 +323,7 @@ def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> 
     if not router.has_text_model:
         return _fallback_copy(prompt)
     role = "complex" if (route_info.get("complex") and route_info["kind"] == "text") else "draft"
-    limit_hint = "до 650 символов" if route_info["kind"] in {"photo", "video"} else "до 1400 символов"
+    limit_hint = "до 500 символов" if route_info["kind"] in {"photo", "video"} else "до 1400 символов"
     user_msg = (
         f"Поручение владельца: {prompt}\n"
         f"Формат: {route_info['kind']} ({limit_hint}).\n"
@@ -362,6 +365,10 @@ def _save_report(task_id: str, payload: Dict[str, Any]) -> Path:
     path = REPORTS_DIR / f"task-{task_id}.json"
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+class MediaDeliveryUncertain(RuntimeError):
+    """Preserve drafted status and never re-send an uncertain document."""
 
 
 class InstantAgentRunner:
@@ -442,8 +449,10 @@ class InstantAgentRunner:
         route_info = classify_prompt(effective_prompt, self.router)
         kind = route_info["kind"]
         draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"
-        if kind in {"photo", "video"}:
-            raise RuntimeError(media_blocker(self.router))
+        if kind in {"photo","video"} and not env_bool("YS_MEDIA_PRODUCTION_ENABLED",False):
+            raise RuntimeError("Медиаконвейер проходит техническую проверку; выдача ещё не разрешена")
+        if kind in {"photo","video"} and (re.search(r"(?i)(фото|картин|изображ|облож)[^.!?]{0,65}(и|\+)\s*(?:ролик|видео|рилс)|(?:ролик|видео|рилс)[^.!?]{0,65}(и|\+)\s*(?:фото|картин|изображ)",prompt)):
+            raise RuntimeError("Совмещённый заказ пока требует отдельных поручений на фото и видео, чтобы каждый точный файл был проверен")
         if not self.router.has_text_model:
             raise RuntimeError("Нет модели для подготовки и проверки текста по манифесту")
         if re.search(r"(?i)аналити[кч]|метрик[аиу]|postzen|rustore.*(?:оценк|установок|отзыв)", prompt):
@@ -452,7 +461,7 @@ class InstantAgentRunner:
             raise RuntimeError("Пауза или состояние агента неизвестно")
 
         caption = draft_copy(effective_prompt, route_info, self.router)
-        text_qa = audit_text(effective_prompt, caption, self.router, max_chars=1024 if kind != "text" else 3700)
+        text_qa = audit_text(effective_prompt, caption, self.router, max_chars=600 if kind != "text" else 3700)
         # OPERATOR.md permits up to two autonomous revisions, not just one.
         for _ in range(2):
             if text_gate_passed(text_qa) or self.router.tracker.remaining_run_tokens() < 600:
@@ -461,7 +470,7 @@ class InstantAgentRunner:
                 raise RuntimeError("Пауза; доработка остановлена")
             hint = text_qa.fix_hint or "; ".join(text_qa.issues)
             caption = rewrite_copy(effective_prompt, caption, hint, kind, self.router)
-            text_qa = audit_text(effective_prompt, caption, self.router, max_chars=1024 if kind != "text" else 3700)
+            text_qa = audit_text(effective_prompt, caption, self.router, max_chars=600 if kind != "text" else 3700)
         if not text_gate_passed(text_qa):
             raise RuntimeError("Текст не прошёл обязательную проверку по манифесту: " + ("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
 
@@ -473,83 +482,46 @@ class InstantAgentRunner:
 
         used_hashes = set(extra_used_hashes or set())
 
-        if kind in {"photo", "video"}:
-            with tempfile.TemporaryDirectory(prefix="ys-instant-") as tmp_str:
-                workdir = Path(tmp_str)
-                DRAFTS_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-                if kind == "photo":
-                    target_size = (1080, 1920) if route_info.get("aspect") == "9:16" else (1080, 1350)
-                    candidates, stock_logs = self.stock.acquire_photos(
-                        route_info["stock_queries"], workdir, limit=2
-                    )
-                    if not candidates:
-                        raise RuntimeError("Не удалось подобрать подходящее фото на стоках")
-                    for cand in candidates:
-                        stock_used = [cand]
-                        out_file = DRAFTS_MEDIA_DIR / f"{draft_id}.jpg"
-                        media_meta = render_editorial_photo(
-                            cand.local_path,
-                            out_file,
-                            size=target_size,
-                            title=route_info.get("visual_title") or "",
-                            subtitle=route_info.get("visual_subtitle") or "",
-                        )
-                        qa_report = audit_photo(
-                            out_file,
-                            effective_prompt,
-                            caption,
-                            self.router,
-                            expected_size=target_size,
-                            used_hashes=used_hashes,
-                        )
-                        if qa_report.passed:
-                            artifact_path = out_file
-                            break
-                        out_file.unlink(missing_ok=True)
-                    if artifact_path is None:
-                        raise RuntimeError("Фото не прошло авто-QA: " + "; ".join(qa_report.issues))
-                else:
-                    candidates, stock_logs = self.stock.acquire_videos(
-                        route_info["stock_queries"], workdir, limit=3
-                    )
-                    if not candidates:
-                        raise RuntimeError("Не удалось подобрать видеоклипы на стоках (проверьте PIXABAY_API_KEY / сеть)")
-                    stock_used = list(candidates)
-                    out_file = DRAFTS_MEDIA_DIR / f"{draft_id}.mp4"
-                    media_meta = build_video_reel(
-                        [c.local_path for c in candidates],
-                        out_file,
-                        workdir,
-                        title=route_info.get("visual_title") or "",
-                        subtitle=route_info.get("visual_subtitle") or "",
-                        brand_line="Твое пространство",
-                        total_seconds=10.0,
-                    )
-                    qa_report = audit_video(
-                        out_file,
-                        effective_prompt,
-                        caption,
-                        self.router,
-                        workdir=workdir,
-                        used_hashes=used_hashes,
-                    )
-                    if not qa_report.passed:
-                        out_file.unlink(missing_ok=True)
-                        raise RuntimeError("Видео не прошло авто-QA: " + "; ".join(qa_report.issues))
-                    artifact_path = out_file
-
-        if not qa_report.passed:
-            raise RuntimeError("Текст не прошёл авто-QA: " + "; ".join(qa_report.issues))
-
-        if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
-            raise RuntimeError("Пауза или состояние агента неизвестно; отправка запрещена")
-        admin_msg_id, tg_file_id = self._deliver_draft_to_admin(
-            draft_id=draft_id,
-            kind=kind,
-            caption=caption,
-            artifact_path=artifact_path,
-            media_meta=media_meta,
-        )
+        if kind in {"photo","video"}:
+            artifact_path,media_meta,stock_used,stock_logs,visual_evidence,quality_path,prepared_commit=prepare_media(
+                self,update_id,draft_id,effective_prompt,route_info,caption,text_qa,DRAFTS_MEDIA_DIR,used_hashes)
+            media_checkpoint(self)
+            sha=exact_hash(artifact_path)
+            if sha!=visual_evidence["reviewed_sha256"]:raise RuntimeError("Изменился принятый оригинал")
+            # A committed receipt is an immutable no-resend marker. Never re-send even if post-upload proof fails.
+            try:
+                self.d1.finish_task(update_id,"drafted",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=prepared_commit)
+                media_checkpoint(self)
+                proof=self.telegram.send_exact_private_document(artifact_path,sha,caption)
+                receipt=json.loads(quality_path.read_text(encoding="utf-8"))
+                receipt["delivery_status"]="verified"
+                receipt["delivery_proof"]={k:proof[k] for k in ("message_id","sha256","verified_bytes","private_chat_verified")}
+                media_dump(quality_path,receipt)
+                body_path=quality_path.with_name(quality_path.name.replace(".quality.json",".txt"))
+                media_cli(["agent/delivery-gate.mjs","--confirm-telegram",body_path,quality_path,MEDIA_CATALOG,str(update_id)])
+                media_git("add","-f",str(quality_path))
+                media_git("-c","user.name=sanctuary-bot","-c","user.email=sanctuary-bot@users.noreply.github.com","commit","-m",f"Verify private delivery {draft_id} [skip ci]")
+                media_git("pull","--rebase","--autostash","origin","main")
+                media_git("push","origin","HEAD:main")
+                delivery_commit=media_git("rev-parse","HEAD")
+                admin_msg_id=proof["message_id"]
+                # Document must be copied as a document, not sent as Telegram-compressed photo/video.
+                tg_file_id=None
+                self.d1.save_draft(draft_id=draft_id,task_update_id=update_id,kind=kind,caption=caption,
+                    artifact_path=str(quality_path.relative_to(BASE_DIR)),admin_message_id=admin_msg_id,
+                    telegram_file_id=None,status="pending")
+                self.d1.finish_task(update_id,"delivered",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=delivery_commit)
+                # Buttons only after exact original and receipt are confirmed. No automatic public publication.
+                self.telegram.api_call("editMessageReplyMarkup",{"chat_id":self.telegram.admin_chat_id,"message_id":admin_msg_id,
+                    "reply_markup":json.dumps({"inline_keyboard":approval_keyboard(draft_id)["inline_keyboard"][:1]},ensure_ascii=False)})
+                qa_report.artifact_sha256=sha
+                qa_report.checks["visual_independent"]=visual_evidence
+            except Exception as exc:
+                raise MediaDeliveryUncertain("Подготовленный документ сохранён; при неопределённой отправке не повторять") from exc
+        else:
+            if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
+                raise RuntimeError("Пауза или состояние агента неизвестно; отправка запрещена")
+            admin_msg_id,tg_file_id=self._deliver_draft_to_admin(draft_id=draft_id,kind=kind,caption=caption,artifact_path=None,media_meta={})
 
         budget_summary = self.router.tracker.summary()
         task_tokens_used = max(0, budget_summary["tokens_used"] - tokens_before)
@@ -563,7 +535,7 @@ class InstantAgentRunner:
             task_update_id=update_id,
             kind=kind,
             caption=caption,
-            artifact_path=str(artifact_path.relative_to(BASE_DIR)) if artifact_path and artifact_path.is_relative_to(BASE_DIR) else str(artifact_path or ""),
+            artifact_path=str(quality_path.relative_to(BASE_DIR)) if kind in {"photo","video"} else "",
             admin_message_id=admin_msg_id,
             telegram_file_id=tg_file_id,
             status="pending",
@@ -604,7 +576,7 @@ class InstantAgentRunner:
             else str(report_path)
         ).replace("\\", "/")
 
-        if self.d1:
+        if self.d1 and kind == "text":
             try:
                 self.d1.save_draft(
                     draft_id=draft_id,
@@ -662,6 +634,10 @@ class InstantAgentRunner:
         art_rel = str(draft.get("artifact_path") or "")
         art_file = (BASE_DIR / art_rel) if art_rel and not art_rel.endswith(".json") else None
 
+        if kind in {"photo","video"} and art_rel.endswith(".quality.json"):
+            # Private-document draft. The existing PostZen publication workflow remains separate;
+            # do not use the old direct-channel route for a newly verified original.
+            raise RuntimeError("Публикация нового медиа требует подтверждённого пакета PostZen; приватный оригинал доставлен")
         if kind in {"photo", "video"} and file_id:
             pub = self.telegram.send_media_by_file_id(channel_id, kind, str(file_id), caption=caption)
         elif kind == "photo" and art_file and art_file.is_file():
@@ -742,6 +718,9 @@ class InstantAgentRunner:
                     revision_context="Предыдущий вариант отклонён владельцем. Подбери другой стоковый материал и напиши свежую подачу.",
                     extra_used_hashes=used,
                 )
+            except MediaDeliveryUncertain:
+                log.error("MEDIA_DELIVERY_UNCERTAIN_NO_RESEND %s",orig_id)
+                return 1
             except Exception as exc:
                 log.exception("Переделка заблокирована")
                 if self.telegram and self.telegram.admin_chat_id and self.d1.fetch_pending_tasks().get("paused") == 0:
@@ -796,9 +775,15 @@ class InstantAgentRunner:
             uid = int(item["update_id"])
             if self.d1.fetch_pending_tasks().get("paused") != 0:
                 break
+            task_tokens_before=self.router.tracker.used_tokens
             try:
                 self.process_task(update_id=uid, prompt=str(item["prompt"]))
+            except MediaDeliveryUncertain:
+                self.db.add_daily_tokens(datetime.now(timezone.utc).date().isoformat(),max(0,self.router.tracker.used_tokens-task_tokens_before))
+                log.error("MEDIA_DELIVERY_UNCERTAIN_NO_RESEND %s",uid)
+                continue
             except Exception as exc:
+                self.db.add_daily_tokens(datetime.now(timezone.utc).date().isoformat(),max(0,self.router.tracker.used_tokens-task_tokens_before))
                 log.exception("Ошибка выполнения поручения №%s", uid)
                 if self.telegram and self.telegram.admin_chat_id:
                     try:

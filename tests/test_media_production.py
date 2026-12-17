@@ -1,0 +1,76 @@
+"""Local regression fixtures only; no production, no Telegram and no AI calls."""
+import json,tempfile,subprocess,unittest
+from pathlib import Path
+from types import SimpleNamespace
+from PIL import Image
+from config import BASE_DIR
+from cloud_visual_qa import WEIGHTS,review_video,exact_hash
+from media_pipeline import render_editorial_photo,build_video_reel
+from stock_media import StockCandidate
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump
+from licensed_media import select_license
+
+OBS="Concrete test fixture observation of different geometry and natural light."
+def art(kind):
+    scores={k:9 for k in WEIGHTS[kind]};scores["typography"]=None
+    return {"status":"pass","artifact_inspected":True,"passed":True,"critical_defects":0,"issues":[],
+      "text_visible":False,"artistic_scores":scores,"individual_observations":{k:OBS for k in [*WEIGHTS[kind],"style"]},
+      "story_key":"unique test fixture snow valley","scene_key":"unique fixture wide green blue abstraction","public_name_visible":False,"public_name":None,
+      "forbidden_slogan_absent":True,"legacy_logo_absent":True,"people_visible":False,"hands_visible":False,"fingers_visible":False,
+      "object_contact_visible":False,"anatomy_observation":OBS,"brand_observation":OBS,"reference_comparison":OBS,"catalog_comparison":OBS,
+      "adaptation_reason":OBS,"reviewer_kind":"separate_agent","reviewer_ref":"TEST_ONLY","full_and_detail_inspected":True}
+class MockReviewer:
+    def request(self,prompt,images):
+        if "artistic_scores" in prompt:return art("video"),{"reviewer_ref":"TEST_FIXTURE","model":"mock"}
+        return {"inspected_frames":len(images),"passed":True,"issues":[],"observation":OBS},{"reviewer_ref":"TEST_FIXTURE","model":"mock"}
+class ProductionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.work=Path(self.tmp.name)
+    def tearDown(self):self.tmp.cleanup()
+    def sources(self,kind):
+        return [StockCandidate("pexels",kind,"fixture","https://www.pexels.com/"+("photo" if kind=="photo" else "video")+"/fixture-"+str(i)+"/",
+                     "https://images.pexels.com/fixture"+str(i),"Pexels License","TEST AUTHOR",
+                     sha256=str(i+1)*64,license_url="https://www.pexels.com/license/") for i in range(2)]
+    def verify_receipt(self,kind,path,review,meta):
+        candidates=self.sources(kind)
+        search=[{"provider":"pexels","query":"fixture test","search_url":"https://www.pexels.com/search/fixture/","completed":True,"observation":OBS,
+                 "candidates":[{"url":c.page_url,"reason":OBS,"disposition":"eligible","downloaded_sha256":c.sha256} for c in candidates]},
+                {"provider":"wikimedia","query":"fixture test","search_url":"https://commons.wikimedia.org/w/index.php","completed":True,"observation":OBS,"candidates":[]}]
+        pre={k:OBS for k in ("concept","brand_connection","feasible_plan","catalog_comparison")}
+        text_qa=SimpleNamespace(checks={"ai_qa":{"model":"mock","score":9}})
+        metrics=luma_metrics(path,kind,meta,self.work)
+        report,entry,_=construct_receipt(kind,9999999,"TEST_FIXTURE_"+kind,"A technical fixture.",path,candidates,search,
+                {0:{"observation":OBS},1:{"observation":OBS}},[0,1],[0] if kind=="photo" else [0,1],pre,
+                {"reviewer_ref":"mock"},review,meta,metrics,benchmark(kind),text_qa,"organic",0)
+        cat=json.loads(CAT.read_text());cat["entries"].append(entry)
+        rp=self.work/"receipt.json";cp=self.work/"catalog.json";bp=self.work/"caption.txt"
+        dump(rp,report);dump(cp,cat);bp.write_text("A technical fixture.")
+        run_cli(["agent/quality-gate.mjs",rp])
+        run_cli(["agent/delivery-gate.mjs","--prepare-telegram",bp,rp,cp,"9999999"])
+        with self.assertRaises(RuntimeError):run_cli(["agent/delivery-gate.mjs","--confirm-telegram",bp,rp,cp,"9999999"])
+        report["delivery_status"]="verified";report["delivery_proof"]={"private_chat_verified":True,"sha256":exact_hash(path),"message_id":123,"verified_bytes":path.stat().st_size}
+        dump(rp,report)
+        run_cli(["agent/delivery-gate.mjs","--confirm-telegram",bp,rp,cp,"9999999"])
+        report["delivery_proof"]["sha256"]="0"*64;dump(rp,report)
+        with self.assertRaises(RuntimeError):run_cli(["agent/delivery-gate.mjs","--confirm-telegram",bp,rp,cp,"9999999"])
+    def test_photo_receipt(self):
+        src=self.work/"src.png";out=self.work/"output.png"
+        Image.new("RGB",(1200,1600),"green").save(src)
+        meta=render_editorial_photo(src,out)
+        self.assertEqual(Image.open(out).format,"PNG")
+        self.verify_receipt("photo",out,{**art("photo"),"reviewed_sha256":exact_hash(out)},meta)
+    def test_video_receipt_and_temporal_sampling(self):
+        for i,col in enumerate(("blue","green")):
+            subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c="+col+":s=270x480:r=30:d=3","-c:v","libx264",str(self.work/f"v{i}.mp4")],check=True)
+        path=self.work/"output.mp4"
+        meta=build_video_reel([self.work/"v0.mp4",self.work/"v1.mp4"],path,self.work/"montage",brand_line="",total_seconds=5)
+        review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"])
+        self.assertTrue(review["critical_frames_inspected"])
+        self.verify_receipt("video",path,review,meta)
+    def test_no_local_or_scraped_license(self):
+        c=self.sources("photo")[0];c.provider="local_pexels_scenes"
+        with self.assertRaises(RuntimeError):select_license(c)
+    def test_license_url_host(self):
+        c=self.sources("photo")[0];c.download_url="https://untrusted.example/fixture.jpg"
+        with self.assertRaises(RuntimeError):select_license(c)
+if __name__=="__main__":unittest.main()

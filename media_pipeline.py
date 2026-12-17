@@ -111,6 +111,7 @@ def render_editorial_photo(
     clean_sub = (subtitle or "").strip()
     clean_brand = (brand_line or "").strip()
 
+    text_boxes=[]
     if clean_title or clean_sub or clean_brand:
         canvas = _add_top_bottom_gradient(fitted.convert("RGBA"), alpha_max=135)
         draw = ImageDraw.Draw(canvas)
@@ -122,15 +123,18 @@ def render_editorial_photo(
             lines = _wrap_lines(draw, clean_title, title_font, max_w)
             y = int(target_h * 0.72) if not clean_sub else int(target_h * 0.68)
             for line in lines:
+                text_boxes.append(draw.textbbox((pad_x,y),line,font=title_font))
                 draw.text((pad_x, y), line, font=title_font, fill=(241, 237, 227, 248))
                 y += 80
             if clean_sub:
                 sub_font = _load_font("Manrope-Light.ttf", 32)
                 for sline in _wrap_lines(draw, clean_sub, sub_font, max_w)[:2]:
+                    text_boxes.append(draw.textbbox((pad_x,y+10),sline,font=sub_font))
                     draw.text((pad_x, y + 10), sline, font=sub_font, fill=(214, 199, 178, 235))
                     y += 42
         if clean_brand:
             b_font = _load_font("Manrope-Light.ttf", 24)
+            text_boxes.append(draw.textbbox((pad_x,target_h-68),clean_brand,font=b_font))
             draw.text((pad_x, target_h - 68), clean_brand, font=b_font, fill=(201, 196, 184, 210))
         final_img = canvas.convert("RGB")
     else:
@@ -144,11 +148,19 @@ def render_editorial_photo(
         "path": str(out),
         "width": target_w,
         "height": target_h,
+        "title_bbox_pct": _bbox_pct(text_boxes,target_w,target_h),
         "source_width": orig_w,
         "source_height": orig_h,
         "bytes": out.stat().st_size,
         "sha256": file_sha256(out),
     }
+
+
+def _bbox_pct(boxes,w,h):
+    if not boxes:return None
+    x0=min(b[0] for b in boxes);y0=min(b[1] for b in boxes);x1=max(b[2] for b in boxes);y1=max(b[3] for b in boxes)
+    if x0<0 or y0<0 or x1>w or y1>h:raise RuntimeError("Титр выходит за поля")
+    return [round(100*x0/w,4),round(100*y0/h,4),round(100*(x1-x0)/w,4),round(100*(y1-y0)/h,4)]
 
 
 def _render_title_overlay_png(
@@ -307,8 +319,12 @@ def build_video_reel(
     _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(merged)])
     merged_dur = probe_video(merged)["duration"]
 
+    title_bbox=None
     if (title or "").strip() or (brand_line or "").strip():
         overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line)
+        with Image.open(overlay_png) as overlay:
+            bbox=overlay.getchannel("A").point(lambda a:255 if a>160 else 0).getbbox()
+            title_bbox=_bbox_pct([bbox] if bbox else [],REEL_W,REEL_H)
         t_start = max(1.0, round(merged_dur * 0.2, 2))
         t_end = round(merged_dur, 2)
         _run_ffmpeg(
@@ -390,6 +406,7 @@ def build_video_reel(
         "bytes": out.stat().st_size,
         "sha256": file_sha256(out),
         "clips_used": len(segments),
+        "title_bbox_pct": title_bbox,
         "cut_times": boundaries[:-1],
         "title_start": t_start if (title or "").strip() or (brand_line or "").strip() else None,
     }

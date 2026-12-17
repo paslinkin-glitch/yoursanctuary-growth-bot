@@ -70,6 +70,8 @@ class StockCandidate:
     local_path: str = ""
     sha256: str = ""
     bytes_size: int = 0
+    license_url: str = ""
+    origin_verified: bool = False
 
 
 @dataclass
@@ -148,6 +150,7 @@ def download_stock_file(
     *,
     session: Optional[requests.Session] = None,
     timeout: tuple[int, int] = (10, 60),
+    allowed_hosts: Optional[set[str]] = None,
 ) -> tuple[Path, str, int]:
     if kind not in MAX_BYTES:
         raise ValueError(f"Неизвестный тип стока: {kind}")
@@ -156,7 +159,23 @@ def download_stock_file(
 
     sess = session or requests.Session()
     headers = {"User-Agent": USER_AGENT}
-    with sess.get(url, headers=headers, timeout=timeout, stream=True, allow_redirects=True) as resp:
+    if allowed_hosts:
+        current=url
+        for _ in range(4):
+            if urlsplit(current).hostname not in allowed_hosts or not is_safe_public_https_url(current):
+                raise RuntimeError("Неофициальный адрес при загрузке источника")
+            resp=sess.get(current,headers=headers,timeout=timeout,stream=True,allow_redirects=False)
+            if resp.status_code in {301,302,303,307,308}:
+                loc=resp.headers.get("Location")
+                resp.close()
+                if not loc:raise RuntimeError("Пустое перенаправление")
+                current=urljoin(current,loc)
+                continue
+            break
+        else:raise RuntimeError("Слишком много перенаправлений")
+    else:
+        resp=sess.get(url,headers=headers,timeout=timeout,stream=True,allow_redirects=True)
+    with resp:
         final_url = resp.url or url
         if not is_safe_public_https_url(final_url):
             raise RuntimeError("Небезопасный редирект стока")
@@ -238,6 +257,8 @@ class StockAggregator:
         }
         if kind == "photo":
             params["image_type"] = "photo"
+        else:
+            params["video_type"]="film"
         resp = self.session.get(endpoint, params=params, headers={"User-Agent": USER_AGENT}, timeout=(8, 25))
         if resp.status_code != 200:
             raise RuntimeError(f"Pixabay HTTP {resp.status_code}")
@@ -248,14 +269,16 @@ class StockAggregator:
                 continue
             page_url = str(hit.get("pageURL") or "")
             if kind == "photo":
-                dl = str(hit.get("largeImageURL") or "")
+                if hit.get("type")!="photo":continue
+                dl = str(hit.get("imageURL") or hit.get("fullHDURL") or hit.get("largeImageURL") or "")
                 w, h = int(hit.get("imageWidth") or 0), int(hit.get("imageHeight") or 0)
                 if not dl or min(w, h) < 700:
                     continue
                 dur = 0.0
             else:
+                if hit.get("type")!="film":continue
                 videos = hit.get("videos") or {}
-                stream = videos.get("large") or videos.get("medium") or {}
+                stream = videos.get("medium") or videos.get("large") or {}
                 dl = str(stream.get("url") or "")
                 w, h = int(stream.get("width") or 0), int(stream.get("height") or 0)
                 dur = float(hit.get("duration") or 0)
@@ -263,6 +286,10 @@ class StockAggregator:
                     continue
             if self._is_excluded(page_url, dl):
                 continue
+            origin_url=str(hit.get("previewURL") or dl) if kind=="photo" else dl
+            historical=bool(re.search(r"cdn\\.pixabay\\.com/(?:photo|video)/(?:19[0-9]{2}|20(?:0[0-9]|1[0-9]|20|21))/",origin_url))
+            flags=[hit[k] for k in ("ai_generated","aiGenerated","isAiGenerated") if k in hit]
+            origin_verified=not any(v is True for v in flags) and (historical or (bool(flags) and all(v is False for v in flags)))
             out.append(
                 StockCandidate(
                     provider="pixabay",
@@ -276,6 +303,7 @@ class StockAggregator:
                     height=h,
                     duration=dur,
                     tags=str(hit.get("tags") or ""),
+                    origin_verified=origin_verified,
                 )
             )
         return out
@@ -311,6 +339,7 @@ class StockAggregator:
                         download_url=dl,
                         license_name="Pexels License",
                         author=str(item.get("photographer") or ""),
+                        origin_verified=True,
                         width=w,
                         height=h,
                     )
@@ -339,6 +368,7 @@ class StockAggregator:
                         download_url=dl,
                         license_name="Pexels License",
                         author=str(user.get("name") or ""),
+                        origin_verified=True,
                         width=int(picked.get("width") or 0),
                         height=int(picked.get("height") or 0),
                         duration=dur,
@@ -446,6 +476,7 @@ class StockAggregator:
                     page_url=page_url,
                     download_url=dl,
                     license_name=lic,
+                    license_url=str((meta.get("LicenseUrl") or {}).get("value") or "").replace("http://","https://",1),
                     author=author,
                     width=w,
                     height=h,

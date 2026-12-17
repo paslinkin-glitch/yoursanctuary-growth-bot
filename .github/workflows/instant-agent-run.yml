@@ -83,6 +83,7 @@ jobs:
           MANUAL_PROMPT: ${{ inputs.prompt }}
           MANUAL_UPDATE_ID: ${{ inputs.update_id }}
           MANUAL_DRAFT_ID: ${{ inputs.draft_id }}
+          YS_MEDIA_PRODUCTION_ENABLED: '0'
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: python -u agent_runner.py
@@ -94,6 +95,7 @@ jobs:
           git config user.name "sanctuary-bot"
           git config user.email "sanctuary-bot@users.noreply.github.com"
           git add -f state/growth.db reports/agent/ 2>/dev/null || true
+          if [ -d state/stock-cache ]; then git add -f state/stock-cache/; fi
           if ! git diff --cached --quiet; then
             git commit -m "chore: instant agent state and report [skip ci]"
             git pull --rebase --autostash origin main

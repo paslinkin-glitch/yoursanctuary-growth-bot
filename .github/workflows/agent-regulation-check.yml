@@ -12,6 +12,11 @@ on:
       - 'agent/telegram-control*.mjs'
       - 'agent/worker.test.mjs'
       - 'workers/telegram-review.mjs'
+      - 'media_production.py'
+      - 'licensed_media.py'
+      - 'media_pipeline.py'
+      - 'cloud_visual_qa.py'
+      - 'tests/test_media_production.py'
       - '.github/workflows/agent-regulation-check.yml'
   workflow_dispatch:
 permissions:
@@ -49,3 +54,24 @@ jobs:
           const j=await r.json();if(!j.ok||![0,1].includes(j.paused))throw new Error("Pause state unavailable");
           console.log("D1_PAUSE_READ_CONFIRMED");
           JS
+
+  media_regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install runtime
+        run: |
+          pip install --quiet 'requests>=2.31,<3' 'Pillow>=10,<13'
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+      - name: Local-only gate regressions (no Telegram, no queue, no AI)
+        run: |
+          python -m unittest discover -s tests -p 'test_cloud_visual_qa.py'
+          python -m unittest discover -s tests -p 'test_media_production.py'
+          python -c 'import agent_runner; print("RUNNER_IMPORT_PASS")'

@@ -98,7 +98,7 @@ def artistic_prompt(kind, task, caption, history, reference):
 Датированные наблюдения референса (не текущая проверка): {reference[:1900]}
 Каталог сюжетов: {history[:3000]}
 Критерии: {criteria}. Для каждого критерия и style напиши конкретное наблюдение по видимому файлу.
-Верни только JSON: {{"artifact_inspected":true,"passed":true,"critical_defects":0,"issues":[],"text_visible":false,"artistic_scores":{{...}},"individual_observations":{{...}},"story_key":"описание события","scene_key":"описание композиции","public_name_visible":false,"forbidden_slogan_absent":true,"legacy_logo_absent":true,"people_visible":false,"hands_visible":false,"fingers_visible":false,"object_contact_visible":false,"anatomy_observation":"конкретное наблюдение","brand_observation":"конкретное наблюдение"}}. passed=false при дефекте или неизвестности. Без обещания, что материал объективно идеален."""
+Верни только JSON: {{"artifact_inspected":true,"passed":true,"critical_defects":0,"issues":[],"text_visible":false,"artistic_scores":{{...}},"individual_observations":{{...}},"story_key":"описание события","scene_key":"описание композиции","public_name_visible":false,"public_name":null,"forbidden_slogan_absent":true,"legacy_logo_absent":true,"people_visible":false,"hands_visible":false,"fingers_visible":false,"object_contact_visible":false,"anatomy_observation":"конкретное наблюдение","brand_observation":"конкретное наблюдение","reference_comparison":"конкретное сопоставление с датированным эталоном","catalog_comparison":"конкретное сравнение с историей","adaptation_reason":"обоснование выбранной эстетики"}}. passed=false при дефекте или неизвестности. Без обещания, что материал объективно идеален."""
 
 def review_photo(path,reviewer,task,caption,history,reference):
     sha=exact_hash(path)
@@ -147,7 +147,7 @@ def contact_sheet(paths):
         with Image.open(p) as f: im.paste(ImageOps.fit(f.convert("RGB"),(360,640)),(i*360,0))
     return image_uri(im,(1800,640))
 
-def review_video(path,workdir,reviewer,task,caption,history,reference):
+def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=()):
     sha=exact_hash(path)
     frames,duration=video_frames(path,workdir)
     groups=[frames[i:i+5] for i in range(0,len(frames),5)]
@@ -163,6 +163,33 @@ def review_video(path,workdir,reviewer,task,caption,history,reference):
             raise RuntimeError("Временная проверка отклонила группу "+str(i+1)+": "+str(data.get("issues"))[:180])
         batch_evidence.append({**data,**evidence})
         overview.append(contact_sheet(group))
+    # Inspect every adjacent frame in the editor's critical windows.
+    total_frames=round(duration*30)
+    if not total_frames or not critical_times or any(not isinstance(t,(int,float)) or t<=0 or t>=duration for t in critical_times):
+        raise RuntimeError("Нет точных границ монтажа для критического обзора")
+    critical_numbers=sorted({j for t in (0,*critical_times,duration-1/30)
+                                for j in range(round(t*30)-2,round(t*30)+3)
+                                if 0<=j<total_frames})
+    criticaldir=Path(workdir)/"critical"; criticaldir.mkdir(exist_ok=True)
+    select="+".join("eq(n\\,"+str(j)+")" for j in critical_numbers)
+    subprocess.run(["ffmpeg","-v","error","-nostdin","-xerror","-y","-i",str(path),
+                     "-vf","select="+select+",scale=540:960","-fps_mode","vfr","-q:v","3",
+                     str(criticaldir/"critical-%04d.jpg")],check=True,timeout=120,capture_output=True)
+    critical_files=sorted(criticaldir.glob("critical-*.jpg"))
+    if len(critical_files)!=len(critical_numbers):raise RuntimeError("Извлечены не все критические кадры")
+    critical_evidence=[]
+    for start in range(0,len(critical_files),5):
+        paths=critical_files[start:start+5]
+        nums=critical_numbers[start:start+5]
+        images=[]
+        for p in paths:
+            with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
+        data,evidence=reviewer.request(
+            "Проверь каждый фактический кадр критических окон монтажа (номера кадров "+str(nums)+
+            "). Проверь весь видимый текст, резкие чёрные кадры, дефекты лица/рук/контакта, водяные знаки, скачки света и обрезание объектов. Не угадывай. JSON: inspected_frames, passed, issues, observation. При неопределённости отказ.",images)
+        if type(data.get("inspected_frames")) is not int or data["inspected_frames"]!=len(images) or data.get("passed") is not True or data.get("issues")!=[] or len(str(data.get("observation","")))<12:
+            raise RuntimeError("Критическая покадровая проверка не прошла")
+        critical_evidence.append({**data,**evidence,"frame_numbers":nums})
     # The complete ordered sequence is shown a second time for overall editorial assessment.
     data,evidence=reviewer.request(artistic_prompt("video",task,caption,history,reference)+
         "\nВходы: последовательные листы кадров, слева направо; оценить завязку, развитие, финал. Не оценивать звук по картинкам, аудиопоток проверен технически.",overview)
@@ -172,6 +199,6 @@ def review_video(path,workdir,reviewer,task,caption,history,reference):
     if data.get("forbidden_slogan_absent") is not True or data.get("legacy_logo_absent") is not True:
         raise RuntimeError("Визуальное нарушение бренда")
     if exact_hash(path)!=sha:raise RuntimeError("Изменился проверенный ролик")
-    return {**data,**evidence,"status":"partial","reviewed_sha256":sha,"reviewer_kind":"separate_agent","weighted_score":score,
+    return {**data,**evidence,"status":"pass","reviewed_sha256":sha,"reviewer_kind":"separate_agent","weighted_score":score,
         "decoded_all_frames":True,"sample_gap_seconds":0.5,"duration_seconds":duration,"audio_streams":0,
-        "frame_groups":batch_evidence,"critical_transition_review":"still_required"}
+        "frame_groups":batch_evidence,"critical_transition_review":critical_evidence,"critical_frames_inspected":True,"critical_frame_numbers":critical_numbers}
