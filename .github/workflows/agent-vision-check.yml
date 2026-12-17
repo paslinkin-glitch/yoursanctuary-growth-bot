@@ -1,6 +1,10 @@
 name: Agent visual review diagnostic
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/agent-vision-check.yml'
 permissions:
   contents: read
   id-token: write
@@ -27,3 +31,25 @@ jobs:
           if(!result.ok||result.review?.background_color?.toLowerCase()!=="red"||result.review?.center_color?.toLowerCase()!=="blue")throw Error("Visual recognition failed");
           console.log("VISION_ENDPOINT_PASS model="+result.model+" neurons="+result.usage?.neurons);
           JS
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet 'requests>=2.31,<3' 'Pillow>=10,<13'
+      - name: Test actual Python reviewer and usage measurement (no production or Telegram)
+        run: |
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          from cloud_visual_qa import CloudVisualReviewer,image_uri
+          from agent_runner import D1Bridge,DEFAULT_REVIEW_WEBHOOK_URL
+          from ai_client import TokenBudgetTracker
+          im=Image.new('RGB',(300,300),'green')
+          ImageDraw.Draw(im).rectangle((100,100,200,200),fill='yellow')
+          tracker=TokenBudgetTracker()
+          reviewer=CloudVisualReviewer(D1Bridge(DEFAULT_REVIEW_WEBHOOK_URL),tracker)
+          data,evidence=reviewer.request('Inspect the image. Return JSON only: background_color and center_color in English.',[image_uri(im)])
+          assert data.get('background_color','').lower()=='green' and data.get('center_color','').lower()=='yellow'
+          assert evidence['reviewer_ref'] and tracker.used_tokens>0
+          print('PYTHON_VISUAL_REVIEW_PASS total_tokens='+str(tracker.used_tokens))
+          PY
