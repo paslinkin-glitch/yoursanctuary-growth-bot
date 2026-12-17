@@ -1,8 +1,8 @@
 """Мгновенный раннер задач из Telegram (замена часовому циклу ChatGPT).
 
 Запускается из .github/workflows/instant-agent-run.yml по repository_dispatch
-или workflow_dispatch. Использует компактные ролевые промпты (без 38-КБ
-OPERATOR.md), разведение моделей, реальный учёт usage.total_tokens, поиск по
+или workflow_dispatch. Читает обязательный OPERATOR.md при активном поручении,
+разводит модели, учитывает usage.total_tokens, использует поиск по
 прописанным стокам + FFmpeg/Pillow, реальный авто-QA и прямую отправку файлов
 в Telegram с кнопками согласования и публикации.
 """
@@ -34,6 +34,7 @@ from config import BASE_DIR, RUN_LIMITS, db_path, ensure_runtime_dirs, env, env_
 from db import GrowthDB
 from media_pipeline import build_video_reel, render_editorial_photo
 from qa_gate import QAResult, audit_photo, audit_text, audit_video
+from operator_contract import load_contract, text_gate_passed, media_blocker
 from stock_media import StockAggregator, StockCandidate
 from telegram_client import TelegramAPI, TelegramError
 from webhook_bridge import AUDIENCE, review_key
@@ -257,7 +258,7 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     if not router.has_text_model:
         return base
     try:
-        res = router.complete("route", ROUTER_SYSTEM, f"Поручение: {prompt[:1200]}", response_json=True)
+        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM, "3"), f"Поручение: {prompt[:1200]}", response_json=True)
         parsed = extract_json_object(res.text)
         kind = str(parsed.get("kind") or base["kind"]).lower()
         if kind not in {"text", "photo", "video"}:
@@ -270,6 +271,9 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
         if base["kind"] == "video" and kind != "video":
             kind = "video"
             aspect = "9:16"
+        elif base["kind"] == "photo" and kind == "text":
+            kind = "photo"
+            aspect = base["aspect"]
         return {
             "kind": kind,
             "complex": bool(parsed.get("complex", base["complex"])),
@@ -304,7 +308,7 @@ def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> 
         f"Формат: {route_info['kind']} ({limit_hint}).\n"
         "Напиши готовый текст (без пояснений и без кавычек)."
     )
-    res = router.complete(role, WRITER_SYSTEM, user_msg, temperature=0.7)
+    res = router.complete(role, load_contract().prompt(WRITER_SYSTEM, "3"), user_msg, temperature=0.7)
     return res.text.strip()
 
 
@@ -314,7 +318,7 @@ def rewrite_copy(prompt: str, draft_text: str, qa_hint: str, kind: str, router: 
     limit_hint = "до 650 символов" if kind in {"photo", "video"} else "до 1400 символов"
     res = router.complete(
         "rewrite",
-        REWRITE_SYSTEM,
+        load_contract().prompt(REWRITE_SYSTEM, "3"),
         f"Поручение: {prompt[:600]}\nПредыдущий текст:\n{draft_text[:1500]}\nЗамечания QA: {qa_hint}\nЛимит: {limit_hint}.",
         temperature=0.5,
     )
@@ -410,20 +414,32 @@ class InstantAgentRunner:
         revision_context: str = "",
         extra_used_hashes: Optional[set[str]] = None,
     ) -> Dict[str, Any]:
+        if update_id == 318525761:
+            raise RuntimeError("Замороженное владельцем поручение")
+        contract = load_contract()
+        log.info("OPERATOR_MANIFEST_SHA256=%s", contract.sha256)
         tokens_before = self.router.tracker.used_tokens
         calls_before = len(self.router.tracker.history)
         effective_prompt = prompt if not revision_context else f"{prompt}\n\n[Переделка]: {revision_context}"
         route_info = classify_prompt(effective_prompt, self.router)
         kind = route_info["kind"]
         draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"
+        if kind in {"photo", "video"}:
+            raise RuntimeError(media_blocker(self.router))
+        if not self.router.has_text_model:
+            raise RuntimeError("Нет модели для подготовки и проверки текста по манифесту")
+        if re.search(r"(?i)аналити[кч]|метрик[аиу]|postzen|rustore.*(?:оценк|установок|отзыв)", prompt):
+            raise RuntimeError("текущий исполнитель не подключает фактические отчёты по §8 манифеста")
+        if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
+            raise RuntimeError("Пауза или состояние агента неизвестно")
 
         caption = draft_copy(effective_prompt, route_info, self.router)
         text_qa = audit_text(effective_prompt, caption, self.router, max_chars=1024 if kind != "text" else 3700)
-        if not text_qa.passed and self.router.tracker.remaining_run_tokens() >= 600:
+        if not text_gate_passed(text_qa) and self.router.tracker.remaining_run_tokens() >= 600:
             caption = rewrite_copy(effective_prompt, caption, text_qa.fix_hint, kind, self.router)
             text_qa = audit_text(effective_prompt, caption, self.router, max_chars=1024 if kind != "text" else 3700)
-        if not text_qa.passed:
-            raise RuntimeError("Текст не прошёл авто-QA: " + "; ".join(text_qa.issues))
+        if not text_gate_passed(text_qa):
+            raise RuntimeError("Текст не прошёл обязательную проверку по манифесту: " + ("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
 
         artifact_path: Optional[Path] = None
         media_meta: Dict[str, Any] = {}
@@ -501,6 +517,8 @@ class InstantAgentRunner:
         if not qa_report.passed:
             raise RuntimeError("Текст не прошёл авто-QA: " + "; ".join(qa_report.issues))
 
+        if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
+            raise RuntimeError("Пауза или состояние агента неизвестно; отправка запрещена")
         admin_msg_id, tg_file_id = self._deliver_draft_to_admin(
             draft_id=draft_id,
             kind=kind,
@@ -538,6 +556,7 @@ class InstantAgentRunner:
             "run_tokens_used": budget_summary["tokens_used"],
             "token_budget": budget_summary["token_budget"],
             "token_breakdown": task_breakdown,
+            "operator_manifest_sha256": contract.sha256,
             "qa_passed": qa_report.passed,
             "qa_checks": qa_report.checks,
             "artifact_sha256": qa_report.artifact_sha256,
@@ -655,6 +674,9 @@ class InstantAgentRunner:
 
     def run_event(self, payload: Dict[str, Any]) -> int:
         action = str(payload.get("action") or "drain").strip().lower()
+        if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
+            log.info("AGENT_PAUSED_OR_UNKNOWN_IN_D1")
+            return 0
         if action == "publish":
             self.publish_draft(str(payload.get("draft_id") or "latest"))
             return 0
@@ -689,24 +711,33 @@ class InstantAgentRunner:
                             used.add(str(s["sha256"]).lower())
                 except Exception:
                     pass
-            self.process_task(
-                update_id=orig_id,
-                prompt=orig_prompt,
-                revision_context="Предыдущий вариант отклонён владельцем. Подбери другой стоковый материал и напиши свежую подачу.",
-                extra_used_hashes=used,
-            )
+            try:
+                self.process_task(
+                    update_id=orig_id,
+                    prompt=orig_prompt,
+                    revision_context="Предыдущий вариант отклонён владельцем. Подбери другой стоковый материал и напиши свежую подачу.",
+                    extra_used_hashes=used,
+                )
+            except Exception as exc:
+                log.exception("Переделка заблокирована")
+                if self.telegram and self.telegram.admin_chat_id and self.d1.fetch_pending_tasks().get("paused") == 0:
+                    self.telegram.send_message(self.telegram.admin_chat_id, f"Блокер: {str(exc)[:300]}. Переделка поручения №{orig_id}.")
+                return 1
             return 0
 
         tasks: List[Dict[str, Any]] = []
         if payload.get("prompt") and payload.get("update_id"):
             uid = int(payload["update_id"])
-            claimed_ok = True
+            if uid == 318525761:
+                log.info("FROZEN_TASK_SKIPPED")
+                return 0
+            claimed_ok = False
             if self.d1:
                 try:
                     claim_res = self.d1.claim_task(uid)
                     claimed_ok = bool(claim_res.get("claimed"))
                 except Exception as exc:
-                    log.warning("Claim в D1 недоступен, продолжаем по payload: %s", exc)
+                    log.warning("Claim в D1 недоступен, поручение не запускается: %s", exc)
             if claimed_ok:
                 tasks.append({"update_id": uid, "prompt": str(payload["prompt"])})
 
@@ -720,7 +751,7 @@ class InstantAgentRunner:
                     if len(tasks) >= RUN_LIMITS["max_tasks"]:
                         break
                     uid = int(row["update_id"])
-                    if any(t["update_id"] == uid for t in tasks):
+                    if uid == 318525761 or any(t["update_id"] == uid for t in tasks):
                         continue
                     claim_res = self.d1.claim_task(uid)
                     if claim_res.get("claimed"):
@@ -739,23 +770,28 @@ class InstantAgentRunner:
                 log.warning("TOKEN_BUDGET_REACHED %s", self.router.tracker.used_tokens)
                 break
             uid = int(item["update_id"])
+            if self.d1.fetch_pending_tasks().get("paused") != 0:
+                break
             try:
                 self.process_task(update_id=uid, prompt=str(item["prompt"]))
             except Exception as exc:
                 log.exception("Ошибка выполнения поручения №%s", uid)
-                if self.d1:
-                    try:
-                        self.d1.finish_task(uid, "blocked")
-                    except Exception:
-                        pass
                 if self.telegram and self.telegram.admin_chat_id:
                     try:
-                        self.telegram.send_message(
+                        if self.d1.fetch_pending_tasks().get("paused") != 0:
+                            break
+                        msg = self.telegram.send_message(
                             self.telegram.admin_chat_id,
-                            f"Поручение №{uid}: не удалось собрать материал ({str(exc)[:300]}).",
+                            f"Блокер: {str(exc)[:300]}. Поручение №{uid}.",
                         )
-                    except TelegramError:
-                        pass
+                        if msg.get("message_id"):
+                            report_path = _save_report(str(uid), {
+                                "update_id": uid, "status": "blocked", "qa_passed": False,
+                                "reason": str(exc)[:300], "telegram_message_id": msg["message_id"],
+                            })
+                            self.d1.finish_task(uid, "blocked", result_path=str(report_path.relative_to(BASE_DIR)), commit_sha=env("GITHUB_SHA") or None)
+                    except Exception:
+                        log.exception("Нет подтверждения доставки блокера; не повторять отправку")
         return 0
 
 

@@ -10,6 +10,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from PIL import Image, ImageFilter, ImageStat
 
 from ai_client import DeepSeekError, ModelRouter, TokenBudgetExceeded, extract_json_object
+from operator_contract import load_contract
 from content_pipeline import EMOJI_RE, TONE_BANNED_RU
 from creative_studio.video_qc import qc as run_video_qc
 from media_pipeline import extract_contact_sheet, file_sha256
@@ -88,24 +89,24 @@ def audit_text(
         try:
             res = router.complete(
                 "qa_text",
-                TEXT_QA_SYSTEM,
+                load_contract().prompt(TEXT_QA_SYSTEM, "3"),
                 f"Поручение владельца: {prompt[:600]}\n\nЧерновик:\n{draft_text[:2500]}",
                 temperature=0.1,
                 response_json=True,
             )
             data = extract_json_object(res.text)
-            ai_passed = bool(data.get("passed"))
+            ai_passed = data.get("passed") is True
             score = int(data.get("score") or 0)
             ai_issues = [str(x) for x in (data.get("issues") or []) if str(x).strip()]
             checks["ai_qa"] = {
-                "status": "pass" if (ai_passed and score >= 7) else "fail",
+                "status": "pass" if (ai_passed and score >= 7 and not ai_issues) else "fail",
                 "model": res.usage.model,
                 "provider": res.usage.provider,
                 "score": score,
                 "issues": ai_issues,
                 "tokens": res.usage.total_tokens,
             }
-            if not ai_passed or score < 7:
+            if not ai_passed or score < 7 or ai_issues:
                 issues.extend(ai_issues or [f"AI-QA оценка ниже порога ({score}/10)"])
                 fix_hint = str(data.get("fix_hint") or "; ".join(ai_issues))
         except TokenBudgetExceeded:
@@ -113,6 +114,8 @@ def audit_text(
         except (DeepSeekError, ValueError, TypeError) as exc:
             checks["ai_qa"] = {"status": "error", "reason": str(exc)[:180]}
 
+    if checks["ai_qa"].get("status") != "pass" and not issues:
+        issues.append("Нет подтверждённого результата проверки текста")
     return QAResult(
         passed=len(issues) == 0,
         kind="text",
