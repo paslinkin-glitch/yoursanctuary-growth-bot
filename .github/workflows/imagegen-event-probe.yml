@@ -1,0 +1,34 @@
+name: ImageGen event bridge probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/imagegen-event-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open a technical event request, no media or Telegram
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=ys-imagegen-probe-20261217
+          if gh pr list --state all --head "$branch" --json number --jq 'length' | grep -qv '^0$'; then
+            echo 'PROBE_ALREADY_CREATED'; exit 0
+          fi
+          git config user.name sanctuary-bot
+          git config user.email sanctuary-bot@users.noreply.github.com
+          git switch -c "$branch"
+          mkdir -p agent/imagegen
+          printf '%s\n' 'Technical webhook probe. No generation, no Telegram, no production.' > agent/imagegen/event-probe.txt
+          git add agent/imagegen/event-probe.txt
+          git commit -m 'ImageGen webhook connectivity probe'
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title 'YS-IMAGEGEN PROBE' --body 'Technical event probe only. Never merge; no generation, no Telegram.'
