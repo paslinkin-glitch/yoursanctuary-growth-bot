@@ -23,7 +23,7 @@ def art(kind):
 class MockReviewer:
     def request(self,prompt,images):
         if "artistic_scores" in prompt:return art("video"),{"reviewer_ref":"TEST_FIXTURE","model":"mock"}
-        return {"inspected_frames":len(images),"passed":True,"issues":[],"observation":OBS},{"reviewer_ref":"TEST_FIXTURE","model":"mock"}
+        return {"frames":[{"frame":i,"status":"clear","observation":OBS} for i in range(1,len(images)+1)]},{"reviewer_ref":"TEST_FIXTURE","model":"mock"}
 class ProductionTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.work=Path(self.tmp.name)
@@ -95,14 +95,14 @@ class ProductionTests(unittest.TestCase):
             def __init__(self):self.calls=[]
             def request(self,prompt,images):
                 self.calls.append(images)
-                return {"inspected_frames":1,"passed":False,"issues":[],"observation":OBS},{"reviewer_ref":"fixture"}
+                return {"frames":[{"frame":1,"status":"unknown","observation":OBS}]},{"reviewer_ref":"fixture"}
         reviewer=Incomplete()
         with self.assertRaises(ReviewServiceUnavailable):
             review_temporal_packet(reviewer,"review exact frames",["frame-A"],label="group")
         self.assertEqual(reviewer.calls,[["frame-A"],["frame-A"]])
         class Defect:
             def request(self,prompt,images):
-                return {"inspected_frames":1,"passed":False,"issues":["visible foreign logo"],"observation":OBS},{"reviewer_ref":"fixture"}
+                return {"frames":[{"frame":1,"status":"defect","observation":"visible foreign logo"}]},{"reviewer_ref":"fixture"}
         with self.assertRaises(VideoReviewRejected):
             review_temporal_packet(Defect(),"review exact frames",["frame-A"],label="group")
     def test_search_targets_missing_role(self):

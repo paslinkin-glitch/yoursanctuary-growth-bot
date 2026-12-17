@@ -273,25 +273,74 @@ def contact_sheet(paths):
         with Image.open(p) as f: im.paste(ImageOps.fit(f.convert("RGB"),(360,640)),(i*360,0))
     return image_uri(im,(1800,640))
 
+def temporal_packet_result(data, expected):
+    """Validate explicit per-frame evidence before computing the packet verdict."""
+    if not isinstance(data, dict) or not isinstance(data.get("frames"), list):
+        return None, ["frames_missing_or_not_array"]
+    errors=[]; rows=data["frames"]; seen=set()
+    if set(data)!={"frames"}:errors.append("unexpected_packet_fields")
+    for row in rows:
+        if not isinstance(row,dict):
+            errors.append("frame_not_object");continue
+        if set(row)!={"frame","status","observation"}:errors.append("unexpected_frame_fields")
+        index=row.get("frame")
+        if type(index) is not int or not 1<=index<=expected:
+            errors.append("frame_id_invalid");continue
+        if index in seen:errors.append("frame_id_duplicate")
+        seen.add(index)
+        if row.get("status") not in ("clear","defect","unknown"):
+            errors.append("frame_status_invalid")
+        elif row["status"]=="unknown":
+            errors.append("frame_uninspected")
+        if not isinstance(row.get("observation"),str) or len(row["observation"].strip())<12:
+            errors.append("frame_observation_missing")
+    if seen!=set(range(1,expected+1)):errors.append("frame_coverage_incomplete")
+    if errors:return None,sorted(set(errors))
+    ordered=sorted(rows,key=lambda row:row["frame"])
+    issues=[f'Кадр {row["frame"]}: {row["observation"]}' for row in ordered if row["status"]=="defect"]
+    return {"inspected_frames":expected,"passed":not issues,"issues":issues,
+            "observation":"; ".join(f'{row["frame"]}: {row["observation"]}' for row in ordered),
+            "frames":ordered}, []
+
 def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None):
-    """A missing/contradictory answer is not a reason to replace an asset.
-    Repeat at most one exact packet, with an explicit response contract."""
+    """One observation per input image; derive verdict locally, never assume pass.
+    Retry malformed evidence once on the exact original packet.
+    """
+    expected=len(images)
+    if not 1<=expected<=5:raise ValueError("Неверный размер временного пакета")
+    packet_sha=hashlib.sha256(json.dumps(images,separators=(",",":")).encode()).hexdigest()
+    ids=", ".join(map(str,range(1,expected+1)))
+    contract=(
+        "\nФОРМАТ ОТВЕТА (заменяет любые предыдущие указания о JSON): только объект "
+        '{"frames":[{"frame":1,"status":"<clear|defect|unknown>","observation":"<реальное наблюдение>"}]}. '
+        f"Во входе {expected} отдельных изображений по порядку. Верни отдельную строку массива для каждого номера: {ids}. "
+        "frame — номер изображения в этом пакете, не номер кадра исходного видео. "
+        "status: clear — действительно осмотрен и локальных дефектов нет; defect — конкретный видимый дефект; "
+        "unknown — не удалось осмотреть или есть неопределённость. "
+        "observation: конкретная строка на русском минимум 12 символов для каждого изображения, "
+        "при defect опиши точное нарушение, при unknown причину. Не копируй пример и не выдумывай наблюдения. "
+        "Не возвращай итоговый passed, число кадров или общий список issues: они вычисляются из проверенных строк."
+    )
+    correction=""
     for attempt in range(2):
-        question=prompt+("\nПовтор ТОГО ЖЕ пакета. inspected_frames — точное целое число "+str(len(images))+"; passed=true только при нуле замечаний; при passed=false укажи конкретный видимый дефект в issues либо явно признай невозможность осмотра. observation — конкретное наблюдение." if attempt else "")
-        data,evidence=reviewer.request(question,images)
-        issues=data.get("issues") if isinstance(data,dict) else None
-        complete=(isinstance(data,dict) and type(data.get("inspected_frames")) is int and data["inspected_frames"]==len(images)
-                  and type(data.get("passed")) is bool and isinstance(issues,list) and all(isinstance(x,str) and x.strip() for x in issues)
-                  and isinstance(data.get("observation"),str) and len(data["observation"].strip())>=12
-                  and data["passed"]==(not issues))
-        if not complete:
-            if not attempt:continue
-            raise ReviewServiceUnavailable(label+": неполное или противоречивое решение независимого рецензента; новый монтаж не обоснован")
-        if data["passed"]:return data,evidence
-        black_only=(continuity is not None and continuity.get("black_intervals")==[] and issues and
-                    all("черн" in x.casefold().replace("ё","е") and "кадр" in x.casefold() for x in issues))
+        data,evidence=reviewer.request(prompt+contract+correction,images)
+        result,errors=temporal_packet_result(data,expected)
+        if result is None:
+            logging.getLogger("cloud_visual_qa").warning(
+                "VISION_TEMPORAL_INVALID packet=%s attempt=%s expected=%s codes=%s",
+                packet_sha,attempt+1,expected,",".join(errors))
+            if not attempt:
+                correction="\nПовтор того же пакета. Исправь ошибки структуры: "+", ".join(errors)+". Осмотри все изображения заново."
+                continue
+            raise ReviewServiceUnavailable(label+": неполное или противоречивое решение ("+", ".join(errors)+"); новый монтаж не обоснован")
+        if result["passed"]:
+            return result,{**evidence,"packet_sha256":packet_sha,"packet_attempt":attempt+1}
+        issues=result["issues"]
+        black_only=(continuity is not None and continuity.get("black_intervals")==[] and
+                    all("черн" in row["observation"].casefold().replace("ё","е") and "кадр" in row["observation"].casefold()
+                        for row in result["frames"] if row["status"]=="defect"))
         if black_only and not attempt:
-            prompt+="\nДекодирование точного файла не нашло полноэкранных чёрных кадров (98% пикселей ниже 5% яркости). Различи реальный чёрный экран и естественную тень; если дефект виден, укажи его конкретный кадр."
+            correction="\nДекодирование точного файла не нашло полноэкранных чёрных кадров (98% пикселей ниже 5% яркости). Различи реальный чёрный экран и естественную тень; если дефект виден, укажи его конкретно."
             continue
         raise VideoReviewRejected(label+": "+str(issues)[:180])
     raise ReviewServiceUnavailable(label+": нет проверяемого решения")
@@ -306,7 +355,7 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
         images=[]
         for p in group:
             with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
-        prompt=f"""Проверь последовательные кадры реального финального видео, группа {i+1}/{len(groups)}, интервал 0,5 сек, последний кадр может идти раньше. Это только группа кадров, НЕ весь ролик. Проверь исключительно технические/видимые дефекты этой группы, не требуй завязки, перехода, финала, конкретного события или полного сюжета в каждой группе. Драматургия целого ролика проверяется отдельно по всем группам. Проверить все кадры: отсутствие черного кадра, нечитаемого титра, дефектов рук/анатомии, выдуманного интерфейса, водяного знака, резкого визуального сбоя, чужого логотипа. Верни строго JSON с inspected_frames (количество), passed (boolean), issues (массив), observation (конкретное наблюдение о последовательности). Не угадывай. Если не можешь проверить, passed=false."""
+        prompt=f"""Проверь последовательные кадры реального финального видео, группа {i+1}/{len(groups)}, интервал 0,5 сек, последний кадр может идти раньше. Это только группа кадров, НЕ весь ролик. Проверь исключительно технические/видимые дефекты этой группы, не требуй завязки, перехода, финала, конкретного события или полного сюжета в каждой группе. Драматургия целого ролика проверяется отдельно по всем группам. Проверить все кадры: отсутствие черного кадра, нечитаемого титра, дефектов рук/анатомии, выдуманного интерфейса, водяного знака, резкого визуального сбоя, чужого логотипа. Не угадывай. Для каждого входного изображения соблюдай контракт ответа ниже."""
         data,evidence=review_temporal_packet(reviewer,prompt,images,label="Временная проверка группы "+str(i+1),continuity=continuity)
         batch_evidence.append({**data,**evidence})
         for j,p in enumerate(group):
@@ -343,7 +392,7 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
             with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
         data,evidence=review_temporal_packet(reviewer,
             "Проверь каждый фактический кадр критических окон монтажа (номера кадров "+str(nums)+
-            "). Проверь весь видимый текст, резкие чёрные кадры, дефекты лица/рук/контакта, водяные знаки, скачки света и обрезание объектов. Не требуй весь сюжет в каждом окне. Не угадывай. JSON: inspected_frames, passed, issues, observation.",images,label="Критические окна "+str(nums),continuity=continuity)
+            "). Проверь весь видимый текст, резкие чёрные кадры, дефекты лица/рук/контакта, водяные знаки, скачки света и обрезание объектов. Не требуй весь сюжет в каждом окне. Не угадывай. Для каждого входного изображения соблюдай контракт ответа ниже.",images,label="Критические окна "+str(nums),continuity=continuity)
         critical_evidence.append({**data,**evidence,"frame_numbers":nums})
     if sorted(n for row in critical_evidence for n in row["frame_numbers"])!=critical_numbers:
         raise RuntimeError("Неполное покрытие критических окон")

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from PIL import Image
-from cloud_visual_qa import WEIGHTS, weighted_review, review_photo, exact_hash
+from cloud_visual_qa import WEIGHTS, weighted_review, review_photo, exact_hash, review_temporal_packet, ReviewServiceUnavailable, VideoReviewRejected
 
 def valid(kind="photo"):
     scores={k:9 for k in WEIGHTS[kind]}
@@ -103,4 +103,76 @@ class VisualGateTests(unittest.TestCase):
             p=Path(d)/"fixture.png";Image.new("RGB",(1080,1350),"green").save(p);r=Reviewer()
             with self.assertRaisesRegex(RuntimeError,"реального правого края"):review_photo(p,r,"test","","","")
             self.assertIn("Только нижний и правый края",r.prompts[-1]);self.assertIn("искусственная граница",r.prompts[-1])
+class TemporalPacketTests(unittest.TestCase):
+    @staticmethod
+    def row(i,status="clear",observation="Виден конкретный предмет на светлом фоне."):
+        return {"frame":i,"status":status,"observation":observation}
+
+    class Reviewer:
+        def __init__(self,*responses):
+            self.responses=iter(responses);self.calls=[]
+        def request(self,prompt,images):
+            self.calls.append((prompt,list(images)))
+            return next(self.responses),{"reviewer_ref":"test-fixture"}
+
+    def test_complete_ordered_evidence(self):
+        r=self.Reviewer({"frames":[self.row(i) for i in (3,1,2)]})
+        result,proof=review_temporal_packet(r,"check",["a","b","c"],label="group")
+        self.assertEqual(result["inspected_frames"],3)
+        self.assertTrue(result["passed"])
+        self.assertEqual([x["frame"] for x in result["frames"]],[1,2,3])
+        self.assertEqual(len(proof["packet_sha256"]),64)
+        self.assertIn("1, 2, 3",r.calls[0][0])
+
+    def test_retry_same_packet_and_targeted_diagnostic(self):
+        r=self.Reviewer({"frames":[self.row(1)]},{"frames":[self.row(1),self.row(2)]})
+        with self.assertLogs("cloud_visual_qa","WARNING") as log:
+            result,proof=review_temporal_packet(r,"check",["a","b"],label="group")
+        self.assertTrue(result["passed"])
+        self.assertEqual(proof["packet_attempt"],2)
+        self.assertEqual(r.calls[0][1],r.calls[1][1])
+        self.assertIn("frame_coverage_incomplete",r.calls[1][0])
+        self.assertIn("frame_coverage_incomplete",log.output[0])
+
+    def test_malformed_unknown_and_contradictory_evidence_fail_closed(self):
+        cases=[
+          {"inspected_frames":2,"passed":True,"issues":[],"observation":"Generic observation"},
+          {"frames":[self.row(1),self.row(1)]},
+          {"frames":[self.row(1),self.row(2,"unknown")]},
+          {"frames":[self.row(1),self.row(2,observation="")]},
+          {"frames":[self.row(1),self.row(3)]},
+          {"frames":[self.row(True),self.row(2)]},
+          {"frames":[self.row(1),self.row(2)],"passed":False},
+        ]
+        for case in cases:
+            with self.subTest(case=case),self.assertLogs("cloud_visual_qa","WARNING"):
+                r=self.Reviewer(case,case)
+                with self.assertRaises(ReviewServiceUnavailable):
+                    review_temporal_packet(r,"check",["a","b"],label="group")
+                self.assertEqual(len(r.calls),2)
+
+    def test_video_artistic_threshold_unchanged(self):
+        v=valid("video");v["text_visible"]=True;v["artistic_scores"]["typography"]=9
+        self.assertEqual(weighted_review(v,"video"),9)
+        v["artistic_scores"]["meaning"]=5
+        with self.assertRaisesRegex(RuntimeError,"ниже 8,5"):
+            weighted_review(v,"video")
+        v["artistic_scores"]["meaning"]=10;v["artistic_scores"]["ending"]=4
+        with self.assertRaisesRegex(RuntimeError,"не прошёл"):
+            weighted_review(v,"video")
+
+    def test_actual_defect_cannot_be_overridden(self):
+        r=self.Reviewer({"frames":[self.row(1),self.row(2,"defect","Виден чужой логотип в углу кадра.")]})
+        with self.assertRaises(VideoReviewRejected):
+            review_temporal_packet(r,"check",["a","b"],label="group")
+        self.assertEqual(len(r.calls),1)
+
+    def test_black_disagreement_requires_new_independent_answer(self):
+        bad={"frames":[self.row(1,"defect","Полностью черный кадр без деталей.")]}
+        r=self.Reviewer(bad,bad)
+        with self.assertRaises(VideoReviewRejected):
+            review_temporal_packet(r,"check",["a"],label="group",continuity={"black_intervals":[]})
+        self.assertEqual(len(r.calls),2)
+
+
 if __name__=="__main__":unittest.main()
