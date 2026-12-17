@@ -1,0 +1,284 @@
+{
+  "task_ref": "318525771",
+  "requested": [
+    {
+      "id": "reels",
+      "kind": "video_review"
+    },
+    {
+      "id": "handoff",
+      "kind": "video_handoff"
+    },
+    {
+      "id": "caption",
+      "kind": "text"
+    }
+  ],
+  "results": [
+    {
+      "id": "reels",
+      "attempts": 1,
+      "artifact_sha256": "0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d",
+      "catalog_id": "318525771-ad-route-revision",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_8d4854c2a2e48191884506ab4d9fca0d&account_id=personal",
+      "checks": {
+        "catalog_uniqueness": {
+          "status": "pass",
+          "evidence": "Проверен текущий каталог до производства. Владелец прямо отклонил предыдущую рекламу 318525768 и попросил изменение. Новый SHA и три новые камеры/источника; не повторяет старый городской перекресток, траву, рассвет или сюжеты органики.",
+          "catalog_id": "318525771-ad-route-revision",
+          "catalog_checked_before_production": true,
+          "cross_format_compared": true,
+          "no_duplicate_story_or_scene": true,
+          "same_artistic_language": true,
+          "comparison_observation": "Ожидание поезда, руки с телефоном в вагоне и берег с морской волной — новый мотив общего маршрута, в отличие от перекрестка/колосьев/рассвета и зимнего фото/птицы."
+        },
+        "video_source_policy": {
+          "status": "pass",
+          "evidence": "Три оригинальных лицензированных Pexels клипа: страница, авторы, Pexels license, успешная штатная проба и повторное скачивание совпавшего SHA; исходники просмотрены с временными выборками. В финале нет аудио.",
+          "reviewed_sha256": "0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d",
+          "source_clips": [
+            {
+              "sha256": "57eb8f81ed8ca4c7230e7788a17f8ee3267a51a4043e6a1c5a8f9c0d68f2847c",
+              "author": "Osman Özavcı",
+              "source_url": "https://www.pexels.com/video/footage-of-man-waiting-at-subway-station-9599442/",
+              "license_url": "https://www.pexels.com/license/",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "182a5b60a5078048c2291e71330e0708abe43b76d7b05df17452a6c741b15153",
+              "author": "Anh Nguyen",
+              "source_url": "https://www.pexels.com/video/person-using-smartphone-on-train-33117489/",
+              "license_url": "https://www.pexels.com/license/",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "ea90fe4b4c1eace5bab8c0b6f55574dc8531b145b93221e8eca7a2796e13dd1b",
+              "author": "Andrey Denin",
+              "source_url": "https://www.pexels.com/video/a-cliff-with-waves-crashing-on-the-shore-19688507/",
+              "license_url": "https://www.pexels.com/license/",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            }
+          ],
+          "ai_generated": false,
+          "animated_photo": false,
+          "no_added_music": true,
+          "no_added_audio": true,
+          "audio_checked": true,
+          "audio_mode": "silent",
+          "audio_streams": 0
+        },
+        "production_preflight": {
+          "status": "pass",
+          "evidence": "До монтажа проверено три различных исходника 1080×1920, визуальные листы, движение вагона/телефона/моря, доступный формат.",
+          "purpose": "ad",
+          "candidate_refs": [
+            "https://www.pexels.com/video/footage-of-man-waiting-at-subway-station-9599442/",
+            "https://www.pexels.com/video/person-using-smartphone-on-train-33117489/",
+            "https://www.pexels.com/video/a-cliff-with-waves-crashing-on-the-shore-19688507/"
+          ],
+          "selected_source_ref": "https://www.pexels.com/video/person-using-smartphone-on-train-33117489/",
+          "feasible_plan": "3.5с поезд и привыкший к маршруту пассажир, 3.5с телефон возле окна движущегося вагона, 6.5с берег и название, характеристика продукта. Движение горизонтальных линий поезда и морской горизонт связывают планы. Без обещания фактического интерфейса и без домена.",
+          "completed_before_export": true,
+          "new_interface_capture": false,
+          "interface_mode": "not_shown",
+          "composition_mode": "brand_story_no_screen",
+          "brand_connection": "Привычный маршрут → телефон как возможность смены наблюдаемого мира → берег и явное описание ленты кинематографических миров. Не утверждается, что показанный телефон демонстрирует приложение."
+        },
+        "owner_benchmark": {
+          "status": "pass",
+          "evidence": "Датированная фактическая проверка конкретного Reel goodmorning_helen сохранена в предыдущем receipt, актуально сравнен точный новый экспорт и мобильные кадры.",
+          "reference_account": "goodmorning_helen",
+          "reference_url": "https://www.instagram.com/reel/C-5fOmECJ_7/",
+          "reference_observed_on": "2026-12-17",
+          "reference_inspected": true,
+          "reviewed_sha256": "0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d",
+          "mobile_comparison": true,
+          "reference_media_kind": "video",
+          "reference_measurement_basis": "verified_dated_measurement",
+          "reference_metrics": {
+            "dimensions": [
+              1080,
+              1920
+            ],
+            "luma_p10_p50_p90": [
+              5,
+              22,
+              94
+            ],
+            "title_bbox_pct": [
+              21.4,
+              32.8,
+              57,
+              16
+            ]
+          },
+          "export_metrics": {
+            "dimensions": [
+              1080,
+              1920
+            ],
+            "luma_p10_p50_p90": [
+              51,
+              135,
+              203
+            ],
+            "title_bbox_pct": [
+              8.7,
+              7.86,
+              67.87,
+              13.33
+            ]
+          },
+          "composition_observation": "У эталона повседневное движение к морю, природные фрагменты и центральная верстка. Здесь самостоятельная сцена метро, крупный план рук с телефоном, отвесный берег и горизонт; типографика в свободной плоскости.",
+          "typography_observation": "Единая антиква теплого белого или глубокого темного оттенка и компактный Manrope; контекстный левый блок соответствует характеру, не копирует центральный набор эталона.",
+          "originality_observation": "Не заимствуются кадры, текст или монтаж эталона, новая рекламная история бытовой поездки и смены перспективы.",
+          "motion_observation": "Движение поезда, скользящие линии окна, естественные морские волны; в эталоне женщина идет к морю, затем вода и зелень.",
+          "reference_timed_observations": [
+            {
+              "seconds": 1,
+              "observation": "Женщина идет к открытому виду моря, спокойное движение камеры, короткая белая строка на небе."
+            },
+            {
+              "seconds": 4.5,
+              "observation": "Переход к пене воды и природным деталям, текст в центре."
+            },
+            {
+              "seconds": 5.5,
+              "observation": "Темно-зеленые мокрые листья, белая антиква и компактный набор."
+            }
+          ],
+          "adaptation_reason": "Реклама требует более ясного продуктового объяснения и контрастного читаемого финала. Кадр 10с измерен по декодированному gray, bbox порог 70 внутри y140–420; более светлый широкий пейзаж, темный заголовок на небе."
+        },
+        "temporal_review": {
+          "status": "pass",
+          "evidence": "Полный декод 405 кадров без ошибок; точный совпадающий SHA просмотрен последовательно через 0.5с от 0 до 13с и последний кадр, отдельно стыки, появление титра.",
+          "reviewed_sha256": "0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d",
+          "decoded_all_frames": true,
+          "duration_seconds": 13.5,
+          "covered_from": 0,
+          "covered_to": 13.466667,
+          "method": "ordered_frame_review",
+          "max_sample_gap_seconds": 0.5,
+          "critical_windows": "104/105 (3.4667/3.5), 209/210 (6.9667/7), 223/224 (7.4333/7.4667), 404 (13.4667).",
+          "critical_frames_inspected": true
+        },
+        "exact_file_and_full_review": {
+          "status": "pass",
+          "evidence": "Точный финальный mp4, SHA 0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d; предыдущий прерванный запуск произвел идентичный экспорт, после восстановления совпали все байты; проверены последовательные мобильные и критические кадры."
+        },
+        "technical_format_and_audio": {
+          "status": "pass",
+          "evidence": "FFprobe 1080×1920, H264, 30fps, 405 кадров, 13.500000 с, 16597973 байта, единственный видеопоток, ноль аудио; полный decode."
+        },
+        "dramaturgy_and_editing": {
+          "status": "pass",
+          "evidence": "Привычный маршрут: поезд движется мимо зрителя (3.5с); телефон в вагоне — новый мир возможен именно в телефоне (3.5с); морская волна и раскрытие горизонта, название и конкретное определение ленты (6.5с). Прямые мотивированные склейки, без пустых кадров."
+        },
+        "color_and_realism": {
+          "status": "pass",
+          "evidence": "Реальные естественные движения поезда, рук и волны, приглушенные серо-зеленые и синие оттенки; теплый промежуточный кадр телефона сохраняет кожу, затем охлаждение к открытому морю."
+        },
+        "brand_and_readability": {
+          "status": "pass",
+          "evidence": "Название «Твое пространство» и текст «Лента кинематографических миров» на финальном пейзаже. Фраза «Открыть yoursanctuary.ru», домен, старый слоган и логотип отсутствуют.",
+          "reviewed_sha256": "0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d",
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "public_name_visible": true,
+          "public_name": "Твое пространство",
+          "observation": "Двухстрочное кириллическое название и понятное определение продукта. По явной просьбе нет домена/CTA в финале."
+        },
+        "typography_mobile": {
+          "status": "pass",
+          "evidence": "360×640: начальный белый заголовок в темной полосе поездки, на втором плане над темным рукавом, финал темная антиква и Manrope на небе. До финальной версии исправлены коллизия первого титра с разделителем, отступ второго от руки и размер дескриптора.",
+          "text_visible": true
+        },
+        "reference_calibration": {
+          "status": "pass",
+          "evidence": "Конкретный датированный Reel и измеренные параметры сопоставлены с точным новым экспортом; естественный свет, редакционная антиква, тихая палитра и выразительная природная развязка, но ясный рекламный смысл вместо органического сюжета."
+        },
+        "screen_continuity_and_compositing": {
+          "status": "pass",
+          "evidence": "Нового захвата интерфейса или имитации нет: телефон в реальной съемке, дисплей только отражает свет и не показывает читаемый интерфейс. Титры не размещены внутрь экрана. Склейки реальные, без ложной непрерывности личности."
+        },
+        "rights_and_sources": {
+          "status": "pass",
+          "evidence": "Лицензия Pexels коммерческое использование/адаптация разрешены; авторы и SHA трех загрузок указаны. Первый человек со спины без идентифицирующего лица; второй — руки без лица; никто не изображен как рекомендующий продукт. Нет читаемого логотипа."
+        },
+        "independent_art_review": {
+          "status": "pass",
+          "evidence": "Отдельный рецензент самостоятельно проверил SHA, полное декодирование, 28 последовательных выборок/последний кадр, критические стыки и 360×640; вес 8.95/10, ноль критических дефектов.",
+          "reviewed_sha256": "0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d",
+          "reviewer_kind": "separate_agent",
+          "reviewer_ref": "/root/ad_review_771_recovered (318525771)",
+          "artifact_inspected": true,
+          "critical_defects": 0,
+          "text_visible": true,
+          "artistic_scores": {
+            "meaning": 9,
+            "composition": 9,
+            "typography": 8,
+            "realism": 10,
+            "color": 9,
+            "originality": 8,
+            "dramaturgy": 9,
+            "ending": 9
+          },
+          "individual_observations": {
+            "meaning": "Ожидание и обычная поездка, телефон в руке, раскрытие мира через морской пейзаж и ясное название продукта; рекламный, не просто атмосферный.",
+            "composition": "Платформа с воздухом, крупный план смартфона и раскрытие с диагональю волн.",
+            "typography": "Мобильная читаемость; средняя надпись слегка пересекает блики складок, но не исчезает, подзаголовок мельче, читаем.",
+            "realism": "В экране природные отражения вместо имитации интерфейса; руки, поза, движение реалистичны, склейки чистые.",
+            "color": "Холодная станция, теплый контраст рук и холодно-сине-зеленый берег; нет чрезмерных фильтров.",
+            "originality": "Самостоятельный сюжет, но повседневность — телефон — природа знакомый рекламный прием.",
+            "dramaturgy": "Четко читаются три этапа, происходящий переход визуально связывает телефон и другой мир.",
+            "ending": "Финал удерживается примерно 6 секунд, читаемые название и характеристика; URL/CTA отсутствуют.",
+            "style": "Сдержанный редакционный, кинематографический рекламный минимализм."
+          }
+        }
+      }
+    },
+    {
+      "id": "handoff",
+      "attempts": 0,
+      "artifact_sha256": "0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_8d4854c2a2e48191884506ab4d9fca0d&account_id=personal",
+      "checks": {
+        "exact_file_and_version": {
+          "status": "pass",
+          "evidence": "Фактический точный MP4 16597973 байта, SHA 0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d; backing file file_00000000a5d882118d63e19929b75afa материализован, cmp и SHA совпали."
+        },
+        "access_and_private_link": {
+          "status": "pass",
+          "evidence": "Приватный Library ID libfile_8d4854c2a2e48191884506ab4d9fca0d подтвержден точным readback в аккаунте."
+        }
+      }
+    },
+    {
+      "id": "caption",
+      "attempts": 0,
+      "checks": {
+        "intent_and_brand": {
+          "status": "pass",
+          "evidence": "Ясная продуктовая связь и публичное кириллическое название, без домена/старого слогана."
+        },
+        "facts_and_originality": {
+          "status": "pass",
+          "evidence": "Самостоятельный короткий текст о метафоре поездки и природе продукта, без обещаний."
+        },
+        "language_and_format": {
+          "status": "pass",
+          "evidence": "Грамотная компактная реклама; точный CAPTION, URL отсутствует."
+        }
+      }
+    }
+  ],
+  "tokens_used": null,
+  "body_sha256": "bcf1415779b5112bee773eea9030d09627f665db77e2d95c17810194198eb75d"
+}
