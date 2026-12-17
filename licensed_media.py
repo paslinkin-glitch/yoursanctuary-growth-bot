@@ -88,7 +88,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
                     rec["candidates"].append({"url":cand.page_url,"disposition":"rejected","reason":"Downloaded; independent source inspection still pending.", "downloaded_sha256":sha})
-                    break
+                    if len(candidates)>=2:break
                 except Exception:
                     continue
         completed={s["provider"] for s in searches if s["completed"]}

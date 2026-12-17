@@ -57,7 +57,7 @@ class ProductionTests(unittest.TestCase):
         src=self.work/"src.png";out=self.work/"output.png"
         Image.new("RGB",(1200,1600),"green").save(src)
         meta=render_editorial_photo(src,out)
-        self.assertEqual(Image.open(out).format,"PNG")
+        with Image.open(out) as im:self.assertEqual(im.format,"PNG")
         self.verify_receipt("photo",out,{**art("photo"),"reviewed_sha256":exact_hash(out)},meta)
     def test_video_receipt_and_temporal_sampling(self):
         for i,col in enumerate(("blue","green")):

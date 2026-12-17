@@ -512,8 +512,11 @@ class InstantAgentRunner:
                     telegram_file_id=None,status="pending")
                 self.d1.finish_task(update_id,"delivered",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=delivery_commit)
                 # Buttons only after exact original and receipt are confirmed. No automatic public publication.
-                self.telegram.api_call("editMessageReplyMarkup",{"chat_id":self.telegram.admin_chat_id,"message_id":admin_msg_id,
-                    "reply_markup":json.dumps({"inline_keyboard":approval_keyboard(draft_id)["inline_keyboard"][:1]},ensure_ascii=False)})
+                try:
+                    self.telegram.api_call("editMessageReplyMarkup",{"chat_id":self.telegram.admin_chat_id,"message_id":admin_msg_id,
+                        "reply_markup":json.dumps({"inline_keyboard":[[approval_keyboard(draft_id)["inline_keyboard"][0][0]]]},ensure_ascii=False)})
+                except Exception:
+                    log.warning("Оригинал доставлен; кнопка утверждения не подтверждена")
                 qa_report.artifact_sha256=sha
                 qa_report.checks["visual_independent"]=visual_evidence
             except Exception as exc:
@@ -637,7 +640,8 @@ class InstantAgentRunner:
         if kind in {"photo","video"} and art_rel.endswith(".quality.json"):
             # Private-document draft. The existing PostZen publication workflow remains separate;
             # do not use the old direct-channel route for a newly verified original.
-            raise RuntimeError("Публикация нового медиа требует подтверждённого пакета PostZen; приватный оригинал доставлен")
+            self.telegram.send_message(admin,"Публикация не выполнена: пакет PostZen для нового оригинала ещё не проверен.")
+            return {"ok":False,"reason":"private_document_publication_not_configured"}
         if kind in {"photo", "video"} and file_id:
             pub = self.telegram.send_media_by_file_id(channel_id, kind, str(file_id), caption=caption)
         elif kind == "photo" and art_file and art_file.is_file():
@@ -695,6 +699,9 @@ class InstantAgentRunner:
                 if self.telegram and self.telegram.admin_chat_id:
                     self.telegram.send_message(self.telegram.admin_chat_id, "Не найден черновик для переделки.")
                 return 1
+            if str(draft.get("artifact_path") or "").endswith(".quality.json"):
+                self.telegram.send_message(self.telegram.admin_chat_id,"Чтобы переделать этот оригинал, отправьте новое поручение с нужными изменениями.")
+                return 0
             orig_id = int(draft.get("task_update_id") or payload.get("update_id") or int(time.time()))
             orig_report = REPORTS_DIR / f"task-{orig_id}.json"
             orig_prompt = str(draft.get("caption") or "")

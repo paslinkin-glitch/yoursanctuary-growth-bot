@@ -117,7 +117,7 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
     checks={}
     refs=[candidates[i].page_url for i in usable]
     checks["production_preflight"]=check(pre["feasible_plan"],purpose=purpose,candidate_refs=refs,selected_source_ref=stock[0].page_url,
-        completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"])
+        feasible_plan=pre["feasible_plan"],completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"])
     checks["catalog_uniqueness"]=check(pre["catalog_comparison"]+"; "+review["catalog_comparison"],catalog_id=draft_id,catalog_checked_before_production=True,cross_format_compared=True,no_duplicate_story_or_scene=True,same_artistic_language=True,comparison_observation=review["catalog_comparison"])
     obs=review["individual_observations"]
     common={key:value for key,value in bench.items() if key not in ("archived_observations",)}
@@ -184,6 +184,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
     if re.search(r"(?i)(скриншот|скринкаст|запис(?:ь|ать) экрана|покажи (?:экран|интерфейс)|логотип)",prompt):
         raise RuntimeError("Манифест запрещает новый логотип/захват интерфейса; требуется разрешённый готовый исходник")
     kind=route["kind"];purpose="ad" if re.search(r"(?i)реклам|баннер|промо",prompt) else "organic"
+    gate_assert(not list(REPORTS.glob(f"task-{uid}-*.quality.json")),"Для этого номера уже сохранён принятый материал; повторное производство запрещено")
     catalog=json.loads(CAT.read_text(encoding="utf-8"))
     run_cli(["agent/material-catalog.mjs",CAT])
     old_context=catalog_context(catalog)
@@ -196,7 +197,6 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
     with tempfile.TemporaryDirectory(prefix="ys-media-") as tmp:
         work=Path(tmp);checkpoint(runner)
         candidates,searches=acquire_verified(runner.stock,route["stock_queries"],kind,work,lambda:checkpoint(runner),excluded,excluded_refs)
-        pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,prompt,old_context,ref,work,kind,purpose)
         path=directory/(draft_id+(".png" if kind=="photo" else ".mp4"))
         # Do not add titles gratuitously; advertising may need a concrete brand line.
         title=str(route.get("visual_title") or "") if (purpose=="ad" or re.search(r"(?i)титр|надпись|заголовок|текст на",prompt)) else ""
@@ -204,32 +204,46 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         subtitle=str(route.get("visual_subtitle") or "") if title else ""
         brand="Твое пространство" if purpose=="ad" else ""
         if re.search(r"(?i)смени мир свайпом|yoursanctuary",title+" "+subtitle):raise RuntimeError("Устаревший бренд в титре")
-        checkpoint(runner)
+        previous=[]; failure=""
+        for attempt in range(3):
+            checkpoint(runner)
+            attempt_work=work/("attempt-"+str(attempt));attempt_work.mkdir()
+            try:
+                revised_prompt=prompt if not previous else prompt+"\nВнутренняя доработка после отказа: не повторяй точную последовательность индексов "+str(previous)+". Причина: "+failure[:180]
+                pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose)
+                gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
+                previous.append(selected)
+                stock=[candidates[i] for i in selected]
+                if kind=="photo":
+                    size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
+                    meta=render_editorial_photo(stock[0].local_path,path,size=size,title=title,subtitle=subtitle,brand_line=brand)
+                    tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
+                    gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
+                    review=review_photo(path,reviewer,prompt,caption,old_context,ref)
+                else:
+                    requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
+                    seconds=int(requested.group(1)) if requested else 10
+                    gate_assert(4<=seconds<=12,"Текущая проверенная конфигурация поддерживает 4–12 секунд")
+                    meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds)
+                    cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") is not None else [])
+                    review=review_video(path,attempt_work/"review",reviewer,prompt,caption,old_context,ref,critical_times=cuts)
+                gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
+                metrics=luma_metrics(path,kind,meta,attempt_work)
+                report,entry,stock=construct_receipt(kind,uid,draft_id,caption,path,candidates,searches,by,usable,selected,pre,pre_ref,review,meta,metrics,bench,text_qa,purpose,attempt)
+                # Core existing Quality Gate and append-only catalog run on actual facts before any send.
+                newcat=copy.deepcopy(catalog);newcat["entries"].append(entry)
+                newcat_path=attempt_work/"new-catalog.json";dump(newcat_path,newcat)
+                run_cli(["agent/material-catalog.mjs",CAT,newcat_path])
+                rp=attempt_work/"quality.json";dump(rp,report);run_cli(["agent/quality-gate.mjs",rp])
+                body=attempt_work/"caption.txt";body.write_text(caption,encoding="utf-8")
+                run_cli(["agent/delivery-gate.mjs","--prepare-telegram",body,rp,newcat_path,str(uid)])
+                break
+            except Exception as exc:
+                path.unlink(missing_ok=True)
+                failure=str(exc)[:200]
+                if attempt>=2 or runner.router.tracker.remaining_run_tokens()<4600 or not previous:raise
+        else:raise RuntimeError("Не удалось получить принятый материал")
         try:
-            stock=[candidates[i] for i in selected]
-            if kind=="photo":
-                size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
-                meta=render_editorial_photo(stock[0].local_path,path,size=size,title=title,subtitle=subtitle,brand_line=brand)
-                tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
-                gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
-                review=review_photo(path,reviewer,prompt,caption,old_context,ref)
-            else:
-                requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
-                seconds=int(requested.group(1)) if requested else 10
-                gate_assert(4<=seconds<=12,"Текущая проверенная конфигурация поддерживает 4–12 секунд")
-                meta=build_video_reel([c.local_path for c in stock],path,work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds)
-                cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") is not None else [])
-                review=review_video(path,work/"review",reviewer,prompt,caption,old_context,ref,critical_times=cuts)
-            gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
-            metrics=luma_metrics(path,kind,meta,work)
-            report,entry,stock=construct_receipt(kind,uid,draft_id,caption,path,candidates,searches,by,usable,selected,pre,pre_ref,review,meta,metrics,bench,text_qa,purpose,0)
-            # Core existing Quality Gate and append-only catalog run on actual facts before any send.
-            newcat=copy.deepcopy(catalog);newcat["entries"].append(entry)
-            newcat_path=work/"new-catalog.json";dump(newcat_path,newcat)
-            run_cli(["agent/material-catalog.mjs",CAT,newcat_path])
-            rp=work/"quality.json";dump(rp,report);run_cli(["agent/quality-gate.mjs",rp])
-            body=work/"caption.txt";body.write_text(caption,encoding="utf-8")
-            run_cli(["agent/delivery-gate.mjs","--prepare-telegram",body,rp,newcat_path,str(uid)])
             checkpoint(runner)
             # Commit accepted catalog and exact receipt atomically before the single send.
             report_path=REPORTS/(f"task-{uid}-{draft_id}.quality.json")
