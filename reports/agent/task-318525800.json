@@ -1,0 +1,1428 @@
+{
+  "update_id": 318525800,
+  "draft_id": "d318525800_f2c8333b",
+  "prompt": "Сделай рилс для публикации в инстаграмм",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "slow morning light window",
+      "quiet nature water surface",
+      "calm hands opening curtain"
+    ],
+    "visual_title": "Тихое утро",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "Спокойное облегчение и ощущение своего места: от напряжённого начала к мягкому переходу состояния и самостоятельному финалу.",
+    "brand_connection": "Показать «Твое пространство» как место, где можно выдохнуть и побыть собой, без обещаний и терапии.",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-17T22:20:31.578031+00:00"
+    }
+  },
+  "tokens_used": 42053,
+  "run_tokens_used": 42053,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1172,
+    "draft": 764,
+    "qa_text": 836,
+    "source_inspection": 14790,
+    "plan_review": 3975,
+    "plan_art": 3148,
+    "final_frames": 9742,
+    "final_critical": 5511,
+    "final_execution": 2115
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1037,
+      "completion_tokens": 135,
+      "total_tokens": 1172,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 722,
+      "completion_tokens": 42,
+      "total_tokens": 764,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 809,
+      "completion_tokens": 27,
+      "total_tokens": 836,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 177,
+      "total_tokens": 1649,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 168,
+      "total_tokens": 1640,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 167,
+      "total_tokens": 1639,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 200,
+      "total_tokens": 1672,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 135,
+      "total_tokens": 1607,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 145,
+      "total_tokens": 1617,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 175,
+      "total_tokens": 1647,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 166,
+      "total_tokens": 1638,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1472,
+      "completion_tokens": 209,
+      "total_tokens": 1681,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 3778,
+      "completion_tokens": 197,
+      "total_tokens": 3975,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 2694,
+      "completion_tokens": 454,
+      "total_tokens": 3148,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_art",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1811,
+      "completion_tokens": 136,
+      "total_tokens": 1947,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1815,
+      "completion_tokens": 116,
+      "total_tokens": 1931,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1817,
+      "completion_tokens": 140,
+      "total_tokens": 1957,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1817,
+      "completion_tokens": 143,
+      "total_tokens": 1960,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1817,
+      "completion_tokens": 130,
+      "total_tokens": 1947,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1724,
+      "completion_tokens": 22,
+      "total_tokens": 1746,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1742,
+      "completion_tokens": 154,
+      "total_tokens": 1896,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1728,
+      "completion_tokens": 141,
+      "total_tokens": 1869,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1912,
+      "completion_tokens": 203,
+      "total_tokens": 2115,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_execution",
+      "attempt": 1
+    }
+  ],
+  "operator_manifest_sha256": "f2c4fc7ca9f75382cff10302ff9c35740075c8824971ceb1459319aa6d5806f9",
+  "qa_passed": true,
+  "qa_checks": {
+    "deterministic": {
+      "passed": true,
+      "issues": [],
+      "chars": 140
+    },
+    "ai_qa": {
+      "status": "pass",
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "score": 8,
+      "issues": [],
+      "tokens": 836,
+      "review_scope": "media_caption"
+    },
+    "visual_independent": {
+      "design_verdict": "pass",
+      "artifact_inspected": true,
+      "passed": true,
+      "critical_defects": 0,
+      "issues": [],
+      "text_visible": false,
+      "artistic_scores": {
+        "meaning": 9,
+        "composition": 8,
+        "typography": null,
+        "realism": 8,
+        "color": 8,
+        "originality": 7,
+        "dramaturgy": 9,
+        "ending": 8
+      },
+      "individual_observations": {
+        "meaning": "метафора перехода от мелкого бытового шума к состоянию свободы",
+        "composition": "контраст между плотным макро-планом и открытым пространством неба",
+        "typography": "typography=null так как текст не предусмотрен в раскадровке",
+        "realism": "естественная передача текстуры поверхности и силуэтов птиц",
+        "color": "переход от теплого насыщенного тона к светлой пастельной гамме",
+        "originality": "использование звукового хука монеты для визуального контраста",
+        "dramaturgy": "четкая структура от напряжения к разрешению через смену масштаба",
+        "ending": "завершение на ощущении бесконечного пространства и полета",
+        "style": "монета на мокрой поверхности сменяется взлетом птиц в небе"
+      },
+      "story_key": "переход от падения монеты к полету птиц в небе",
+      "scene_key": "макро-план монеты на текстурной поверхности и силуэты птиц на светлом небе",
+      "public_name_visible": false,
+      "public_name": "",
+      "forbidden_slogan_absent": true,
+      "legacy_logo_absent": true,
+      "people_visible": false,
+      "hands_visible": false,
+      "fingers_visible": false,
+      "object_contact_visible": false,
+      "anatomy_observation": "анатомия не проверяется из-за отсутствия людей",
+      "brand_observation": "No brand elements present in the sequence.",
+      "reference_comparison": "отличается от референса отсутствием морской тематики и акцентом на звуковой хук",
+      "catalog_comparison": "соответствует концепции перехода от напряжения к тишине",
+      "adaptation_reason": "эстетика Cinematic Realism через игру масштабов и света",
+      "reviewer_ref": "c278b2d2c887465d9f8959da1743a47f",
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "usage": {
+        "prompt_tokens": 2694,
+        "completion_tokens": 454,
+        "total_tokens": 3148,
+        "neurons": 36.87272644042969
+      },
+      "stage": "plan_art",
+      "attempt": 1,
+      "reviewer_kind": "separate_agent",
+      "weighted_score": 8.277777777777779,
+      "status": "pass",
+      "decision_stage": "plan",
+      "reviewed_plan_sha256": "a0b74aa7ee953fdff3e3dfd4591ea45ee8504e88a8cf69e12124ce6a3ddca28a",
+      "plan_preview": {
+        "storyboard_sha256": "09df4346184e19fe293c8c73343fdd6eb41a6e0fa3b186f25cd1c07da8da13e2",
+        "title_sha256": null,
+        "plan_sha256": "a0b74aa7ee953fdff3e3dfd4591ea45ee8504e88a8cf69e12124ce6a3ddca28a"
+      },
+      "plan_compliance": true,
+      "plan_deviation": "",
+      "visible_title": "",
+      "visible_subtitle": "",
+      "typography_execution": "No text elements were provided for inspection.",
+      "execution_observation": "The sequence follows the intended visual flow.",
+      "sequence_execution": "The transition from coin to sky is maintained.",
+      "ending_execution": "The sequence ends on the sky with birds.",
+      "color_execution": "Color shifts from warm to pastel are present.",
+      "realism_execution": "The physics of the coin and birds look natural.",
+      "composition_execution": "Macro shots and wide shots are correctly used.",
+      "focus_execution": "The coin remains the sharp subject in macro.",
+      "reviewed_sha256": "ddb80dfdea4a407612e6b1faa93b9ff57a577cdf05db0f808ae8946dfe74df36",
+      "plan_reviewer_ref": "c278b2d2c887465d9f8959da1743a47f",
+      "execution_reviewer_ref": "902435259c074e73beb83be9c5142f61",
+      "execution_model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "execution_usage": {
+        "prompt_tokens": 1912,
+        "completion_tokens": 203,
+        "total_tokens": 2115,
+        "neurons": 22.918180465698242
+      },
+      "execution_stage": "final_execution",
+      "plan_preview_sha256": "a0b74aa7ee953fdff3e3dfd4591ea45ee8504e88a8cf69e12124ce6a3ddca28a",
+      "decoded_all_frames": true,
+      "sample_gap_seconds": 0.5,
+      "duration_seconds": 12.0,
+      "audio_streams": 0,
+      "frame_groups": [
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: визуальных дефектов не обнаружено, монета в фокусе; 2: технических сбоев или артефактов не выявлено; 3: изображение чистое, дефектов анатомии или логотипов нет; 4: кадр без видимых технических ошибок и посторонних элементов; 5: визуальных дефектов, вспышек или водяных знаков не обнаружено",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "визуальных дефектов не обнаружено, монета в фокусе"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "технических сбоев или артефактов не выявлено"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "изображение чистое, дефектов анатомии или логотипов нет"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "кадр без видимых технических ошибок и посторонних элементов"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "визуальных дефектов, вспышек или водяных знаков не обнаружено"
+            }
+          ],
+          "reviewer_ref": "chatcmpl-d0d08b15-f70b-4464-8895-506560ec6643",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 1811,
+            "completion_tokens": 136,
+            "total_tokens": 1947,
+            "neurons": 20.172727584838867
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "d2a7a81c700d2140c90bee03b8402936c978b3c38d5862c27972bfa3a19a2567",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "chatcmpl-d0d08b15-f70b-4464-8895-506560ec6643",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1811,
+                "completion_tokens": 136,
+                "total_tokens": 1947,
+                "neurons": 20.172727584838867
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-d0d08b15-f70b-4464-8895-506560ec6643",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1811,
+                "completion_tokens": 136,
+                "total_tokens": 1947,
+                "neurons": 20.172727584838867
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-d0d08b15-f70b-4464-8895-506560ec6643",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1811,
+                "completion_tokens": 136,
+                "total_tokens": 1947,
+                "neurons": 20.172727584838867
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-d0d08b15-f70b-4464-8895-506560ec6643",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1811,
+                "completion_tokens": 136,
+                "total_tokens": 1947,
+                "neurons": 20.172727584838867
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-d0d08b15-f70b-4464-8895-506560ec6643",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1811,
+                "completion_tokens": 136,
+                "total_tokens": 1947,
+                "neurons": 20.172727584838867
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: монета в движении, размытие естественное; 2: монета стоит на ребре, четкий рельеф; 3: монета в движении, сильное размытие; 4: птицы в небе, отсутствие визуальных дефектов; 5: птицы в небе, отсутствие визуальных дефектов",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "монета в движении, размытие естественное"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "монета стоит на ребре, четкий рельеф"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "монета в движении, сильное размытие"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "птицы в небе, отсутствие визуальных дефектов"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "птицы в небе, отсутствие визуальных дефектов"
+            }
+          ],
+          "reviewer_ref": "6ad3a5c2a8794fbba4e4340bc1d2e57c",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 1815,
+            "completion_tokens": 116,
+            "total_tokens": 1931,
+            "neurons": 19.663637161254883
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "cc7c6de0dcb46deb3f2744a29c9c6b277a65f90bc0601c859274798830ca9118",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "6ad3a5c2a8794fbba4e4340bc1d2e57c",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 116,
+                "total_tokens": 1931,
+                "neurons": 19.663637161254883
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "6ad3a5c2a8794fbba4e4340bc1d2e57c",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 116,
+                "total_tokens": 1931,
+                "neurons": 19.663637161254883
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "6ad3a5c2a8794fbba4e4340bc1d2e57c",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 116,
+                "total_tokens": 1931,
+                "neurons": 19.663637161254883
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "6ad3a5c2a8794fbba4e4340bc1d2e57c",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 116,
+                "total_tokens": 1931,
+                "neurons": 19.663637161254883
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "6ad3a5c2a8794fbba4e4340bc1d2e57c",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 116,
+                "total_tokens": 1931,
+                "neurons": 19.663637161254883
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: силуэты птиц на светлом небе без видимых дефектов; 2: силуэты птиц на светлом небе без видимых дефектов; 3: силуэты птиц на светлом небе без видимых дефектов; 4: силуэты птиц на светлом небе без видимых дефектов; 5: силуэты птиц на светлом небе без видимых дефектов",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "силуэты птиц на светлом небе без видимых дефектов"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "силуэты птиц на светлом небе без видимых дефектов"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "силуэты птиц на светлом небе без видимых дефектов"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "силуэты птиц на светлом небе без видимых дефектов"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "силуэты птиц на светлом небе без видимых дефектов"
+            }
+          ],
+          "reviewer_ref": "f4d755bb9fc9457d9921dbbcfae48fbe",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 1817,
+            "completion_tokens": 140,
+            "total_tokens": 1957,
+            "neurons": 20.336362838745117
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "e886fc56edb16a249390600efbd67b9ae624a04b145b86a51d5911d4930e769a",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "f4d755bb9fc9457d9921dbbcfae48fbe",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 140,
+                "total_tokens": 1957,
+                "neurons": 20.336362838745117
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f4d755bb9fc9457d9921dbbcfae48fbe",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 140,
+                "total_tokens": 1957,
+                "neurons": 20.336362838745117
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f4d755bb9fc9457d9921dbbcfae48fbe",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 140,
+                "total_tokens": 1957,
+                "neurons": 20.336362838745117
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f4d755bb9fc9457d9921dbbcfae48fbe",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 140,
+                "total_tokens": 1957,
+                "neurons": 20.336362838745117
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f4d755bb9fc9457d9921dbbcfae48fbe",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 140,
+                "total_tokens": 1957,
+                "neurons": 20.336362838745117
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: визуальных дефектов, логотипов или артефактов не обнаружено; 2: силуэты птиц на светлом небе без видимых искажений; 3: технических сбоев, вспышек или посторонних элементов нет; 4: изображение чистое, анатомия птиц в силуэте корректна; 5: дефектов изображения, водяных знаков или черных кадров не выявлено",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "визуальных дефектов, логотипов или артефактов не обнаружено"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "силуэты птиц на светлом небе без видимых искажений"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "технических сбоев, вспышек или посторонних элементов нет"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "изображение чистое, анатомия птиц в силуэте корректна"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "дефектов изображения, водяных знаков или черных кадров не выявлено"
+            }
+          ],
+          "reviewer_ref": "e3950026dcd446c2953f803dc3acdb8a",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 1817,
+            "completion_tokens": 143,
+            "total_tokens": 1960,
+            "neurons": 20.418180465698242
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "e8195146fb400c89060c42dc79698e39208570f754493a0f1fa396d9235e059c",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "e3950026dcd446c2953f803dc3acdb8a",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 143,
+                "total_tokens": 1960,
+                "neurons": 20.418180465698242
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "e3950026dcd446c2953f803dc3acdb8a",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 143,
+                "total_tokens": 1960,
+                "neurons": 20.418180465698242
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "e3950026dcd446c2953f803dc3acdb8a",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 143,
+                "total_tokens": 1960,
+                "neurons": 20.418180465698242
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "e3950026dcd446c2953f803dc3acdb8a",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 143,
+                "total_tokens": 1960,
+                "neurons": 20.418180465698242
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "e3950026dcd446c2953f803dc3acdb8a",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 143,
+                "total_tokens": 1960,
+                "neurons": 20.418180465698242
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: силуэты птиц в небе без видимых дефектов; 2: силуэты птиц в небе без видимых дефектов; 3: силуэты птиц в небе без видимых дефектов; 4: силуэты птиц в небе без видимых дефектов; 5: силуэты птиц в небе без видимых дефектов",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "силуэты птиц в небе без видимых дефектов"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "силуэты птиц в небе без видимых дефектов"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "силуэты птиц в небе без видимых дефектов"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "силуэты птиц в небе без видимых дефектов"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "силуэты птиц в небе без видимых дефектов"
+            }
+          ],
+          "reviewer_ref": "3fde561447a9497885226770593b4ff8",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 1817,
+            "completion_tokens": 130,
+            "total_tokens": 1947,
+            "neurons": 20.063634872436523
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "4bfb4e04230eecb1fed772e30dc5082f7667892bb0cdd13e200c46b15e5d0fdc",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "3fde561447a9497885226770593b4ff8",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 130,
+                "total_tokens": 1947,
+                "neurons": 20.063634872436523
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "3fde561447a9497885226770593b4ff8",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 130,
+                "total_tokens": 1947,
+                "neurons": 20.063634872436523
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "3fde561447a9497885226770593b4ff8",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 130,
+                "total_tokens": 1947,
+                "neurons": 20.063634872436523
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "3fde561447a9497885226770593b4ff8",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 130,
+                "total_tokens": 1947,
+                "neurons": 20.063634872436523
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "3fde561447a9497885226770593b4ff8",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1817,
+                "completion_tokens": 130,
+                "total_tokens": 1947,
+                "neurons": 20.063634872436523
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        }
+      ],
+      "critical_transition_review": [
+        {
+          "reviewer_ref": "chatcmpl-d0d08b15-f70b-4464-8895-506560ec6643",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 1811,
+            "completion_tokens": 136,
+            "total_tokens": 1947,
+            "neurons": 20.172727584838867
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "frame_numbers": [
+            0
+          ],
+          "reused_exact_sample": true
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: Объект в расфокусе, видимых дефектов или артефактов нет; 2: Объект в расфокусе, видимых дефектов или артефактов нет; 3: Объект в движении и расфокусе, дефектов не обнаружено; 4: Объект в движении и расфокусе, дефектов не обнаружено; 5: Птицы в небе, видимых дефектов или водяных знаков нет",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "Объект в расфокусе, видимых дефектов или артефактов нет"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "Объект в расфокусе, видимых дефектов или артефактов нет"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "Объект в движении и расфокусе, дефектов не обнаружено"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "Объект в движении и расфокусе, дефектов не обнаружено"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "Птицы в небе, видимых дефектов или водяных знаков нет"
+            }
+          ],
+          "reviewer_ref": "chatcmpl-6d587250-125a-44a8-9e18-250ace6c07f0",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 1742,
+            "completion_tokens": 154,
+            "total_tokens": 1896,
+            "neurons": 20.036361694335938
+          },
+          "stage": "final_critical",
+          "attempt": 1,
+          "packet_sha256": "4744c6b695ec36c26c0f5e878a8ec399686a8280087843bd69dba259b34f5180",
+          "packet_attempt": 2,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "chatcmpl-6d587250-125a-44a8-9e18-250ace6c07f0",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1742,
+                "completion_tokens": 154,
+                "total_tokens": 1896,
+                "neurons": 20.036361694335938
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-6d587250-125a-44a8-9e18-250ace6c07f0",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1742,
+                "completion_tokens": 154,
+                "total_tokens": 1896,
+                "neurons": 20.036361694335938
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-6d587250-125a-44a8-9e18-250ace6c07f0",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1742,
+                "completion_tokens": 154,
+                "total_tokens": 1896,
+                "neurons": 20.036361694335938
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-6d587250-125a-44a8-9e18-250ace6c07f0",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1742,
+                "completion_tokens": 154,
+                "total_tokens": 1896,
+                "neurons": 20.036361694335938
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-6d587250-125a-44a8-9e18-250ace6c07f0",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1742,
+                "completion_tokens": 154,
+                "total_tokens": 1896,
+                "neurons": 20.036361694335938
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            }
+          ],
+          "frame_numbers": [
+            1,
+            2,
+            106,
+            107,
+            108
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: визуальных дефектов, текста или водяных знаков не обнаружено; 2: локальных дефектов, вспышек или артефактов не выявлено; 3: изображение чистое, посторонних объектов и логотипов нет; 4: дефектов изображения, резких изменений света или обрезки не обнаружено; 5: визуальных сбоев, потери резкости или текста не обнаружено",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "визуальных дефектов, текста или водяных знаков не обнаружено"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "локальных дефектов, вспышек или артефактов не выявлено"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "изображение чистое, посторонних объектов и логотипов нет"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "дефектов изображения, резких изменений света или обрезки не обнаружено"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "визуальных сбоев, потери резкости или текста не обнаружено"
+            }
+          ],
+          "reviewer_ref": "f1652a80ff75430bb2c2582186748f24",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 1728,
+            "completion_tokens": 141,
+            "total_tokens": 1869,
+            "neurons": 19.55454444885254
+          },
+          "stage": "final_critical",
+          "attempt": 1,
+          "packet_sha256": "a865ce6399b93cb158be92454f11a28b2ce20423f56a29eb45cd45a569ea3604",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "f1652a80ff75430bb2c2582186748f24",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1728,
+                "completion_tokens": 141,
+                "total_tokens": 1869,
+                "neurons": 19.55454444885254
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f1652a80ff75430bb2c2582186748f24",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1728,
+                "completion_tokens": 141,
+                "total_tokens": 1869,
+                "neurons": 19.55454444885254
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f1652a80ff75430bb2c2582186748f24",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1728,
+                "completion_tokens": 141,
+                "total_tokens": 1869,
+                "neurons": 19.55454444885254
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f1652a80ff75430bb2c2582186748f24",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1728,
+                "completion_tokens": 141,
+                "total_tokens": 1869,
+                "neurons": 19.55454444885254
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f1652a80ff75430bb2c2582186748f24",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1728,
+                "completion_tokens": 141,
+                "total_tokens": 1869,
+                "neurons": 19.55454444885254
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            }
+          ],
+          "frame_numbers": [
+            109,
+            110,
+            357,
+            358,
+            359
+          ]
+        }
+      ],
+      "critical_frames_inspected": true,
+      "critical_frame_numbers": [
+        0,
+        1,
+        2,
+        106,
+        107,
+        108,
+        109,
+        110,
+        357,
+        358,
+        359
+      ]
+    }
+  },
+  "artifact_sha256": "ddb80dfdea4a407612e6b1faa93b9ff57a577cdf05db0f808ae8946dfe74df36",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-12564/",
+      "license": "Pixabay Content License",
+      "author": "ARTXROOM",
+      "sha256": "bcbc27dc73f59d554d95541e099065a439e87ff86cdcf42e7048442e6c457c56"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-138891/",
+      "license": "Pixabay Content License",
+      "author": "ChristianBodhi",
+      "sha256": "fb94a63b7cd79cba734039c236cd6450f915be844618d95673f2d37588683594"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow morning light window"
+    },
+    {
+      "provider": "pixabay",
+      "query": "slow morning light window",
+      "search_url": "https://pixabay.com/videos/search/?q=slow+morning+light+window",
+      "completed": true,
+      "observation": "Official API returned 18 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-184131/",
+          "disposition": "rejected",
+          "reason": "Камерное происхождение не подтверждено."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-37918/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "f02a76cdf6831a3375dca213302987cc8f0e6a869a092e348485ae61fe4385bb"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "slow morning light window",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=slow+morning+light+window",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet nature water surface"
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet nature water surface",
+      "search_url": "https://pixabay.com/videos/search/?q=quiet+nature+water+surface",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-208630/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "0cd646d0e34c117177c53ae16f53f2340d1edcf40fdf1748e53e2ac8b7f9be9f"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet nature water surface",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+nature+water+surface",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm hands opening curtain"
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm hands opening curtain",
+      "search_url": "https://pixabay.com/videos/search/?q=calm+hands+opening+curtain",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-122355/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "0ca4dea90c2046c925b02cc1f002e95a054a3fc17f014ec7dd2bff7bbd8cbbaf"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm hands opening curtain",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+hands+opening+curtain",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "slow morning light window movement",
+      "search_url": "https://pixabay.com/videos/search/?q=slow+morning+light+window+movement",
+      "completed": true,
+      "observation": "Official API returned 18 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-122355/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-236256/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "2af7fceddc8028fc5b5c1e88d5928326e92af37f7e267d83330665d19b6cf77d"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "slow morning light window movement",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=slow+morning+light+window+movement",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow morning light window movement"
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet nature water surface movement",
+      "search_url": "https://pixabay.com/videos/search/?q=quiet+nature+water+surface+movement",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-31377/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ddf88d4a3604a8d918f9525cd223c49fb27439c706b36a7eb4c6ee1df6383f7d"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet nature water surface movement",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+nature+water+surface+movement",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet nature water surface movement"
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm hands opening curtain movement",
+      "search_url": "https://pixabay.com/videos/search/?q=calm+hands+opening+curtain+movement",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-122355/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-73847/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "f0344932f7646b04e6fb541ed7f8d61aa41cbf04f952dae6f391b7054a359c6d"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm hands opening curtain movement",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+hands+opening+curtain+movement",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm hands opening curtain movement"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "slow morning light window motion",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=slow+morning+light+window+motion",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow morning light window motion"
+    }
+  ],
+  "telegram_message_id": 316
+}
