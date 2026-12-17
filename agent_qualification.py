@@ -21,10 +21,14 @@ def run_qualification(runner,classify_prompt,directory):
         log.warning("QUALIFICATION_NO_REPEAT");return 2
     modules=["reels","analytics","photo","text"]
     request_id="run-"+env("GITHUB_RUN_ID","unknown")
+    cap=None
     if env("GITHUB_EVENT_NAME")=="push":
         req=json.loads((BASE_DIR/"agent"/"qualification-request.json").read_text(encoding="utf-8"))
         request_id=str(req.get("request_id",""))
         modules=req.get("modules",modules)
+        cap=req.get("max_test_tokens")
+        if cap is not None and (type(cap) is not int or not 12000<=cap<=35000):
+            raise RuntimeError("Некорректное ограничение тестового бюджета")
         if modules not in (["reels","analytics","photo","text"],["reels","analytics"],["reels"]):
             raise RuntimeError("Некорректный объём квалификации")
         expiry=datetime.fromisoformat(str(req.get("expires_at","")).replace("Z","+00:00"))
@@ -39,6 +43,8 @@ def run_qualification(runner,classify_prompt,directory):
     persisted=BASE_DIR/"reports"/"qualification"/(request_id+".json")
     if persisted.exists():raise RuntimeError("Испытание уже зафиксировано; повтор внешних эффектов запрещён")
     budget=runner.router.tracker
+    if cap is not None:
+        budget.run_budget=min(budget.run_budget,cap,max(0,budget.remaining_daily_tokens()-30000))
     day=datetime.now(timezone.utc).date().isoformat()
     rows=[];entries=[];sent=[]
     def save():

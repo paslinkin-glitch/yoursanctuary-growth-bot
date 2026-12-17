@@ -280,7 +280,7 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
         images=[]
         for p in group:
             with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
-        prompt=f"""Проверь последовательные кадры реального финального видео, группа {i+1}/{len(groups)}, интервал 0,5 сек, последний кадр может идти раньше. Поручение: {task[:1000]}. Проверить все кадры: отсутствие черного кадра, нечитаемого титра, дефектов рук/анатомии, выдуманного интерфейса, водяного знака, резкого визуального сбоя, чужого логотипа. Верни строго JSON с inspected_frames (количество), passed (boolean), issues (массив), observation (конкретное наблюдение о последовательности). Не угадывай. Если не можешь проверить, passed=false."""
+        prompt=f"""Проверь последовательные кадры реального финального видео, группа {i+1}/{len(groups)}, интервал 0,5 сек, последний кадр может идти раньше. Это только группа кадров, НЕ весь ролик. Проверь исключительно технические/видимые дефекты этой группы, не требуй завязки, перехода, финала, конкретного события или полного сюжета в каждой группе. Драматургия целого ролика проверяется отдельно по всем группам. Проверить все кадры: отсутствие черного кадра, нечитаемого титра, дефектов рук/анатомии, выдуманного интерфейса, водяного знака, резкого визуального сбоя, чужого логотипа. Верни строго JSON с inspected_frames (количество), passed (boolean), issues (массив), observation (конкретное наблюдение о последовательности). Не угадывай. Если не можешь проверить, passed=false."""
         data,evidence=reviewer.request(prompt,images)
         issues=data.get("issues")
         if (continuity is not None and continuity.get("black_intervals")==[] and isinstance(issues,list) and issues and
@@ -335,7 +335,7 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
         raise RuntimeError("Неполное покрытие критических окон")
     # The complete ordered sequence is shown a second time for overall editorial assessment.
     data,evidence=reviewer.request(artistic_prompt("video",task,caption,history,reference)+
-        "\nВходы: последовательные листы кадров, слева направо; оценить завязку, развитие, финал. Не оценивать звук по картинкам, аудиопоток проверен технически.",overview)
+        "\nВходы: последовательные листы кадров, слева направо; оценить завязку, развитие, финал как одну целостную последовательность; авторская необязательная творческая деталь не является буквальным требованием владельца. Не требуй каждый сюжетный элемент в каждой группе. Не оценивать звук по картинкам, аудиопоток проверен технически.",overview)
     score=weighted_review(data,"video")
     for key in ("story_key","scene_key","brand_observation","anatomy_observation"):
         if not isinstance(data.get(key),str) or len(data[key].strip())<12:raise RuntimeError("Нет наблюдения: "+key)

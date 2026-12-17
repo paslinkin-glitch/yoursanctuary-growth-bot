@@ -7,9 +7,9 @@ from config import BASE_DIR
 from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
-from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source
 from operator_contract import photo_no_text_exception
-from licensed_media import select_license
+from licensed_media import select_license, SourceExhausted
 
 OBS="Concrete test fixture observation of different geometry and natural light."
 def art(kind):
@@ -90,6 +90,40 @@ class ProductionTests(unittest.TestCase):
         review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"])
         self.assertTrue(review["critical_frames_inspected"])
         self.verify_receipt("video",path,review,meta)
+    def test_reels_role_complementarity_and_no_reversed_repeat(self):
+        rows={0:{"roles":["hook"]},1:{"roles":["resolution"]},2:{"roles":["transition"]},3:{"roles":["resolution"]}}
+        self.assertEqual(video_sequences(rows,[1,2]),[])
+        self.assertIn((0,1),video_sequences(rows,[0,1,2]))
+        self.assertIn((0,2,1),video_sequences(rows,[0,1,2]))
+        self.assertNotIn((0,1),video_sequences(rows,[0,1,3],[[1,0]]))
+        self.assertIn((0,3),video_sequences(rows,[0,1,3],[[1,0]]))
+    def test_reels_role_reviewer_is_not_full_story_reviewer(self):
+        c=self.sources("video")[0]
+        class Reviewer:
+            def request(self,prompt,images):
+                assert "Это НЕ ролик целиком" in prompt and "природный пейзаж без интерьера может быть финалом" in prompt
+                return {"inspected":True,"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"],"observation":OBS},{"reviewer_ref":"fixture","model":"mock","usage":{}}
+        row=inspect_source(Reviewer(),c,"fixture-packet","Переход от комнаты в природу","video")
+        self.assertTrue(row["usable"])
+        self.assertEqual(row["roles"],["resolution"])
+    def test_carry_forward_source_inspection_across_batches(self):
+        from unittest.mock import patch
+        clips=self.sources("video")
+        for i,c in enumerate(clips):
+            p=self.work/f"clip{i}.fixture";p.write_bytes(f"fixture-{i}".encode());c.local_path=str(p);c.sha256=exact_hash(p)
+        cached={0:{"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["hook"],"source_sha256":clips[0].sha256,"observation":OBS}}
+        class Review:
+            def __init__(self):self.n=0
+            def request(self,prompt,images):
+                self.n+=1
+                ev={"reviewer_ref":"fixture","model":"mock","usage":{}}
+                if self.n==1:return {"inspected":True,"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"],"observation":OBS},ev
+                return {"passed":True,"same_artistic_language":True,"no_duplicate_story_or_scene":True,"selected_source_ids":["A","B"],"feasible_plan":OBS,"catalog_comparison":OBS,"edit_plan":[{"id":"A","weight":3,"start_fraction":0},{"id":"B","weight":7,"start_fraction":.3}]},ev
+        reviewer=Review()
+        with patch("media_production.source_view",return_value="fixture-packet"):
+            _,_,by,_,selected=preflight(reviewer,clips,"fixture","history","ref",self.work,"video","organic",cached_inspections=cached)
+        self.assertEqual(reviewer.n,2)
+        self.assertEqual(selected,[0,1]);self.assertEqual(by[0],cached[0])
     def test_each_source_is_inspected_separately_and_rejected_alternative_is_documented(self):
         candidates=self.sources("photo")
         for i,c in enumerate(candidates):
@@ -168,7 +202,7 @@ from unittest.mock import Mock, patch
 from pathlib import Path
 from types import SimpleNamespace
 from stock_media import StockAggregator, StockCandidate
-from licensed_media import select_license, SourceExhausted, verified_photo_dimensions
+from licensed_media import select_license, SourceExhausted, SourceExhausted, verified_photo_dimensions
 from media_production import prepare_media, retry_stock_queries
 
 CC0="https://creativecommons.org/publicdomain/zero/1.0/"
