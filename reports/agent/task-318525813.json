@@ -1,0 +1,157 @@
+{
+  "update_id": 318525813,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Попытка 1, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый; Попытка 2, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый; Попытка 3, предварительный осмотр: Нет подходящей последовательности заказанной длины",
+  "tokens_used": 19447,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1197,
+      "completion_tokens": 136,
+      "total_tokens": 1333,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 897,
+      "completion_tokens": 76,
+      "total_tokens": 973,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1033,
+      "completion_tokens": 27,
+      "total_tokens": 1060,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 226,
+      "total_tokens": 1840,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 158,
+      "total_tokens": 1772,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 128,
+      "total_tokens": 1742,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 185,
+      "total_tokens": 1799,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 161,
+      "total_tokens": 1775,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 157,
+      "total_tokens": 1771,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 169,
+      "total_tokens": 1783,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 164,
+      "total_tokens": 1778,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1614,
+      "completion_tokens": 207,
+      "total_tokens": 1821,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    }
+  ],
+  "stage_totals": {
+    "route": 1333,
+    "draft": 973,
+    "qa_text": 1060,
+    "source_inspection": 16081
+  },
+  "run_tokens_used": 19447,
+  "token_budget": 80000,
+  "remaining_run_tokens": 60553,
+  "daily_tokens_used": 666531,
+  "daily_token_budget": 800000,
+  "remaining_daily_tokens": 133469,
+  "kind": "video",
+  "causes": [
+    "story"
+  ]
+}
