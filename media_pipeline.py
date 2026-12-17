@@ -87,25 +87,30 @@ def render_editorial_photo(
     title: str = "",
     subtitle: str = "",
     brand_line: str = "",
+    crop_anchor: str = "center",
+    color_grade: str = "muted",
 ) -> Dict[str, Any]:
     """Готовит фото 1080x1350 (4:5) или 1080x1920 (9:16) с аккуратной типографикой."""
     src = Path(source_path)
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     target_w, target_h = size
-
+    anchors={"center":(.5,.5),"left":(.1,.5),"right":(.9,.5),"top":(.5,.1),"bottom":(.5,.9)}
+    grades={"neutral":(1.03,.98,.99),"muted":(1.06,.92,.96),"soft":(.96,.93,1.02),"clear":(1.08,.98,1.00)}
+    if crop_anchor not in anchors or color_grade not in grades:raise ValueError("Неизвестный план кадрирования/цветокоррекции")
     with Image.open(src) as im:
         im = ImageOps.exif_transpose(im)
         im.load()
         orig_w, orig_h = im.size
         if min(orig_w, orig_h) < 400:
             raise RuntimeError(f"Исходное фото слишком маленькое: {orig_w}x{orig_h}")
-        fitted = ImageOps.fit(im.convert("RGB"), (target_w, target_h), method=Image.Resampling.LANCZOS, centering=(0.5, 0.5))
+        fitted = ImageOps.fit(im.convert("RGB"), (target_w, target_h), method=Image.Resampling.LANCZOS, centering=anchors[crop_anchor])
 
     # Мягкая редакционная коррекция Quiet Luxury без перешарпа.
-    fitted = ImageEnhance.Contrast(fitted).enhance(1.06)
-    fitted = ImageEnhance.Color(fitted).enhance(0.92)
-    fitted = ImageEnhance.Brightness(fitted).enhance(0.96)
+    contrast,saturation,brightness=grades[color_grade]
+    fitted = ImageEnhance.Contrast(fitted).enhance(contrast)
+    fitted = ImageEnhance.Color(fitted).enhance(saturation)
+    fitted = ImageEnhance.Brightness(fitted).enhance(brightness)
 
     clean_title = (title or "").strip()
     clean_sub = (subtitle or "").strip()
@@ -149,6 +154,7 @@ def render_editorial_photo(
         "width": target_w,
         "height": target_h,
         "title_bbox_pct": _bbox_pct(text_boxes,target_w,target_h),
+        "crop_anchor":crop_anchor,"color_grade":color_grade,
         "source_width": orig_w,
         "source_height": orig_h,
         "bytes": out.stat().st_size,

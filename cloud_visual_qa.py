@@ -42,7 +42,7 @@ def weighted_review(review, kind):
     if not isinstance(review,dict):
         raise RuntimeError("Визуальный ответ неизвестен")
     if review.get("artifact_inspected") is not True or review.get("critical_defects") != 0 or type(review.get("critical_defects")) is not int:
-        raise RuntimeError("Визуальный контроль: обнаружен дефект или нет подтверждённого осмотра")
+        raise RuntimeError("Визуальный контроль: дефект/нет осмотра; inspected="+str(review.get("artifact_inspected"))+"; defects="+str(review.get("critical_defects"))+"; issues="+str(review.get("issues"))[:130])
     if review.get("passed") is not True or review.get("issues") != []:
         issues=review.get("issues")
         raise RuntimeError("Визуальный контроль отклонил материал"+(": "+str(issues)[:180] if issues else ""))

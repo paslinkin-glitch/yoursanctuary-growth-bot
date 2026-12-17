@@ -46,12 +46,16 @@ class VisualGateTests(unittest.TestCase):
                   "scene_key":"An entirely red rectangular scene","reviewed_sha256":"bad","reviewer_ref":"fake"})
         class Reviewer:
             def request(self,prompt,images):
-                assert len(images)==5
-                return v,{"reviewer_ref":"confirmed","model":"test","usage":{}}
+                assert len(images)==1
+                if "artistic_scores" in prompt:
+                    return v,{"reviewer_ref":"confirmed","model":"test","usage":{}}
+                return {"inspected":True,"passed":True,"critical_defects":0,"issues":[],"observation":"Visible red surface with no mark or person."},{"reviewer_ref":"detail-confirmed","model":"test","usage":{}}
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"fixture.jpg"
             Image.new("RGB",(1080,1350),"red").save(p)
             result=review_photo(p,Reviewer(),"test","","","")
             self.assertEqual(result["reviewed_sha256"],exact_hash(p))
             self.assertEqual(result["reviewer_ref"],"confirmed")
+            self.assertEqual(len(result["detail_inspections"]),5)
+            self.assertTrue(all(x["reviewer_ref"]=="detail-confirmed" for x in result["detail_inspections"]))
 if __name__=="__main__":unittest.main()

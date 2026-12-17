@@ -96,7 +96,7 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     excluded_labels=[[ids[i] for i in seq] for seq in excluded_sequences]
     observed=[{"id":ids[i],"observation":by[i]["observation"],"source_title":candidates[i].title[:100]}
               for i in selectable]
-    prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Реальные входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history}; датированный эталон: {ref[:1500]}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID, для видео 2–3 ID в порядке монтажа. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
+    prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Реальные входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history}; датированный эталон: {ref[:1500]}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID, для видео 2–3 ID в порядке монтажа. Для фото укажи crop_anchor (center, left, right, top или bottom) и color_grade (neutral, muted, soft или clear); они реально будут применены при экспорте. Сохрани главный объект и композицию при вертикальном 4:5 или 9:16 кадрировании. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"crop_anchor":"center","color_grade":"neutral","feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
     selected=None
     for attempt in range(2):
         review,evidence=reviewer.request(prompt+("\nОтвет должен содержать только указанные ключи и реальные буквенные ID." if attempt else ""),[images[i] for i in selectable])
@@ -104,6 +104,7 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         keys=review.get("selected_source_ids")
         if (review.get("passed") is True and review.get("same_artistic_language") is True and review.get("no_duplicate_story_or_scene") is True
             and all(goodstr(review.get(k)) for k in ("feasible_plan","catalog_comparison"))
+            and (kind!="photo" or (review.get("crop_anchor") in ("center","left","right","top","bottom") and review.get("color_grade") in ("neutral","muted","soft","clear")))
             and isinstance(keys,list) and all(isinstance(k,str) and k.strip().upper() in choice for k in keys)):
             selected=[choice[k.strip().upper()] for k in keys]
             if len(set(selected))==len(selected) and selected not in excluded_sequences and (len(selected)==1 if kind=="photo" else 2<=len(selected)<=3):break
@@ -144,7 +145,7 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
     checks={}
     refs=[candidates[i].page_url for i in by]
     checks["production_preflight"]=check(pre["feasible_plan"],purpose=purpose,candidate_refs=refs,selected_source_ref=stock[0].page_url,
-        feasible_plan=pre["feasible_plan"],source_inspections=[by[i] for i in sorted(by)],completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"])
+        feasible_plan=pre["feasible_plan"],crop_anchor=meta.get("crop_anchor"),color_grade=meta.get("color_grade"),source_inspections=[by[i] for i in sorted(by)],completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"])
     checks["catalog_uniqueness"]=check(pre["catalog_comparison"]+"; "+review["catalog_comparison"],catalog_id=draft_id,catalog_checked_before_production=True,cross_format_compared=True,no_duplicate_story_or_scene=True,same_artistic_language=True,comparison_observation=review["catalog_comparison"])
     obs=review["individual_observations"]
     common={key:value for key,value in bench.items() if key not in ("archived_observations",)}
@@ -252,7 +253,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 stage="техническая сборка"
                 if kind=="photo":
                     size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
-                    meta=render_editorial_photo(stock[0].local_path,path,size=size,title=title,subtitle=subtitle,brand_line=brand)
+                    meta=render_editorial_photo(stock[0].local_path,path,size=size,title=title,subtitle=subtitle,brand_line=brand,crop_anchor=pre["crop_anchor"],color_grade=pre["color_grade"])
                     tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
                     stage="независимый визуальный допуск"

@@ -10,7 +10,7 @@ permissions:
   id-token: write
 jobs:
   diagnostic:
-    if: github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[YS-VISION-SPLIT-318525783]')
+    if: github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[YS-VISION-CROP-318525783]')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -46,7 +46,7 @@ jobs:
           router=ModelRouter(tracker=tracker)
           bridge=D1Bridge(DEFAULT_REVIEW_WEBHOOK_URL,bot_token=os.environ['TG_BOT_TOKEN'])
           runner=SimpleNamespace(d1=bridge,router=router,stock=StockAggregator())
-          prompt='Подготовь атмосферное изображение тихого снежного леса в лучах рассвета без надписей согласно манифесту. Не публикуй.'
+          prompt='Подготовь атмосферное изображение снежного берега реки в голубой предрассветный час без надписей согласно манифесту. Не публикуй.'
           try:
               route=classify_prompt(prompt,router)
               assert route['kind']=='photo' and route.get('concept') and route.get('brand_connection')
@@ -60,7 +60,7 @@ jobs:
               assert text_gate_passed(qa),'caption gate: '+str(qa.issues)
               print('DRY_CAPTION_PASS',len(caption.encode('utf-16-le'))//2,qa.checks['ai_qa'].get('score'))
               with tempfile.TemporaryDirectory() as tmp:
-                  result=prepare_media(runner,9990000040,'fixture-validation-only',prompt,route,caption,qa,Path(tmp),validate_only=True)
+                  result=prepare_media(runner,9990000041,'fixture-validation-only',prompt,route,caption,qa,Path(tmp),validate_only=True)
                   print('LIVE_COMPLETE_GATE_PASS', 'source_count',result['source_count'],'selected',result['selected_count'],'score',result['review']['weighted_score'],'sha',result['entry']['artifact_sha256'],'tokens',tracker.used_tokens)
               print('NO_TELEGRAM_NO_QUEUE_NO_CATALOG_WRITE')
           except Exception as e:
