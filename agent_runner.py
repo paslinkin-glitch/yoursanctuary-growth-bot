@@ -435,8 +435,14 @@ class InstantAgentRunner:
 
         caption = draft_copy(effective_prompt, route_info, self.router)
         text_qa = audit_text(effective_prompt, caption, self.router, max_chars=1024 if kind != "text" else 3700)
-        if not text_gate_passed(text_qa) and self.router.tracker.remaining_run_tokens() >= 600:
-            caption = rewrite_copy(effective_prompt, caption, text_qa.fix_hint, kind, self.router)
+        # OPERATOR.md permits up to two autonomous revisions, not just one.
+        for _ in range(2):
+            if text_gate_passed(text_qa) or self.router.tracker.remaining_run_tokens() < 600:
+                break
+            if self.d1.fetch_pending_tasks().get("paused") != 0:
+                raise RuntimeError("Пауза; доработка остановлена")
+            hint = text_qa.fix_hint or "; ".join(text_qa.issues)
+            caption = rewrite_copy(effective_prompt, caption, hint, kind, self.router)
             text_qa = audit_text(effective_prompt, caption, self.router, max_chars=1024 if kind != "text" else 3700)
         if not text_gate_passed(text_qa):
             raise RuntimeError("Текст не прошёл обязательную проверку по манифесту: " + ("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
