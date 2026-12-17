@@ -431,7 +431,7 @@ class StockAggregator:
             "gsrsearch": f"{query} filetype:{ftype}",
             "gsrlimit": "24" if kind=="photo" else "12",
             "prop": "imageinfo",
-            "iiprop": "url|size|mime|extmetadata",
+            "iiprop": "url|size|mime|extmetadata|timestamp",
             "format": "json",
         }
         resp = self.session.get(
@@ -467,8 +467,9 @@ class StockAggregator:
                 continue
             if not any(ok in lic_low for ok in ("cc0", "public domain", "cc by", "cc-by")):
                 continue
-            author_raw = str((meta.get("Artist") or {}).get("value") or "Wikimedia Commons")
-            author = re.sub(r"<[^>]+>", "", author_raw).strip()[:80] or "Wikimedia Commons"
+            author_raw = str((meta.get("Artist") or {}).get("value") or "")
+            author = re.sub(r"<[^>]+>", "", author_raw).strip()[:80]
+            if not author:continue
             if self._is_excluded(page_url, dl):
                 continue
             out.append(
@@ -481,6 +482,7 @@ class StockAggregator:
                     license_name=lic,
                     license_url=str((meta.get("LicenseUrl") or {}).get("value") or "").replace("http://","https://",1),
                     author=author,
+                    origin_verified=bool(re.match(r"(?:19[0-9]{2}|20(?:0[0-9]|1[0-9]|20|21))-",str(info.get("timestamp") or ""))),
                     width=w,
                     height=h,
                     duration=dur,

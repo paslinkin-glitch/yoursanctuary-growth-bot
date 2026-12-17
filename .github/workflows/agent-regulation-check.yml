@@ -24,6 +24,11 @@ on:
       - 'photo_validation.py'
       - 'tests/test_media_caption.py'
       - 'agent_runner.py'
+      - 'agent_execution.py'
+      - 'agent_qualification.py'
+      - 'stock_media.py'
+      - 'tests/test_agent_execution.py'
+      - 'agent/metrika-owner-report.mjs'
       - 'qa_gate.py'
       - '.github/workflows/agent-regulation-check.yml'
   workflow_dispatch:
@@ -85,5 +90,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_media_caption.py'
           python -m unittest discover -s tests -p 'test_imagegen_bridge.py'
           python -m unittest discover -s tests -p 'test_photo_reliability.py'
+          python -m unittest discover -s tests -p 'test_agent_execution.py'
+          python -m py_compile agent_qualification.py
+          node --check agent/metrika-owner-report.mjs
           python -c 'import agent_runner; print("RUNNER_IMPORT_PASS")'
 

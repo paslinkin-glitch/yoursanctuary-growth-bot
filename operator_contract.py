@@ -11,7 +11,7 @@ MANIFEST_PATH = Path(__file__).resolve().parent / "agent" / "OPERATOR.md"
 # Only the owner's newer explicit architectural choices override the old runtime references.
 RUNTIME_NOTE = (
     "Актуальное техническое решение владельца: запуск по команде Telegram без "
-    "часового расписания; существующий DeepSeek вместо ChatGPT. Не подключать "
+    "часового расписания; существующий DeepSeek и независимый Cloudflare-осмотр. Не подключать "
     "новые платные API. Художественные требования, запреты и правила допуска "
     "OPERATOR.md сохраняются. Недоступную функцию не имитировать."
 )
@@ -70,5 +70,6 @@ def media_blocker(router) -> str:
     """The current runner cannot prove the full §6/6.1/7 gate.
     Never silently substitute a four-frame preview or technical check for it.
     """
-    return ("визуальный рецензент подключён, но ещё не подтверждён полный допуск медиа: "
+    prefix="Модель не видит медиа; " if not getattr(router,"has_vision_model",False) else "Обычная модель не поддерживает полный визуальный допуск; "
+    return (prefix+"не подтверждён полный независимый допуск медиа: "
             "лицензии и история источников, контроль точного файла и доставка по §4–7 манифеста")

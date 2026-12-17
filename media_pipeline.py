@@ -264,7 +264,7 @@ def _render_title_overlay_png(
     canvas = Image.new("RGBA", (REEL_W, REEL_H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
     pad_x = 92
-    max_w = REEL_W - pad_x * 2
+    max_w = REEL_W - pad_x - 170
 
     # Деликатная тёмная дымка снизу, чтобы текст читался на любом кадре.
     grad = Image.new("RGBA", (1, REEL_H), (0, 0, 0, 0))
@@ -276,21 +276,22 @@ def _render_title_overlay_png(
     canvas = Image.alpha_composite(canvas, grad.resize((REEL_W, REEL_H), Image.Resampling.BILINEAR))
     draw = ImageDraw.Draw(canvas)
 
-    y = 1220
+    y = 1120
     if title.strip():
         t_font = _load_font("CormorantGaramond-Regular.ttf", 84)
         for line in _wrap_lines(draw, title.strip(), t_font, max_w):
             draw.text((pad_x, y), line, font=t_font, fill=(241, 237, 227, 250))
             y += 92
+            if y>1510:raise RuntimeError("Типографика Reels выходит за безопасную зону")
     if subtitle.strip():
-        s_font = _load_font("Manrope-Light.ttf", 34)
+        s_font = _load_font("Manrope-Light.ttf", 42)
         y += 12
         for line in _wrap_lines(draw, subtitle.strip(), s_font, max_w)[:2]:
             draw.text((pad_x, y), line, font=s_font, fill=(214, 199, 178, 240))
             y += 44
     if brand_line.strip():
-        b_font = _load_font("Manrope-Light.ttf", 28)
-        draw.text((pad_x, REEL_H - 250), brand_line.strip(), font=b_font, fill=(201, 196, 184, 225))
+        b_font = _load_font("Manrope-Light.ttf", 47)
+        draw.text((pad_x, REEL_H - 440), brand_line.strip(), font=b_font, fill=(201, 196, 184, 225))
 
     canvas.save(output_png, format="PNG")
     return output_png
@@ -330,6 +331,37 @@ def _run_ffmpeg(args: Sequence[str], timeout: int = 300) -> None:
         raise RuntimeError(f"FFmpeg error: {proc.stderr[:300]}")
 
 
+def reel_timeline(clips, seconds, plan=None):
+    """Allocate exact 30fps timeline from real clip lengths; no looping or synthesis."""
+    count=len(clips)
+    if count not in (2,3):raise RuntimeError("Reels требует 2–3 разных исходных клипа")
+    total_frames=round(float(seconds)*30)
+    capacities=[max(0,int((duration-.12)*30)) for _,duration in clips]
+    if sum(capacities)<total_frames or any(n<30 for n in capacities):
+        raise RuntimeError("Реальных исходников недостаточно для заказанной длины")
+    # Strong short opening, development, spacious finish. For two clips, the
+    # second delivers both transition and resolution.
+    weights=[.30,.70] if count==2 else [.23,.39,.38]
+    if plan:
+        weights=[x["weight"] for x in plan]
+    frames=[max(30,min(capacities[i],round(total_frames*weights[i]/sum(weights)))) for i in range(count)]
+    while sum(frames)>total_frames:
+        i=max(range(count),key=lambda j:frames[j]-30)
+        if frames[i]<=30:raise RuntimeError("Недостаточно кадров на монтаж")
+        frames[i]-=1
+    while sum(frames)<total_frames:
+        i=max(range(count),key=lambda j:capacities[j]-frames[j])
+        if frames[i]>=capacities[i]:raise RuntimeError("Недостаточно исходных кадров")
+        frames[i]+=1
+    rows=[]
+    for i,(_,duration) in enumerate(clips):
+        fraction=plan[i]["start_fraction"] if plan else .15
+        start=max(0,(duration-frames[i]/30-.1)*fraction)
+        rows.append({"start":round(start,3),"frames":frames[i],"duration":frames[i]/30,
+                     "role":("hook" if i==0 else "resolution" if i==count-1 else "transition")})
+    return rows
+
+
 def build_video_reel(
     clip_paths: Sequence[Path | str],
     output_path: Path | str,
@@ -339,6 +371,7 @@ def build_video_reel(
     subtitle: str = "",
     brand_line: str = "Твое пространство",
     total_seconds: float = 10.0,
+    edit_plan=None,
 ) -> Dict[str, Any]:
     """Монтирует вертикальный 1080x1920 30fps H.264 без аудиопотока (OPERATOR §4–5)."""
     if not clip_paths:
@@ -359,13 +392,13 @@ def build_video_reel(
     if not valid_clips:
         raise RuntimeError("Ни один из клипов не прошёл базовую проверку ffprobe")
 
-    count = len(valid_clips)
-    per_clip = max(2.2, round(total_seconds / count, 2))
+    if len(valid_clips)!=len(clip_paths):raise RuntimeError("Утрачен один из проверенных исходников")
+    timeline=reel_timeline(valid_clips,total_seconds,edit_plan)
     segments: List[Path] = []
     boundaries: List[float] = []
 
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
-        seg_len = min(per_clip, max(2.0, clip_dur - 0.1))
+        seg_len = timeline[idx]["duration"]
         seg_path = work / f"seg_{idx}.mp4"
         vf = (
             f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
@@ -376,9 +409,9 @@ def build_video_reel(
         _run_ffmpeg(
             [
                 "-ss",
-                "0",
+                f"{timeline[idx]['start']:.3f}",
                 "-t",
-                f"{seg_len:.2f}",
+                f"{seg_len:.6f}",
                 "-i",
                 str(clip_path),
                 "-map",
@@ -396,6 +429,7 @@ def build_video_reel(
                 "yuv420p",
                 "-r",
                 "30",
+                "-frames:v",str(timeline[idx]["frames"]),
                 str(seg_path),
             ]
         )
@@ -498,6 +532,7 @@ def build_video_reel(
         "bytes": out.stat().st_size,
         "sha256": file_sha256(out),
         "clips_used": len(segments),
+        "editorial_timeline":timeline,
         "title_bbox_pct": title_bbox,
         "cut_times": boundaries[:-1],
         "title_start": t_start if (title or "").strip() or (brand_line or "").strip() else None,

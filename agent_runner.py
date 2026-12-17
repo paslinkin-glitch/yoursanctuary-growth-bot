@@ -23,6 +23,8 @@ from urllib.parse import urlsplit
 
 import requests
 
+from agent_execution import requested_kind, task_order, reel_signal_context, analytics_report
+
 from ai_client import (
     DeepSeekError,
     ModelRouter,
@@ -178,6 +180,9 @@ class D1Bridge:
             raise RuntimeError(f"Независимая визуальная проверка недоступна: HTTP {res.status_code}")
         return res.json()
 
+    def pause_state(self) -> Dict[str, Any]:
+        return self._request("GET", "/internal/agent-pause")
+
     def fetch_pending_tasks(self) -> Dict[str, Any]:
         return self._request("GET", "/internal/tasks/pending")
 
@@ -279,10 +284,11 @@ def fallback_route_prompt(prompt: str) -> Dict[str, Any]:
 
 def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     base = fallback_route_prompt(prompt)
+    signals = reel_signal_context() if base["kind"]=="video" else None
     if not router.has_text_model:
         return base
     try:
-        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM, "3"), f"Поручение: {prompt[:1200]}", response_json=True, max_tokens=750 if base["kind"] in {"photo","video"} else None)
+        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM, "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=750 if base["kind"] in {"photo","video"} else None)
         parsed = extract_json_object(res.text)
         kind = str(parsed.get("kind") or base["kind"]).lower()
         if kind not in {"text", "photo", "video"}:
@@ -308,6 +314,7 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
             "needs_text_caption": bool(parsed.get("needs_text_caption", True)),
             "concept": str(parsed.get("concept") or "")[:500],
             "brand_connection": str(parsed.get("brand_connection") or "")[:400],
+            **({"reel_signals": signals} if signals else {}),
         }
     except TokenBudgetExceeded:
         raise
@@ -489,6 +496,28 @@ class InstantAgentRunner:
         tokens_before = self.router.tracker.used_tokens
         calls_before = len(self.router.tracker.history)
         effective_prompt = prompt if not revision_context else f"{prompt}\n\n[Переделка]: {revision_context}"
+        if requested_kind(effective_prompt)=="decision":
+            raise RuntimeError("Команда выбора по прежнему запросу не является текстовым поручением. Нет проверенного маршрута восстановления исходного запроса и claim в текущем исполнителе; повторное производство запрещено.")
+        if requested_kind(effective_prompt)=="analytics":
+            media_checkpoint(self)
+            result=analytics_report(effective_prompt)
+            if not result["verified_sources"]:
+                raise RuntimeError(result["text"])
+            media_checkpoint(self)
+            admin=self._require_private_admin()
+            try:
+                msg=self.telegram.send_message(admin,result["text"][:3700])
+                if not msg.get("message_id"):raise RuntimeError("Нет message_id")
+            except Exception as exc:
+                raise MediaDeliveryUncertain("Нет подтверждения приватной доставки аналитики; повтор запрещён") from exc
+            payload={"update_id":update_id,"kind":"analytics","qa_passed":result["complete"],"status":"delivered" if result["complete"] else "partial_verified",
+                      "tokens_used":0,"analytics":result["reports"],"telegram_message_id":msg["message_id"]}
+            path=_save_report(str(update_id),payload)
+            try:
+                self.d1.finish_task(update_id,"delivered" if result["complete"] else "blocked",result_path=str(path.relative_to(BASE_DIR)),commit_sha=env("GITHUB_SHA") or None)
+            except Exception:
+                payload["queue_status"]="unconfirmed";_save_report(str(update_id),payload)
+            return payload
         route_info = classify_prompt(effective_prompt, self.router)
         kind = route_info["kind"]
         draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"
@@ -498,8 +527,6 @@ class InstantAgentRunner:
             raise RuntimeError("Совмещённый заказ пока требует отдельных поручений на фото и видео, чтобы каждый точный файл был проверен")
         if not self.router.has_text_model:
             raise RuntimeError("Нет модели для подготовки и проверки текста по манифесту")
-        if re.search(r"(?i)аналити[кч]|метрик[аиу]|postzen|rustore.*(?:оценк|установок|отзыв)", prompt):
-            raise RuntimeError("текущий исполнитель не подключает фактические отчёты по §8 манифеста")
         if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
             raise RuntimeError("Пауза или состояние агента неизвестно")
 
@@ -555,7 +582,11 @@ class InstantAgentRunner:
         else:
             if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
                 raise RuntimeError("Пауза или состояние агента неизвестно; отправка запрещена")
-            admin_msg_id,tg_file_id=self._deliver_draft_to_admin(draft_id=draft_id,kind=kind,caption=caption,artifact_path=None,media_meta={})
+            try:
+                admin_msg_id,tg_file_id=self._deliver_draft_to_admin(draft_id=draft_id,kind=kind,caption=caption,artifact_path=None,media_meta={})
+                if not admin_msg_id:raise RuntimeError("Нет message_id")
+            except Exception as exc:
+                raise MediaDeliveryUncertain("Неопределенная доставка текста; повтор запрещен") from exc
 
         budget_summary = self.router.tracker.summary()
         task_tokens_used = max(0, budget_summary["tokens_used"] - tokens_before)
@@ -581,6 +612,7 @@ class InstantAgentRunner:
             "draft_id": draft_id,
             "prompt": prompt[:1500],
             "kind": kind,
+            "status": "delivered" if admin_msg_id else "delivery_unconfirmed",
             "route": route_info,
             "tokens_used": task_tokens_used,
             "run_tokens_used": budget_summary["tokens_used"],
@@ -668,47 +700,16 @@ class InstantAgentRunner:
         art_rel = str(draft.get("artifact_path") or "")
         art_file = (BASE_DIR / art_rel) if art_rel and not art_rel.endswith(".json") else None
 
-        if kind in {"photo","video"} and art_rel.endswith(".quality.json"):
-            # Private-document draft. The existing PostZen publication workflow remains separate;
-            # do not use the old direct-channel route for a newly verified original.
-            self.telegram.send_message(admin,"Публикация не выполнена: пакет PostZen для нового оригинала ещё не проверен.")
-            return {"ok":False,"reason":"private_document_publication_not_configured"}
-        if kind in {"photo", "video"} and file_id:
-            pub = self.telegram.send_media_by_file_id(channel_id, kind, str(file_id), caption=caption)
-        elif kind == "photo" and art_file and art_file.is_file():
-            pub = self.telegram.publish_generated_post(caption, str(art_file), parse_mode=None)
-        elif kind == "video" and art_file and art_file.is_file():
-            pub = self.telegram.send_video_file(channel_id, str(art_file), caption=caption)
-        elif admin_msg_id:
-            pub = self.telegram.api_call(
-                "copyMessage",
-                {
-                    "chat_id": channel_id,
-                    "from_chat_id": admin,
-                    "message_id": int(admin_msg_id),
-                },
-            )
-        elif kind == "text" and caption:
-            pub = self.telegram.send_message(channel_id, caption)
-        else:
-            raise RuntimeError(f"Нет данных медиа/текста для публикации черновика {resolved_id}")
-
-        channel_msg_id = pub.get("message_id")
-        self.db.mark_instant_draft_published(resolved_id, channel_msg_id)
-        if self.d1:
-            try:
-                self.d1.mark_published(resolved_id, channel_msg_id)
-            except Exception as exc:
-                log.warning("Не удалось отметить публикацию в D1: %s", exc)
-
-        self.telegram.send_message(
-            admin,
-            f"Опубликовано в {channel_id} (черновик {resolved_id}, сообщение №{channel_msg_id}).",
-        )
-        return {"ok": True, "draft_id": resolved_id, "channel_message_id": channel_msg_id}
+        # No verified write-scoped PostZen adapter exists in this repository.
+        # Do not substitute direct Telegram publication for explicit PostZen policy.
+        self.telegram.send_message(admin,"Публикация не выполнена: нет подтверждённого пакета и write-доступа PostZen. Публичная отправка не выполнена.")
+        return {"ok":False,"reason":"postzen_write_route_unverified","draft_id":resolved_id}
 
     def run_event(self, payload: Dict[str, Any]) -> int:
         action = str(payload.get("action") or "drain").strip().lower()
+        if action=="qualification":
+            from agent_qualification import run_qualification
+            return run_qualification(self,classify_prompt,DRAFTS_MEDIA_DIR)
         if action=="photo_validation":
             from photo_validation import run_photo_series
             return run_photo_series(self,classify_prompt,DRAFTS_MEDIA_DIR)
@@ -716,8 +717,8 @@ class InstantAgentRunner:
             log.info("AGENT_PAUSED_OR_UNKNOWN_IN_D1")
             return 0
         if action == "publish":
-            self.publish_draft(str(payload.get("draft_id") or "latest"))
-            return 0
+            outcome=self.publish_draft(str(payload.get("draft_id") or "latest"))
+            return 0 if outcome.get("ok") else 2
 
         if action == "revise":
             draft_id = str(payload.get("draft_id") or "")
@@ -784,8 +785,6 @@ class InstantAgentRunner:
                     log.info("AGENT_PAUSED_IN_D1")
                     return 0
                 for row in pending.get("tasks") or []:
-                    if len(tasks) >= RUN_LIMITS["max_tasks"]:
-                        break
                     uid = int(row["update_id"])
                     if uid == 318525761 or any(t["update_id"] == uid for t in tasks):
                         continue
@@ -797,7 +796,8 @@ class InstantAgentRunner:
             log.info("NO_QUEUED_TASKS")
             return 0
 
-        for idx, item in enumerate(tasks):
+        failures=0
+        for idx, item in enumerate(task_order(tasks)):
             if idx >= RUN_LIMITS["max_tasks"]:
                 break
             if self.router.tracker.remaining_run_tokens()<600 or self.router.tracker.remaining_daily_tokens()<600:
@@ -817,17 +817,22 @@ class InstantAgentRunner:
             except Exception as exc:
                 log.warning("Claim в D1 недоступен, поручение не запускается: %s",exc);continue
             task_tokens_before=self.router.tracker.used_tokens
+            calls_before=len(self.router.tracker.history)
             try:
-                self.process_task(update_id=uid, prompt=str(item["prompt"]))
+                outcome=self.process_task(update_id=uid, prompt=str(item["prompt"]))
+                if outcome.get("status") in {"partial_verified","delivery_unconfirmed"}:failures+=1
             except MediaDeliveryUncertain:
+                failures+=1
+                _save_report(str(uid),{"update_id":uid,"status":"delivery_unconfirmed","tokens_used":max(0,self.router.tracker.used_tokens-task_tokens_before),"token_breakdown":self.router.tracker.history[calls_before:]})
                 self.db.add_daily_tokens(datetime.now(timezone.utc).date().isoformat(),max(0,self.router.tracker.used_tokens-task_tokens_before))
                 log.error("MEDIA_DELIVERY_UNCERTAIN_NO_RESEND %s",uid)
                 continue
             except Exception as exc:
+                failures+=1
                 self.db.add_daily_tokens(datetime.now(timezone.utc).date().isoformat(),max(0,self.router.tracker.used_tokens-task_tokens_before))
                 log.exception("Ошибка выполнения поручения №%s", uid)
                 # Persist the actual failure even if Telegram is currently unavailable.
-                report_payload={"update_id":uid,"status":"blocked","qa_passed":False,"reason":str(exc)[:500]}
+                report_payload={"update_id":uid,"status":"blocked","qa_passed":False,"reason":str(exc)[:500],"tokens_used":max(0,self.router.tracker.used_tokens-task_tokens_before),"token_breakdown":self.router.tracker.history[calls_before:],"run_tokens_used":self.router.tracker.used_tokens}
                 report_path=_save_report(str(uid),report_payload)
                 try:self.d1.finish_task(uid,"blocked",result_path=str(report_path.relative_to(BASE_DIR)),commit_sha=env("GITHUB_SHA") or None)
                 except Exception:log.exception("Не подтверждена фиксация блокера в D1; отчёт сохранён")
@@ -843,7 +848,8 @@ class InstantAgentRunner:
                             _save_report(str(uid),{**report_payload,"telegram_message_id":msg["message_id"]})
                     except Exception:
                         log.exception("Нет подтверждения доставки блокера; не повторять отправку")
-        return 0
+        log.info("AGENT_RUN_OUTCOME failed_or_unconfirmed=%s tokens=%s",failures,self.router.tracker.used_tokens)
+        return 2 if failures else 0
 
 
 def build_event_payload_from_env() -> Dict[str, Any]:
@@ -855,6 +861,8 @@ def build_event_payload_from_env() -> Dict[str, Any]:
                 return data
         except ValueError:
             pass
+    if env("GITHUB_EVENT_NAME")=="push" and env("YS_QUALIFICATION_PUSH")=="1":
+        return {"action":"qualification"}
     action = env("MANUAL_ACTION", "drain") or "drain"
     payload: Dict[str, Any] = {"action": action}
     if env("MANUAL_PROMPT"):

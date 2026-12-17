@@ -137,9 +137,9 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     excluded_u|={normalize_source(u) for u in stock.used_urls if u.startswith("https://")}
     candidates=[]; searches=[]; refs=set(); downloaded_hashes=set()
     # Unsplash API guidelines disallow automated use. Other catalog scrapes lack individual proof.
-    limit=5 if kind=='photo' else 3
+    limit=3  # bounded shortlist; each candidate still gets an independent review
     unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:3]
-    providers=("pixabay","pexels") if kind=="video" else ("pixabay","pexels","wordpress","flickr","wikimedia","stocksnap")
+    providers=("pexels","pixabay","wikimedia") if kind=="video" else ("pixabay","pexels","wordpress","flickr","wikimedia","stocksnap")
     if search_round and kind=="photo":
         offset=(2*search_round)%len(providers)
         providers=providers[offset:]+providers[:offset]
@@ -179,7 +179,8 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     if cand.provider=="pixabay" and cand.origin_verified is not True:
                         # Provider allows AI-generated media; require historical camera-source metadata or an explicit non-AI flag.
                         reason_row["reason"]="Камерное происхождение не подтверждено.";continue
-                    if kind=="video" and cand.provider not in ("pixabay","pexels"):continue
+                    if kind=="video" and (cand.provider not in ("pixabay","pexels","wikimedia") or cand.origin_verified is not True):
+                        reason_row["reason"]="Камерное происхождение видеозаписи не подтверждено.";continue
                     path,sha,size=download_stock_file(cand.download_url,kind,Path(workdir),"source-"+str(len(candidates)+1),session=stock.session,allowed_hosts=HOSTS[provider])
                     if sha in excluded_h or sha in downloaded_hashes:
                         reason_row["reason"]="SHA уже использован или ранее осмотрен.";path.unlink(missing_ok=True);continue

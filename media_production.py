@@ -40,8 +40,11 @@ def git_run(*args):
     if result.returncode:raise RuntimeError("Не удалось сохранить доказательства в Git; отправка запрещена")
     return result.stdout.strip()
 def checkpoint(runner):
-    if not runner.d1 or runner.d1.fetch_pending_tasks().get("paused")!=0:raise RuntimeError("Пауза или статус агента неизвестен")
+    if not runner.d1 or (runner.d1.pause_state() if hasattr(runner.d1,"pause_state") else runner.d1.fetch_pending_tasks()).get("paused")!=0:raise RuntimeError("Пауза или статус агента неизвестен")
     runner.router.tracker.ensure_available(600)
+    import time
+    if hasattr(runner,"started_at_ms") and int(time.time()*1000)-runner.started_at_ms>30*60*1000:
+        raise RuntimeError("Достигнут предел времени до нового этапа; резерв на подтверждение результата")
 def catalog_context(catalog):
     # Preserve complete JSON and actual keys, never cut a JSON record mid-field.
     accepted=[{k:e[k] for k in ("id","story_key","scene_key") if k in e} for e in catalog["entries"][-15:]]
@@ -113,6 +116,8 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     observed=[{"id":ids[i],"observation":by[i]["observation"],"source_title":candidates[i].title[:100]}
               for i in selectable]
     prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Сырые исходники до оформления (фотографии либо явно маркированные оригиналы ImageGen), не готовые рекламные макеты. Не требуй готовой типографики; выбирай основу, которую можно оформить. Входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history}; датированный эталон: {ref[:1500]}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID, для видео 2–3 ID в порядке монтажа. Для фото укажи crop_anchor (center, left, right, top или bottom) и color_grade (neutral, muted, soft или clear); они реально будут применены при экспорте. Сохрани главный объект и композицию при вертикальном 4:5 или 9:16 кадрировании. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"crop_anchor":"center","color_grade":"neutral","feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
+    if kind=="video":
+        prompt+=" Для выбранных клипов добавь edit_plan в том же порядке: массив объектов {id, weight, start_fraction}. weight от 1 до 10 — относительная длительность, start_fraction от 0 до 1 — положение в доступном исходнике. Первый клип — выразительная завязка (не медленный пустой кадр), средний — переход, последний — разрешение. Планы должны отличаться по функции и визуальному событию."
     selected=None
     for attempt in range(2):
         review,evidence=reviewer.request(prompt+("\nОтвет должен содержать только указанные ключи и реальные буквенные ID." if attempt else ""),[images[i] for i in selectable])
@@ -123,7 +128,13 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
             and (kind!="photo" or (review.get("crop_anchor") in ("center","left","right","top","bottom") and review.get("color_grade") in ("neutral","muted","soft","clear")))
             and isinstance(keys,list) and all(isinstance(k,str) and k.strip().upper() in choice for k in keys)):
             selected=[choice[k.strip().upper()] for k in keys]
-            if len(set(selected))==len(selected) and selected not in excluded_sequences and (len(selected)==1 if kind=="photo" else 2<=len(selected)<=3):break
+            if len(set(selected))==len(selected) and selected not in excluded_sequences and (len(selected)==1 if kind=="photo" else 2<=len(selected)<=3):
+                if kind=="photo":break
+                plan=review.get("edit_plan")
+                if (isinstance(plan,list) and len(plan)==len(selected) and all(isinstance(r,dict) and
+                    r.get("id")==ids[i] and type(r.get("weight")) in (int,float) and 1<=r["weight"]<=10 and
+                    type(r.get("start_fraction")) in (int,float) and 0<=r["start_fraction"]<=1
+                    for r,i in zip(plan,selected))):break
         selected=None
     gate_assert(selected is not None,"Неполное подтверждение выбора осмотренных источников")
     return review,evidence,by,usable,selected
@@ -392,7 +403,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
                     seconds=int(requested.group(1)) if requested else 10
                     gate_assert(4<=seconds<=12,"Текущая проверенная конфигурация поддерживает 4–12 секунд")
-                    meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds)
+                    meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"])
                     if requested:gate_assert(abs(meta["duration"]-seconds)<=.25,"Не выдержана порученная длительность")
                     cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") is not None else [])
                     stage="независимый визуальный допуск"
@@ -403,6 +414,9 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 metrics=luma_metrics(path,kind,meta,attempt_work)
                 report,entry,stock=construct_receipt(kind,uid,draft_id,caption,path,candidates,searches,by,usable,selected,pre,pre_ref,review,meta,metrics,bench,text_qa,purpose,render_attempts-1,generation_auth=generation_auth)
                 report["production_stages"]={"stock_search_rounds":search_rounds,"export_attempts":render_attempts,"recovery":recovery}
+                if kind=="video":
+                    report["reel_signals"]=route.get("reel_signals",{"status":"unavailable","external_market_trends":"unverified"})
+                    report["editorial_timeline"]=meta["editorial_timeline"]
                 # Core existing Quality Gate and append-only catalog run on actual facts before any send.
                 newcat=copy.deepcopy(catalog);newcat["entries"].append(entry)
                 newcat_path=attempt_work/"new-catalog.json";dump(newcat_path,newcat)

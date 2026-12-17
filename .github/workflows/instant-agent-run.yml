@@ -1,6 +1,9 @@
 name: Instant Telegram Agent Run
 
 on:
+  push:
+    branches: [main]
+    paths: [agent/qualification-request.json]
   repository_dispatch:
     types: [telegram_command]
   workflow_dispatch:
@@ -8,7 +11,7 @@ on:
       action:
         description: 'Action (drain | telegram_task | publish | photo_validation)'
         type: choice
-        options: [drain, telegram_task, publish, photo_validation]
+        options: [drain, telegram_task, publish, photo_validation, qualification]
         default: drain
         required: true
       prompt:
@@ -84,6 +87,10 @@ jobs:
           MANUAL_PROMPT: ${{ inputs.prompt }}
           MANUAL_UPDATE_ID: ${{ inputs.update_id }}
           MANUAL_DRAFT_ID: ${{ inputs.draft_id }}
+          POSTZEN_ANALYTICS_READONLY_KEY: ${{ secrets.POSTZEN_ANALYTICS_READONLY_KEY }}
+          YANDEX_METRIKA_READONLY_TOKEN: ${{ secrets.YANDEX_METRIKA_READONLY_TOKEN }}
+          INSTAGRAM_INSIGHTS_READONLY_TOKEN: ${{ secrets.INSTAGRAM_INSIGHTS_READONLY_TOKEN }}
+          YS_QUALIFICATION_PUSH: ${{ github.event_name == 'push' && '1' || '0' }}
           YS_MEDIA_PRODUCTION_ENABLED: '1'
           YS_IMAGEGEN_BRIDGE_ENABLED: '1'
           GH_TOKEN: ${{ github.token }}
