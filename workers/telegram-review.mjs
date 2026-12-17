@@ -471,6 +471,55 @@ async function runner(request, db, path, env = {}) {
   return response({ ok: true });
 }
 
+
+// Dedicated independent media reviewer. Only this repository's authorized OIDC jobs
+// may invoke it; no API key, public inference, external URLs, or paid provider fallback.
+const visualModel = "@cf/google/gemma-4-26b-a4b-it";
+async function visualReview(request, env) {
+  if (!(await trustedRunner(request, ["instant-agent-run.yml", "agent-vision-check.yml"], () => {}, env))) {
+    return response({ok:false},403);
+  }
+  if (!env.AI || typeof env.AI.run !== "function") return response({ok:false,reason:"vision_binding_missing"},503);
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > 2200000) return response({ok:false,reason:"payload_too_large"},413);
+  const raw = await request.text();
+  if (raw.length > 2200000) return response({ok:false,reason:"payload_too_large"},413);
+  let input;
+  try { input=JSON.parse(raw); } catch { return response({ok:false,reason:"invalid_json"},400); }
+  if (typeof input?.prompt !== "string" || !input.prompt.trim() || input.prompt.length > 14000 ||
+      !Array.isArray(input.images) || input.images.length < 1 || input.images.length > 5 ||
+      !input.images.every(image => typeof image === "string" && image.length <= 850000 &&
+        /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))) {
+    return response({ok:false,reason:"invalid_review_input"},400);
+  }
+  const control=await env.REVIEWS.prepare("SELECT paused FROM agent_control WHERE id=1").first();
+  if (!control || control.paused!==0) return response({ok:false,reason:"paused_or_unknown"},409);
+  try {
+    const result = await env.AI.run(visualModel, {
+      messages: [{role:"user",content:[{type:"text",text:input.prompt},
+        ...input.images.map(url=>({type:"image_url",image_url:{url}}))]}],
+      max_tokens: 1800, temperature:0.1, stream:false,
+      chat_template_kwargs:{enable_thinking:false}, response_format:{type:"json_object"}
+    });
+    const choice=result?.choices?.[0];
+    const content=choice?.message?.content;
+    if (choice?.finish_reason!=="stop" || typeof content!=="string" || !content.trim())
+      return response({ok:false,reason:"vision_incomplete"},502);
+    let review;
+    try{review=JSON.parse(content);}catch{return response({ok:false,reason:"vision_invalid_json"},502);}
+    if (!review || typeof review!=="object" || Array.isArray(review))
+      return response({ok:false,reason:"vision_invalid_json"},502);
+    return response({ok:true,review,model:result.model||visualModel,request_id:result.id||null,
+      usage:{prompt_tokens:result.usage?.prompt_tokens??null,completion_tokens:result.usage?.completion_tokens??null,
+        total_tokens:result.usage?.total_tokens??null,neurons:result.usage?.neurons??null}});
+  } catch(error) {
+    // Do not expose provider secrets, error bodies, or original images.
+    const message=String(error?.message||"");
+    const reason=/3036|429|quota|limit|neurons/i.test(message)?"vision_quota_or_capacity":"vision_unavailable";
+    return response({ok:false,reason},503);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
@@ -480,6 +529,7 @@ export default {
         await env.REVIEWS.prepare("SELECT 1 FROM agent_tasks LIMIT 1").first();
         return response({ ok: true, agent_queue: true });
       }
+      if (pathname === "/internal/vision/review" && request.method === "POST") return await visualReview(request, env);
       if (pathname === "/telegram" && request.method === "POST") return await telegram(request, env.REVIEWS, env);
       if (pathname === "/internal/agent-pause" && request.method === "GET") {
         let stage = "denied";
