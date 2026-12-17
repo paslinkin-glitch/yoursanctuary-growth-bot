@@ -1,0 +1,13 @@
+{
+  "update_id": 318525808,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Нет доступной контрольной точки для этого номера",
+  "tokens_used": 0,
+  "token_breakdown": [],
+  "run_tokens_used": 0,
+  "kind": "video",
+  "causes": [
+    "other-3d9d7b112d68"
+  ]
+}
