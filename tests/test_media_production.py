@@ -4,10 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from PIL import Image
 from config import BASE_DIR
-from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash
+from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash,review_temporal_packet,ReviewServiceUnavailable,VideoReviewRejected
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
-from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source,next_video_queries
 from operator_contract import photo_no_text_exception
 from licensed_media import select_license, SourceExhausted
 
@@ -90,6 +90,27 @@ class ProductionTests(unittest.TestCase):
         review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"])
         self.assertTrue(review["critical_frames_inspected"])
         self.verify_receipt("video",path,review,meta)
+    def test_reels_incomplete_review_does_not_trigger_new_montage(self):
+        class Incomplete:
+            def __init__(self):self.calls=[]
+            def request(self,prompt,images):
+                self.calls.append(images)
+                return {"inspected_frames":1,"passed":False,"issues":[],"observation":OBS},{"reviewer_ref":"fixture"}
+        reviewer=Incomplete()
+        with self.assertRaises(ReviewServiceUnavailable):
+            review_temporal_packet(reviewer,"review exact frames",["frame-A"],label="group")
+        self.assertEqual(reviewer.calls,[["frame-A"],["frame-A"]])
+        class Defect:
+            def request(self,prompt,images):
+                return {"inspected_frames":1,"passed":False,"issues":["visible foreign logo"],"observation":OBS},{"reviewer_ref":"fixture"}
+        with self.assertRaises(VideoReviewRejected):
+            review_temporal_packet(Defect(),"review exact frames",["frame-A"],label="group")
+    def test_search_targets_missing_role(self):
+        queries=["open window curtains","walk outside doorway","forest sunrise"]
+        checked={0:{"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"]}}
+        retry=next_video_queries(queries,1,checked)
+        self.assertEqual(retry[0],queries[0]);self.assertNotIn("forest sunrise",retry)
+        self.assertIn("open window curtains movement",retry)
     def test_reels_role_complementarity_and_no_reversed_repeat(self):
         rows={0:{"roles":["hook"]},1:{"roles":["resolution"]},2:{"roles":["transition"]},3:{"roles":["resolution"]}}
         self.assertEqual(video_sequences(rows,[1,2]),[])

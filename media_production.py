@@ -6,7 +6,7 @@ import copy,hashlib,json,re,subprocess,tempfile,logging,itertools
 from pathlib import Path
 from PIL import Image, ImageOps
 from config import BASE_DIR,env
-from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,ReviewServiceUnavailable,design_issue
+from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,VideoReviewRejected,ReviewServiceUnavailable,design_issue
 from licensed_media import acquire_verified,SourceExhausted
 from imagegen_bridge import request_imagegen
 from media_pipeline import render_editorial_photo,build_video_reel,probe_video,VideoContinuityError
@@ -80,7 +80,7 @@ def inspect_source(reviewer,candidate,image,task,kind,history=''):
     if kind=="video":
         # Source review is deliberately role-local. A single real shot need
         # not depict the full transition; only the ordered edit must do so.
-        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Бриф целого ролика: {task[:1300]}. Это НЕ ролик целиком. Нельзя требовать от одного клипа всю последовательность событий, завязку, переход И финал одновременно или готовый титр. Отдельно установи, может ли он выполнять хотя бы одну роль в будущем монтаже: hook (выразительная завязка, видимое движение/событие, соответствующее НАЧАЛУ брифа), transition (промежуточный визуальный мост), resolution (самостоятельное завершение по брифу, даже если нет резкого движения). Например, природный пейзаж без интерьера может быть финалом перехода из повседневности в природу. Не требуй авторских необязательных деталей как слова владельца. Не приписывай движение, если его нельзя наблюдать по кадрам. Проверь визуальные признаки реальной камеры, права третьих лиц, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции и видимом риске. Лицензия и происхождение проверяются программой, не нужно искать EXIF в пикселях. Укажи конкретные наблюдаемые объекты, изменение положения/света, композицию и роль. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["resolution"],"observation":"конкретные наблюдения"}}. roles — только реально пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо реальном дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
+        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Бриф целого ролика: {task[:1300]}. Это НЕ ролик целиком. Нельзя требовать от одного клипа всю последовательность событий, завязку, переход И финал одновременно или готовый титр. Отдельно установи, может ли он выполнять хотя бы одну роль в будущем монтаже: hook (выразительная завязка, видимое движение/событие, соответствующее НАЧАЛУ брифа), transition (промежуточный визуальный мост), resolution (самостоятельное завершение по брифу, даже если нет резкого движения). Например, природный пейзаж без интерьера может быть финалом перехода из повседневности в природу; в таком именно брифе бытовой интерьер не является природным финалом, а динамичное природное событие не является бытовой завязкой само по себе. Не требуй авторских необязательных деталей как слова владельца. Не приписывай движение, если его нельзя наблюдать по кадрам. Проверь визуальные признаки реальной камеры, права третьих лиц, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции и видимом риске. Лицензия и происхождение проверяются программой, не нужно искать EXIF в пикселях. Укажи конкретные наблюдаемые объекты, изменение положения/света, композицию и роль. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["resolution"],"observation":"конкретные наблюдения"}}. roles — только реально пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо реальном дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
     generated=candidate.provider=="chatgpt_imagegen"
     if not generated and candidate.origin_verified is True:
         base+="\nПроисхождение исходника дополнительно подтверждено на уровне официального поставщика; при визуальном отсутствии признаков генерации не отклоняй только потому, что EXIF не показан в картинке."
@@ -318,6 +318,18 @@ def retry_stock_queries(queries,attempt):
         if variant and variant!=q.lower():terms.append(variant)
     return list(dict.fromkeys(terms+original[attempt%len(original):]+original[:attempt%len(original)]))[:3] if original else []
 
+def next_video_queries(queries,attempt,inspections):
+    initial=list(dict.fromkeys(str(q).strip() for q in queries if str(q).strip()))[:3]
+    if not attempt or not initial:return initial
+    roles={r for row in (inspections or {}).values() if row.get("usable") and row.get("real_camera") and not row.get("third_party_rights_risk") for r in row.get("roles",[])}
+    if "hook" not in roles:
+        q=initial[0]
+        return list(dict.fromkeys([q,q+" movement"," ".join(q.split()[:2])]))[:3]
+    if "resolution" not in roles:
+        q=initial[-1]
+        return list(dict.fromkeys([q," ".join(q.split()[:2]),q+" wide"]))[:3]
+    return retry_stock_queries(initial,attempt)
+
 def exhaustion_receipt(records,candidates,inspections):
     """Every downloaded candidate must be inspected independently, not presumed rejected."""
     completed=[]; by_url={c.page_url:(c,inspections[i]) for i,c in enumerate(candidates) if i in inspections}
@@ -398,7 +410,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     if kind=="video":
                         need_video_batch=False
                         try:
-                            fresh,logs=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],search_round),kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,search_round=search_round)
+                            fresh,logs=acquire_verified(runner.stock,next_video_queries(route["stock_queries"],search_round,cached_by),kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,search_round=search_round)
                         except SourceExhausted as exhausted:
                             fresh,logs=exhausted.candidates,exhausted.searches
                         candidates.extend(fresh);searches.extend(logs)
@@ -509,7 +521,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     raise RuntimeError("; ".join(rejected)[-650:]) from exc
                 # Infrastructure/proof validation failures are not artistic rejections.
                 repairable=(stage=="техническая сборка" and design_issue(failure)) or (stage=="независимый визуальный допуск" and isinstance(exc,PhotoReviewRejected) and exc.design)
-                artistic_rejection=(kind=="photo" and isinstance(exc,PhotoReviewRejected)) or (kind=="video" and stage in ("техническая сборка","независимый визуальный допуск"))
+                artistic_rejection=(kind=="photo" and isinstance(exc,PhotoReviewRejected)) or (kind=="video" and isinstance(exc,(VideoReviewRejected,VideoContinuityError)))
                 if render_attempts<3 and retained_plan is not None and runner.router.tracker.remaining_run_tokens()>=4600:
                     if kind=="video" and isinstance(exc,VideoContinuityError) and layout_revision==0:
                         layout_revision=1

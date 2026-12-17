@@ -1,8 +1,7 @@
 {
-  "request_id": "qualification-2026-12-17-reels-003",
+  "request_id": "qualification-2026-12-17-analytics-ledger-004",
   "expires_at": "2026-12-18T00:00:00Z",
   "allow_private_delivery": true,
   "allow_publication": false,
-  "modules": ["reels"],
-  "max_test_tokens": 35000
+  "modules": ["analytics"]
 }

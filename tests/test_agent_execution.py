@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import json, tempfile, unittest, subprocess
 from pathlib import Path
-from agent_execution import requested_kind, task_order, reel_signal_context, analytics_report
+from agent_execution import requested_kind, task_order, reel_signal_context, analytics_report, remember_postzen_reels, refresh_reel_observations
 from media_pipeline import reel_timeline, black_intervals, longest_clean_window, verify_video_continuity, VideoContinuityError
 
 class ExecutionTests(unittest.TestCase):
@@ -62,3 +62,18 @@ class ExecutionTests(unittest.TestCase):
             out=Path(d)/"fixture-clean.mp4"
             subprocess.run(["ffmpeg","-v","error","-y","-ss","0.8","-i",str(p),"-c:v","libx264",str(out)],check=True)
             self.assertEqual(verify_video_continuity(out)["black_intervals"],[])
+    def test_postzen_observation_ledger_uses_provider_time_and_deduplicates(self):
+        now=datetime(2026,12,17,12,0,tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/"state").mkdir();path=root/"state/post-analytics.json"
+            path.write_text(json.dumps({"schemaVersion":1,"posts":[],"aggregateObservations":[]}))
+            base={"platform":"instagram","format":"reel","publishedAt":"2026-12-16T10:00:00Z","metrics":{"views":10},"reelMetrics":{"skipRate":45}}
+            rows=[dict(base,id="instagram:a",publicUrl="https://www.instagram.com/reel/a/",providerUpdatedAt="2026-12-17T10:00:00Z"),
+                  dict(base,id="instagram:b",publicUrl="https://www.instagram.com/reel/b/")]
+            report={"observedAt":"2026-12-17T11:30:00Z","checks":{"instagram":{"result":"verified"}},"posts":rows}
+            res=remember_postzen_reels(report,root,run_id="123456",now=now)
+            self.assertEqual(res["added"],2);self.assertEqual(res["missing_provider_timestamps"],1)
+            data=json.loads(path.read_text());self.assertEqual(len(data["posts"]),1)
+            obs=data["posts"][0]["reelObservations"][0];self.assertEqual(obs["observedAt"],"2026-12-17T10:00:00.000Z")
+            self.assertEqual(remember_postzen_reels(report,root,run_id="123457",now=now)["added"],0)
+            self.assertEqual(refresh_reel_observations(root,collect=lambda _:self.fail("cached observation must not be polled"),now=now)["status"],"cached")

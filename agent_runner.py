@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from agent_execution import requested_kind, task_order, reel_signal_context, analytics_report
+from agent_execution import requested_kind, task_order, reel_signal_context, analytics_report, remember_postzen_reels, refresh_reel_observations
 
 from ai_client import (
     DeepSeekError,
@@ -58,6 +58,7 @@ ROUTER_SYSTEM = (
     '"needs_text_caption": true, "concept":"для медиа конкретная эмоция, визуальное событие и финал", "brand_connection":"для медиа связь с продуктом"}\n'
     "Правила: если просят ролик/видео/Reels/Shorts -> kind='video', aspect='9:16'; "
     "если просят фото/картинку/обложку/слайд -> kind='photo'; иначе kind='text'. "
+    "Для Reels порядок stock_queries обязателен: первый — конкретное видимое действие в завязке, соответствующее исходной ситуации брифа (глагол действия + предмет), второй — переход, последний — финальная сцена; короткие английские поисковые фразы, не три статичных пейзажа. Не навязывай необязательные детали как требования владельца. "
     "Для любого фото по умолчанию придумай короткое содержательное название самого визуального сюжета (не название бренда, не подпись к посту); visual_subtitle опционален. Пустой visual_title допустим только при явно заказанном фото без текста. complex=true только для сложных аналитических разборов или длинных стратегий."
 )
 
@@ -425,6 +426,7 @@ class InstantAgentRunner:
         self.stock = stock
         self.d1 = d1
         self.started_at_ms = int(time.time() * 1000)
+        self.reel_observations_refreshed = False
 
     def _require_private_admin(self) -> str:
         if not self.telegram:
@@ -505,6 +507,10 @@ class InstantAgentRunner:
         if requested_kind(effective_prompt)=="analytics":
             media_checkpoint(self)
             result=analytics_report(effective_prompt)
+            if "postzen" in result["reports"]:
+                self.reel_observations_refreshed=True
+                try:log.info("REELS_OBSERVATION_LEDGER %s",remember_postzen_reels(result["reports"]["postzen"]))
+                except Exception:log.warning("REELS_OBSERVATION_LEDGER_UNCONFIRMED")
             if not result["verified_sources"]:
                 raise RuntimeError(result["text"])
             media_checkpoint(self)
@@ -522,6 +528,11 @@ class InstantAgentRunner:
             except Exception:
                 payload["queue_status"]="unconfirmed";_save_report(str(update_id),payload)
             return payload
+        if requested_kind(effective_prompt)=="video" and not self.reel_observations_refreshed:
+            media_checkpoint(self)
+            self.reel_observations_refreshed=True
+            try:log.info("REELS_OBSERVATION_LEDGER %s",refresh_reel_observations())
+            except Exception:log.warning("REELS_OBSERVATION_LEDGER_UNCONFIRMED")
         route_info = classify_prompt(effective_prompt, self.router)
         kind = route_info["kind"]
         draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"

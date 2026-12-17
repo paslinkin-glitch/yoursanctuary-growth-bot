@@ -18,6 +18,9 @@ class VisualTransportError(RuntimeError):
 class ReviewServiceUnavailable(RuntimeError):
     """No trustworthy independent decision; never replace a source on this basis."""
 
+class VideoReviewRejected(RuntimeError):
+    """A concrete independently observed defect, not response failure."""
+
 class PhotoReviewRejected(RuntimeError):
     def __init__(self,message,*,design=False):
         super().__init__(message);self.design=design
@@ -270,6 +273,29 @@ def contact_sheet(paths):
         with Image.open(p) as f: im.paste(ImageOps.fit(f.convert("RGB"),(360,640)),(i*360,0))
     return image_uri(im,(1800,640))
 
+def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None):
+    """A missing/contradictory answer is not a reason to replace an asset.
+    Repeat at most one exact packet, with an explicit response contract."""
+    for attempt in range(2):
+        question=prompt+("\nПовтор ТОГО ЖЕ пакета. inspected_frames — точное целое число "+str(len(images))+"; passed=true только при нуле замечаний; при passed=false укажи конкретный видимый дефект в issues либо явно признай невозможность осмотра. observation — конкретное наблюдение." if attempt else "")
+        data,evidence=reviewer.request(question,images)
+        issues=data.get("issues") if isinstance(data,dict) else None
+        complete=(isinstance(data,dict) and type(data.get("inspected_frames")) is int and data["inspected_frames"]==len(images)
+                  and type(data.get("passed")) is bool and isinstance(issues,list) and all(isinstance(x,str) and x.strip() for x in issues)
+                  and isinstance(data.get("observation"),str) and len(data["observation"].strip())>=12
+                  and data["passed"]==(not issues))
+        if not complete:
+            if not attempt:continue
+            raise ReviewServiceUnavailable(label+": неполное или противоречивое решение независимого рецензента; новый монтаж не обоснован")
+        if data["passed"]:return data,evidence
+        black_only=(continuity is not None and continuity.get("black_intervals")==[] and issues and
+                    all("черн" in x.casefold().replace("ё","е") and "кадр" in x.casefold() for x in issues))
+        if black_only and not attempt:
+            prompt+="\nДекодирование точного файла не нашло полноэкранных чёрных кадров (98% пикселей ниже 5% яркости). Различи реальный чёрный экран и естественную тень; если дефект виден, укажи его конкретный кадр."
+            continue
+        raise VideoReviewRejected(label+": "+str(issues)[:180])
+    raise ReviewServiceUnavailable(label+": нет проверяемого решения")
+
 def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None):
     sha=exact_hash(path)
     frames,duration=video_frames(path,workdir)
@@ -281,17 +307,7 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
         for p in group:
             with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
         prompt=f"""Проверь последовательные кадры реального финального видео, группа {i+1}/{len(groups)}, интервал 0,5 сек, последний кадр может идти раньше. Это только группа кадров, НЕ весь ролик. Проверь исключительно технические/видимые дефекты этой группы, не требуй завязки, перехода, финала, конкретного события или полного сюжета в каждой группе. Драматургия целого ролика проверяется отдельно по всем группам. Проверить все кадры: отсутствие черного кадра, нечитаемого титра, дефектов рук/анатомии, выдуманного интерфейса, водяного знака, резкого визуального сбоя, чужого логотипа. Верни строго JSON с inspected_frames (количество), passed (boolean), issues (массив), observation (конкретное наблюдение о последовательности). Не угадывай. Если не можешь проверить, passed=false."""
-        data,evidence=reviewer.request(prompt,images)
-        issues=data.get("issues")
-        if (continuity is not None and continuity.get("black_intervals")==[] and isinstance(issues,list) and issues and
-                all("черн" in str(x).casefold().replace("ё","е") and "кадр" in str(x).casefold() for x in issues)):
-            # The deterministic scan of the exact export and visual answer
-            # disagree. Repeat only this exact packet once; no automatic pass.
-            prompt+="\nТехническое декодирование точного финального файла не нашло полноэкранных чёрных кадров (98% пикселей ниже 5% яркости). Есть противоречие. Повторно независимо осмотри те же кадры и различи реальный чёрный экран от естественной тени/тёмного предмета. Если дефект виден, отклони и укажи номер кадра."
-            data,evidence=reviewer.request(prompt,images)
-            evidence={**evidence,"resolved_black_disagreement":data.get("passed") is True and data.get("issues")==[]}
-        if data.get("inspected_frames")!=len(images) or data.get("passed") is not True or data.get("issues")!=[] or len(str(data.get("observation","")))<12:
-            raise RuntimeError("Временная проверка отклонила группу "+str(i+1)+": "+str(data.get("issues"))[:180])
+        data,evidence=review_temporal_packet(reviewer,prompt,images,label="Временная проверка группы "+str(i+1),continuity=continuity)
         batch_evidence.append({**data,**evidence})
         for j,p in enumerate(group):
             index=i*5+j
@@ -325,22 +341,27 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
         nums=[n for n,_ in chunk];images=[]
         for _,p in chunk:
             with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
-        data,evidence=reviewer.request(
+        data,evidence=review_temporal_packet(reviewer,
             "Проверь каждый фактический кадр критических окон монтажа (номера кадров "+str(nums)+
-            "). Проверь весь видимый текст, резкие чёрные кадры, дефекты лица/рук/контакта, водяные знаки, скачки света и обрезание объектов. Не угадывай. JSON: inspected_frames, passed, issues, observation. При неопределённости отказ.",images)
-        if type(data.get("inspected_frames")) is not int or data["inspected_frames"]!=len(images) or data.get("passed") is not True or data.get("issues")!=[] or len(str(data.get("observation","")))<12:
-            raise RuntimeError("Критическая покадровая проверка не прошла")
+            "). Проверь весь видимый текст, резкие чёрные кадры, дефекты лица/рук/контакта, водяные знаки, скачки света и обрезание объектов. Не требуй весь сюжет в каждом окне. Не угадывай. JSON: inspected_frames, passed, issues, observation.",images,label="Критические окна "+str(nums),continuity=continuity)
         critical_evidence.append({**data,**evidence,"frame_numbers":nums})
     if sorted(n for row in critical_evidence for n in row["frame_numbers"])!=critical_numbers:
         raise RuntimeError("Неполное покрытие критических окон")
     # The complete ordered sequence is shown a second time for overall editorial assessment.
     data,evidence=reviewer.request(artistic_prompt("video",task,caption,history,reference)+
         "\nВходы: последовательные листы кадров, слева направо; оценить завязку, развитие, финал как одну целостную последовательность; авторская необязательная творческая деталь не является буквальным требованием владельца. Не требуй каждый сюжетный элемент в каждой группе. Не оценивать звук по картинкам, аудиопоток проверен технически.",overview)
-    score=weighted_review(data,"video")
+    try:score=weighted_review(data,"video")
+    except RuntimeError as exc:
+        if (isinstance(data,dict) and data.get("artifact_inspected") is True and
+            ((data.get("passed") is False and isinstance(data.get("issues"),list) and data["issues"]) or
+             (type(data.get("critical_defects")) is int and data["critical_defects"]>0) or
+             str(exc).startswith("Художественная оценка ниже"))):
+            raise VideoReviewRejected(str(exc)) from exc
+        raise ReviewServiceUnavailable("Не получена полная независимая художественная оценка: "+str(exc)) from exc
     for key in ("story_key","scene_key","brand_observation","anatomy_observation"):
-        if not isinstance(data.get(key),str) or len(data[key].strip())<12:raise RuntimeError("Нет наблюдения: "+key)
+        if not isinstance(data.get(key),str) or len(data[key].strip())<12:raise ReviewServiceUnavailable("Нет наблюдения: "+key)
     if data.get("forbidden_slogan_absent") is not True or data.get("legacy_logo_absent") is not True:
-        raise RuntimeError("Визуальное нарушение бренда")
+        raise VideoReviewRejected("Визуальное нарушение бренда") if data.get("forbidden_slogan_absent") is False or data.get("legacy_logo_absent") is False else ReviewServiceUnavailable("Нет подтверждения брендинга")
     if exact_hash(path)!=sha:raise RuntimeError("Изменился проверенный ролик")
     return {**data,**evidence,"status":"pass","reviewed_sha256":sha,"reviewer_kind":"separate_agent","weighted_score":score,
         "decoded_all_frames":True,"sample_gap_seconds":0.5,"duration_seconds":duration,"audio_streams":0,

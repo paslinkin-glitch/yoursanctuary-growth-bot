@@ -3,7 +3,7 @@ import hashlib, json, logging, re, time
 from datetime import datetime, timezone
 from pathlib import Path
 from config import BASE_DIR, env
-from agent_execution import analytics_report, reel_signal_context
+from agent_execution import analytics_report, reel_signal_context, remember_postzen_reels
 from media_production import checkpoint, dump, prepare_media, run_cli
 from cloud_visual_qa import exact_hash
 
@@ -29,7 +29,7 @@ def run_qualification(runner,classify_prompt,directory):
         cap=req.get("max_test_tokens")
         if cap is not None and (type(cap) is not int or not 12000<=cap<=35000):
             raise RuntimeError("Некорректное ограничение тестового бюджета")
-        if modules not in (["reels","analytics","photo","text"],["reels","analytics"],["reels"]):
+        if modules not in (["reels","analytics","photo","text"],["reels","analytics"],["reels"],["analytics"]):
             raise RuntimeError("Некорректный объём квалификации")
         expiry=datetime.fromisoformat(str(req.get("expires_at","")).replace("Z","+00:00"))
         if (not re.fullmatch(r"qualification-[0-9a-z-]{8,64}",request_id) or
@@ -99,15 +99,19 @@ def run_qualification(runner,classify_prompt,directory):
     try:
         # Reels first; analytics and publication readiness are separate,
         # zero-language-token checks even if media production has exhausted its budget.
-        run_media(*CASES[0],1)
+        if "reels" in modules:run_media(*CASES[0],1)
         if "analytics" in modules:
             analytics={"module":"analytics","status":"blocked"}
             try:
                 if not runner.d1 or runner.d1.pause_state().get("paused")!=0:raise RuntimeError("Пауза владельца или состояние неизвестно")
-                actual=analytics_report("Проанализируй реальные Reels PostZen и Яндекс Метрику за 7 и 30 дней")
+                actual=analytics_report("Покажи фактические показатели Reels PostZen" if modules==["analytics"] else "Проанализируй реальные Reels PostZen и Яндекс Метрику за 7 и 30 дней")
                 dump(directory/"analytics.json",actual["reports"])
                 analytics.update(status="verified" if actual["complete"] else "partial_verified" if actual["verified_sources"] else "blocked",
                                  verified_sources=actual["verified_sources"],summary=actual["text"])
+                if "postzen" in actual["reports"]:
+                    proof=remember_postzen_reels(actual["reports"]["postzen"])
+                    analytics["ledger"]=proof
+                    if proof["status"]!="verified":analytics["status"]="partial_verified" if actual["verified_sources"] else "blocked"
             except Exception as exc:analytics["reason"]=str(exc)[:500]
             rows.append(analytics);save()
         if "photo" in modules:
