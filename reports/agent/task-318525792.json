@@ -1,0 +1,93 @@
+{
+  "update_id": 318525792,
+  "draft_id": "d318525792_d84d8761",
+  "prompt": "❌ Другая 318525767",
+  "kind": "text",
+  "route": {
+    "kind": "text",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "minimalist light shadow",
+      "calm misty nature",
+      "quiet interior architecture"
+    ],
+    "visual_title": "",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "",
+    "brand_connection": ""
+  },
+  "tokens_used": 4234,
+  "run_tokens_used": 4234,
+  "token_budget": 60000,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 710,
+      "completion_tokens": 49,
+      "total_tokens": 759,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 554,
+      "completion_tokens": 114,
+      "total_tokens": 668,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 715,
+      "completion_tokens": 440,
+      "total_tokens": 1155,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 700,
+      "completion_tokens": 119,
+      "total_tokens": 819,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 720,
+      "completion_tokens": 113,
+      "total_tokens": 833,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    }
+  ],
+  "operator_manifest_sha256": "ea09cd40fe302861ffa7272b789779d09825f193282d0823c2e7d32864aa1d7f",
+  "qa_passed": true,
+  "qa_checks": {
+    "deterministic": {
+      "passed": true,
+      "issues": [],
+      "chars": 374
+    },
+    "ai_qa": {
+      "status": "pass",
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "score": 9,
+      "issues": [],
+      "tokens": 833,
+      "review_scope": "text"
+    }
+  },
+  "artifact_sha256": "",
+  "stock_sources": [],
+  "stock_search_summary": [],
+  "telegram_message_id": 269
+}
