@@ -19,7 +19,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          branch=ys-imagegen-probe-20261217
+          branch=ys-imagegen-probe-20261217-auto
           if gh pr list --state all --head "$branch" --json number --jq 'length' | grep -qv '^0$'; then
             echo 'PROBE_ALREADY_CREATED'; exit 0
           fi
