@@ -139,7 +139,7 @@ class ProductionTests(unittest.TestCase):
             subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c="+col+":s=270x480:r=30:d=5","-c:v","libx264",str(self.work/f"v{i}.mp4")],check=True)
         path=self.work/"output.mp4"
         meta=build_video_reel([self.work/"v0.mp4",self.work/"v1.mp4"],path,self.work/"montage",brand_line="",total_seconds=8)
-        review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"],plan_art_review=plan_art("video"))
+        review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"],plan_art_review=plan_art())
         self.assertTrue(review["critical_frames_inspected"])
         self.verify_receipt("video",path,review,meta)
     def test_extended_edit(self):

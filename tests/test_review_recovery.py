@@ -106,14 +106,14 @@ class Recovery(unittest.TestCase):
                 uid=100001,restored=str(video),sha=exact_hash(video),meta=meta,candidates=items,by=by,
                 pre={k:OBS for k in ("concept","brand_connection","feasible_plan","catalog_comparison")},
                 selected=[0,1],pre_ref={"reviewer_ref":"fixture"},usable=[0,1],attempts=1,rounds=1,journal={})
-            resume["pre"]["plan_art_review"]=plan_art("video")
+            resume["pre"]["plan_art_review"]=plan_art()
             resume["pre"]["plan_preview"]={"storyboard_sha256":"d"*64,"title_sha256":None,"plan_sha256":PLAN_HASH}
             def download(url,*args,**kw):
                 path=paths[int(url[-1])]
                 return path,exact_hash(path),path.stat().st_size
             runner=Mock()
             runner.d1.pause_state.return_value={"paused":0};runner.started_at_ms=rr.time.time()*1000
-            with patch.object(rr,"download_stock_file",side_effect=download),patch.object(mp,"CloudVisualReviewer",return_value=MockReviewer()),patch.object(mp,"acquire_verified",side_effect=AssertionError("search")),patch.object(mp,"build_video_reel",side_effect=AssertionError("render")):
+            with patch.object(rr,"download_stock_file",side_effect=download),patch.object(mp,"CloudVisualReviewer",return_value=MockReviewer()),patch("reel_frame_recovery.ReelReviewer",return_value=MockReviewer()),patch.object(mp,"acquire_verified",side_effect=AssertionError("search")),patch.object(mp,"build_video_reel",side_effect=AssertionError("render")):
                 res=mp.prepare_media(runner,100002,"resume-test",resume["prompt"],dict(kind="video",concept=OBS,brand_connection=OBS),
                     resume["caption"],SimpleNamespace(checks={"ai_qa":{"model":"mock","score":9}}),work,
                     validate_only=True,resume=resume)
