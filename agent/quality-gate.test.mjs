@@ -339,3 +339,21 @@ test("weighted threshold: exact 8.5 passes, just below does not; no rounding",()
  assert.equal(assess(v).status,"ready");
  b.artistic_scores.ending=7;assert.throws(()=>assess(v),/Weighted artistic score below 8.5/);
 });
+
+
+test("ImageGen bridge must independently inspect stock exhaustion and both exact generated alternatives",()=>{
+ const r=pass("i","image"), q={requested:[stage("i","image")],results:[r],imagegen_bridge_version:1};
+ const s=r.checks.image_source_search;s.route="imagegen";s.fallback_authorized=true;s.fallback_reason="Three stock rounds failed";s.search_rounds=3;
+ s.searches[0].search_round=1;s.searches[1].search_round=2;
+ s.searches.push({...s.searches[1],search_round:3,query:"morning fog"});
+ const rejected=s.searches[0].candidates[0];rejected.disposition="rejected";rejected.reason="Wrong season";rejected.source_inspection={inspected:true,usable:false,real_camera:true,third_party_rights_risk:false,source_sha256:rejected.downloaded_sha256};
+ const refs=["https://github.com/example/repo/blob/abc/source-1.png","https://github.com/example/repo/blob/abc/source-2.png"];
+ const ins=refs.map((source_url,i)=>({source_url,source_sha256:(i?"b":"a").repeat(64),generated_source:true,real_camera:false,inspected:true,usable:true,photo_realism:true,third_party_rights_risk:false,reviewer_ref:"fixture",observation:"specific original fixture"}));
+ Object.assign(r.checks.production_preflight,{source_inspections:ins,candidate_refs:refs,selected_source_ref:refs[0]});
+ Object.assign(r.checks.source_and_rights,{generated_by:"chatgpt_imagegen",generated_original:true,source_sha256:ins[0].source_sha256,source_url:refs[0],third_party_rights_risk:false});
+ delete r.checks.source_and_rights.license_url;
+ assert.equal(assess(q).status,"ready");
+ ins[0].photo_realism=false;assert.throws(()=>assess(q),/chosen original must pass/);ins[0].photo_realism=true;
+ rejected.source_inspection.usable=true;assert.throws(()=>assess(q),/independently rejected/);rejected.source_inspection.usable=false;
+ ins.pop();assert.throws(()=>assess(q),/Both ImageGen candidates/);
+});

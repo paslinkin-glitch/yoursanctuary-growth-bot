@@ -26,8 +26,8 @@ OPENVERSE_PROVIDERS=("stocksnap","wordpress","flickr")
 CC0="https://creativecommons.org/publicdomain/zero/1.0/"
 class SourceExhausted(RuntimeError):
     """Bounded search found too few rights-verified candidates; retry with fresh queries."""
-    def __init__(self,message,candidates=(),searches=()):
-        super().__init__(message);self.candidates=list(candidates);self.searches=list(searches)
+    def __init__(self,message,candidates=(),searches=(),*,inspections=None):
+        super().__init__(message);self.candidates=list(candidates);self.searches=list(searches);self.inspections=inspections
 def allowed_url(url,hosts):
     p=urlsplit(url or "")
     return p.scheme=="https" and p.hostname in hosts and not p.username and not p.password
@@ -148,27 +148,32 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
             for cand in found[:12]:
                 if len(candidates)>=target:break
                 checkpoint()
+                reason_row=None
                 try:
-                    if cand.provider!=provider:continue
+                    if cand.provider!=provider or not allowed_url(cand.page_url,PAGE_HOSTS[provider]):continue
+                    reason_row={"url":cand.page_url,"disposition":"rejected","reason":"Источник не прошёл проверку."}
+                    rec["candidates"].append(reason_row)
                     key=normalize_source(cand.page_url)
-                    if key in refs or key in excluded_u:continue
+                    if key in refs or key in excluded_u:
+                        reason_row["reason"]="URL уже использован или ранее отклонён.";continue
                     lic=select_license(cand,stock.session)
                     if cand.provider=="pixabay" and cand.origin_verified is not True:
                         # Provider allows AI-generated media; require historical camera-source metadata or an explicit non-AI flag.
-                        continue
+                        reason_row["reason"]="Камерное происхождение не подтверждено.";continue
                     if kind=="video" and cand.provider not in ("pixabay","pexels"):continue
                     path,sha,size=download_stock_file(cand.download_url,kind,Path(workdir),"source-"+str(len(candidates)+1),session=stock.session,allowed_hosts=HOSTS[provider])
                     if sha in excluded_h or sha in downloaded_hashes:
-                        path.unlink(missing_ok=True);continue
+                        reason_row["reason"]="SHA уже использован или ранее осмотрен.";path.unlink(missing_ok=True);continue
                     if kind=="photo":
                         try:cand.width,cand.height=verified_photo_dimensions(path)
                         except Exception:
-                            path.unlink(missing_ok=True);continue
+                            reason_row["reason"]="Фактическое разрешение или декодирование не прошло проверку.";path.unlink(missing_ok=True);continue
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
-                    rec["candidates"].append({"url":cand.page_url,"disposition":"rejected","reason":"Downloaded; independent source inspection still pending.", "downloaded_sha256":sha})
+                    reason_row.update(reason="Downloaded; independent source inspection still pending.",downloaded_sha256=sha)
                     break # diversify: at most one downloaded file per provider/query
-                except Exception:
+                except Exception as e:
+                    if reason_row is not None:reason_row["reason"]="Проверка прав, страницы или загрузки не пройдена: "+type(e).__name__+"."
                     continue
         completed={s["provider"] for s in searches if s["completed"]}
         if len(candidates)>=limit and (kind=="video" or len(completed)>=2):break
@@ -176,3 +181,4 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         raise SourceExhausted("Нет двух завершённых поисков по разным лицензированным фотобанкам",candidates,searches)
     if len(candidates)<2:raise SourceExhausted("Нет двух разных скачанных источников с доказанными правами и происхождением",candidates,searches)
     return candidates,searches
+

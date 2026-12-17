@@ -116,6 +116,14 @@ export function validateImageSearch(c, generationOnly = false) {
     checked(eligible.some(a => a.url === c.selected_url && a.downloaded_sha256 === c.source_sha256),
       "Selected photograph must be a downloaded, inspected, rights-verified eligible result");
   } else {
+    if(c.search_rounds===3){
+      checked(new Set(c.searches.map(s=>s.search_round)).size===3 && [1,2,3].every(i=>c.searches.some(s=>s.search_round===i)), "ImageGen bridge requires three completed search rounds");
+      checked(c.searches.flatMap(s=>s.candidates).every(a=>!a.downloaded_sha256 || (a.inspected===true && a.source_inspection?.inspected===true &&
+        a.source_inspection.source_sha256===a.downloaded_sha256 && typeof a.source_inspection.usable==="boolean" &&
+        typeof a.source_inspection.real_camera==="boolean" && typeof a.source_inspection.third_party_rights_risk==="boolean" &&
+        !(a.source_inspection.usable&&a.source_inspection.real_camera&&!a.source_inspection.third_party_rights_risk))),
+        "Downloaded stock candidates must be independently rejected, not merely omitted");
+    }
     checked(eligible.length === 0, "ImageGen forbidden: a suitable licensed photograph was found");
     checked(nonempty(c.fallback_reason) && c.fallback_authorized === true,
       "ImageGen requires a documented unsuccessful search and permitted free fallback");
@@ -268,6 +276,21 @@ export function assess(report,{requirePhotoTypography=false}={}) {
       }
       checked(check.repairable === undefined || (check.status === "fail" && typeof check.repairable === "boolean"), "repairable only applies to failures");
     }
+    if(kind==="image" && report.imagegen_bridge_version===1){
+      const source=r.checks.source_and_rights, pre=r.checks.production_preflight, search=r.checks.image_source_search;
+      checked(search?.route==="imagegen" && search.search_rounds===3, "ImageGen bridge needs proven stock exhaustion");
+      checked(source?.generated_by==="chatgpt_imagegen" && source.generated_original===true &&
+        validSha256(source.source_sha256) && source.third_party_rights_risk===false && httpsRef(source.source_url) &&
+        !source.license_url && source.source_url===pre?.selected_source_ref,
+        "ImageGen must be identified as an original generated photo, not a licensed camera source");
+      const inspected=pre?.source_inspections;
+      checked(Array.isArray(inspected) && inspected.length===2 && new Set(inspected.map(x=>x.source_sha256)).size===2 &&
+        inspected.every(x=>x.inspected===true && x.generated_source===true && x.real_camera===false && validSha256(x.source_sha256)
+          && typeof x.photo_realism==="boolean" && nonempty(x.reviewer_ref) && nonempty(x.observation)) &&
+        inspected.some(x=>x.source_url===source.source_url && x.source_sha256===source.source_sha256 && x.usable===true &&
+          x.photo_realism===true && x.third_party_rights_risk===false),
+        "Both ImageGen candidates require independent inspection and the chosen original must pass");
+    }
     if(kind==='image' && (requirePhotoTypography || report.photo_typography_policy_version===1) && r.checks?.typography_mobile?.status==='pass')validatePhotoTypography(r);
     byId.set(r.id, r);
   }
@@ -306,3 +329,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   }
 }
+
