@@ -66,3 +66,13 @@ test('mixed blocker permits only exact single blocker line and proven status',()
  assert.equal(resolveDecision(body,r,evidence,reply('2 123')).choice,'2');
  assert.throws(()=>resolveDecision(body+'\nБлокер: extra',{...r,body_sha256:bodyHash(body+'\nБлокер: extra')},evidence,reply('2 123')));
 });
+
+test('temporary owner budget is automatically reverted at UTC reset',()=>{
+ const start=Date.parse("2026-12-17T12:00:00Z");
+ const expiry=Date.parse("2026-12-18T00:00:00Z");
+ const base={started_at_ms:start,now_ms:start,tasks_started:0,tokens_used:30000};
+ assert.equal(canStartNext(base),true);
+ assert.equal(canStartNext({...base,tokens_used:59999}),true);
+ assert.equal(canStartNext({...base,tokens_used:60000}),false);
+ assert.equal(canStartNext({...base,started_at_ms:expiry,now_ms:expiry}),false);
+});

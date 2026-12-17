@@ -63,10 +63,21 @@ export function claimDisposition(candidate,existing=null){
  return keys.every(k=>Object.hasOwn(existing,k)&&existing[k]===candidate[k])?"resume":"duplicate";
 }
 export const RUN_LIMITS=Object.freeze({max_tasks:3,max_ms:40*60*1000,token_budget:30000});
+export function runLimitsAt(started_at_ms){
+ try{
+  const p=JSON.parse(readFileSync(new URL("./temporary-token-budget.json",import.meta.url),"utf8"));
+  const start=Date.parse(p.starts_at),end=Date.parse(p.expires_at);
+  if(start<=started_at_ms&&started_at_ms<end&&end-start<=86400000&&
+     Number.isSafeInteger(p.token_budget)&&p.token_budget>=30000&&p.token_budget<=60000&&
+     Number.isSafeInteger(p.max_daily_tokens)&&p.max_daily_tokens>=150000&&p.max_daily_tokens<=300000)
+   return {...RUN_LIMITS,token_budget:p.token_budget};
+ }catch{}
+ return RUN_LIMITS;
+}
 export function canStartNext({started_at_ms,now_ms,tasks_started,tokens_used=null}){
  check(Number.isSafeInteger(started_at_ms)&&Number.isSafeInteger(now_ms)&&now_ms>=started_at_ms&&Number.isInteger(tasks_started)&&tasks_started>=0,"Invalid run accounting");
  check(tokens_used===null||(Number.isSafeInteger(tokens_used)&&tokens_used>=0),"Invalid token accounting");
- return tasks_started<RUN_LIMITS.max_tasks&&now_ms-started_at_ms<RUN_LIMITS.max_ms&&(tokens_used===null||tokens_used<RUN_LIMITS.token_budget);
+ return tasks_started<RUN_LIMITS.max_tasks&&now_ms-started_at_ms<RUN_LIMITS.max_ms&&(tokens_used===null||tokens_used<runLimitsAt(started_at_ms).token_budget);
 }
 export function canStartNextStrict({started_at_ms,now_ms,tasks_started,tokens_used}){
  check(Number.isSafeInteger(tokens_used)&&tokens_used>=0,"Strict run accounting requires measured non-null tokens_used");

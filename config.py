@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import os
 import re
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, List
 
@@ -119,12 +121,34 @@ def mask_secret(value: str) -> str:
     return f"{value[:4]}…{value[-4:]}"
 
 
-RUN_LIMITS = {
+BASE_RUN_LIMITS = {
     "max_tasks": 3,
     "max_ms": 40 * 60 * 1000,
     "token_budget": 30000,
     "max_daily_tokens": 150000,
 }
+
+
+def run_limits_at(now: datetime | None = None) -> dict:
+    """Owner-authorized, dated override; missing/invalid/expired policy uses baseline."""
+    limits = dict(BASE_RUN_LIMITS)
+    try:
+        policy = json.loads((BASE_DIR / "agent" / "temporary-token-budget.json").read_text())
+        start = datetime.fromisoformat(policy["starts_at"].replace("Z", "+00:00"))
+        end = datetime.fromisoformat(policy["expires_at"].replace("Z", "+00:00"))
+        now = now if now is not None else datetime.now(timezone.utc)
+        if start <= now < end and 0 < (end - start).total_seconds() <= 86400:
+            for key in ("token_budget", "max_daily_tokens"):
+                if type(policy[key]) is not int or not BASE_RUN_LIMITS[key] <= policy[key] <= 2 * BASE_RUN_LIMITS[key]:
+                    return dict(BASE_RUN_LIMITS)
+            limits.update(token_budget=policy["token_budget"], max_daily_tokens=policy["max_daily_tokens"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return limits
+
+
+# Snapshot at worker startup. New runs after expiry use the original caps.
+RUN_LIMITS = run_limits_at()
 
 
 def model_routing_config(
