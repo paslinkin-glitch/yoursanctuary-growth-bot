@@ -133,13 +133,14 @@ class TemporalPacketTests(unittest.TestCase):
         self.assertEqual(len(proof["packet_sha256"]),64)
         self.assertIn("1, 2, 3",r.calls[0][0])
 
-    def test_retry_same_packet_and_targeted_diagnostic(self):
-        r=self.Reviewer({"frames":[self.row(1)]},{"frames":[self.row(1),self.row(2)]})
+    def test_retry_only_missing_frame_and_targeted_diagnostic(self):
+        r=self.Reviewer({"frames":[self.row(1)]},{"frames":[self.row(1)]})
         with self.assertLogs("cloud_visual_qa","WARNING") as log:
             result,proof=review_temporal_packet(r,"check",["a","b"],label="group")
         self.assertTrue(result["passed"])
         self.assertEqual(proof["packet_attempt"],2)
-        self.assertEqual(r.calls[0][1],r.calls[1][1])
+        self.assertEqual(r.calls[1][1],["b"])
+        self.assertEqual([r["frame"] for r in result["frames"]],[1,2])
         self.assertIn("frame_coverage_incomplete",r.calls[1][0])
         self.assertIn("frame_coverage_incomplete",log.output[0])
 

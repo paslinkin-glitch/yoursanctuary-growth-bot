@@ -123,6 +123,19 @@ def weighted_review(review, kind):
 class CloudVisualReviewer:
     def __init__(self, bridge, tracker):
         self.bridge=bridge; self.tracker=tracker; self.calls=[]
+    def fallback_frame(self,prompt,images):
+        from reel_backup import inspect_frame
+        if self.bridge.pause_state().get("paused")!=0:raise RuntimeError("Агент на паузе")
+        self.tracker.ensure_available(1600)
+        try:
+            data,proof=inspect_frame(images[0],prompt)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("BACKUP_FRAME_UNAVAILABLE %s",type(exc).__name__)
+            raise ReviewServiceUnavailable("Локальная проверка недоступна") from exc
+        self.tracker.record(proof["usage"],model=proof["model"],provider="local",role="qa_vision")
+        self.calls.append(proof)
+        return data,proof
+
     def request(self, prompt, images):
         if len(images)>5 or sum(map(len,images))>2050000:
             raise RuntimeError("Визуальный пакет превышает лимит")
@@ -147,9 +160,9 @@ class CloudVisualReviewer:
         evidence={"reviewer_ref":response["request_id"],"model":response["model"],"usage":usage}
         self.calls.append(evidence)
         if not isinstance(response.get("review"),dict):
-            raise RuntimeError("Некорректный ответ независимого рецензента")
+            raise ReviewServiceUnavailable("Некорректный ответ независимого рецензента")
         if self.tracker.remaining_run_tokens()<=0 or self.tracker.remaining_daily_tokens()<=0:
-            raise RuntimeError("Исчерпан бюджет после визуального контроля")
+            raise ReviewServiceUnavailable("Исчерпан бюджет после визуального контроля")
         return response["review"],evidence
 
 def artistic_prompt(kind, task, caption, history, reference):
@@ -314,7 +327,7 @@ def temporal_packet_result(data, expected):
 
 def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None):
     """One observation per input image; derive verdict locally, never assume pass.
-    Retry malformed evidence once on the exact original packet.
+    Recover only absent observations when frame IDs are unambiguous.
     """
     expected=len(images)
     if not 1<=expected<=5:raise ValueError("Неверный размер временного пакета")
@@ -331,29 +344,77 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None):
         "при defect опиши точное нарушение, при unknown причину. Не копируй пример и не выдумывай наблюдения. "
         "Не возвращай итоговый passed, число кадров или общий список issues: они вычисляются из проверенных строк."
     )
+    # Successful rows are bound to the exact packet, its order, and the review question.
+    key=hashlib.sha256((DESIGN_HASH+MODEL+prompt+contract+packet_sha).encode()).hexdigest()
+    journal=getattr(reviewer,"temporal_journal",{})
+    entries=journal.setdefault(key,{})
+    def persist():
+        if hasattr(reviewer,"save_progress"):reviewer.save_progress()
+    def complete(attempt):
+        rows=[entries[str(i)]["row"] for i in range(1,expected+1)]
+        result,errors=temporal_packet_result({"frames":rows},expected)
+        if not result or not result["passed"]:raise ReviewServiceUnavailable(label+": нет полного подтверждения")
+        refs=[entries[str(i)]["proof"] for i in range(1,expected+1)]
+        return result,{**refs[-1],"packet_sha256":packet_sha,"packet_attempt":attempt,"frame_proofs":refs}
+
+    missing=[i for i in range(1,expected+1) if str(i) not in entries]
+    if not missing:return complete(0)
     correction=""
+    # Only a first inspection or a structurally ambiguous response needs a whole packet.
     for attempt in range(2):
-        data,evidence=reviewer.request(prompt+contract+correction,images)
+        if entries:break
+        try:
+            data,evidence=reviewer.request(prompt+contract+correction,images)
+        except ReviewServiceUnavailable:
+            if not hasattr(reviewer,"fallback_frame"):raise
+            break
         result,errors=temporal_packet_result(data,expected)
-        if result is None:
-            logging.getLogger("cloud_visual_qa").warning(
-                "VISION_TEMPORAL_INVALID packet=%s attempt=%s expected=%s codes=%s",
-                packet_sha,attempt+1,expected,",".join(errors))
-            if not attempt:
-                correction="\nПовтор того же пакета. Исправь ошибки структуры: "+", ".join(errors)+". Осмотри все изображения заново."
+        rows=data.get("frames") if isinstance(data,dict) else None
+        defects=[r for r in (rows if isinstance(rows,list) else []) if isinstance(r,dict) and r.get("status")=="defect"]
+        if defects:
+            black_only=(result and continuity is not None and continuity.get("black_intervals")==[] and
+                        all("черн" in r["observation"].casefold().replace("ё","е") and "кадр" in r["observation"].casefold() for r in defects))
+            if black_only and not attempt:
+                correction="\nПроверь тень и чёрный экран повторно: полный декод не обнаружил чёрного интервала."
                 continue
-            raise ReviewServiceUnavailable(label+": неполное или противоречивое решение ("+", ".join(errors)+"); новый монтаж не обоснован")
-        if result["passed"]:
-            return result,{**evidence,"packet_sha256":packet_sha,"packet_attempt":attempt+1}
-        issues=result["issues"]
-        black_only=(continuity is not None and continuity.get("black_intervals")==[] and
-                    all("черн" in row["observation"].casefold().replace("ё","е") and "кадр" in row["observation"].casefold()
-                        for row in result["frames"] if row["status"]=="defect"))
-        if black_only and not attempt:
-            correction="\nДекодирование точного файла не нашло полноэкранных чёрных кадров (98% пикселей ниже 5% яркости). Различи реальный чёрный экран и естественную тень; если дефект виден, укажи его конкретно."
-            continue
-        raise VideoReviewRejected(label+": "+str(issues)[:180])
-    raise ReviewServiceUnavailable(label+": нет проверяемого решения")
+            raise VideoReviewRejected(label+": "+str(defects)[:180])
+        if errors:
+            reported={r.get("frame") for r in rows if isinstance(r,dict) and type(r.get("frame")) is int} if isinstance(rows,list) else set()
+            logging.getLogger("cloud_visual_qa").warning("VISION_TEMPORAL_INVALID packet=%s attempt=%s expected=%s codes=%s missing=%s",
+                packet_sha,attempt+1,expected,",".join(errors),sorted(set(range(1,expected+1))-reported))
+        if correction.startswith("\nПроверь тень") and errors:
+            raise ReviewServiceUnavailable(label+": не разрешено противоречие о чёрном кадре")
+        if not set(errors)-{"frame_coverage_incomplete","frame_uninspected","frame_observation_missing"}:
+            for row in rows:
+                if row["status"]=="clear" and isinstance(row["observation"],str) and len(row["observation"].strip())>=12:
+                    entries[str(row["frame"])]={"row":row,"proof":evidence}
+            persist()
+            if len(entries)==expected:return complete(attempt+1)
+            if entries or expected>1:break
+        correction="\nПовтори проверку, ошибки: "+", ".join(errors)
+    missing=[i for i in range(1,expected+1) if str(i) not in entries]
+    for index in missing:
+        isolated=(prompt+f"\nПроверяется только изображение {index} из {expected}. "
+            "Во входе одно изображение, его локальный номер 1. Верни только JSON "
+            '{"frames":[{"frame":1,"status":"clear|defect|unknown","observation":"конкретное наблюдение от 12 символов"}]}. '
+            "При сомнении unknown. Прежняя группа не полностью подтверждена (frame_coverage_incomplete).")
+        primary_retry=expected>1 and (bool(entries) or attempt==0)
+        methods=([reviewer.request] if primary_retry else [])
+        if hasattr(reviewer,"fallback_frame"):methods.append(reviewer.fallback_frame)
+        for method in methods:
+            try:data,proof=method(isolated,[images[index-1]])
+            except ReviewServiceUnavailable:continue
+            single,errors=temporal_packet_result(data,1)
+            if isinstance(data,dict) and isinstance(data.get("frames"),list) and any(
+                    isinstance(r,dict) and r.get("status")=="defect" for r in data["frames"]):
+                raise VideoReviewRejected(f"{label}, кадр {index}: "+str(data["frames"])[:160])
+            if single and single["passed"]:
+                entries[str(index)]={"row":{**single["frames"][0],"frame":index},"proof":proof}
+                persist()
+                break
+        if str(index) not in entries:
+            raise ReviewServiceUnavailable(f"{label}: кадр {index}/{expected} не подтверждён")
+    return complete(2)
 
 def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None):
     sha=exact_hash(path)
@@ -371,7 +432,7 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
         for j,p in enumerate(group):
             index=i*5+j
             if index<len(frames)-1:
-                inspected_by_number[index*15]=(exact_hash(p),evidence)
+                inspected_by_number[index*15]=(exact_hash(p),evidence["frame_proofs"][j])
     # Keep all frames, even at 18s, within the five-image API limit.
     stride=max(5,math.ceil(len(frames)/5))
     overview=[contact_sheet(frames[i:i+stride]) for i in range(0,len(frames),stride)]

@@ -2,7 +2,9 @@
 No fallback that bypasses a failed gate. Catalog is committed before private delivery.
 """
 from __future__ import annotations
-import reel_control
+import reel_control, reel_resume, shutil
+from ai_client import TokenBudgetExceeded
+from media_pipeline import verify_video_continuity
 import base64, io
 from cloud_visual_qa import MODEL, DESIGN_HASH
 import copy,hashlib,json,re,subprocess,tempfile,logging,itertools
@@ -485,7 +487,7 @@ def exhaustion_receipt(records,candidates,inspections):
         completed.append(r)
     return completed,found_eligible
 
-def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,excluded_hashes=(),*,validate_only=False,validation_catalog_entries=()):
+def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,excluded_hashes=(),*,validate_only=False,validation_catalog_entries=(),resume=None):
     gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main","Медиа только в штатном GitHub исполнителе")
     gate_assert(len(caption.encode("utf-16-le"))//2<=600,"Подпись превышает манифест")
     # Reject requests for a product capture/logo until owner actually supplies an authorized authentic asset.
@@ -540,9 +542,18 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
             requested_count=reel_control.shot_count(prompt)
             gate_assert(requested_count is None or 2<=requested_count<=8,"MDS 3.0 поддерживает 2–8 планов")
             gate_assert(8<=seconds<=18,"Текущая проверенная конфигурация поддерживает 8–18 секунд")
+        if resume:
+            gate_assert(kind=="video" and resume["prompt"]==prompt and resume["caption"]==caption and
+                        resume["catalog"]==exact_hash(CAT),"Поручение или каталог изменились")
+            candidates=reel_resume.revalidate(resume,runner,work,excluded,checkpoint)
+            retained_plan=(resume["pre"],resume["pre_ref"],{int(k):v for k,v in resume["by"].items()},
+                           resume["usable"],resume["selected"])
+            render_attempts=resume["attempts"]-1
+            search_rounds=resume["rounds"]
+            recovery.append({"stage":"visual_review","action":"resume","from":resume["uid"]})
         while True:
             checkpoint(runner)
-            if kind=="video":
+            if kind=="video" and not resume:
                 required=reel_control.reserve(seconds,bool(title or brand),reel_control.shot_count(prompt) or 2)
                 if retained_plan is None:required+=4200
                 if not candidates or need_video_batch:
@@ -602,13 +613,24 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     photo_review_brief=photo_base_brief+("\nОбязательный титр на фото: "+title+("; подзаголовок: "+subtitle if subtitle else "") if photo_policy["required"] else "\nВладелец явно заказал фото без видимого текста.")
                     review=review_photo(path,reviewer,"Режим "+purpose+". "+photo_review_brief,caption,old_context,ref,title_expected=photo_policy["required"],expected_title=title if photo_policy["required"] else None,expected_subtitle=subtitle,expected_brand=brand,text_boxes=meta["text_boxes_px"],accepted_catalog=catalog["entries"])
                 else:
-                    runner.router.tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock)))
-                    checkpoint(runner)
-                    meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=layout_revision)
+                    if resume:
+                        meta=resume["meta"]
+                        shutil.copyfile(resume["restored"],path)
+                        gate_assert(exact_hash(path)==resume["sha"],"Оригинал изменён")
+                        meta["continuity"]=verify_video_continuity(path)
+                    else:
+                        runner.router.tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock)))
+                        checkpoint(runner)
+                        meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=layout_revision)
                     if requested_count:gate_assert(len(stock)==requested_count,"Не выдержано заказанное число планов")
                     if requested:gate_assert(abs(meta["duration"]-seconds)<=.25,"Не выдержана порученная длительность")
                     cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") else [])
                     stage="независимый визуальный допуск"
+                    if not validate_only and env("YS_PRIVATE_REVIEW")=="1":
+                        reel_resume.begin(uid,path,reviewer,dict(prompt=prompt,route=route,caption=caption,
+                            catalog=exact_hash(CAT),meta=meta,pre=pre,pre_ref=pre_ref,by=by,selected=selected,
+                            usable=usable,candidates=[{**vars(c),"local_path":""} for c in candidates],
+                            rounds=search_rounds,attempts=render_attempts,journal=resume["journal"] if resume else {}))
                     checkpoint(runner)
                     review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"])
                 meta["required_brand"]=bool(brand)
@@ -629,16 +651,21 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 rp=attempt_work/"quality.json";dump(rp,report);run_cli(["agent/quality-gate.mjs",rp])
                 body=attempt_work/"caption.txt";body.write_text(caption,encoding="utf-8")
                 run_cli(["agent/delivery-gate.mjs","--prepare-telegram",body,rp,newcat_path,str(uid)])
+                if kind=="video" and not validate_only:reel_resume.discard(uid)
                 break
             except Exception as exc:
-                if kind=="video" and stage=="независимый визуальный допуск" and path.is_file() and isinstance(exc,ReviewServiceUnavailable):
-                    # Private Actions artifact only. Never accepted, sent or inserted into the catalog.
-                    held=directory/("unverified-"+draft_id)
-                    held.mkdir(exist_ok=True)
-                    path.replace(held/"review-only.mp4")
-                    dump(held/"checkpoint.json",{"status":"unverified","sha256":exact_hash(held/"review-only.mp4"),
-                         "critical_times":cuts,"continuity":meta["continuity"],"sources":[c.sha256 for c in stock],
-                         "timeline":meta["editorial_timeline"],"manifest":load_contract().sha256})
+                if kind=="video" and not validate_only:
+                    paused_check=(stage=="независимый визуальный допуск" and
+                                  isinstance(exc,(ReviewServiceUnavailable,TokenBudgetExceeded)))
+                    if paused_check and (REPORTS/f"resume-{uid}.json").exists():
+                        path.unlink(missing_ok=True)
+                        raise RuntimeError(f"Проверка не завершена: {str(exc)[:100]}. После сохранения архива в течение 3 суток: Продолжи проверку рилс №{uid}") from exc
+                    reel_resume.discard(uid)
+                    if resume:
+                        path.unlink(missing_ok=True)
+                        if isinstance(exc,VideoReviewRejected):
+                            dump(REPORTS/f"resume-{resume['uid']}.json",{"rejected":True})
+                        raise
                 path.unlink(missing_ok=True)
                 failure=str(exc)[:200]
                 if isinstance(exc,ReviewServiceUnavailable) or "Независимая визуальная проверка временно недоступна" in str(exc):

@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 import reel_control
+import reel_resume
 
 import ipaddress
 import json
@@ -534,7 +535,15 @@ class InstantAgentRunner:
             self.reel_observations_refreshed=True
             try:log.info("REELS_OBSERVATION_LEDGER %s",refresh_reel_observations())
             except Exception:log.warning("REELS_OBSERVATION_LEDGER_UNCONFIRMED")
-        route_info = classify_prompt(effective_prompt, self.router)
+        old=reel_resume.requested(effective_prompt)
+        resume=None
+        if old:
+            media_checkpoint(self)
+            resume=reel_resume.restore(old,update_id,reel_resume.ROOT.parent/"review-input"/str(update_id),self)
+            effective_prompt=resume["prompt"]
+            route_info=resume["route"]
+        else:
+            route_info = classify_prompt(effective_prompt, self.router)
         kind = route_info["kind"]
         draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"
         if kind in {"photo","video"} and not env_bool("YS_MEDIA_PRODUCTION_ENABLED",False):
@@ -546,7 +555,13 @@ class InstantAgentRunner:
         if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
             raise RuntimeError("Пауза или состояние агента неизвестно")
 
-        caption,text_qa=self.prepare_caption(effective_prompt,route_info)
+        if resume:
+            caption=resume["caption"]
+            text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,
+                               media_policy=media_caption_policy(effective_prompt,kind))
+            if not text_gate_passed(text_qa):raise RuntimeError("Подпись требует новой проверки")
+        else:
+            caption,text_qa=self.prepare_caption(effective_prompt,route_info)
 
         artifact_path: Optional[Path] = None
         media_meta: Dict[str, Any] = {}
@@ -558,7 +573,7 @@ class InstantAgentRunner:
 
         if kind in {"photo","video"}:
             artifact_path,media_meta,stock_used,stock_logs,visual_evidence,quality_path,prepared_commit=prepare_media(
-                self,update_id,draft_id,effective_prompt,route_info,caption,text_qa,DRAFTS_MEDIA_DIR,used_hashes)
+                self,update_id,draft_id,effective_prompt,route_info,caption,text_qa,DRAFTS_MEDIA_DIR,used_hashes,**({"resume":resume} if resume else {}))
             media_checkpoint(self)
             sha=exact_hash(artifact_path)
             if sha!=visual_evidence["reviewed_sha256"]:raise RuntimeError("Изменился принятый оригинал")
@@ -828,6 +843,7 @@ class InstantAgentRunner:
                 title=bool(re.search(r"(?i)реклам|промо|титр|надпись|заголовок|текст на",item["prompt"]))
                 shots=reel_control.shot_count(item["prompt"])
                 required=reel_control.admission(seconds,title,shots) if 8<=seconds<=18 and (shots is None or 2<=shots<=8) else 600
+                if reel_resume.requested(item["prompt"]):required=4500
                 if reel_control.available(self.router.tracker)<required:
                     log.warning("REEL_DEFERRED_BEFORE_CLAIM uid=%s required=%s",uid,required)
                     if str(payload.get("update_id"))==str(uid) and self.telegram:

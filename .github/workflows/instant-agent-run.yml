@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
   pull-requests: write
   id-token: write
 
@@ -65,10 +66,22 @@ jobs:
           INSTAGRAM_INSIGHTS_READONLY_TOKEN: ${{ secrets.INSTAGRAM_INSIGHTS_READONLY_TOKEN }}
           YS_MEDIA_PRODUCTION_ENABLED: '1'
           YS_IMAGEGEN_BRIDGE_ENABLED: '1'
+          YS_LOCAL_FRAME_REVIEW: '1'
+          YS_PRIVATE_REVIEW: ${{ github.event.repository.private && '1' || '0' }}
           GH_TOKEN: ${{ github.token }}
           PYTHONUNBUFFERED: '1'
           PYTHONDONTWRITEBYTECODE: '1'
         run: python -u agent_runner.py
+
+      - name: Preserve interrupted private review
+        if: always() && github.event.repository.private && hashFiles('state/reel-review/*/checkpoint.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel-review-${{ github.run_id }}
+          path: state/reel-review/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Persist state and compact agent reports
         if: always()
