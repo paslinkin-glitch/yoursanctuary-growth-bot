@@ -25,6 +25,10 @@ ART=BASE_DIR/"agent/design-system/ART_REVIEW_2026-12-16.md"
 REPORTS=BASE_DIR/"reports/agent"
 log=logging.getLogger("media_production")
 DOC_TEST={"run_id":50015449367,"job_id":154175326292,"message_id":240,"verified_bytes":380}
+VIDEO_COMPLEMENTARY_RULE=("Буквальный сюжет — источник темы и желаемых деталей, но не обязательный перечень. "
+    "Если точного совпадения нет, допустима комплементарная последовательность по теме и эмоции; "
+    "сохраняй одну ясную эмоцию, самостоятельный финал и явно обязательные формат, титр и продукт. "
+    "Не требуй отсутствующий предмет.")
 class PlanReviewRejected(RuntimeError):
     """The storyboard/title proof was rejected before expensive assembly."""
 
@@ -105,7 +109,7 @@ def inspect_source(reviewer,candidate,image,task,kind,history=''):
     if kind=="video":
         # Source review is deliberately role-local. A single real shot need
         # not depict the full transition; only the ordered edit must do so.
-        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Проверь каждый, включая резкость главного объекта и мелкие логотипы на обуви, одежде и в углах. Если виден знак или потерян фокус всего изображения, usable=false. Боке фона допустимо. Поручение владельца и эмоциональная тема (не готовый сценарий): {task[:1300]}. Это НЕ ролик целиком. Финальный сценарий ещё не существует и будет построен после осмотра исходников. Не объявляй придуманный предмет или сцену обязательными. Проверяй соответствие теме и только явным требованиям владельца; обязательный объект/событие, относящийся к целому ролику, может быть в другом клипе. Оцени потенциальные роли видимого материала: hook — выразительное визуальное событие, движение или сильное открытие; transition — видимое изменение или визуальный мост; resolution — выразительный самостоятельный итог, простор, покой или разрешение эмоции. Один клип может подходить для нескольких ролей. Не требуй комнату, героиню, окно или другую конкретную сцену, если владелец не заказал её прямо. Не приписывай движение, которого не видно. Проверь признаки реальной камеры, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции или видимом риске. Лицензия и происхождение проверяются программой, не ищи EXIF в кадрах. Опиши конкретные наблюдаемые объекты, изменение положения/света и композицию. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["<фактическая роль>"],"observation":"конкретные наблюдения"}}. roles — только фактически пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
+        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Проверь каждый, включая резкость главного объекта и мелкие логотипы на обуви, одежде и в углах. Если виден знак или потерян фокус всего изображения, usable=false. Боке фона допустимо. Поручение владельца и эмоциональная тема (не готовый сценарий): {task[:1300]}. Это НЕ ролик целиком. Финальный сценарий ещё не существует и будет построен после осмотра исходников. Не объявляй придуманный предмет или сцену обязательными. Проверяй соответствие теме и только явным требованиям владельца; обязательный объект/событие, относящийся к целому ролику, может быть в другом клипе. Оцени потенциальные роли видимого материала: hook — выразительное визуальное событие, движение или сильное открытие; transition — видимое изменение или визуальный мост; resolution — выразительный самостоятельный итог, простор, покой или разрешение эмоции. Один клип может подходить для нескольких ролей. Не требуй комнату, героиню, окно или другую конкретную сцену, если владелец не заказал её прямо. Если точного совпадения буквального сюжета нет, допустим комплементарный кадр по теме и эмоции; отказ только по явному обязательному объекту, отсутствию роли или дефекту. Не приписывай движение, которого не видно. Проверь признаки реальной камеры, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции или видимом риске. Лицензия и происхождение проверяются программой, не ищи EXIF в кадрах. Опиши конкретные наблюдаемые объекты, изменение положения/света и композицию. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["<фактическая роль>"],"observation":"конкретные наблюдения"}}. roles — только фактически пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
     generated=candidate.provider=="chatgpt_imagegen"
     if not generated and candidate.origin_verified is True:
         base+="\nПроисхождение исходника дополнительно подтверждено на уровне официального поставщика; при визуальном отсутствии признаков генерации не отклоняй только потому, что EXIF не показан в картинке."
@@ -228,7 +232,7 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
     plans=cut_options(feasible)
     observed=[{"id":ids[i],"observation":by[i]["observation"],"roles":by[i]["roles"]} for i in selectable]
     options={k:["".join(ids[i] for i in seq),CUT_PROFILES[len(seq)].index(profile)+1] for k,(seq,profile) in plans.items()}
-    prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Варианты [буквы клипов по порядку, номер профиля]. Профили по количеству планов, нумерация с 1: {json.dumps({n:CUT_PROFILES[n] for n in sorted(set(map(len,feasible)))})}. Каждая пара чисел задаёт относительный вес длительности и долю смещения внутри доступного запаса клипа. Выбери ритм и точки входа по видимому действию, обоснуй стыки в feasible_plan. Если монтаж не подходит, отклони. Список ID: {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Обязательные требования владельца должны быть выполнены всем сценарием; не добавляй отсутствующие предметы. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history}. Датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true). Верни только перечисленные поля. Выбранный sequence_id уже определяет все параметры нарезки. Не добавляй массивы и числа. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
+    prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Варианты [буквы клипов по порядку, номер профиля]. Профили по количеству планов, нумерация с 1: {json.dumps({n:CUT_PROFILES[n] for n in sorted(set(map(len,feasible)))})}. Каждая пара чисел задаёт относительный вес длительности и долю смещения внутри доступного запаса клипа. Выбери ритм и точки входа по видимому действию, обоснуй стыки в feasible_plan. Если монтаж не подходит, отклони. Список ID: {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Явно обязательные элементы поручения (формат, титр, продукт, эмоция, самостоятельный финал) должны быть выполнены всем сценарием. Буквальные детали сюжета — желательный ориентир: если точного совпадения нет, допустима комплементарная последовательность по теме и эмоции; не требуй отсутствующий предмет и не отклоняй план только из-за него. Не добавляй отсутствующие предметы как обязательные. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history}. Датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true). Верни только перечисленные поля. Выбранный sequence_id уже определяет все параметры нарезки. Не добавляй массивы и числа. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
     if plan_title or plan_subtitle or plan_brand:
         prompt+=("\nУтверждаемые строки для будущего ролика: "+json.dumps(
             {"титр":plan_title,"подзаголовок":plan_subtitle,"название":plan_brand},ensure_ascii=False)+
@@ -559,11 +563,26 @@ _VIDEO_THEME_CUES={
     "morning":re.compile(r"(?i)утр|рассвет|morning|sunrise|dawn"),
     "city":re.compile(r"(?i)город|улиц|urban|city|street|метро|metro"),
     "person":re.compile(r"(?i)девушк|женщ|мужчин|человек|люд|пешеход|прохож|woman|girl|man|person|people|walk"),
+    "nature":re.compile(r"(?i)природ|лес|дерев|вод[аеуы]|мор[ея]|рек[аиу]|озер|гор[ыа]|небо|птиц|парк|nature|forest|tree|water|sea|lake|mountain|sky|bird|park|river"),
+    "calm":re.compile(r"(?i)спокой|тиш|покой|расслаб|медлен|calm|quiet|peace|relax|slow|gentle"),
+    "light":re.compile(r"(?i)свет|солнц|рассвет|закат|луч|light|sun|sunrise|sunset|dawn|glow"),
+    "home":re.compile(r"(?i)дом|комнат|окн|кухн|home|room|window|interior|kitchen"),
+    "travel":re.compile(r"(?i)дорог|путь|поезд|путешеств|travel|road|journey|train|trip"),
 }
 _VIDEO_THEME_QUERIES={
     "hook":("person walking briskly city","woman walking street morning","busy sidewalk commuter","silhouette walking city"),
     "transition":("city street movement","urban commute morning","rushing feet city"),
     "resolution":("morning city light wide","city skyline morning","soft morning street","urban morning atmosphere"),
+}
+_VIDEO_THEME_EXTRAS={
+    "nature":{"hook":("moving water nature","wind in trees"),"transition":("natural light movement",),
+              "resolution":("wide nature landscape","soft nature horizon")},
+    "calm":{"transition":("slow calm movement",),"resolution":("quiet calm atmosphere","still water light")},
+    "light":{"resolution":("warm window light","sunlit atmosphere")},
+    "home":{"hook":("hands home detail",),"transition":("quiet home interior",),
+            "resolution":("window light home","still home atmosphere")},
+    "travel":{"hook":("person walking road","moving journey person"),"transition":("travel motion landscape",),
+              "resolution":("wide journey horizon",)},
 }
 def _unique_queries(items):
     return list(dict.fromkeys(str(q).strip() for q in items if str(q).strip()))
@@ -578,7 +597,11 @@ def video_search_themes(prompt,concept=""):
     if "city" in cues or "morning" in cues:
         themes["transition"]=list(_VIDEO_THEME_QUERIES["transition"])
         themes["resolution"]=list(_VIDEO_THEME_QUERIES["resolution"])
-    return themes
+    for cue,extra in _VIDEO_THEME_EXTRAS.items():
+        if cue in cues:
+            for role,queries in extra.items():
+                themes.setdefault(role,[]).extend(queries)
+    return {role:_unique_queries(queries) for role,queries in themes.items()}
 def next_video_queries(queries,attempt,inspections,*,prompt="",concept="",used_queries=()):
     initial=_unique_queries(queries)[:3]
     used={str(q).strip().casefold() for q in used_queries if str(q).strip()}
@@ -676,6 +699,9 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
     gate_assert(goodstr(route.get("concept")) and goodstr(route.get("brand_connection")),"Авторский замысел DeepSeek не подтверждён")
     producer_brief="Обязательное поручение владельца: "+prompt+"\nНеобязательный творческий ориентир DeepSeek (варианты деталей, не обязательные объекты, не требование титра): "+route["concept"]+"\nСвязь с продуктом: "+route["brand_connection"]
     source_brief=producer_brief+"\nНа этом этапе рассматривается только исходный визуальный кадр до оформления; обязательные текст и бренд добавляет вёрстка. Необязательная творческая идея допускает другие подходящие оригинальные композиции." if route["kind"]=="photo" else ("Обязательное поручение владельца: "+prompt+"\nЭмоциональная тема и продуктовая цель (не сценарий и не перечень объектов): "+route["concept"]+"; "+route["brand_connection"])
+    if route["kind"]=="video":
+        producer_brief+="\n"+VIDEO_COMPLEMENTARY_RULE
+        source_brief+="\n"+VIDEO_COMPLEMENTARY_RULE
     if route["kind"]=="video" and re.search(r"(?i)(добавь музыку|с музыкой|озвучь|добавь звук)",prompt):raise RuntimeError("Добавленная музыка и звук запрещены манифестом")
     kind=route["kind"];purpose="ad" if re.search(r"(?i)реклам|баннер|промо",prompt) else "organic"
     gate_assert(not list(REPORTS.glob(f"task-{uid}-*.quality.json")),"Для этого номера уже сохранён принятый материал; повторное производство запрещено")
@@ -826,7 +852,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 else:
                     # The approved concept comes from the selected, actually inspected footage.
                     gate_assert(goodstr(pre.get("concept")) and goodstr(pre.get("brand_connection")),"Нет утверждённого сценария из проверенных исходников")
-                    producer_brief="Обязательное поручение владельца: "+prompt+"\nСценарий из проверенных исходников: "+pre["concept"]+"\nСвязь с продуктом: "+pre["brand_connection"]+"\nПлан монтажа: "+pre["feasible_plan"]+"\nПлан и титр утверждены до сборки. Финальная проверка подтверждает их исполнение и критические дефекты, а не придумывает новый сюжет."
+                    producer_brief="Обязательное поручение владельца: "+prompt+"\nСценарий из проверенных исходников: "+pre["concept"]+"\nСвязь с продуктом: "+pre["brand_connection"]+"\nПлан монтажа: "+pre["feasible_plan"]+"\n"+VIDEO_COMPLEMENTARY_RULE+"\nПлан и титр утверждены до сборки. Финальная проверка подтверждает их исполнение и критические дефекты, а не придумывает новый сюжет."
                 stock=[candidates[i] for i in selected]
                 stage="техническая сборка"
                 render_attempts+=1

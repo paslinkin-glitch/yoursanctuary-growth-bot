@@ -12,6 +12,7 @@ from config import BASE_DIR
 
 LICENSES={"pixabay":"https://pixabay.com/service/license-summary/",
           "pexels":"https://www.pexels.com/license/",
+          "unsplash":"https://unsplash.com/license",
           "mixkit":"https://mixkit.co/license/#videoFree",
           "coverr":"https://coverr.co/license",
           "vidsplay":"https://www.vidsplay.com/terms-of-use/",
@@ -20,6 +21,7 @@ LICENSES={"pixabay":"https://pixabay.com/service/license-summary/",
           "nps":"https://www.nps.gov/aboutus/disclaimer.htm"}
 HOSTS={"pixabay":{"pixabay.com","www.pixabay.com","cdn.pixabay.com"},
        "pexels":{"pexels.com","www.pexels.com","images.pexels.com","videos.pexels.com"},
+       "unsplash":{"unsplash.com","www.unsplash.com","images.unsplash.com"},
        "wikimedia":{"commons.wikimedia.org","upload.wikimedia.org"},
        "stocksnap":{"cdn.stocksnap.io","stocksnap.io","www.stocksnap.io"},
        "wordpress":{"pd.w.org"},
@@ -31,7 +33,9 @@ HOSTS={"pixabay":{"pixabay.com","www.pixabay.com","cdn.pixabay.com"},
        "beachfront":{"beachfrontbroll.com","www.beachfrontbroll.com"},
        "nps":{"nps.gov","www.nps.gov"}}
 PAGE_HOSTS={"pixabay":{"pixabay.com","www.pixabay.com"},
-            "pexels":{"pexels.com","www.pexels.com"},"wikimedia":{"commons.wikimedia.org"},
+            "pexels":{"pexels.com","www.pexels.com"},
+            "unsplash":{"unsplash.com","www.unsplash.com"},
+            "wikimedia":{"commons.wikimedia.org"},
             "stocksnap":{"stocksnap.io","www.stocksnap.io"}, "wordpress":{"wordpress.org"},"flickr":{"www.flickr.com","flickr.com"},
             "mixkit":{"mixkit.co","www.mixkit.co"},
             "coverr":{"coverr.co","www.coverr.co"},
@@ -181,11 +185,11 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
     excluded_u|={normalize_source(u) for u in stock.used_urls if u.startswith("https://")}
     candidates=[]; searches=[]; refs=set(); downloaded_hashes=set()
-    # Unsplash API guidelines disallow automated use. Open video catalogs are
-    # used only through the exact official MP4 URL and still require inspection.
+    # Unsplash and the open video catalogs are owner-authorized and still need
+    # an exact official file, license proof and independent visual inspection.
     limit=max(1,min(8,video_limit)) if kind=="video" else 3  # bounded shortlist; each candidate still gets an independent review
     unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:3]
-    providers=VIDEO_PROVIDERS if kind=="video" else ("pixabay","pexels","wordpress","flickr","wikimedia","stocksnap")
+    providers=VIDEO_PROVIDERS if kind=="video" else ("pixabay","pexels","unsplash","wordpress","flickr","wikimedia","stocksnap")
     if search_round:
         offset=(2*search_round if kind=="photo" else 3*search_round)%len(providers)
         providers=providers[offset:]+providers[:offset]
@@ -204,6 +208,8 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                 continue
             if provider in PUBLIC_VIDEO_PROVIDERS:
                 search_url=public_video_search_url(provider,q)
+            elif provider=="unsplash":
+                search_url="https://api.unsplash.com/search/photos?"+urlencode({"query":q,"per_page":12})
             elif provider in OPENVERSE_PROVIDERS:
                 search_url="https://api.openverse.org/v1/images/?"+urlencode({"q":q,"source":provider,"license":"cc0","category":"photograph","page_size":30})
             else:

@@ -22,6 +22,15 @@ test("Openverse must bind CC0 search to its actual upstream bank",()=>{
  c.searches[1].search_url=c.searches[1].search_url.replace("source=wordpress","source=stocksnap");
  assert.throws(()=>validateImageSearch(c,true));
 });
+test("Unsplash search must bind the official API query to Unsplash item pages",()=>{
+ const c={status:"pass",evidence:"two real searches",route:"imagegen",completed_before_production:true,fallback_authorized:true,fallback_reason:"No suitable photos",searches:[
+  {provider:"unsplash",search_url:"https://api.unsplash.com/search/photos?query=winter&per_page=12",query:"winter",completed:true,observation:"official API search",candidates:[{url:"https://unsplash.com/photos/abc",disposition:"rejected",reason:"fixture"}]},
+  {provider:"pexels",search_url:"https://www.pexels.com/search/winter/",query:"winter",completed:true,observation:"official search",candidates:[]}
+ ]};
+ assert.equal(validateImageSearch(c,true),true);
+ c.searches[0].search_url="https://api.unsplash.com/search/photos?query=summer&per_page=12";
+ assert.throws(()=>validateImageSearch(c,true));
+});
 const fixtureFields = (key, kind) => ({
  final_execution_review:{reviewed_sha256:fixtureHash,plan_compliance:true,plan_preview_sha256:planHash,plan_deviation:"",critical_defects:0,issues:[],artifact_inspected:true,reviewer_kind:"separate_agent",reviewer_ref:"fixture-execution",execution_observation:"fixture execution follows approved plan"},
  typography_mobile:{text_visible:true,policy:"photo_title_v1",required:true,owner_no_text:false,reviewed_sha256:fixtureHash,authored_title:"Свет",observed_title:"Свет",mobile_readable:true,type_layout:"center",text_contrast_p10:[5]},

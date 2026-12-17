@@ -1,9 +1,11 @@
 import unittest
 from types import SimpleNamespace
 
-from licensed_media import VIDEO_PROVIDERS, select_license
-from media_production import (next_video_queries, source_batch_key, video_search_blocker,
-                              video_search_themes)
+from agent_runner import ROUTER_SYSTEM
+from licensed_media import VIDEO_PROVIDERS, SourceExhausted, select_license
+from media_production import (VIDEO_COMPLEMENTARY_RULE, choose_video_plan, next_video_queries,
+                              source_batch_key, video_search_blocker, video_search_themes)
+from operator_contract import load_contract
 from reel_control import shot_count
 from stock_media import PUBLIC_VIDEO_PROVIDERS, StockCandidate
 
@@ -47,6 +49,42 @@ class SemanticVideoSearchTests(unittest.TestCase):
                                    used_queries=first + second)
         self.assertEqual(len(third), 3)
         self.assertFalse({q.casefold() for q in first + second} & {q.casefold() for q in third})
+
+    def test_general_nature_reel_gets_semantic_themes(self):
+        themes = video_search_themes("Спокойный Reels: природа, вода, утро", "покой")
+        self.assertEqual(set(themes), {"hook", "transition", "resolution"})
+        joined = " ".join(sum(themes.values(), []))
+        self.assertIn("nature", joined)
+        self.assertIn("water", joined)
+        self.assertIn("light", joined)
+
+    def test_router_requires_semantic_themes_for_all_reels(self):
+        for phrase in ("смысловых запроса", "комплементарные кадры", "Не зацикливайся"):
+            self.assertIn(phrase, ROUTER_SYSTEM)
+
+    def test_plan_prompt_allows_theme_complement_not_missing_literal_object(self):
+        class Reviewer:
+            def request(self, prompt, images):
+                self.prompt = prompt
+                return {"decision": "reject", "reason": "fixture rejection"}, {"reviewer_ref": "fixture"}
+
+        reviewer = Reviewer()
+        rows = {
+            0: {"roles": ["hook"], "observation": "Visible movement fixture."},
+            1: {"roles": ["resolution"], "observation": "Visible landscape fixture."},
+        }
+        with self.assertRaises(SourceExhausted):
+            choose_video_plan(reviewer, [], rows, [0, 1], [(0, 1)],
+                              ["frame-A", "frame-B"], "owner brief\n" + VIDEO_COMPLEMENTARY_RULE,
+                              "history", "reference", "ad")
+        self.assertIn("комплементарная последовательность", reviewer.prompt)
+        self.assertIn(VIDEO_COMPLEMENTARY_RULE, reviewer.prompt)
+
+    def test_operator_regulation_states_general_theme_rule(self):
+        text = "\n".join(load_contract().sections.values())
+        self.assertIn("Правило общее для всех Reels", text)
+        self.assertIn("Не зацикливаться на одном сюжете", text)
+        self.assertIn("Unsplash", text)
 
     def test_exhausted_source_batch_key_is_stable(self):
         rows = [SimpleNamespace(sha256="b" * 64), SimpleNamespace(sha256="a" * 64)]
@@ -93,6 +131,14 @@ class OpenVideoSourceTests(unittest.TestCase):
                     "open license", provider, origin_verified=True,
                 )
                 self.assertTrue(select_license(candidate).startswith("https://"))
+
+    def test_unsplash_is_allowed_for_photo_not_video(self):
+        self.assertNotIn("unsplash", VIDEO_PROVIDERS)
+        candidate = StockCandidate(
+            "unsplash", "photo", "soft window light", "https://unsplash.com/photos/abc",
+            "https://images.unsplash.com/photo-abc", "Unsplash License", "Author",
+        )
+        self.assertEqual(select_license(candidate), "https://unsplash.com/license")
 
 
 if __name__ == "__main__":

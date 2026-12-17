@@ -146,6 +146,13 @@ const host = s => { try { return new URL(s).hostname.replace(/^www\./, ""); } ca
 const upstreamPhotoHosts = Object.freeze({stocksnap:"stocksnap.io",wordpress:"wordpress.org",flickr:"flickr.com"});
 const searchHost = s => {
   const h=host(s.search_url);
+  if(h==="api.unsplash.com"){
+    try {
+      const u=new URL(s.search_url);
+      if(u.pathname!=="/search/photos" || u.searchParams.get("query")!==s.query)return "";
+      return "unsplash.com";
+    } catch{return "";}
+  }
   if(h!=="api.openverse.org")return h;
   try {
     const u=new URL(s.search_url),provider=s.provider.trim().toLowerCase();
