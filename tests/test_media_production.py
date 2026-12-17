@@ -139,7 +139,7 @@ class ProductionTests(unittest.TestCase):
                 self.n+=1
                 ev={"reviewer_ref":"fixture","model":"mock","usage":{}}
                 if self.n==1:return {"inspected":True,"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"],"observation":OBS},ev
-                return {"decision":"accept","sequence_id":"S1","same_artistic_language":True,"no_duplicate_story_or_scene":True,"concept":OBS,"brand_connection":OBS,"feasible_plan":OBS,"catalog_comparison":OBS,"segments":[{"weight":3,"start_fraction":0},{"weight":7,"start_fraction":.3}]},ev
+                return {"decision":"accept","sequence_id":"S1","same_artistic_language":True,"no_duplicate_story_or_scene":True,"concept":OBS,"brand_connection":OBS,"feasible_plan":OBS,"catalog_comparison":OBS},ev
         reviewer=Review()
         with patch("media_production.source_view",return_value="fixture-packet"):
             _,_,by,_,selected=preflight(reviewer,clips,"fixture","history","ref",self.work,"video","organic",cached_inspections=cached)
@@ -159,6 +159,36 @@ class ProductionTests(unittest.TestCase):
             with self.subTest(change=change):
                 accepted,errors=video_plan_result({**row,**change},{"S2":(2,4)})
                 self.assertIsNone(accepted);self.assertTrue(errors)
+
+    def test_plan_797_exact_choice_and_fail_closed(self):
+        from media_production import cut_options,selected_cut
+        options=cut_options([(2,1),(2,0,1)])
+        row=dict(decision="accept",sequence_id="S2",concept=OBS,brand_connection=OBS,
+                 feasible_plan=OBS,catalog_comparison=OBS,same_artistic_language=True,no_duplicate_story_or_scene=True)
+        for key,(seq,profile) in options.items():
+            result,errors=selected_cut({**row,"sequence_id":key},options)
+            self.assertEqual(errors,[])
+            self.assertEqual(result["selected_source_ids"],["ABCDEFGHI"[i] for i in seq])
+            self.assertEqual([(v["weight"],v["start_fraction"]) for v in result["edit_plan"]],list(profile))
+        for change in ({"segments":[{"weight":0}]},{"edit_plan":[]},{"sequence_id":"S7"},
+                       {"sequence_id":None},{"concept":""},{"same_artistic_language":False}):
+            self.assertIsNone(selected_cut({**row,**change},options)[0])
+        self.assertIsNone(selected_cut({"decision":"unknown"},options)[0])
+
+    def test_plan_797_retry_on_same_sources(self):
+        calls=[]
+        class Review:
+            def request(self,prompt,images):
+                calls.append(images)
+                row=dict(decision="accept",sequence_id="S2",concept=OBS,brand_connection=OBS,
+                    feasible_plan=OBS,catalog_comparison=OBS,same_artistic_language=True,no_duplicate_story_or_scene=True)
+                if len(calls)==1:row["segments"]=[{"weight":0}]
+                return row,{"reviewer_ref":"test"}
+        by={0:{"roles":["resolution"],"observation":OBS},1:{"roles":["hook"],"observation":OBS}}
+        plan,_,seq=choose_video_plan(Review(),[],by,[0,1],[(1,0)],["a","b"],"brief","history","ref","ad")
+        self.assertEqual(calls,[["a","b"],["a","b"]])
+        self.assertEqual(seq,[1,0])
+        self.assertEqual(plan["edit_plan"][0],{"id":"B","weight":4,"start_fraction":.4})
 
     def test_video_metadata_rank_prioritizes_relevant_before_crop(self):
         from licensed_media import rank_video_candidates

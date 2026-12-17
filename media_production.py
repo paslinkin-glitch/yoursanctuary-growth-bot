@@ -159,23 +159,51 @@ def video_plan_result(row,plans):
             "edit_plan":[{"id":ids[i],**segment} for i,segment in zip(seq,segments)]}
     return result,[]
 
+# The reviewer selects footage AND rhythm in one ID. Never infer a missing choice.
+CUT_PROFILES = {
+    2: (((3,0),(7,.25)), ((4,.4),(6,.65)), ((5,.7),(5,.1))),
+    3: (((2,0),(3,.2),(5,.35)), ((3,.35),(4,.5),(3,.6)), ((3,.65),(2,.2),(5,.1))),
+}
+
+
+def cut_options(feasible):
+    plans={}
+    for seq in feasible:
+        for profile in CUT_PROFILES[len(seq)]:
+            plans[f"S{len(plans)+1}"]=(tuple(seq),profile)
+    return plans
+
+
+def selected_cut(row, options):
+    if not isinstance(row,dict) or row.get("decision")!="accept":
+        return video_plan_result(row,{})
+    key=row.get("sequence_id")
+    if not isinstance(key,str) or key not in options:
+        return None,["sequence_id"]
+    if "segments" in row or "edit_plan" in row:
+        return None,["unexpected_cut_parameters"]
+    seq,profile=options[key]
+    segments=[{"weight":w,"start_fraction":start} for w,start in profile]
+    return video_plan_result({**row,"segments":segments},{key:seq})
+
+
 def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose):
     ids=list("ABCDEFGHI")
-    plans={f"S{i+1}":seq for i,seq in enumerate(feasible)}
+    plans=cut_options(feasible)
     observed=[{"id":ids[i],"observation":by[i]["observation"],"roles":by[i]["roles"]} for i in selectable]
-    options={k:[ids[i] for i in seq] for k,seq in plans.items()}
-    prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Допустимые последовательности (порядок обязателен): {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Обязательные требования владельца должны быть выполнены всем сценарием; не добавляй отсутствующие предметы. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history}. Датированный эталон: {ref[:1500]}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true), segments (по одному объекту на каждый клип выбранной последовательности, строго в том же порядке; каждый объект только weight: число 1–10, start_fraction: число 0–1). Не возвращай повторно selected_source_ids или edit_plan: они вычисляются по sequence_id. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
+    options={k:["".join(ids[i] for i in seq),CUT_PROFILES[len(seq)].index(profile)+1] for k,(seq,profile) in plans.items()}
+    prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Варианты [буквы клипов по порядку, номер профиля]. Профили для 2 и 3 клипов в порядке 1,2,3: {json.dumps(CUT_PROFILES)}. Каждая пара чисел задаёт относительный вес длительности и долю смещения внутри доступного запаса клипа. Выбери ритм и точки входа по видимому действию, обоснуй стыки в feasible_plan. Если монтаж не подходит, отклони. Список ID: {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Обязательные требования владельца должны быть выполнены всем сценарием; не добавляй отсутствующие предметы. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history}. Датированный эталон: {ref[:1500]}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true). Верни только перечисленные поля. Выбранный sequence_id уже определяет все параметры нарезки. Не добавляй массивы и числа. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
     correction=""
     packet=[images[i] for i in selectable]
     for attempt in range(2):
         row,evidence=reviewer.request(prompt+correction,packet)
-        result,errors=video_plan_result(row,plans)
+        result,errors=selected_cut(row,plans)
         if result is not None:
             if "rejected" in result:
                 raise SourceExhausted("Предварительный художественный отбор: "+result["rejected"][:200],candidates,inspections=by)
-            return result,evidence,list(plans[result["sequence_id"]])
+            return result,evidence,list(plans[result["sequence_id"]][0])
         log.warning("VIDEO_PLAN_INCOMPLETE attempt=%s errors=%s",attempt+1,",".join(errors))
-        correction="\nПовтори проверку того же пакета. Исправь поля: "+", ".join(errors)+". Не угадывай."
+        correction="\nПовтори проверку того же пакета. Для монтажа верни только один sequence_id из списка без параметров нарезки. Сохрани все обязательные художественные поля. Исправь поля: "+", ".join(errors)+". Не угадывай."
     raise ReviewServiceUnavailable("Неполный независимый сценарный допуск ("+", ".join(errors)+"); новый поиск/монтаж не обоснован")
 
 def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None):
