@@ -75,10 +75,12 @@ test("video editing and color cannot be inferred from successful export",()=>{
  const x=assess({requested:[stage("v","video_review")],results:[r]});
  assert.equal(x.status,"blocked");assert.deepEqual(x.stages[0].issues.map(i=>i.check),["dramaturgy_and_editing","color_and_realism","typography_mobile"]);
 });
-test("failed title design calls for revision and blocks after two attempts",()=>{
+test("video title design permits five repairs and requires a passing review",()=>{
  const r=pass("v","video_review");r.checks.typography_mobile={status:"fail",evidence:"Title reads like automatic subtitles and loses contrast at a cut",repairable:true};
  assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"revise");
- r.attempts=2;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"blocked");
+ r.attempts=2;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"revise");
+ r.attempts=5;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"blocked");
+ r.attempts=6;assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}));
 });
 
 test("reference calibration cannot be replaced by a generic quality pass",()=>{
@@ -112,7 +114,7 @@ test("screen seams and inconsistent screen-to-app cuts block otherwise valid exp
   const r=pass("v",kind);r.checks[key]={status:"fail",evidence:detail,repairable:true};
   const report={requested:[stage("v",kind)],results:[r]};
   assert.equal(assess(report).status,"revise");
-  r.attempts=2;assert.equal(assess(report).status,"blocked");
+  r.attempts=kind==="video_review"?5:2;assert.equal(assess(report).status,"blocked");
  }
 });
 test("reviewer rejection cannot be offset by other passing criteria",()=>{

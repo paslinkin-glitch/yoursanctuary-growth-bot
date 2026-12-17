@@ -2,6 +2,7 @@
 No fallback that bypasses a failed gate. Catalog is committed before private delivery.
 """
 from __future__ import annotations
+import reel_learning
 import reel_control, reel_resume, shutil
 from ai_client import TokenBudgetExceeded
 from media_pipeline import verify_video_continuity
@@ -90,7 +91,7 @@ def inspect_source(reviewer,candidate,image,task,kind,history=''):
     if kind=="video":
         # Source review is deliberately role-local. A single real shot need
         # not depict the full transition; only the ordered edit must do so.
-        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Поручение владельца и эмоциональная тема (не готовый сценарий): {task[:1300]}. Это НЕ ролик целиком. Финальный сценарий ещё не существует и будет построен после осмотра исходников. Не объявляй придуманный предмет или сцену обязательными. Проверяй соответствие теме и только явным требованиям владельца; обязательный объект/событие, относящийся к целому ролику, может быть в другом клипе. Оцени потенциальные роли видимого материала: hook — выразительное визуальное событие, движение или сильное открытие; transition — видимое изменение или визуальный мост; resolution — выразительный самостоятельный итог, простор, покой или разрешение эмоции. Один клип может подходить для нескольких ролей. Не требуй комнату, героиню, окно или другую конкретную сцену, если владелец не заказал её прямо. Не приписывай движение, которого не видно. Проверь признаки реальной камеры, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции или видимом риске. Лицензия и происхождение проверяются программой, не ищи EXIF в кадрах. Опиши конкретные наблюдаемые объекты, изменение положения/света и композицию. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["<фактическая роль>"],"observation":"конкретные наблюдения"}}. roles — только фактически пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
+        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Проверь каждый, включая резкость главного объекта и мелкие логотипы на обуви, одежде и в углах. Если виден знак или потерян фокус всего изображения, usable=false. Боке фона допустимо. Поручение владельца и эмоциональная тема (не готовый сценарий): {task[:1300]}. Это НЕ ролик целиком. Финальный сценарий ещё не существует и будет построен после осмотра исходников. Не объявляй придуманный предмет или сцену обязательными. Проверяй соответствие теме и только явным требованиям владельца; обязательный объект/событие, относящийся к целому ролику, может быть в другом клипе. Оцени потенциальные роли видимого материала: hook — выразительное визуальное событие, движение или сильное открытие; transition — видимое изменение или визуальный мост; resolution — выразительный самостоятельный итог, простор, покой или разрешение эмоции. Один клип может подходить для нескольких ролей. Не требуй комнату, героиню, окно или другую конкретную сцену, если владелец не заказал её прямо. Не приписывай движение, которого не видно. Проверь признаки реальной камеры, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции или видимом риске. Лицензия и происхождение проверяются программой, не ищи EXIF в кадрах. Опиши конкретные наблюдаемые объекты, изменение положения/света и композицию. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["<фактическая роль>"],"observation":"конкретные наблюдения"}}. roles — только фактически пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
     generated=candidate.provider=="chatgpt_imagegen"
     if not generated and candidate.origin_verified is True:
         base+="\nПроисхождение исходника дополнительно подтверждено на уровне официального поставщика; при визуальном отсутствии признаков генерации не отклоняй только потому, что EXIF не показан в картинке."
@@ -238,14 +239,18 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
         correction="\nПовтори проверку того же пакета. Для монтажа верни только один sequence_id из списка без параметров нарезки. Сохрани все обязательные художественные поля. Исправь поля: "+", ".join(errors)+". Не угадывай."
     raise ReviewServiceUnavailable("Неполный независимый сценарный допуск ("+", ".join(errors)+"); новый поиск/монтаж не обоснован")
 
-def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None):
+def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None):
     if not 2<=len(candidates)<=(5 if kind=="photo" else 9):
         raise SourceExhausted("Недостаточно разных исходников для предварительной проверки",candidates,inspections=cached_inspections)
     images=[source_view(c,work) for c in candidates]
     by=dict(cached_inspections or {})
     gate_assert(set(by)<=set(range(len(candidates))) and all(by[i].get("source_sha256")==exact_hash(candidates[i].local_path)==candidates[i].sha256 for i in by),"Изменился уже осмотренный оригинал")
     for i,(c,img) in enumerate(zip(candidates,images)):
-        if i not in by:by[i]=inspect_source(reviewer,c,img,task,kind,history)
+        if i not in by:
+            by[i]=inspect_source(reviewer,c,img,task,kind,history)
+            if memory and not by[i]["usable"]:
+                memory.record(by[i]["observation"],"source_inspection",source=c.sha256,
+                              exclude=by[i].get("third_party_rights_risk") is True)
     usable=[i for i,row in by.items() if row["usable"] and not row["third_party_rights_risk"] and (
         (row.get("generated_source") is True and row.get("photo_realism") is True and row["real_camera"] is False)
         if candidates[i].provider=="chatgpt_imagegen" else row["real_camera"])]
@@ -263,6 +268,9 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         if requested_shots:
             feasible=[seq for seq in feasible if len(seq)==requested_shots]
             if not feasible:raise SourceExhausted("Нет подходящей последовательности заказанной длины",candidates,inspections=by)
+        if memory:
+            feasible=memory.filter(feasible,by,anchor)
+            if not feasible:raise SourceExhausted("Нет новой допустимой комбинации",candidates,inspections=by)
         feasible=[seq for n in range(2,9) for seq in [r for r in feasible if len(r)==n][:8]]
         prioritized=sorted(feasible,key=lambda seq:(-len(seq),-max(seq)))
         selectable=list(dict.fromkeys(i for seq in prioritized for i in seq))[:9]
@@ -272,6 +280,8 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     # Keep a review packet within the service limits; all alternatives were separately inspected.
     if kind=="photo":selectable=selectable[:4]
     if kind=="video":
+        if memory and memory.guidance():
+            task=task[:1260]+"\nУчитывай предыдущие дефекты. "+memory.guidance()
         review,evidence,selected=choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose)
         return review,evidence,by,usable,selected
     choice={ids[i]:i for i in selectable}
@@ -530,6 +540,12 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
             brand="Твое пространство" if purpose=="ad" else ""
             if re.search(r"(?i)без (?:текста|надписей|титров|типографики)",prompt):title=subtitle=brand=""
         if re.search(r"(?i)смени мир свайпом|yoursanctuary",title+" "+subtitle):raise RuntimeError("Устаревший бренд в титре")
+        limit=6 if kind=="video" else 3
+        memory=reel_learning.Memory(uid,readonly=validate_only) if kind=="video" else None
+        anchor=None
+        if memory:
+            attempted_hashes.update(memory.banned)
+            # Do not invalidate per-clip inspections when the editing strategy changes.
         previous=[]; failure=""; rejected=[]; cached_by=None
         failed_searches=[]; had_eligible=False; generation_auth=None
         # Separate search rounds from *export* attempts. No source is lost just
@@ -586,12 +602,12 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     gate_assert(all(exact_hash(candidates[i].local_path)==candidates[i].sha256==by[i]["source_sha256"] for i in selected),"Изменился ранее утверждённый исходник")
                 else:
                     revised_prompt=source_brief if not previous else source_brief+"\nВнутренняя доработка после отказа: не повторяй отклонённые источники "+str(previous)+". Причина: "+failure[:180]
-                    pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,excluded_sequences=previous,cached_inspections=cached_by)
+                    pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,excluded_sequences=previous,cached_inspections=cached_by,**({"memory":memory,"anchor":anchor} if memory else {}))
                     cached_by=by
                     if generation_auth is None and usable:had_eligible=True
                     gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
                     retained_plan=(pre,pre_ref,by,usable,selected)
-                gate_assert(render_attempts<3,"Исчерпаны два допустимых исправления готового материала")
+                gate_assert(render_attempts<limit,"Завершён цикл исправлений")
                 if kind=="photo":
                     pre["concept"]=route["concept"]
                     pre["brand_connection"]=route["brand_connection"]
@@ -621,9 +637,11 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     else:
                         runner.router.tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock)))
                         checkpoint(runner)
-                        meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=layout_revision)
+                        meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=int(layout_revision==1))
                     if requested_count:gate_assert(len(stock)==requested_count,"Не выдержано заказанное число планов")
                     if requested:gate_assert(abs(meta["duration"]-seconds)<=.25,"Не выдержана порученная длительность")
+                    if exact_hash(path) in memory.rejected:
+                        raise VideoReviewRejected("Повтор отклонённого экспорта")
                     cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") else [])
                     stage="независимый визуальный допуск"
                     if not validate_only and env("YS_PRIVATE_REVIEW")=="1":
@@ -632,7 +650,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                             usable=usable,candidates=[{**vars(c),"local_path":""} for c in candidates],
                             rounds=search_rounds,attempts=render_attempts,journal=resume["journal"] if resume else {}))
                     checkpoint(runner)
-                    review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"])
+                    review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"],edit_cuts=meta["cut_times"])
                 meta["required_brand"]=bool(brand)
                 gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
                 stage="проверка доказательств и финального файла"
@@ -651,6 +669,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 rp=attempt_work/"quality.json";dump(rp,report);run_cli(["agent/quality-gate.mjs",rp])
                 body=attempt_work/"caption.txt";body.write_text(caption,encoding="utf-8")
                 run_cli(["agent/delivery-gate.mjs","--prepare-telegram",body,rp,newcat_path,str(uid)])
+                if memory:memory.outcome("pass")
                 if kind=="video" and not validate_only:reel_resume.discard(uid)
                 break
             except Exception as exc:
@@ -662,17 +681,30 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         raise RuntimeError(f"Проверка не завершена: {str(exc)[:100]}. После сохранения архива в течение 3 суток: Продолжи проверку рилс №{uid}") from exc
                     reel_resume.discard(uid)
                     if resume:
-                        path.unlink(missing_ok=True)
-                        if isinstance(exc,VideoReviewRejected):
-                            dump(REPORTS/f"resume-{resume['uid']}.json",{"rejected":True})
-                        raise
+                        if not isinstance(exc,VideoReviewRejected):
+                            path.unlink(missing_ok=True)
+                            raise
+                        dump(REPORTS/f"resume-{resume['uid']}.json",{"rejected":True})
+                        # Only selected sources have been re-downloaded and revalidated.
+                        candidates=list(stock)
+                        by={j:by[i] for j,i in enumerate(selected)}
+                        cached_by=by
+                        selected=list(range(len(stock)))
+                        usable=selected[:]
+                        retained_plan=(pre,pre_ref,by,usable,selected)
+                        attempted_hashes.update(c.sha256 for c in stock)
+                        search_rounds=0
+                        resume=None
+                export=exact_hash(path) if memory and path.is_file() else None
                 path.unlink(missing_ok=True)
-                failure=str(exc)[:200]
+                failure=str(exc)[:400]
                 if isinstance(exc,ReviewServiceUnavailable) or "Независимая визуальная проверка временно недоступна" in str(exc):
                     raise RuntimeError("Нет подтверждённого независимого визуального допуска: "+str(exc)+". Генерация и отправка приостановлены.") from exc
                 number=render_attempts if stage in ("техническая сборка","независимый визуальный допуск","проверка доказательств и финального файла") else search_rounds
                 rejected.append(f"Попытка {number}, {stage}: {failure}")
                 log.warning("MEDIA_ATTEMPT_REJECTED %s",rejected[-1])
+                if memory and isinstance(exc,SourceExhausted):
+                    memory.record(failure,stage)
                 if isinstance(exc,SourceExhausted):
                     if generation_auth is not None:raise RuntimeError("ImageGen: "+failure) from exc
                     batch_candidates=candidates or exc.candidates
@@ -708,17 +740,44 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         candidates=request_imagegen(uid,draft_id,source_brief,route.get("aspect") or "4:5",authorization,generated_dir,lambda:checkpoint(runner))
                         gate_assert(all(c.sha256 not in attempted_hashes for c in candidates),"ImageGen повторил ранее использованный исходник")
                         continue
-                    if search_rounds<3 and render_attempts<3 and runner.router.tracker.remaining_run_tokens()>=4600:
+                    if search_rounds<3 and render_attempts<limit and runner.router.tracker.remaining_run_tokens()>=4600:
                         recovery.append({"stage":"source_search","action":"new_batch","round":search_rounds});continue
                     raise RuntimeError("; ".join(rejected)[-650:]) from exc
                 # Infrastructure/proof validation failures are not artistic rejections.
                 repairable=(stage=="техническая сборка" and design_issue(failure)) or (stage=="независимый визуальный допуск" and isinstance(exc,PhotoReviewRejected) and exc.design)
                 artistic_rejection=(kind=="photo" and isinstance(exc,PhotoReviewRejected)) or (kind=="video" and isinstance(exc,(VideoReviewRejected,VideoContinuityError)))
-                if render_attempts<3 and retained_plan is not None and runner.router.tracker.remaining_run_tokens()>=4600:
-                    if kind=="video" and isinstance(exc,VideoContinuityError) and layout_revision==0:
+                local_render_issue=(stage=="техническая сборка" and any(t in failure for t in
+                    ("недостаточно для заказанной длины","Недостаточно исходных кадров","Недостаточно кадров на монтаж","Нет данных освещённости")))
+                if memory and retained_plan and (isinstance(exc,(VideoReviewRejected,VideoContinuityError)) or local_render_issue):
+                    memory.outcome("fail")
+                    pos=reel_learning.target(exc,meta,selected) if isinstance(exc,VideoReviewRejected) else None
+                    causes=reel_learning.causes(failure)
+                    source=stock[pos].sha256 if pos is not None else None
+                    pair=None
+                    if "cut" in causes and pos is not None and pos>0:
+                        pair=[stock[pos-1].sha256,source]
+                    options=["replace"] if pos is not None else ["replan"]
+                    if not layout_revision and "rights" not in causes and (pos is not None or isinstance(exc,VideoContinuityError)):
+                        options.insert(0,"recut")
+                    action=memory.record(failure,stage,options if render_attempts<limit else (),source=source,exclude=bool(source and "rights" in causes),
+                                         pair=pair,export=export,frame=getattr(exc,"frame_number",None))
+                    recovery.append(dict(stage=stage,action=action,reason=failure,position=pos))
+                    if render_attempts>=limit:raise RuntimeError("; ".join(rejected)[-650:]) from exc
+                    if action=="recut":
                         layout_revision=1
-                        recovery.append({"stage":"video_continuity","action":"reedit_same_sources","reason":failure})
+                        if pos is not None and pre.get("edit_plan"):
+                            plan=copy.deepcopy(pre)
+                            row=plan["edit_plan"][pos]
+                            row["start_fraction"]=.9 if row["start_fraction"]<.5 else .05
+                            retained_plan=(plan,pre_ref,by,usable,selected)
+                            layout_revision=2
                         continue
+                    previous.append(selected)
+                    anchor=selected if pos is not None else None
+                    retained_plan=None
+                    layout_revision=0
+                    continue
+                if render_attempts<limit and retained_plan is not None and runner.router.tracker.remaining_run_tokens()>=4600:
                     if kind=="photo" and repairable and layout_revision==0:
                         layout_revision=1
                         if title:title,subtitle=correct_photo_wording(runner,prompt,title,subtitle,failure)

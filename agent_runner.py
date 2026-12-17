@@ -7,6 +7,7 @@
 в Telegram с кнопками согласования и публикации.
 """
 from __future__ import annotations
+import reel_learning
 import reel_control
 import reel_resume
 
@@ -801,7 +802,7 @@ class InstantAgentRunner:
                 return 1
             except Exception as exc:
                 log.exception("Переделка заблокирована")
-                if self.telegram and self.telegram.admin_chat_id and self.d1.fetch_pending_tasks().get("paused") == 0:
+                if requested_kind(orig_prompt)!="video" and self.telegram and self.telegram.admin_chat_id and self.d1.fetch_pending_tasks().get("paused") == 0:
                     self.telegram.send_message(self.telegram.admin_chat_id, f"Блокер: {str(exc)[:300]}. Переделка поручения №{orig_id}.")
                 return 1
             return 0
@@ -846,12 +847,6 @@ class InstantAgentRunner:
                 if reel_resume.requested(item["prompt"]):required=4500
                 if reel_control.available(self.router.tracker)<required:
                     log.warning("REEL_DEFERRED_BEFORE_CLAIM uid=%s required=%s",uid,required)
-                    if str(payload.get("update_id"))==str(uid) and self.telegram:
-                        try:
-                            if self.d1.pause_state().get("paused")==0:
-                                self.telegram.send_message(self._require_private_admin(),f"Поручение №{uid} в очереди. Остатка лимита не хватит на монтаж и проверку. Обработка возможна при следующем запуске с достаточным лимитом.")
-                        except Exception:
-                            log.warning("REEL_DEFER_NOTICE_UNCONFIRMED uid=%s",uid)
                     failures+=1
                     continue
             if self.d1.fetch_pending_tasks().get("paused") != 0:
@@ -886,10 +881,16 @@ class InstantAgentRunner:
                 log.exception("Ошибка выполнения поручения №%s", uid)
                 # Persist the actual failure even if Telegram is currently unavailable.
                 report_payload={"update_id":uid,"status":"blocked","qa_passed":False,"reason":str(exc)[:500],"tokens_used":max(0,self.router.tracker.used_tokens-task_tokens_before),"token_breakdown":self.router.tracker.history[calls_before:],"run_tokens_used":self.router.tracker.used_tokens}
+                is_reel=requested_kind(item["prompt"])=="video"
+                if is_reel:
+                    report_payload["kind"]="video"
+                    memory=reel_learning.Memory(uid)
+                    memory.record(str(exc),"runner")
+                    report_payload["causes"]=reel_learning.causes(str(exc))
                 report_path=_save_report(str(uid),report_payload)
                 try:self.d1.finish_task(uid,"blocked",result_path=str(report_path.relative_to(BASE_DIR)),commit_sha=env("GITHUB_SHA") or None)
                 except Exception:log.exception("Не подтверждена фиксация блокера в D1; отчёт сохранён")
-                if self.telegram and self.telegram.admin_chat_id:
+                if not is_reel and self.telegram and self.telegram.admin_chat_id:
                     try:
                         if self.d1.fetch_pending_tasks().get("paused") != 0:
                             break

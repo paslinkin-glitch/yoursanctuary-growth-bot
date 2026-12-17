@@ -1,0 +1,72 @@
+import json, os, tempfile, unittest
+from pathlib import Path
+from types import SimpleNamespace as Obj
+from unittest.mock import Mock, patch
+from reel_learning import Memory, target, causes
+from cloud_visual_qa import VideoReviewRejected, review_temporal_packet, exact_hash
+import media_production as mp
+
+class Recovery(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+
+    def memory(self,i):
+        return Memory(i,self.root/"lessons",self.root)
+
+    def test_historical_multicause(self):
+        (self.root/"task-11.json").write_text(json.dumps({"reason":"Попытка 1, логотип. Попытка 2, смена сцены и фокуса при монтаже"}))
+        m=self.memory(12)
+        self.assertTrue({"rights","focus","cut"}<=set(m.counts))
+        self.assertIn("обуви",m.guidance())
+        self.assertNotEqual(causes("новый сбой"),causes("другая проблема"))
+
+    def test_failed_strategy_changes_next_job(self):
+        m=self.memory(1)
+        self.assertEqual(m.record("размытие","review",["recut","replace"]),"recut")
+        m.outcome("fail")
+        self.assertEqual(self.memory(2).record("размытие","review",["recut","replace"]),"replace")
+
+    def test_logo_and_preservation(self):
+        m=self.memory(4)
+        m.record("логотип","review",["replace"],source="B")
+        by={i:dict(source_sha256=x) for i,x in enumerate("ABCDE")}
+        self.assertEqual(self.memory(5).filter([(0,1,2),(0,3,2),(3,4,2)],by,[0,1,2]),[(0,3,2)])
+
+    def test_frame_location(self):
+        reviewer=Mock(spec=["request"])
+        reviewer.request.return_value=({"frames":[dict(frame=5,status="defect",observation="размытие фокуса всего изображения")]},{})
+        with self.assertRaises(VideoReviewRejected) as ctx:
+            review_temporal_packet(reviewer,"check",list("abcde"),label="critical",numbers=[1,2,106,107,108])
+        self.assertEqual(ctx.exception.frame_number,108)
+        self.assertEqual(target(ctx.exception,dict(cut_times=[3.6]),[2,3]),1)
+
+    def test_five_repairs_and_new_review_each_time(self):
+        files=[]
+        for i in range(5):
+            p=self.root/f"clip{i}"
+            p.write_text(str(i))
+            files.append(Obj(local_path=p,sha256=exact_hash(p),page_url=str(i),download_url=str(i)))
+        runner=Mock()
+        runner.d1.pause_state.return_value={"paused":0}
+        runner.started_at_ms=10**15
+        runner.router.tracker.remaining_run_tokens.return_value=100000
+        runner.router.tracker.remaining_daily_tokens.return_value=100000
+        exports=[]
+        def render(paths,path,*a,**kw):
+            exports.append((paths,kw["edit_plan"]))
+            path.write_text(str(len(exports)))
+            return dict(cut_times=[4],continuity={},editorial_timeline=[])
+        def plan(*a,**kw):
+            by={i:dict(source_sha256=c.sha256,roles=["hook","resolution"]) for i,c in enumerate(files)}
+            seq=kw["memory"].filter([(0,i) for i in range(1,5)],by,kw["anchor"])[0]
+            return (dict(feasible_plan="Монтаж проверенных сцен",concept="Подробный сценарий",brand_connection="Подробная связь с проектом",edit_plan=[dict(start_fraction=.2) for _ in range(2)]),{},by,list(by),list(seq))
+        review=Mock(side_effect=[VideoReviewRejected("размытие фокуса",125) for _ in range(5)]+[{"status":"pass"}])
+        with patch.dict(os.environ,GITHUB_ACTIONS="true",GITHUB_REF_NAME="main"),patch.multiple(mp,
+            acquire_verified=Mock(return_value=(files,[])),build_video_reel=render,review_video=review,
+            preflight=plan,luma_metrics=Mock(return_value={}),run_cli=Mock(),construct_receipt=Mock(return_value=({}, {},files))):
+            out=mp.prepare_media(runner,900002,"fixture","Сделай рилс",dict(kind="video",concept="Подробная концепция",brand_connection="Подробная связь с проектом",stock_queries=["forest"]),"caption",{},self.root,validate_only=True)
+        self.assertEqual(out["attempt"],5)
+        self.assertEqual(review.call_count,6)
+        self.assertTrue(all(e[0][0]==files[0].local_path for e in exports))

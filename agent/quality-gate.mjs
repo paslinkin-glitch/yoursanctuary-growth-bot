@@ -205,7 +205,7 @@ export function assess(report,{requirePhotoTypography=false}={}) {
   const byId = new Map();
   for (const r of report.results) {
     checked(r && expected.has(r.id) && !byId.has(r.id), "unexpected or duplicate result");
-    checked(Number.isInteger(r.attempts) && r.attempts >= 0 && r.attempts <= 2, "attempts must be 0–2");
+    checked(Number.isInteger(r.attempts) && r.attempts >= 0 && r.attempts <= (expected.get(r.id)==="video_review"?5:2), "attempts outside stage limit");
     checked(r.checks && typeof r.checks === "object" && !Array.isArray(r.checks), "checks must be an object");
     const kind = expected.get(r.id);
     if (mediaKinds.has(kind) && Object.values(r.checks).some(c => c?.status === "pass")) {
@@ -346,7 +346,7 @@ export function assess(report,{requirePhotoTypography=false}={}) {
     if (mediaKinds.has(kind) && OWNER_REJECTED_SHA256.includes(r?.artifact_sha256)) {
       issues.push({check:"owner_decision",status:"fail",evidence:"Owner explicitly rejected this exact export",repairable:false});
     }
-    const state = issues.length === 0 ? "accepted" : issues.some(i => i.status === "fail" && i.repairable) && attempts < 2 ? "revise" : "blocked";
+    const state = issues.length === 0 ? "accepted" : issues.some(i => i.status === "fail" && i.repairable) && attempts < (kind==="video_review"?5:2) ? "revise" : "blocked";
     return {id,kind,state,attempts,issues};
   });
   // A draft cannot inherit an approval from another export or another order.

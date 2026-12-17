@@ -24,6 +24,9 @@ class ReviewServiceUnavailable(RuntimeError):
 
 class VideoReviewRejected(RuntimeError):
     """A concrete independently observed defect, not response failure."""
+    def __init__(self,message,frame_number=None):
+        super().__init__(message)
+        self.frame_number=frame_number
 
 class PhotoReviewRejected(RuntimeError):
     def __init__(self,message,*,design=False):
@@ -325,10 +328,12 @@ def temporal_packet_result(data, expected):
             "observation":"; ".join(f'{row["frame"]}: {row["observation"]}' for row in ordered),
             "frames":ordered}, []
 
-def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None):
+def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None,numbers=()):
     """One observation per input image; derive verdict locally, never assume pass.
     Recover only absent observations when frame IDs are unambiguous.
     """
+    def locate(index):
+        return numbers[index-1] if type(index)==int and 1<=index<=len(numbers) else None
     expected=len(images)
     if not 1<=expected<=5:raise ValueError("Неверный размер временного пакета")
     packet_sha=hashlib.sha256(json.dumps(images,separators=(",",":")).encode()).hexdigest()
@@ -377,7 +382,7 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None):
             if black_only and not attempt:
                 correction="\nПроверь тень и чёрный экран повторно: полный декод не обнаружил чёрного интервала."
                 continue
-            raise VideoReviewRejected(label+": "+str(defects)[:180])
+            raise VideoReviewRejected(label+": "+str(defects)[:400],locate(defects[0].get("frame")))
         if errors:
             reported={r.get("frame") for r in rows if isinstance(r,dict) and type(r.get("frame")) is int} if isinstance(rows,list) else set()
             logging.getLogger("cloud_visual_qa").warning("VISION_TEMPORAL_INVALID packet=%s attempt=%s expected=%s codes=%s missing=%s",
@@ -407,7 +412,7 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None):
             single,errors=temporal_packet_result(data,1)
             if isinstance(data,dict) and isinstance(data.get("frames"),list) and any(
                     isinstance(r,dict) and r.get("status")=="defect" for r in data["frames"]):
-                raise VideoReviewRejected(f"{label}, кадр {index}: "+str(data["frames"])[:160])
+                raise VideoReviewRejected(f"{label}, кадр {index}: "+str(data["frames"])[:160],locate(index))
             if single and single["passed"]:
                 entries[str(index)]={"row":{**single["frames"][0],"frame":index},"proof":proof}
                 persist()
@@ -416,9 +421,12 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None):
             raise ReviewServiceUnavailable(f"{label}: кадр {index}/{expected} не подтверждён")
     return complete(2)
 
-def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None):
+def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None,edit_cuts=()):
     sha=exact_hash(path)
     frames,duration=video_frames(path,workdir)
+    context=(f" Границы планов на 30 fps {list(round(t*30) for t in edit_cuts)}. "
+             "Смена сцены на границе сама по себе допустима. Проверяй реальный сбой, вспышку, потерю резкости или чужой логотип. "
+             "Не сравнивай несоседние кадры как непрерывное движение.")
     groups=[frames[i:i+5] for i in range(0,len(frames),5)]
     if len(groups)>8:raise RuntimeError("Видеоряд слишком длинный для полной визуальной проверки")
     overview=[]; batch_evidence=[]; inspected_by_number={}
@@ -427,7 +435,8 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
         for p in group:
             with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
         prompt=f"""Проверь последовательные кадры реального финального видео, группа {i+1}/{len(groups)}, интервал 0,5 сек, последний кадр может идти раньше. Это только группа кадров, НЕ весь ролик. Проверь исключительно технические/видимые дефекты этой группы, не требуй завязки, перехода, финала, конкретного события или полного сюжета в каждой группе. Драматургия целого ролика проверяется отдельно по всем группам. Проверить все кадры: отсутствие черного кадра, нечитаемого титра, дефектов рук/анатомии, выдуманного интерфейса, водяного знака, резкого визуального сбоя, чужого логотипа. Не угадывай. Для каждого входного изображения соблюдай контракт ответа ниже."""
-        data,evidence=review_temporal_packet(reviewer,prompt,images,label="Временная проверка группы "+str(i+1),continuity=continuity)
+        nums=[min((i*5+j)*15,round(duration*30)-1) for j in range(len(group))]
+        data,evidence=review_temporal_packet(reviewer,prompt+context+f" Кадры {nums}.",images,numbers=nums,label="Временная проверка группы "+str(i+1),continuity=continuity)
         batch_evidence.append({**data,**evidence})
         for j,p in enumerate(group):
             index=i*5+j
@@ -465,7 +474,7 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
             with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
         data,evidence=review_temporal_packet(reviewer,
             "Проверь каждый фактический кадр критических окон монтажа (номера кадров "+str(nums)+
-            "). Проверь весь видимый текст, резкие чёрные кадры, дефекты лица/рук/контакта, водяные знаки, скачки света и обрезание объектов. Не требуй весь сюжет в каждом окне. Не угадывай. Для каждого входного изображения соблюдай контракт ответа ниже.",images,label="Критические окна "+str(nums),continuity=continuity)
+            "). Проверь весь видимый текст, резкие чёрные кадры, дефекты лица/рук/контакта, водяные знаки, скачки света и обрезание объектов. Не требуй весь сюжет в каждом окне. Не угадывай. Для каждого входного изображения соблюдай контракт ответа ниже."+context,images,numbers=nums,label="Критические окна "+str(nums),continuity=continuity)
         critical_evidence.append({**data,**evidence,"frame_numbers":nums})
     if sorted(n for row in critical_evidence for n in row["frame_numbers"])!=critical_numbers:
         raise RuntimeError("Неполное покрытие критических окон")
