@@ -27,9 +27,15 @@ def reserve(seconds, title, clips=3):
     return (groups + critical) * 1650 + 2800
 
 
-def admission(seconds, title):
+def shot_count(prompt):
+    import re
+    match=re.search(r"(?i)\b(\d+)\s*(?:план(?:а|ов)?|клип(?:а|ов)?)\b",prompt)
+    return int(match[1]) if match else None
+
+
+def admission(seconds, title, shots=None):
     # Route, copy, three inspections, one editorial decision and full review.
-    return 3000 + 3 * 1700 + 4200 + reserve(seconds, title, 2)
+    return 3000 + max(3,shots or 0) * 1700 + 4200 + reserve(seconds, title, shots or 2)
 
 
 def inspection_key(candidate, prompt, image, model):

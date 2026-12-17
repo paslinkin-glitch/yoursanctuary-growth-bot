@@ -14,7 +14,7 @@ from licensed_media import select_license, SourceExhausted
 OBS="Concrete test fixture observation of different geometry and natural light."
 def art(kind):
     scores={k:9 for k in WEIGHTS[kind]};scores["typography"]=None
-    return {"status":"pass","artifact_inspected":True,"passed":True,"critical_defects":0,"issues":[],
+    return {"design_verdict":"pass","status":"pass","artifact_inspected":True,"passed":True,"critical_defects":0,"issues":[],
       "text_visible":False,"artistic_scores":scores,"individual_observations":{k:OBS for k in [*WEIGHTS[kind],"style"]},
       "story_key":"unique test fixture snow valley","scene_key":"unique fixture wide green blue abstraction","public_name_visible":False,"public_name":None,
       "forbidden_slogan_absent":True,"legacy_logo_absent":True,"people_visible":False,"hands_visible":False,"fingers_visible":False,
@@ -84,12 +84,42 @@ class ProductionTests(unittest.TestCase):
         self.verify_receipt("photo",out,review,meta)
     def test_video_receipt_and_temporal_sampling(self):
         for i,col in enumerate(("blue","green")):
-            subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c="+col+":s=270x480:r=30:d=3","-c:v","libx264",str(self.work/f"v{i}.mp4")],check=True)
+            subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c="+col+":s=270x480:r=30:d=5","-c:v","libx264",str(self.work/f"v{i}.mp4")],check=True)
         path=self.work/"output.mp4"
-        meta=build_video_reel([self.work/"v0.mp4",self.work/"v1.mp4"],path,self.work/"montage",brand_line="",total_seconds=5)
+        meta=build_video_reel([self.work/"v0.mp4",self.work/"v1.mp4"],path,self.work/"montage",brand_line="",total_seconds=8)
         review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"])
         self.assertTrue(review["critical_frames_inspected"])
         self.verify_receipt("video",path,review,meta)
+    def test_extended_edit(self):
+        from media_production import cut_options
+        from media_pipeline import reel_timeline
+        roles={i:{"roles":["hook" if i==0 else "resolution" if i==7 else "transition"]} for i in range(8)}
+        seq=tuple(range(8))
+        self.assertIn(seq,video_sequences(roles,list(seq)))
+        self.assertTrue(cut_options([seq]))
+        self.assertEqual(sum(x["frames"] for x in reel_timeline([(None,6)]*8,18)),540)
+        paths=[]
+        for i in range(8):
+            clip=self.work/f"test{i}.mp4"
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i",f"color=c=0x{0x606060+i*0x070707:06x}:s=270x480:r=30:d=4","-an",str(clip)],check=True)
+            paths.append(clip)
+        path=self.work/"check.mp4"
+        info=build_video_reel(paths,path,self.work/"edit",title="Первый свет",brand_line="",total_seconds=18)
+        self.assertEqual(info["title_start"],0)
+        self.assertEqual(len(info["cut_times"]),7)
+        self.assertEqual(info["duration"],18)
+        class Technical(MockReviewer):
+            def request(self,prompt,images):
+                if len(images)>5:raise AssertionError("packet overflow")
+                data,proof=super().request(prompt,images)
+                if "artistic_scores" in data:
+                    data["text_visible"]=True
+                    data["artistic_scores"]["typography"]=9
+                return data,proof
+        review=review_video(path,self.work/"full",Technical(),"fixture","caption","history","benchmark",critical_times=info["cut_times"])
+        self.assertEqual(len(review["frame_groups"]),8)
+        self.assertEqual(len(review["critical_frame_numbers"]),41)
+
     def test_reels_incomplete_review_does_not_trigger_new_montage(self):
         class Incomplete:
             def __init__(self):self.calls=[]

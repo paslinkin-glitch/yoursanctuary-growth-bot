@@ -562,6 +562,11 @@ class InstantAgentRunner:
             media_checkpoint(self)
             sha=exact_hash(artifact_path)
             if sha!=visual_evidence["reviewed_sha256"]:raise RuntimeError("Изменился принятый оригинал")
+            # Recheck the persisted decision against the exact bytes before any send.
+            receipt=json.loads(quality_path.read_text(encoding="utf-8"))
+            media_cli(["agent/quality-gate.mjs",quality_path])
+            if [r.get("artifact_sha256") for r in receipt["results"] if r["id"]=="media"]!=[sha]:
+                raise RuntimeError("MDS 3.0: заменён принятый файл")
             # A committed receipt is an immutable no-resend marker. Never re-send even if post-upload proof fails.
             try:
                 self.d1.finish_task(update_id,"drafted",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=prepared_commit)
@@ -819,9 +824,10 @@ class InstantAgentRunner:
             uid = int(item["update_id"])
             if requested_kind(item["prompt"])=="video":
                 match=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",item["prompt"])
-                seconds=int(match.group(1)) if match else 10
+                seconds=int(match.group(1)) if match else 12
                 title=bool(re.search(r"(?i)реклам|промо|титр|надпись|заголовок|текст на",item["prompt"]))
-                required=reel_control.admission(seconds,title) if 4<=seconds<=12 else 600
+                shots=reel_control.shot_count(item["prompt"])
+                required=reel_control.admission(seconds,title,shots) if 8<=seconds<=18 and (shots is None or 2<=shots<=8) else 600
                 if reel_control.available(self.router.tracker)<required:
                     log.warning("REEL_DEFERRED_BEFORE_CLAIM uid=%s required=%s",uid,required)
                     if str(payload.get("update_id"))==str(uid) and self.telegram:

@@ -1,3 +1,44 @@
+import { createHash } from "node:crypto";
+const designBytes=readFileSync(new URL("./design-system/v3/tokens.json",import.meta.url));
+export const DESIGN_HASH=createHash("sha256").update(designBytes).digest("hex");
+const standard=JSON.parse(designBytes);
+
+function validateDesign(r,kind,art) {
+  const d=art.design, c=r.checks, m=c.owner_benchmark?.export_metrics;
+  checked(d && standard.version==="3.0" && d.version===standard.version &&
+    d.standard_sha256===DESIGN_HASH && d.artifact_sha256===r.artifact_sha256 &&
+    d.kind===kind && d.purpose===c.production_preflight?.purpose &&
+    art.design_verdict==="pass" && art.passed===true && Array.isArray(art.issues) && !art.issues.length,
+    "MDS 3.0: required independent verdict, version, purpose and exact file");
+  const video=kind==="video_review";
+  if(!video)validatePhotoTypography(r);
+  const [w,h]=m?.dimensions??[];
+  checked(w===1080 && (h===1920 || (!video && h===1350)), "MDS 3.0: wrong export size");
+  if(art.text_visible){
+    checked(Array.isArray(m.title_bbox_pct)&&m.title_bbox_pct.length===4,"MDS 3.0: missing text bounds");
+    const [x,y,a,b]=m.title_bbox_pct??[];
+    const edge=video?[standard.reel.left,standard.reel.top,standard.reel.right,standard.reel.bottom]:[80,80,80,80];
+    checked([x,y,a,b].every(Number.isFinite)&&a>0&&b>0&&
+      x*w/100>=edge[0]-.1&&y*h/100>=edge[1]-.1&&
+      (100-x-a)*w/100>=edge[2]-.1&&(100-y-b)*h/100>=edge[3]-.1,
+      "MDS 3.0: typography outside safe area");
+  }
+  if(video){
+    const time=c.temporal_review?.duration_seconds;
+    const sources=c.video_source_policy?.source_clips;
+    checked(time>=standard.reel.seconds[0] && time<=standard.reel.seconds[1] &&
+      d.shots>=standard.reel.shots[0] && d.shots<=standard.reel.shots[1] &&
+      d.shots===sources?.length && new Set(sources.map(s=>s.sha256)).size===d.shots &&
+      Array.isArray(d.cuts)&&d.cuts.length===d.shots-1&&
+      [...d.cuts,time].every((t,i)=>Number.isFinite(t)&&t-(i?d.cuts[i-1]:0)>=.96),
+      "MDS 3.0: duration, unique sources or cut coverage");
+  } else if(art.text_visible){
+    checked(c.typography_mobile.type_layout===d.layout && ["upper_left","lower_left","upper_right","lower_right","middle_left","center","upper_center"].includes(d.layout) &&
+      JSON.stringify(c.typography_mobile.text_contrast_p10)===JSON.stringify(d.contrast)&&
+      Array.isArray(d.contrast)&&d.contrast.length>0&&d.contrast.every(v=>Number.isFinite(v)&&v>=3&&v<=21),
+      "MDS 3.0: missing layout or insufficient measured contrast");
+  }
+}
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -273,6 +314,7 @@ export function assess(report,{requirePhotoTypography=false}={}) {
         checked(["separate_agent", "human"].includes(check.reviewer_kind), "Independent art review requires a separate reviewer, not self-review");
         checked(nonempty(check.reviewer_ref), "Independent art review requires reviewer reference");
         validateArtScores(check, r, kind);
+        if (REQUIRED_CHECKS[kind].every(k=>r.checks[k]?.status==="pass")) validateDesign(r,kind,check);
       }
       checked(check.repairable === undefined || (check.status === "fail" && typeof check.repairable === "boolean"), "repairable only applies to failures");
     }
@@ -307,6 +349,37 @@ export function assess(report,{requirePhotoTypography=false}={}) {
     const state = issues.length === 0 ? "accepted" : issues.some(i => i.status === "fail" && i.repairable) && attempts < 2 ? "revise" : "blocked";
     return {id,kind,state,attempts,issues};
   });
+  // A draft cannot inherit an approval from another export or another order.
+  for (const stage of stages) {
+    if(stage.state!=="accepted" || !["video_handoff","publishing_draft"].includes(stage.kind))continue;
+    const row=byId.get(stage.id);
+    const media=stages.filter(s=>mediaKinds.has(s.kind));
+    const accepted=media.filter(s=>s.state==="accepted");
+    const hashes=accepted.map(s=>byId.get(s.id).artifact_sha256);
+    let ok;
+    if(stage.kind==="video_handoff"){
+      ok=accepted.some(s=>s.kind==="video_review" && byId.get(s.id).artifact_sha256===row.artifact_sha256);
+    }else{
+      const pack=row.checks.exact_media_and_rights;
+      const textReady=stages.some(s=>s.kind==="text"&&s.state==="accepted");
+      ok=textReady && (media.length===0 ?
+        pack.text_only===true && !row.artifact_sha256 && !pack.artifact_sha256s?.length :
+        !pack.text_only && accepted.length===media.length && new Set(hashes).size===hashes.length &&
+        JSON.stringify(pack.artifact_sha256s)===JSON.stringify(hashes) &&
+        (!row.artifact_sha256 || (hashes.length===1 && hashes[0]===row.artifact_sha256)));
+      if(ok && (pack.format==="carousel" || (media.length>1 && media.every(s=>s.kind==="image")))){
+        const series=pack.series_review;
+        ok=hashes.length>=2 && media.every(s=>s.kind==="image") &&
+          series?.verdict==="pass" && series.standard_sha256===DESIGN_HASH &&
+          ["human","separate_agent"].includes(series.reviewer_kind) && nonempty(series.reviewer_ref) &&
+          concreteObservation(series.observation) && JSON.stringify(series.order)===JSON.stringify(hashes);
+      }
+    }
+    if(!ok){
+      stage.state="blocked";
+      stage.issues.push({check:"media_design",status:"fail",evidence:"MDS 3.0: missing exact accepted media or series order",repairable:false});
+    }
+  }
   const count = stages.filter(s => s.state === "accepted").length;
   const status = count === stages.length ? "ready" : count > 0 ? "partial" : stages.some(s => s.state === "revise") ? "revise" : "blocked";
   return {status, accepted:count, total:stages.length, stages, delivery:"not_assessed", public_publication:"not_assessed"};

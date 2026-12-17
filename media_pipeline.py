@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 from config import BASE_DIR
 
 FONTS_DIR = BASE_DIR / "assets" / "fonts"
-DESIGN = json.loads((BASE_DIR / "agent/design-system/v2/tokens.json").read_text(encoding="utf-8"))
+DESIGN = json.loads((BASE_DIR / "agent/design-system/v3/tokens.json").read_text(encoding="utf-8"))
 PHOTO = DESIGN["photo"]
 REEL = DESIGN["reel"]
 FONTS = DESIGN["fonts"]
@@ -32,6 +32,8 @@ def file_sha256(path: Path) -> str:
 
 
 def _load_font(preferred: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    if preferred in FONTS.values():
+        return ImageFont.truetype(str(FONTS_DIR / preferred), size)
     candidates = [
         FONTS_DIR / preferred,
         FONTS_DIR / "CormorantGaramond-Regular.ttf",
@@ -169,6 +171,8 @@ def render_editorial_photo(
 
     # Мягкая редакционная коррекция Quiet Luxury без перешарпа.
     contrast,saturation,brightness=grades[color_grade]
+    mean_light=ImageStat.Stat(fitted.convert("L")).mean[0]
+    brightness=max(brightness,1.0) if mean_light<65 else min(brightness,1.0) if mean_light>195 else brightness
     fitted = ImageEnhance.Contrast(fitted).enhance(contrast)
     fitted = ImageEnhance.Color(fitted).enhance(saturation)
     fitted = ImageEnhance.Brightness(fitted).enhance(brightness)
@@ -204,7 +208,7 @@ def render_editorial_photo(
             gray=fitted.convert("L")
             edge=gray.filter(ImageFilter.FIND_EDGES)
             options=[]
-            for name,x,y in (("upper_left",pad,round(target_h*.13)),("lower_left",pad,round(target_h*.68)),("upper_right",target_w-pad-width,round(target_h*.13)),("lower_right",target_w-pad-width,round(target_h*.68)),("middle_left",pad,round(target_h*.43))):
+            for name,x,y in (("upper_left",pad,round(target_h*.13)),("lower_left",pad,round(target_h*.68)),("upper_right",target_w-pad-width,round(target_h*.13)),("lower_right",target_w-pad-width,round(target_h*.68)),("middle_left",pad,round(target_h*.43)),("center",(target_w-width)//2,round(target_h*.5-height/2)),("upper_center",(target_w-width)//2,round(target_h*.22))):
                 if x<pad or x+width>target_w-pad or y+height>target_h-(145 if clean_brand else pad):continue
                 region=(x,y,x+width,y+height)
                 stat=ImageStat.Stat(gray.crop(region))
@@ -217,13 +221,13 @@ def render_editorial_photo(
             placed=[]
             for line,font,minimum in entries:
                 bbox=draw.textbbox((0,0),line,font=font)
-                origin=(x-bbox[0],cursor-bbox[1])
+                origin=(x+((width-12-bbox[2]+bbox[0])//2 if "center" in layout_name else 0)-bbox[0],cursor-bbox[1])
                 placed.append((line,font,origin,minimum))
                 cursor+=bbox[3]-bbox[1]+round(target_w*.025)
             canvas,boxes,scores=_legible_block(canvas,placed,revision=layout_revision)
             text_boxes.extend(boxes);contrast_scores.extend(scores)
         if clean_brand:
-            b_font=_load_font(FONTS["support"],round(target_w*PHOTO["brand"]/1080))
+            b_font=_load_font(FONTS["signature"],round(target_w*PHOTO["brand"]/1080))
             b=ImageDraw.Draw(canvas).textbbox((0,0),clean_brand,font=b_font)
             origin=(pad-b[0],target_h-pad-b[3])
             canvas,boxes,scores=_legible_block(canvas,[(clean_brand,b_font,origin,4.5)],revision=layout_revision)
@@ -266,11 +270,13 @@ def _render_title_overlay_png(
     title: str,
     subtitle: str = "",
     brand_line: str = "",
+    *,
+    samples=(),
 ) -> Path:
     canvas = Image.new("RGBA", (REEL_W, REEL_H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
     x = REEL["left"]
-    width = REEL_W - x - REEL["right"]
+    width = REEL_W - 2*max(x, REEL["right"])
     ink = tuple(DESIGN["ink"]["paper"]) + (255,)
 
     def fit(text, family, sizes, limit):
@@ -284,24 +290,43 @@ def _render_title_overlay_png(
                 return rows
         raise RuntimeError("Текст Reels не помещается в безопасную зону без сокращения")
 
-    body = fit(title, "display", REEL["title"], 2)
+    body = fit(title, "action", REEL["title"], 3)
     body += fit(subtitle, "support", [REEL["subtitle"]]*2, 2)
-    brand = fit(brand_line, "support", [REEL["brand"]]*2, 1)
+    brand = fit(brand_line, "signature", [REEL["brand"]]*2, 1)
+    def quiet(center):
+        costs=[]
+        for sample in samples:
+            w,h=sample.size
+            region=sample.crop((round(w*.1),round(h*(center-.115)),round(w*.84),round(h*(center+.115))))
+            stats=ImageStat.Stat(region)
+            costs.append(stats.stddev[0]+stats.mean[0]*.16)
+        return max(costs,default=0),abs(center-.5)
+    center=min(REEL["centers"],key=quiet)
+    height=sum(b[3]-b[1]+22 for _,_,b in body)-22
+    bottom_limit=min(REEL["bodyBottom"],round(center*REEL_H+height/2))
     placements = []
-    for rows, bottom in ((brand, REEL["brandBottom"]), (body, REEL["bodyBottom"])):
+    for rows, bottom in ((brand, REEL["brandBottom"]), (body, bottom_limit)):
         if bottom > REEL_H - REEL["bottom"]:
             raise RuntimeError("Нарушено нижнее поле Reels")
         for line, font, b in reversed(rows):
             y = bottom - (b[3]-b[1])
             if y < REEL["top"] or any(bottom > r[3] for r in placements):
                 raise RuntimeError("Пересечение строк или выход за границу Reels")
-            placements.append((line, font, (x-b[0], bottom-b[3]), y))
+            placements.append((line, font, ((REEL_W-b[2]+b[0])//2-b[0], bottom-b[3]), y))
             bottom = y - 22
     if placements:
         top = min(r[3] for r in placements)
         # Keep the feather below the alpha threshold used to measure the title.
         shade = Image.new("L",(1,REEL_H))
-        shade.putdata([round(148*max(0,min(1,(y-top+250)/250))) for y in range(REEL_H)])
+        # Fade only around actual type. Preserve blacks on already dark frames.
+        lower=max(origin[1]+draw.textbbox((0,0),line,font=font)[3] for line,font,origin,_ in placements)
+        peak=0
+        for frame in samples:
+            w,h=frame.size
+            hist=frame.crop((w//7,int(h*top/REEL_H),w-w//7,round(h*lower/REEL_H)+1)).histogram()
+            peak=max(peak,next(i for i in range(256) if sum(hist[:i+1])>=.95*sum(hist)))
+        strength=min(154,max(0,round(255*(1-101/max(1,peak))))) if samples else 148
+        shade.putdata([round(strength*max(0,min(1,(y-top+250)/250,(lower+250-y)/250))) for y in range(REEL_H)])
         canvas.putalpha(shade.resize(canvas.size))
         draw = ImageDraw.Draw(canvas)
         for line,font,origin,_ in placements:
@@ -392,14 +417,15 @@ def verify_video_continuity(path):
 def reel_timeline(clips, seconds, plan=None):
     """Allocate exact 30fps timeline from real clip lengths; no looping or synthesis."""
     count=len(clips)
-    if count not in (2,3):raise RuntimeError("Reels требует 2–3 разных исходных клипа")
+    if not 2<=count<=8:raise RuntimeError("Reels требует 2–8 разных исходных клипов")
+    if plan and len(plan)!=count:raise RuntimeError("Неполный монтажный план")
     total_frames=round(float(seconds)*30)
     capacities=[max(0,int((duration-.12)*30)) for _,duration in clips]
     if sum(capacities)<total_frames or any(n<30 for n in capacities):
         raise RuntimeError("Реальных исходников недостаточно для заказанной длины")
     # Strong short opening, development, spacious finish. For two clips, the
     # second delivers both transition and resolution.
-    weights=[.30,.70] if count==2 else [.23,.39,.38]
+    weights=[.30,.70] if count==2 else [2]+[1]*(count-2)+[3]
     if plan:
         weights=[x["weight"] for x in plan]
     frames=[max(30,min(capacities[i],round(total_frames*weights[i]/sum(weights)))) for i in range(count)]
@@ -485,10 +511,19 @@ def build_video_reel(
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
         seg_len = timeline[idx]["duration"]
         seg_path = work / f"seg_{idx}.mp4"
+        # Match nearby exposures gently, preserving deliberate night/day differences.
+        raw_luma=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-ss",str(timeline[idx]["start"]),
+            "-t",str(seg_len),"-i",str(clip_path),"-an","-vf","fps=2,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
+            "-f","rawvideo","-"],timeout=45)
+        if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
+        light=sum(raw_luma)/len(raw_luma)
+        if not idx:anchor_light=light
+        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020))
+        timeline[idx].update(mean_luma=round(light,1),brightness=round(shift,4))
         vf = (
             f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
             f"crop={REEL_W}:{REEL_H},setsar=1,fps=30,"
-            f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness},"
+            f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f},"
             "format=yuv420p"
         )
         _run_ffmpeg(
@@ -532,11 +567,16 @@ def build_video_reel(
 
     title_bbox=None
     if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip():
-        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line)
+        # Test several positions across the merged footage before setting one stable axis.
+        raw=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-i",str(merged),
+            "-vf","fps=2,scale=90:160,format=gray","-f","rawvideo","-"],timeout=90)
+        samples=[Image.frombytes("L",(90,160),raw[i:i+14400]) for i in range(0,len(raw),14400)]
+        if not samples:raise RuntimeError("Нет кадров для компоновки")
+        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line,samples=samples)
         with Image.open(overlay_png) as overlay:
             bbox=overlay.getchannel("A").point(lambda a:255 if a>160 else 0).getbbox()
             title_bbox=_bbox_pct([bbox] if bbox else [],REEL_W,REEL_H)
-        t_start = max(1.0, round(merged_dur * REEL["entry"], 2))
+        t_start = round(merged_dur * REEL["entry"], 2)
         t_end = round(merged_dur, 2)
         _run_ffmpeg(
             [

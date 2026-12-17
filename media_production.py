@@ -3,7 +3,8 @@ No fallback that bypasses a failed gate. Catalog is committed before private del
 """
 from __future__ import annotations
 import reel_control
-from cloud_visual_qa import MODEL
+import base64, io
+from cloud_visual_qa import MODEL, DESIGN_HASH
 import copy,hashlib,json,re,subprocess,tempfile,logging,itertools
 from pathlib import Path
 from PIL import Image, ImageOps
@@ -127,6 +128,18 @@ def video_sequences(by,usable,excluded=()):
         for seq in itertools.permutations(usable,n):
             if frozenset(seq) in rejected:continue
             if all(role in by[idx].get("roles",[]) for idx,role in zip(seq,roles)):pairs.append(seq)
+    # Bound alternatives rather than enumerating 9! permutations.
+    for n in range(4,min(len(usable),8)+1):
+        longer=[]
+        for a,b in itertools.permutations(usable,2):
+            if "hook" not in by[a]["roles"] or "resolution" not in by[b]["roles"]:continue
+            middle=[j for j in usable if j not in (a,b) and "transition" in by[j]["roles"]]
+            for mid in itertools.combinations(middle,n-2):
+                seq=(a,*mid,b)
+                if frozenset(seq) not in rejected:longer.append(seq)
+                if len(longer)>=5:break
+            if len(longer)>=5:break
+        pairs.extend(longer)
     return pairs
 
 def video_plan_result(row,plans):
@@ -166,6 +179,11 @@ CUT_PROFILES = {
 }
 
 
+for _n in range(4,9):
+    CUT_PROFILES[_n]=tuple(tuple((a if i==0 else b if i==_n-1 else 1,(i%3)*.25)
+                                  for i in range(_n)) for a,b in ((2,3),(3,2)))
+
+
 def cut_options(feasible):
     plans={}
     for seq in feasible:
@@ -192,9 +210,21 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
     plans=cut_options(feasible)
     observed=[{"id":ids[i],"observation":by[i]["observation"],"roles":by[i]["roles"]} for i in selectable]
     options={k:["".join(ids[i] for i in seq),CUT_PROFILES[len(seq)].index(profile)+1] for k,(seq,profile) in plans.items()}
-    prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Варианты [буквы клипов по порядку, номер профиля]. Профили для 2 и 3 клипов в порядке 1,2,3: {json.dumps(CUT_PROFILES)}. Каждая пара чисел задаёт относительный вес длительности и долю смещения внутри доступного запаса клипа. Выбери ритм и точки входа по видимому действию, обоснуй стыки в feasible_plan. Если монтаж не подходит, отклони. Список ID: {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Обязательные требования владельца должны быть выполнены всем сценарием; не добавляй отсутствующие предметы. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history}. Датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true). Верни только перечисленные поля. Выбранный sequence_id уже определяет все параметры нарезки. Не добавляй массивы и числа. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
+    prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Варианты [буквы клипов по порядку, номер профиля]. Профили по количеству планов, нумерация с 1: {json.dumps({n:CUT_PROFILES[n] for n in sorted(set(map(len,feasible)))})}. Каждая пара чисел задаёт относительный вес длительности и долю смещения внутри доступного запаса клипа. Выбери ритм и точки входа по видимому действию, обоснуй стыки в feasible_plan. Если монтаж не подходит, отклони. Список ID: {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Обязательные требования владельца должны быть выполнены всем сценарием; не добавляй отсутствующие предметы. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history}. Датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true). Верни только перечисленные поля. Выбранный sequence_id уже определяет все параметры нарезки. Не добавляй массивы и числа. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
     correction=""
     packet=[images[i] for i in selectable]
+    if len(packet)>5:
+        paired=[]
+        for i in range(0,len(packet),2):
+            rows=packet[i:i+2]
+            sheet=Image.new("RGB",(1280,480*len(rows)))
+            for j,uri in enumerate(rows):
+                with Image.open(io.BytesIO(base64.b64decode(uri.split(",",1)[1]))) as im:
+                    sheet.paste(im,(0,480*j))
+            paired.append(image_uri(sheet,(1280,960)))
+        packet=paired
+        prompt+=" Каждая строка из четырёх кадров — один отдельный клип. Читай листы по порядку, сверху вниз."
+
     for attempt in range(2):
         row,evidence=reviewer.request(prompt+correction,packet)
         result,errors=selected_cut(row,plans)
@@ -227,9 +257,13 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         feasible=video_sequences(by,usable,excluded_sequences)
         if not feasible:
             raise SourceExhausted("Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый",candidates,inspections=by)
-        # Prioritize complete feasible story sets, not five random candidates.
+        requested_shots=reel_control.shot_count(task.split("\nЭмоциональная тема")[0])
+        if requested_shots:
+            feasible=[seq for seq in feasible if len(seq)==requested_shots]
+            if not feasible:raise SourceExhausted("Нет подходящей последовательности заказанной длины",candidates,inspections=by)
+        feasible=[seq for n in range(2,9) for seq in [r for r in feasible if len(r)==n][:8]]
         prioritized=sorted(feasible,key=lambda seq:(-len(seq),-max(seq)))
-        selectable=list(dict.fromkeys(i for seq in prioritized for i in seq))[:5]
+        selectable=list(dict.fromkeys(i for seq in prioritized for i in seq))[:9]
         feasible=[seq for seq in feasible if set(seq)<=set(selectable)]
     if len(selectable)<(1 if kind=="photo" else 2):
         raise SourceExhausted("Других пригодных осмотренных исходников для доработки нет",candidates,inspections=by)
@@ -304,6 +338,11 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
         **({"motion_observation":obs["dramaturgy"]} if kind=="video" else {}))
     checks["reference_calibration"]=check(review["reference_comparison"],reference_url=bench["reference_url"])
     checks["independent_art_review"]=check(obs["style"],**{x:y for x,y in review.items() if x not in ("status","evidence")})
+    gate_assert(meta.get("design_version")==DESIGN["version"] and review.get("design_verdict")=="pass","Нет допуска MDS 3.0")
+    checks["independent_art_review"]["design"]={
+        "version":meta["design_version"],"standard_sha256":DESIGN_HASH,"purpose":purpose,
+        "artifact_sha256":sha,"kind":k,"layout":meta.get("type_layout") if kind=="photo" else "sequence",
+        "shots":len(stock),"cuts":meta.get("cut_times",[]),"contrast":meta.get("text_contrast_p10",[])}
     checks["brand_and_readability"]=check(review["brand_observation"],reviewed_sha256=sha,forbidden_slogan_absent=True,legacy_logo_absent=True,public_name_visible=review["public_name_visible"],public_name=review.get("public_name"),observation=review["brand_observation"])
     checks["typography_mobile"]=check(obs["typography"],text_visible=review["text_visible"],reviewed_sha256=sha)
     if kind=="photo":
@@ -450,6 +489,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
     gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main","Медиа только в штатном GitHub исполнителе")
     gate_assert(len(caption.encode("utf-16-le"))//2<=600,"Подпись превышает манифест")
     # Reject requests for a product capture/logo until owner actually supplies an authorized authentic asset.
+    if re.search(r"(?i)\bкарусел[ьияею]\b",prompt) and not re.search(r"(?i)без карусели",prompt):
+        raise RuntimeError("Карусель требует отдельной сборки и проверки порядка слайдов. Одиночный файл не выдан.")
     if re.search(r"(?i)(скриншот|скринкаст|запис(?:ь|ать) экрана|покажи (?:экран|интерфейс)|логотип)",prompt):
         raise RuntimeError("Манифест запрещает новый логотип/захват интерфейса; требуется разрешённый готовый исходник")
     gate_assert(goodstr(route.get("concept")) and goodstr(route.get("brand_connection")),"Авторский замысел DeepSeek не подтверждён")
@@ -495,15 +536,18 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         search_rounds=0; render_attempts=0; iteration=0; layout_revision=0; retained_plan=None; recovery=[]; need_video_batch=False
         if kind=="video":
             requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
-            seconds=int(requested.group(1)) if requested else 10
-            gate_assert(4<=seconds<=12,"Текущая проверенная конфигурация поддерживает 4–12 секунд")
+            seconds=int(requested.group(1)) if requested else 12
+            requested_count=reel_control.shot_count(prompt)
+            gate_assert(requested_count is None or 2<=requested_count<=8,"MDS 3.0 поддерживает 2–8 планов")
+            gate_assert(8<=seconds<=18,"Текущая проверенная конфигурация поддерживает 8–18 секунд")
         while True:
             checkpoint(runner)
             if kind=="video":
-                required=reel_control.reserve(seconds,bool(title),2)
+                required=reel_control.reserve(seconds,bool(title or brand),reel_control.shot_count(prompt) or 2)
                 if retained_plan is None:required+=4200
                 if not candidates or need_video_batch:
-                    batch_limit=min(3,(reel_control.available(runner.router.tracker)-required)//1700)
+                    batch_limit=min(9-len(candidates),max(3,reel_control.shot_count(prompt) or (5 if seconds>=14 else 3)),(reel_control.available(runner.router.tracker)-required)//1700)
+                    gate_assert(batch_limit>0,"Нет резерва на дополнительный осмотр")
                     required+=1700*max(1,batch_limit)
                 runner.router.tracker.ensure_available(required)
             iteration+=1
@@ -556,16 +600,17 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
                     stage="независимый визуальный допуск"
                     photo_review_brief=photo_base_brief+("\nОбязательный титр на фото: "+title+("; подзаголовок: "+subtitle if subtitle else "") if photo_policy["required"] else "\nВладелец явно заказал фото без видимого текста.")
-                    review=review_photo(path,reviewer,photo_review_brief,caption,old_context,ref,title_expected=photo_policy["required"],expected_title=title if photo_policy["required"] else None,expected_subtitle=subtitle,expected_brand=brand,text_boxes=meta["text_boxes_px"],accepted_catalog=catalog["entries"])
+                    review=review_photo(path,reviewer,"Режим "+purpose+". "+photo_review_brief,caption,old_context,ref,title_expected=photo_policy["required"],expected_title=title if photo_policy["required"] else None,expected_subtitle=subtitle,expected_brand=brand,text_boxes=meta["text_boxes_px"],accepted_catalog=catalog["entries"])
                 else:
-                    runner.router.tracker.ensure_available(reel_control.reserve(seconds,bool(title),len(stock)))
+                    runner.router.tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock)))
                     checkpoint(runner)
                     meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=layout_revision)
+                    if requested_count:gate_assert(len(stock)==requested_count,"Не выдержано заказанное число планов")
                     if requested:gate_assert(abs(meta["duration"]-seconds)<=.25,"Не выдержана порученная длительность")
-                    cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") is not None else [])
+                    cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") else [])
                     stage="независимый визуальный допуск"
                     checkpoint(runner)
-                    review=review_video(path,attempt_work/"review",reviewer,producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"])
+                    review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"])
                 meta["required_brand"]=bool(brand)
                 gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
                 stage="проверка доказательств и финального файла"

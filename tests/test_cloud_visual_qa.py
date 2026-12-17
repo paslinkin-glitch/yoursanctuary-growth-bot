@@ -8,13 +8,22 @@ from cloud_visual_qa import WEIGHTS, weighted_review, review_photo, exact_hash, 
 def valid(kind="photo"):
     scores={k:9 for k in WEIGHTS[kind]}
     scores["typography"]=None
-    return {"artifact_inspected":True,"critical_defects":0,"passed":True,"issues":[],
+    return {"design_verdict":"pass","artifact_inspected":True,"critical_defects":0,"passed":True,"issues":[],
             "artistic_scores":scores,"text_visible":False,
             "individual_observations":{k:"Concrete observation of the visible composition." for k in [*WEIGHTS[kind],"style"]}}
 
 class VisualGateTests(unittest.TestCase):
     def test_pass(self):
         self.assertEqual(weighted_review(valid(),"photo"),9)
+    def test_design_required_despite_perfect_score(self):
+        for kind in ("photo","video"):
+            for verdict in ("fail","unknown",None,True):
+                review=valid(kind)
+                review["artistic_scores"]={k:10 if k!="typography" else None for k in WEIGHTS[kind]}
+                review["design_verdict"]=verdict
+                with self.assertRaises(RuntimeError):
+                    weighted_review(review,kind)
+
     def test_unknown_is_blocked(self):
         for edit in ({"artifact_inspected":False},{"critical_defects":1},{"passed":False},{"issues":["visible flaw"]},{"text_visible":None}):
             with self.subTest(edit=edit), self.assertRaises(RuntimeError):

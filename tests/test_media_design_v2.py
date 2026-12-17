@@ -6,7 +6,7 @@ from PIL import Image
 import media_pipeline as m
 
 
-class DesignV2(unittest.TestCase):
+class DesignCurrent(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -27,7 +27,7 @@ class DesignV2(unittest.TestCase):
         for tone in ("white","black","#888888"):
             info = self.photo(tone, title="Вечер у окна", subtitle="За стеклом идёт снег",
                               brand_line="Твое пространство")
-            self.assertEqual(info["design_version"],"2.0")
+            self.assertEqual(info["design_version"],"3.0")
             self.assertEqual(len(info["text_boxes_px"]),3)
             for x,y,r,b in info["text_boxes_px"]:
                 self.assertTrue(80 <= x < r <= 1000 and 80 <= y < b <= 1270)

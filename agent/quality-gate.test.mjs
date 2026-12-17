@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256, ART_CRITERIA, validateImageSearch } from "./quality-gate.mjs";
+import { DESIGN_HASH, assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256, ART_CRITERIA, validateImageSearch } from "./quality-gate.mjs";
 import { obsoletePublicBrand } from "./delivery-gate.mjs";
 test("Official website is allowed in advertising caption; obsolete public brand is not",()=>{
  assert.equal(obsoletePublicBrand("Откройте https://yoursanctuary.ru/."),false);
@@ -22,9 +22,9 @@ test("Openverse must bind CC0 search to its actual upstream bank",()=>{
  assert.throws(()=>validateImageSearch(c,true));
 });
 const fixtureFields = (key, kind) => ({
- typography_mobile:{text_visible:true},
+ typography_mobile:{text_visible:true,policy:"photo_title_v1",required:true,owner_no_text:false,reviewed_sha256:fixtureHash,authored_title:"Свет",observed_title:"Свет",mobile_readable:true,type_layout:"center",text_contrast_p10:[5]},
  catalog_uniqueness:{catalog_id:"fixture-catalog",catalog_checked_before_production:true,cross_format_compared:true,no_duplicate_story_or_scene:true,same_artistic_language:true,comparison_observation:"fixture different narrative"},
- video_source_policy:{reviewed_sha256:fixtureHash,source_clips:[{sha256:fixtureHash,source_url:"https://a.example/video",license_url:"https://a.example/license",author:"fixture",real_camera:true,commercial_and_adaptation_allowed:true,inspected:true}],ai_generated:false,animated_photo:false,no_added_music:true,no_added_audio:true,audio_checked:true,audio_mode:"silent",audio_streams:0},
+ video_source_policy:{reviewed_sha256:fixtureHash,source_clips:[{sha256:"b".repeat(64),source_url:"https://a.example/second",license_url:"https://a.example/license",author:"fixture",real_camera:true,commercial_and_adaptation_allowed:true,inspected:true},{sha256:fixtureHash,source_url:"https://a.example/video",license_url:"https://a.example/license",author:"fixture",real_camera:true,commercial_and_adaptation_allowed:true,inspected:true}],ai_generated:false,animated_photo:false,no_added_music:true,no_added_audio:true,audio_checked:true,audio_mode:"silent",audio_streams:0},
  brand_and_readability:{reviewed_sha256:fixtureHash,forbidden_slogan_absent:true,legacy_logo_absent:true,public_name_visible:true,public_name:"Твое пространство",observation:"fixture exact name and legibility"},
  image_source_search:{route:"licensed_photo",completed_before_production:true,searches:[{provider:"A",search_url:"https://a.example/search",query:"winter",completed:true,observation:"fixture candidate checked",candidates:[{url:"https://a.example/photo",disposition:"eligible",reason:"usable fixture",inspected:true,downloaded_sha256:fixtureHash,license_url:"https://a.example/license",author:"fixture author",commercial_and_adaptation_allowed:true}]},{provider:"B",search_url:"https://b.example/search",query:"winter",completed:true,observation:"fixture no relevant results",candidates:[]}],selected_url:"https://a.example/photo",source_sha256:fixtureHash},
  anatomy_and_interaction:{reviewed_sha256:fixtureHash,full_and_detail_inspected:true,people_visible:true,hands_visible:true,fingers_visible:true,object_contact_visible:true,critical_defects:0,body:"pass",hands:"pass",fingers:"pass",object_contact:"pass",observation:"fixture inspected body, grip and fingers"},
@@ -32,10 +32,11 @@ const fixtureFields = (key, kind) => ({
  owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_measurement_basis:"visible_capture",reference_metrics:{dimensions:[720,1280],luma_p10_p50_p90:[20,100,200],title_bbox_pct:[25,40,50,8]},export_metrics:{dimensions:[1080,1920],luma_p10_p50_p90:[28,110,201],title_bbox_pct:[25,42,48,8]},adaptation_reason:"fixture original composition",reference_timed_observations:[{seconds:0,observation:"opening"},{seconds:3,observation:"cut"}],reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
 }[key]??{});
-const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",reviewed_sha256:fixtureHash,artifact_inspected:true,critical_defects:0,text_visible:true,artistic_scores:Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,9])),individual_observations:{...Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,"fixture observation: "+k])),style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
+const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",design_verdict:"pass",passed:true,issues:[],design:{version:"3.0",standard_sha256:DESIGN_HASH,artifact_sha256:fixtureHash,kind,purpose:"ad",layout:"center",contrast:[5],shots:2,cuts:[4]},reviewed_sha256:fixtureHash,artifact_inspected:true,critical_defects:0,text_visible:true,artistic_scores:Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,9])),individual_observations:{...Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,"fixture observation: "+k])),style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
 test("all required checks accepted; delivery and public publication remain unassessed",()=>{
  const requested=[stage("t","text"),stage("p","publishing_draft")];
- const x=assess({requested,results:[pass("t","text"),pass("p","publishing_draft")]});
+ const draft=pass("p","publishing_draft");delete draft.artifact_sha256;draft.checks.exact_media_and_rights.text_only=true;
+ const x=assess({requested,results:[pass("t","text"),draft]});
  assert.equal(x.status,"ready"); assert.equal(x.accepted,2);assert.equal(x.delivery,"not_assessed");assert.equal(x.public_publication,"not_assessed");
 });
 test("missing media evidence blocks image; text remains accepted",()=>{
@@ -136,7 +137,7 @@ test("benchmark cannot be replaced by an unsupported self-rating",()=>{
  assert.throws(()=>assess({requested:[stage("i","image")],results:[r]}),/actual file comparison/);
 });
 test("owner rejected exact file stays blocked even with passing independent review",()=>{
- const r=pass("i","image");r.artifact_sha256=OWNER_REJECTED_SHA256[0];
+ const r=pass("i","image");r.artifact_sha256=OWNER_REJECTED_SHA256[0];r.checks.independent_art_review.design.artifact_sha256=r.artifact_sha256;r.checks.typography_mobile.reviewed_sha256=r.artifact_sha256;
  r.checks.independent_art_review.reviewed_sha256=r.artifact_sha256;r.checks.owner_benchmark.reviewed_sha256=r.artifact_sha256;r.checks.anatomy_and_interaction.reviewed_sha256=r.artifact_sha256;r.checks.brand_and_readability.reviewed_sha256=r.artifact_sha256;
  const q=assess({requested:[stage("i","image")],results:[r]});
  assert.equal(q.status,"blocked");assert.equal(q.stages[0].issues[0].check,"owner_decision");
@@ -294,6 +295,7 @@ for (const kind of ["image","video_review"]) {
   r.checks.brand_and_readability.public_name_visible=false;
   r.checks.owner_benchmark.export_metrics.title_bbox_pct=null;
   r.checks.owner_benchmark.export_metrics.no_title_reason="Fixture has no text of any kind";
+  Object.assign(r.checks.typography_mobile,{required:false,owner_no_text:true,authored_title:"",observed_title:"",owner_exception:"без текста"});
   a.individual_observations.typography="Full fixture inspected, no visible letters or titles";
   assert.equal(assess(q).status,"ready");
  });
@@ -307,6 +309,7 @@ for (const kind of ["image","video_review"]) {
    q.requested.push(stage("h","video_handoff"));q.results.push({...pass("h","video_handoff"),delivery_url:url});
   }
   const catalog={version:1,legacy_uninspected:[],entries:[{id:r.catalog_id,task_ref:"1",kind,purpose:"ad",status:"accepted",artifact_sha256:fixtureHash,delivery_url:url,title:"Fixture",story_key:"fixture story",scene_key:"fixture scene",description:"fixture",source_sha256s:[fixtureHash],source_refs:[kind==="image"?"https://a.example/photo":"https://a.example/video"]}]};
+  if(kind==="video_review"){catalog.entries[0].source_refs.unshift("https://a.example/second");catalog.entries[0].source_sha256s.unshift("b".repeat(64));}
   assert.equal(validateDelivery(body,q,catalog,"1"),true);
   for(const key of ART_CRITERIA[kind]){
    a.artistic_scores[key]=8;assert.equal(validateDelivery(body,q,catalog,"1"),true);
@@ -322,7 +325,7 @@ for (const kind of ["image","video_review"]) {
 test("both exact owner-rejected trial artifacts stay blocked with synthetic perfect review",()=>{
  const hashes=["2ba2c9f7a552e1a63a41e7b1f7f94b548b7710ad254b08ae888872973c33d889","9fc4b5a5ba4a2ac611b0f3739830b4ec1b22d8e93fe838d08e0c3fb2a54ee26e"];
  for(const [i,kind] of ["image","video_review"].entries()){
-  const q=artReport(kind),r=q.results[0];r.artifact_sha256=hashes[i];
+  const q=artReport(kind),r=q.results[0];r.artifact_sha256=hashes[i];art(q).design.artifact_sha256=r.artifact_sha256;
   for(const c of Object.values(r.checks))if(c.reviewed_sha256)c.reviewed_sha256=r.artifact_sha256;
   for(const k of ART_CRITERIA[kind])art(q).artistic_scores[k]=10;
   const verdict=assess(q);assert.equal(verdict.status,"blocked");assert.equal(verdict.stages[0].issues[0].check,"owner_decision");
@@ -356,4 +359,52 @@ test("ImageGen bridge must independently inspect stock exhaustion and both exact
  ins[0].photo_realism=false;assert.throws(()=>assess(q),/chosen original must pass/);ins[0].photo_realism=true;
  rejected.source_inspection.usable=true;assert.throws(()=>assess(q),/independently rejected/);rejected.source_inspection.usable=false;
  ins.pop();assert.throws(()=>assess(q),/Both ImageGen candidates/);
+});
+
+for(const kind of ["image","video_review"]){
+ test(kind+" MDS 3 rejects stale, missing, mismatched and unknown decisions even at 10/10",()=>{
+   for(const change of [a=>delete a.design,a=>a.design.version="2.0",a=>a.design.standard_sha256=fixtureHash,
+    a=>a.design.artifact_sha256="b".repeat(64),a=>a.design.purpose="organic",a=>a.design_verdict="unknown",
+    a=>a.design_verdict="fail",a=>a.issues=["visible defect"],a=>a.design[kind==="image"?"contrast":"cuts"]=[]]){
+    const q=artReport(kind),a=art(q);
+    for(const key in a.artistic_scores)a.artistic_scores[key]=10;
+    change(a);
+    assert.throws(()=>assess(q),/MDS 3/);
+   }
+ });
+ test(kind+" MDS rejects title outside the visible area",()=>{
+   const q=artReport(kind);
+   q.results[0].checks.owner_benchmark.export_metrics.title_bbox_pct=[1,30,30,10];
+   assert.throws(()=>assess(q),/MDS 3/);
+ });
+}
+
+test("publishing package and handoff require accepted exact media",()=>{
+ const q=artReport("video_review");
+ q.requested.push(stage("txt","text"),stage("pub","publishing_draft"),stage("h","video_handoff"));
+ const draft=pass("pub","publishing_draft");
+ q.results.push(pass("txt","text"),draft,pass("h","video_handoff"));
+ assert.equal(assess(q).status,"partial");
+ draft.checks.exact_media_and_rights.artifact_sha256s=[fixtureHash];
+ assert.equal(assess(q).status,"ready");
+ q.results[3].artifact_sha256="f".repeat(64);
+ assert.equal(assess(q).status,"partial");
+ q.results[0].checks.temporal_review={status:"unknown",evidence:"no review"};
+ assert.equal(assess(q).stages[2].state,"blocked");
+});
+
+test("carousel requires every slide plus the independently reviewed order",()=>{
+ const ids=["c","i","j","p"],kinds=["text","image","image","publishing_draft"];
+ const q={requested:ids.map((id,i)=>stage(id,kinds[i])),results:ids.map((id,i)=>pass(id,kinds[i]))};
+ const second="c".repeat(64),r=q.results[2],p=q.results[3];delete p.artifact_sha256;
+ r.artifact_sha256=second;
+ for(const c of Object.values(r.checks))if(c.reviewed_sha256)c.reviewed_sha256=second;
+ r.checks.independent_art_review.design.artifact_sha256=second;
+ const x=p.checks.exact_media_and_rights;
+ x.format="carousel";x.artifact_sha256s=[fixtureHash,second];
+ assert.equal(assess(q).stages[3].state,"blocked");
+ x.series_review={verdict:"pass",reviewer_kind:"separate_agent",reviewer_ref:"r",standard_sha256:DESIGN_HASH,observation:"The close shot leads to the wide shot.",order:[fixtureHash,second]};
+ assert.equal(assess(q).status,"ready");
+ x.artifact_sha256s.reverse();
+ assert.equal(assess(q).stages[3].state,"blocked");
 });
