@@ -56,7 +56,10 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     excluded_u|={normalize_source(u) for u in stock.used_urls if u.startswith("https://")}
     candidates=[]; searches=[]; refs=set(); downloaded_hashes=set()
     # Unsplash API guidelines disallow automated use. Other catalog scrapes lack individual proof.
-    for q in list(dict.fromkeys(queries))[:3]:
+    unique_queries=list(dict.fromkeys(queries))[:3]
+    for position,q in enumerate(unique_queries):
+        # Reserve one slot for each later search idea; avoid three near-identical picks from query one.
+        target=3 if position==len(unique_queries)-1 else min(3,len(candidates)+1)
         for provider in ("pixabay","pexels","wikimedia"):
             if kind=="video" and provider=="wikimedia":continue
             checkpoint()
@@ -72,7 +75,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
             searches.append(rec)
             # One retrieval from each source per query; no bulk downloads.
             for cand in found[:12]:
-                if len(candidates)>=3:break
+                if len(candidates)>=target:break
                 try:
                     lic=select_license(cand)
                     key=normalize_source(cand.page_url)
@@ -88,7 +91,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
                     rec["candidates"].append({"url":cand.page_url,"disposition":"rejected","reason":"Downloaded; independent source inspection still pending.", "downloaded_sha256":sha})
-                    if len(candidates)>=3:break
+                    if len(candidates)>=target:break
                 except Exception:
                     continue
         completed={s["provider"] for s in searches if s["completed"]}
