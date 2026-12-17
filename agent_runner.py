@@ -794,7 +794,7 @@ class InstantAgentRunner:
                 return 0
             tasks.append({"update_id":uid,"prompt":str(payload["prompt"])})
 
-        if self.d1 and len(tasks) < RUN_LIMITS["max_tasks"]:
+        if self.d1 and not tasks and action == "drain":
             try:
                 pending = self.d1.fetch_pending_tasks()
                 if pending.get("paused") == 1:
@@ -884,31 +884,22 @@ class InstantAgentRunner:
 
 
 def build_event_payload_from_env() -> Dict[str, Any]:
-    raw_dispatch = os.getenv("DISPATCH_PAYLOAD", "").strip()
-    if raw_dispatch and raw_dispatch != "null":
-        try:
-            data = json.loads(raw_dispatch)
-            if isinstance(data, dict) and data:
-                return data
-        except ValueError:
-            pass
-    if env("GITHUB_EVENT_NAME")=="push" and env("YS_QUALIFICATION_PUSH")=="1":
-        return {"action":"qualification"}
-    action = env("MANUAL_ACTION", "drain") or "drain"
-    payload: Dict[str, Any] = {"action": action}
-    if env("MANUAL_PROMPT"):
-        payload["prompt"] = env("MANUAL_PROMPT")
-        payload["action"] = "telegram_task"
-    if env("MANUAL_UPDATE_ID"):
-        payload["update_id"] = int(env("MANUAL_UPDATE_ID"))
-    elif payload.get("prompt"):
-        payload["update_id"] = int(time.time())
-    if env("MANUAL_DRAFT_ID"):
-        payload["draft_id"] = env("MANUAL_DRAFT_ID")
-    return payload
+    if (os.getenv("GITHUB_EVENT_NAME") != "repository_dispatch"
+            or os.getenv("GITHUB_REF") != "refs/heads/main"
+            or os.getenv("GITHUB_RUN_ATTEMPT") != "1"):
+        raise RuntimeError("Только новая команда Telegram")
+    data = json.loads(os.getenv("DISPATCH_PAYLOAD") or "null")
+    if (not isinstance(data, dict) or data.get("action") not in ("telegram_task", "publish", "revise")
+            or type(data.get("update_id")) is not int or data["update_id"] <= 0):
+        raise RuntimeError("Нет подтверждённого типа команды и номера Telegram")
+    field = "prompt" if data["action"] == "telegram_task" else "draft_id"
+    if not isinstance(data.get(field), str) or not data[field].strip():
+        raise RuntimeError("Неполная команда Telegram")
+    return data
 
 
 def main() -> int:
+    payload = build_event_payload_from_env()
     load_env()
     ensure_runtime_dirs()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
@@ -922,7 +913,6 @@ def main() -> int:
         daily_used_start=db.get_daily_tokens(day_iso),
     )
     router = ModelRouter(tracker=tracker)
-    payload = build_event_payload_from_env()
     tg = (
         TelegramAPI(env("TG_BOT_TOKEN"), env("TG_CHANNEL_ID", "@yoursanctuary_ru"), env("TG_ADMIN_CHAT_ID"))
         if env("TG_BOT_TOKEN") and payload.get("action")!="photo_validation"

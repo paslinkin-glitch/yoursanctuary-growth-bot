@@ -1,31 +1,8 @@
 name: Instant Telegram Agent Run
 
 on:
-  push:
-    branches: [main]
-    paths: [agent/qualification-request.json]
   repository_dispatch:
     types: [telegram_command]
-  workflow_dispatch:
-    inputs:
-      action:
-        description: 'Action (drain | telegram_task | publish | photo_validation)'
-        type: choice
-        options: [drain, telegram_task, publish, photo_validation, qualification]
-        default: drain
-        required: true
-      prompt:
-        description: 'Manual task prompt (optional)'
-        required: false
-        default: ''
-      update_id:
-        description: 'Telegram update_id (optional)'
-        required: false
-        default: ''
-      draft_id:
-        description: 'Draft ID for /publish (optional)'
-        required: false
-        default: ''
 
 permissions:
   contents: write
@@ -38,7 +15,7 @@ concurrency:
 
 jobs:
   run:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && contains(fromJSON('["telegram_task","publish","revise"]'), github.event.client_payload.action)
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -83,14 +60,9 @@ jobs:
           MAX_DAILY_TOKENS: ${{ vars.MAX_DAILY_TOKENS || '150000' }}
           YS_REVIEW_WEBHOOK_URL: ${{ vars.YS_REVIEW_WEBHOOK_URL || secrets.YS_REVIEW_WEBHOOK_URL || 'https://telegram-review.yoursanctuary-growth.workers.dev' }}
           DISPATCH_PAYLOAD: ${{ toJson(github.event.client_payload) }}
-          MANUAL_ACTION: ${{ inputs.action }}
-          MANUAL_PROMPT: ${{ inputs.prompt }}
-          MANUAL_UPDATE_ID: ${{ inputs.update_id }}
-          MANUAL_DRAFT_ID: ${{ inputs.draft_id }}
           POSTZEN_ANALYTICS_READONLY_KEY: ${{ secrets.POSTZEN_ANALYTICS_READONLY_KEY }}
           YANDEX_METRIKA_READONLY_TOKEN: ${{ secrets.YANDEX_METRIKA_READONLY_TOKEN }}
           INSTAGRAM_INSIGHTS_READONLY_TOKEN: ${{ secrets.INSTAGRAM_INSIGHTS_READONLY_TOKEN }}
-          YS_QUALIFICATION_PUSH: ${{ github.event_name == 'push' && '1' || '0' }}
           YS_MEDIA_PRODUCTION_ENABLED: '1'
           YS_IMAGEGEN_BRIDGE_ENABLED: '1'
           GH_TOKEN: ${{ github.token }}
@@ -123,5 +95,5 @@ jobs:
             state/media/instant/qualification-*/**
             reports/agent/*.json
           if-no-files-found: ignore
-          retention-days: ${{ inputs.action == 'photo_validation' && 14 || 3 }}
+          retention-days: 3
 
