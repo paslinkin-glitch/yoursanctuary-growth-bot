@@ -107,6 +107,7 @@ class D1Bridge:
         self.bot_token = (bot_token or "").strip()
         self.session = session or requests.Session()
         self._oidc_token = ""
+        self._oidc_fetched_at = 0.0
 
     @classmethod
     def from_env(cls, payload: Optional[Dict[str, Any]] = None) -> Optional["D1Bridge"]:
@@ -127,7 +128,7 @@ class D1Bridge:
         oidc_url = env("ACTIONS_ID_TOKEN_REQUEST_URL")
         oidc_auth = env("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
         if oidc_url and oidc_auth:
-            if not self._oidc_token:
+            if not self._oidc_token or time.monotonic()-self._oidc_fetched_at>=120:
                 res = self.session.get(
                     oidc_url,
                     params={"audience": AUDIENCE},
@@ -137,6 +138,9 @@ class D1Bridge:
                 )
                 if res.status_code == 200:
                     self._oidc_token = str(res.json().get("value") or "")
+                    self._oidc_fetched_at = time.monotonic()
+                else:
+                    self._oidc_token = ""
             if self._oidc_token:
                 headers["Authorization"] = f"Bearer {self._oidc_token}"
         if self.bot_token:

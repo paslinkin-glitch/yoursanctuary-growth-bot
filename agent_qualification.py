@@ -1,5 +1,5 @@
 """One owner-requested real qualification run. No public publishing or queue claims."""
-import hashlib, json, logging, time
+import hashlib, json, logging, re, time
 from datetime import datetime, timezone
 from pathlib import Path
 from config import BASE_DIR, env
@@ -19,17 +19,26 @@ def run_qualification(runner,classify_prompt,directory):
         raise RuntimeError("Квалификация только по подтверждённому событию main")
     if env("GITHUB_RUN_ATTEMPT","1")!="1":
         log.warning("QUALIFICATION_NO_REPEAT");return 2
+    request_id="run-"+env("GITHUB_RUN_ID","unknown")
+    if env("GITHUB_EVENT_NAME")=="push":
+        req=json.loads((BASE_DIR/"agent"/"qualification-request.json").read_text(encoding="utf-8"))
+        request_id=str(req.get("request_id",""))
+        expiry=datetime.fromisoformat(str(req.get("expires_at","")).replace("Z","+00:00"))
+        if (not re.fullmatch(r"qualification-[0-9a-z-]{8,64}",request_id) or
+                req.get("allow_private_delivery") is not True or req.get("allow_publication") is not False or
+                expiry<=datetime.now(timezone.utc)):
+            raise RuntimeError("Разовое разрешение на квалификацию отсутствует или истекло")
     # Dedicated temporary namespace; not a real Telegram task ID or catalog entry.
     directory=Path(directory)/("qualification-"+env("GITHUB_RUN_ID","unknown"))
     directory.mkdir(parents=True,exist_ok=True)
     summary=directory/"summary.json"
-    persisted=BASE_DIR/"reports"/"qualification"/("run-"+env("GITHUB_RUN_ID","unknown")+".json")
+    persisted=BASE_DIR/"reports"/"qualification"/(request_id+".json")
     if persisted.exists():raise RuntimeError("Испытание уже зафиксировано; повтор внешних эффектов запрещён")
     budget=runner.router.tracker
     day=datetime.now(timezone.utc).date().isoformat()
     rows=[];entries=[];sent=[]
     def save():
-        out={"mode":"actual_module_qualification","run_id":env("GITHUB_RUN_ID"),
+        out={"mode":"actual_module_qualification","request_id":request_id,"run_id":env("GITHUB_RUN_ID"),
              "results":rows,"tokens_used":budget.used_tokens,"token_budget":budget.run_budget,
              "daily_tokens_before":budget.daily_used_start,"publications":0,"queue_claims":0,
              "private_delivery":sent}
