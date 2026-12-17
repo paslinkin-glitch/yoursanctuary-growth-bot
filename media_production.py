@@ -18,6 +18,7 @@ from imagegen_bridge import request_imagegen
 from media_pipeline import DESIGN,render_editorial_photo,build_video_reel,probe_video,VideoContinuityError,sharpness_metrics,sharpness_metrics_from_frames,reel_plan_preview
 from qa_gate import audit_photo
 from operator_contract import photo_no_text_exception,photo_title_valid,load_contract
+from reel_brief import requested_reel_title
 from ai_client import extract_json_object
 CAT=BASE_DIR/"agent/material-catalog.json"
 BENCH=BASE_DIR/"chatgpt-inbox/agent-task-318525769.quality.json"
@@ -732,7 +733,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
             brand="Твое пространство" if purpose=="ad" and photo_policy["required"] else ""
             producer_brief+="\nОбязательный титр на фото: "+title+("; подзаголовок: "+subtitle if subtitle else "") if photo_policy["required"] else "\nВладелец явно заказал фото без видимого текста."
         else:
-            title=str(route.get("visual_title") or "") if (purpose=="ad" or re.search(r"(?i)титр|надпись|заголовок|текст на",prompt)) else ""
+            explicit_title=requested_reel_title(prompt)
+            title=explicit_title or (str(route.get("visual_title") or "") if (purpose=="ad" or re.search(r"(?i)титр|надпись|заголовок|текст на",prompt)) else "")
             if re.search(r"(?i)титр|надпись|заголовок|текст на",prompt) and not re.search(r"(?i)без (?:текста|надписей|титров|типографики)",prompt) and not title:raise RuntimeError("Не сформирован обязательный титр")
             subtitle=str(route.get("visual_subtitle") or "") if title else ""
             brand="Твое пространство" if purpose=="ad" else ""

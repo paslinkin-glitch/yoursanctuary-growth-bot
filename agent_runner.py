@@ -41,6 +41,7 @@ from media_pipeline import build_video_reel, render_editorial_photo
 from qa_gate import QAResult, audit_photo, audit_text, audit_video, media_caption_policy, caption_policy_instruction
 from operator_contract import load_contract, text_gate_passed
 from media_production import prepare_media, checkpoint as media_checkpoint, run_cli as media_cli, dump as media_dump, CAT as MEDIA_CATALOG, git_run as media_git
+from reel_brief import parse_short_reel_brief
 from cloud_visual_qa import exact_hash, VisualTransportError
 from stock_media import StockAggregator, StockCandidate
 from telegram_client import TelegramAPI, TelegramError
@@ -532,7 +533,9 @@ class InstantAgentRunner:
         log.info("OPERATOR_MANIFEST_SHA256=%s", contract.sha256)
         tokens_before = self.router.tracker.used_tokens
         calls_before = len(self.router.tracker.history)
-        effective_prompt = prompt if not revision_context else f"{prompt}\n\n[Переделка]: {revision_context}"
+        short_brief = parse_short_reel_brief(prompt)
+        source_prompt = short_brief.prompt if short_brief else prompt
+        effective_prompt = source_prompt if not revision_context else f"{source_prompt}\n\n[Переделка]: {revision_context}"
         if requested_kind(effective_prompt)=="decision":
             raise RuntimeError("Команда выбора по прежнему запросу не является текстовым поручением. Нет проверенного маршрута восстановления исходного запроса и claim в текущем исполнителе; повторное производство запрещено.")
         if requested_kind(effective_prompt)=="analytics":
@@ -573,7 +576,12 @@ class InstantAgentRunner:
             route_info=resume["route"]
         else:
             route_info = classify_prompt(effective_prompt, self.router)
+        if short_brief:
+            route_info["visual_title"] = short_brief.title
+            route_info["visual_subtitle"] = ""
         kind = route_info["kind"]
+        if short_brief and kind != "video":
+            raise RuntimeError("Шаблон короткого поручения Reels требует видеомаршрут")
         draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"
         if kind in {"photo","video"} and not env_bool("YS_MEDIA_PRODUCTION_ENABLED",False):
             raise RuntimeError("Медиаконвейер проходит техническую проверку; выдача ещё не разрешена")
@@ -589,6 +597,12 @@ class InstantAgentRunner:
             text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,
                                media_policy=media_caption_policy(effective_prompt,kind))
             if not text_gate_passed(text_qa):raise RuntimeError("Подпись требует новой проверки")
+        elif short_brief:
+            caption=short_brief.caption
+            text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,
+                               media_policy=media_caption_policy(effective_prompt,kind))
+            if not text_gate_passed(text_qa):
+                raise RuntimeError("Подпись из короткого поручения не прошла обязательную проверку по манифесту: "+("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
         else:
             caption,text_qa=self.prepare_caption(effective_prompt,route_info)
 
@@ -868,13 +882,16 @@ class InstantAgentRunner:
             if idx >= RUN_LIMITS["max_tasks"]:
                 break
             uid = int(item["update_id"])
-            if requested_kind(item["prompt"])=="video":
-                match=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",item["prompt"])
+            raw_prompt = str(item["prompt"])
+            short_brief = parse_short_reel_brief(raw_prompt)
+            admission_prompt = short_brief.prompt if short_brief else raw_prompt
+            if requested_kind(admission_prompt)=="video":
+                match=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",admission_prompt)
                 seconds=int(match.group(1)) if match else 12
-                title=bool(re.search(r"(?i)реклам|баннер|промо|титр|надпись|заголовок|текст на",item["prompt"]))
-                shots=reel_control.shot_count(item["prompt"])
+                title=bool(re.search(r"(?i)реклам|баннер|промо|титр|надпись|заголовок|текст на",admission_prompt))
+                shots=reel_control.shot_count(admission_prompt)
                 required=reel_control.admission(seconds,title,shots) if 8<=seconds<=18 and (shots is None or 2<=shots<=8) else 600
-                if reel_resume.requested(item["prompt"]):required=4500
+                if reel_resume.requested(raw_prompt):required=4500
                 available=reel_control.available(self.router.tracker)
                 if available<required:
                     log.warning("REEL_DEFERRED_BEFORE_CLAIM uid=%s required=%s available=%s run=%s daily=%s",

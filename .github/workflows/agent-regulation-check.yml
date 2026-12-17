@@ -27,6 +27,8 @@ on:
       - 'agent/*.test.mjs'
       - 'reel_control.py'
       - 'reel_resume.py'
+      - 'reel_brief.py'
+      - 'agent/brief-templates.md'
       - 'agent_runner.py'
       - 'agent_execution.py'
       - 'agent_qualification.py'
