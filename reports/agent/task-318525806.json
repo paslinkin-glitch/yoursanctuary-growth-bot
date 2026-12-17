@@ -1,0 +1,194 @@
+{
+  "update_id": 318525806,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Проверка не завершена: Временная проверка группы 5: кадр 3/5 не подтверждён. После сохранения архива в течение 3 суток: Продолжи проверку рилс №318525806",
+  "tokens_used": 33037,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1041,
+      "completion_tokens": 130,
+      "total_tokens": 1171,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 749,
+      "completion_tokens": 56,
+      "total_tokens": 805,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 847,
+      "completion_tokens": 27,
+      "total_tokens": 874,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 170,
+      "total_tokens": 1644,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 134,
+      "total_tokens": 1608,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 157,
+      "total_tokens": 1631,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 147,
+      "total_tokens": 1621,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 186,
+      "total_tokens": 1660,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 154,
+      "total_tokens": 1628,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 178,
+      "total_tokens": 1652,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 213,
+      "total_tokens": 1687,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1474,
+      "completion_tokens": 148,
+      "total_tokens": 1622,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 4225,
+      "completion_tokens": 238,
+      "total_tokens": 4463,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1815,
+      "completion_tokens": 130,
+      "total_tokens": 1945,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1819,
+      "completion_tokens": 130,
+      "total_tokens": 1949,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1821,
+      "completion_tokens": 122,
+      "total_tokens": 1943,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1821,
+      "completion_tokens": 130,
+      "total_tokens": 1951,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1821,
+      "completion_tokens": 32,
+      "total_tokens": 1853,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 630,
+      "completion_tokens": 34,
+      "total_tokens": 664,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 630,
+      "completion_tokens": 36,
+      "total_tokens": 666,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    }
+  ],
+  "run_tokens_used": 33037,
+  "kind": "video",
+  "causes": [
+    "coverage"
+  ]
+}
