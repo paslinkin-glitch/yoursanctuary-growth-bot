@@ -82,7 +82,15 @@ function validVisualMetrics(m) {
 }
 function checked(condition, message) { if (!condition) throw new Error(message); }
 
-// OPERATOR 3.1 §6.1: fatal-defect veto and unrounded weighted artistic score.
+// OPERATOR 3.1 §§6.1–6.2: always veto fatal defects; enforce the weighted threshold after owner calibration.
+function hasOwnerReference() {
+  try {
+    return readFileSync(new URL("./owner-reference.json", import.meta.url), "utf8").trim().length > 0;
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error; // Unexpected filesystem errors must not silently relax the gate.
+  }
+}
 const COMMON_ART_CRITERIA = ["meaning", "composition", "typography", "realism", "color", "originality"];
 export const ART_CRITERIA = Object.freeze({
   image: Object.freeze([...COMMON_ART_CRITERIA]),
@@ -124,7 +132,9 @@ function validateArtScores(check, r, kind) {
     const w=ART_WEIGHTS[kind][key]; weighted+=scores[key]*w; weight+=w;
   }
   const minimum = kind === "video_review" ? 8 : 8.5;
-  checked(weighted >= minimum * weight, "Weighted artistic score below " + minimum + ": " + (weighted/weight));
+  if (hasOwnerReference()) {
+    checked(weighted >= minimum * weight, "Weighted artistic score below " + minimum + ": " + (weighted/weight));
+  }
 }
 
 // Fail closed if source search has not been recorded before rendering/generation.
