@@ -1,0 +1,90 @@
+{
+  "update_id": 318525779,
+  "draft_id": "d318525779_0f035d3c",
+  "prompt": "Подготовь атмосферный пост о  проекте согласно манифесту. Не публикуй.",
+  "kind": "text",
+  "route": {
+    "kind": "text",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "calm morning light window",
+      "quiet nature atmosphere minimal",
+      "soft mist forest path"
+    ],
+    "visual_title": "",
+    "visual_subtitle": "",
+    "needs_text_caption": true
+  },
+  "tokens_used": 4494,
+  "run_tokens_used": 4494,
+  "token_budget": 30000,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 594,
+      "completion_tokens": 64,
+      "total_tokens": 658,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 565,
+      "completion_tokens": 269,
+      "total_tokens": 834,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 881,
+      "completion_tokens": 213,
+      "total_tokens": 1094,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 790,
+      "completion_tokens": 213,
+      "total_tokens": 1003,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 825,
+      "completion_tokens": 80,
+      "total_tokens": 905,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    }
+  ],
+  "operator_manifest_sha256": "1473dc510c0e782d0f08f904fd5c62e85889ff0dd1d801b9d6f3c354e1cf8945",
+  "qa_passed": true,
+  "qa_checks": {
+    "deterministic": {
+      "passed": true,
+      "issues": [],
+      "chars": 681
+    },
+    "ai_qa": {
+      "status": "pass",
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "score": 9,
+      "issues": [],
+      "tokens": 905
+    }
+  },
+  "artifact_sha256": "",
+  "stock_sources": [],
+  "stock_search_summary": [],
+  "telegram_message_id": 238
+}
