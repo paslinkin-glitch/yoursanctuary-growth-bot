@@ -174,7 +174,7 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
         checks["source_and_rights"]=check("Лицензированная фотография с официальной страницы и автором.",source_url=stock[0].page_url,license_url=stock[0].license_url,author=stock[0].author,source_sha256=stock[0].sha256)
         checks["visual_quality"]=check(obs["composition"]+"; "+obs["realism"])
         anatomy={x:review[x] for x in ("people_visible","hands_visible","fingers_visible","object_contact_visible")}
-        checks["anatomy_and_interaction"]=check(review["anatomy_observation"],reviewed_sha256=sha,full_and_detail_inspected=True,critical_defects=0,observation=review["anatomy_observation"],**anatomy,**{dst:"pass" if anatomy[src] else "not_visible" for src,dst in (("people_visible","body"),("hands_visible","hands"),("fingers_visible","fingers"),("object_contact_visible","object_contact"))})
+        checks["anatomy_and_interaction"]=check(review["anatomy_observation"],reviewed_sha256=sha,full_and_detail_inspected=True,detail_inspections=review.get("detail_inspections",[]),critical_defects=0,observation=review["anatomy_observation"],**anatomy,**{dst:"pass" if anatomy[src] else "not_visible" for src,dst in (("people_visible","body"),("hands_visible","hands"),("fingers_visible","fingers"),("object_contact_visible","object_contact"))})
         checks["art_direction_and_compositing"]=check(obs["meaning"]+"; "+obs["composition"])
         checks["delivery_link"]=check("Точный локальный SHA и подтверждённая отдельным техническим тестом передача оригинала в личный Telegram. Реальная доставка этого файла будет подтверждена отдельно.",transport="telegram_private_document",prepared_only=True,technical_probe=DOC_TEST)
     else:

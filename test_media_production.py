@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from PIL import Image
 from config import BASE_DIR
-from cloud_visual_qa import WEIGHTS,review_video,exact_hash
+from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
 from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight
@@ -97,6 +97,21 @@ class ProductionTests(unittest.TestCase):
                 return {"passed":True,"same_artistic_language":True,"no_duplicate_story_or_scene":True,"selected_source_ids":["B"],"feasible_plan":OBS,"catalog_comparison":OBS},{"reviewer_ref":"mock","model":"mock","usage":{}}
         _,_,_,_,selected=preflight(Reviewer(),candidates,"fixture","history","reference",self.work,"photo","organic",excluded_sequences=[[0]],cached_inspections=cached)
         self.assertEqual(selected,[1])
+    def test_final_photo_single_view_and_all_details(self):
+        path=self.work/"final.png";Image.new("RGB",(1080,1350),"blue").save(path)
+        class Reviewer:
+            def __init__(self):self.calls=0
+            def request(self,prompt,images):
+                assert len(images)==1
+                self.calls+=1
+                if self.calls==1:
+                    d=art("photo");d["artistic_scores"]={};return d,{"reviewer_ref":"bad"}
+                if self.calls==2:return art("photo"),{"reviewer_ref":"art","model":"mock"}
+                return {"inspected":True,"passed":True,"critical_defects":0,"issues":[],"observation":OBS},{"reviewer_ref":"detail-"+str(self.calls),"model":"mock"}
+        reviewer=Reviewer()
+        result=review_photo(path,reviewer,"fixture","caption","history","ref")
+        self.assertEqual(reviewer.calls,7);self.assertEqual(len(result["detail_inspections"]),5)
+        self.assertEqual(result["reviewed_sha256"],exact_hash(path))
     def test_missing_inspection_still_blocks(self):
         candidates=self.sources("photo")
         for i,c in enumerate(candidates):
