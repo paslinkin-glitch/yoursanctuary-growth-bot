@@ -7,6 +7,7 @@
 в Telegram с кнопками согласования и публикации.
 """
 from __future__ import annotations
+import reel_control
 
 import ipaddress
 import json
@@ -815,11 +816,26 @@ class InstantAgentRunner:
         for idx, item in enumerate(task_order(tasks)):
             if idx >= RUN_LIMITS["max_tasks"]:
                 break
-            if self.router.tracker.remaining_run_tokens()<600 or self.router.tracker.remaining_daily_tokens()<600:
-                log.warning("TOKEN_BUDGET_REACHED %s", self.router.tracker.used_tokens)
-                break
             uid = int(item["update_id"])
+            if requested_kind(item["prompt"])=="video":
+                match=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",item["prompt"])
+                seconds=int(match.group(1)) if match else 10
+                title=bool(re.search(r"(?i)реклам|промо|титр|надпись|заголовок|текст на",item["prompt"]))
+                required=reel_control.admission(seconds,title) if 4<=seconds<=12 else 600
+                if reel_control.available(self.router.tracker)<required:
+                    log.warning("REEL_DEFERRED_BEFORE_CLAIM uid=%s required=%s",uid,required)
+                    if str(payload.get("update_id"))==str(uid) and self.telegram:
+                        try:
+                            if self.d1.pause_state().get("paused")==0:
+                                self.telegram.send_message(self._require_private_admin(),f"Поручение №{uid} в очереди. Остатка лимита не хватит на монтаж и проверку. Обработка возможна при следующем запуске с достаточным лимитом.")
+                        except Exception:
+                            log.warning("REEL_DEFER_NOTICE_UNCONFIRMED uid=%s",uid)
+                    failures+=1
+                    continue
             if self.d1.fetch_pending_tasks().get("paused") != 0:
+                break
+            if reel_control.available(self.router.tracker)<600:
+                failures+=1
                 break
             # Claim immediately before work, not an entire batch up front.
             # Unprocessed tasks remain queued when the token budget/pause stops us.
@@ -857,7 +873,7 @@ class InstantAgentRunner:
                             break
                         msg = self.telegram.send_message(
                             self.telegram.admin_chat_id,
-                            f"Блокер: {str(exc)[:300]}. Поручение №{uid}.",
+                            f"Поручение №{uid} не выполнено. {str(exc)[-300:]}",
                         )
                         if msg.get("message_id"):
                             _save_report(str(uid),{**report_payload,"telegram_message_id":msg["message_id"]})

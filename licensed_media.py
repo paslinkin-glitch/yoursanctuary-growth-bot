@@ -143,14 +143,14 @@ def rank_video_candidates(found,query):
         return relevant,crop
     return sorted(found,key=score,reverse=True)
 
-def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0):
+def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=3):
     """At most 3 owner-derived queries; materialize 2–5 actual eligible choices."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
     excluded_u|={normalize_source(u) for u in stock.used_urls if u.startswith("https://")}
     candidates=[]; searches=[]; refs=set(); downloaded_hashes=set()
     # Unsplash API guidelines disallow automated use. Other catalog scrapes lack individual proof.
-    limit=3  # bounded shortlist; each candidate still gets an independent review
+    limit=max(1,min(3,video_limit)) if kind=="video" else 3  # bounded shortlist; each candidate still gets an independent review
     unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:3]
     providers=("pexels","pixabay","wikimedia") if kind=="video" else ("pixabay","pexels","wordpress","flickr","wikimedia","stocksnap")
     if search_round:
@@ -214,4 +214,3 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         raise SourceExhausted("Нет двух завершённых поисков по разным лицензированным фотобанкам",candidates,searches)
     if len(candidates)<2:raise SourceExhausted("Нет двух разных скачанных источников с доказанными правами и происхождением",candidates,searches)
     return candidates,searches
-

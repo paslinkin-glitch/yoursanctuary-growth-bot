@@ -77,3 +77,54 @@ class ExecutionTests(unittest.TestCase):
             obs=data["posts"][0]["reelObservations"][0];self.assertEqual(obs["observedAt"],"2026-12-17T10:00:00.000Z")
             self.assertEqual(remember_postzen_reels(report,root,run_id="123457",now=now)["added"],0)
             self.assertEqual(refresh_reel_observations(root,collect=lambda _:self.fail("cached observation must not be polled"),now=now)["status"],"cached")
+
+class ReelsControlTests(unittest.TestCase):
+    def test_no_claim_on_low_daily_or_run_balance(self):
+        from agent_runner import InstantAgentRunner
+        from ai_client import TokenBudgetTracker
+        from unittest.mock import Mock
+        for per_run,daily in ((60000,13844),(1500,300000),(60000,0)):
+            runner=Mock()
+            runner.router.tracker=TokenBudgetTracker(run_budget=per_run,daily_budget=daily)
+            runner.d1.fetch_pending_tasks.return_value={"paused":0,"tasks":[{"prompt":"Рекламный Reels","update_id":101}]}
+            self.assertEqual(InstantAgentRunner.run_event(runner,{}),2)
+            runner.d1.claim_task.assert_not_called()
+            runner.process_task.assert_not_called()
+            runner.telegram.send_message.assert_not_called()
+
+    def test_regular_limit_allows_admission(self):
+        from reel_control import admission
+        for s in range(4,13):
+            self.assertLessEqual(admission(s,True),30000)
+
+    def test_cache_integrity_expiry(self):
+        from reel_control import remember,recall
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            remember("a",{"result":"valid"},root)
+            self.assertEqual(recall("a",root),{"result":"valid"})
+            with patch("reel_control.time.time",return_value=9999999999):
+                self.assertIsNone(recall("a",root))
+            p=root/"a.json"
+            p.write_text(p.read_text().replace("valid","changed"))
+            self.assertIsNone(recall("a",root))
+
+    def test_exact_context_required(self):
+        from reel_control import inspection_key
+        from types import SimpleNamespace
+        c=SimpleNamespace(sha256="a",page_url="page",license_url="terms",author="owner")
+        key=inspection_key(c,"prompt","image","model")
+        for field in vars(c):
+            old=getattr(c,field)
+            setattr(c,field,"changed")
+            self.assertNotEqual(key,inspection_key(c,"prompt","image","model"))
+            setattr(c,field,old)
+        self.assertNotEqual(key,inspection_key(c,"new","image","model"))
+
+    def test_motion_stays_close_and_ignores_isolated_flash(self):
+        from reel_control import best_opening
+        self.assertEqual(best_opening([bytes([0])]*15,1,0),0)
+        self.assertEqual(best_opening([bytes([0])]*5+[bytes([255])]*10,1,0),0)
+        frames=[bytes([x]) for x in [0,0,0,0,0,0,20,40,60,80,100,100,100]]
+        self.assertTrue(0<best_opening(frames,1,0)<=1)

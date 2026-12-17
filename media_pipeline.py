@@ -445,6 +445,22 @@ def build_video_reel(
     if edit_revision and edit_plan:
         edit_plan=[{**r,"start_fraction":1-float(r["start_fraction"])} for r in edit_plan]
     timeline=reel_timeline(clean_clips,total_seconds,edit_plan)
+    # Probe only the opening around the approved in-point, without audio or synthesis.
+    from reel_control import best_opening
+    opening=timeline[0]
+    start,end=windows[0]
+    left=max(0,opening["start"]-1.25)
+    span=min(end-start-left,opening["duration"]+2.5)
+    raw=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-ss",str(start+left),
+        "-i",str(valid_clips[0][0]),"-t",str(span),"-an","-vf",
+        "fps=4,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
+        "-f","rawvideo","-"],timeout=45)
+    samples=[raw[i:i+2304] for i in range(0,len(raw)-2303,2304)]
+    proposed=opening["start"]
+    offset=left+best_opening(samples,opening["duration"],proposed-left)
+    if abs(offset-proposed)<=1 and offset+opening["duration"]+.1<=end-start:
+        opening["start"]=offset
+    opening["motion_adjustment_seconds"]=round(opening["start"]-proposed,3)
     for row,(a,b),scan in zip(timeline,windows,scans):
         row["start"]=round(row["start"]+a,3)
         row["source_clean_window"]=[round(a,3),round(b,3)]
