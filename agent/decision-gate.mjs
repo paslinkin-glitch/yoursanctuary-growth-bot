@@ -68,7 +68,7 @@ export function runLimitsAt(started_at_ms){
   const p=JSON.parse(readFileSync(new URL("./temporary-token-budget.json",import.meta.url),"utf8"));
   const start=Date.parse(p.starts_at),end=Date.parse(p.expires_at);
   const ownerTestWindow=p.starts_at==="2026-12-17T22:00:00Z"&&p.expires_at==="2026-12-18T00:00:00Z";
-  const dailyCeiling=ownerTestWindow?700000:300000;
+  const dailyCeiling=ownerTestWindow?800000:300000;
   if(start<=started_at_ms&&started_at_ms<end&&end-start<=86400000&&
      Number.isSafeInteger(p.token_budget)&&p.token_budget>=RUN_LIMITS.token_budget&&p.token_budget<=2*RUN_LIMITS.token_budget&&
      Number.isSafeInteger(p.max_daily_tokens)&&p.max_daily_tokens>=150000&&p.max_daily_tokens<=dailyCeiling)

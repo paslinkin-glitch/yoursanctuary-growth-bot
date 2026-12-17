@@ -23,12 +23,12 @@ class TemporaryBudgetTest(unittest.TestCase):
                 "starts_at": "2026-12-17T22:00:00Z",
                 "expires_at": "2026-12-18T00:00:00Z",
                 "token_budget": 80000,
-                "max_daily_tokens": 700000,
+                "max_daily_tokens": 800000,
             }))
             with patch.object(config, "BASE_DIR", root):
                 inside = config.run_limits_at(datetime(2026, 12, 17, 23, tzinfo=timezone.utc))
                 expired = config.run_limits_at(datetime(2026, 12, 18, 0, tzinfo=timezone.utc))
-        self.assertEqual((inside["token_budget"], inside["max_daily_tokens"]), (80000, 700000))
+        self.assertEqual((inside["token_budget"], inside["max_daily_tokens"]), (80000, 800000))
         self.assertEqual((expired["token_budget"], expired["max_daily_tokens"]), (80000, 150000))
 
     def test_dated_policy_is_bounded(self):
