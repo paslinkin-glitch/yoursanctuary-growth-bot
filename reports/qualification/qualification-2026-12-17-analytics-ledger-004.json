@@ -1,0 +1,45 @@
+{
+  "mode": "actual_module_qualification",
+  "request_id": "qualification-2026-12-17-analytics-ledger-004",
+  "run_id": "50058228980",
+  "scope": [
+    "analytics"
+  ],
+  "results": [
+    {
+      "module": "analytics",
+      "status": "verified",
+      "verified_sources": 1,
+      "summary": "postzen: Reels с фактическими метриками — 20. Снимки на 2026-12-17T12:58:26.199Z.\nhttps://www.instagram.com/reel/Dg9q57goJiB/: просмотры 8, охват 6\nhttps://www.instagram.com/reel/Dg65SjOIfRu/: просмотры 175, охват 155\nhttps://www.instagram.com/reel/Dg5Oc6PoUXI/: просмотры 141, охват 132\nСравнение эффективности требует одинакового возраста публикаций.",
+      "ledger": {
+        "status": "verified",
+        "added": 40,
+        "missing_provider_timestamps": 1,
+        "observed_at": "2026-12-17T12:58:26.199Z"
+      }
+    },
+    {
+      "module": "publication",
+      "status": "not_executed",
+      "reason": "Без разрешения на конкретный материал ничего не публикуется; write-маршрут PostZen не подтверждён."
+    },
+    {
+      "module": "external_trends",
+      "status": "unverified",
+      "signals": {
+        "status": "insufficient_sample",
+        "external_market_trends": "unverified",
+        "observations": [],
+        "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+        "observed_as_of": "2026-12-17T12:58:27.612822+00:00"
+      },
+      "reason": "Нет фактической авторизованной внешней ленты трендов; собственные наблюдения не подтверждают рыночный тренд."
+    }
+  ],
+  "tokens_used": 0,
+  "token_budget": 60000,
+  "daily_tokens_before": 246402,
+  "publications": 0,
+  "queue_claims": 0,
+  "private_delivery": []
+}
