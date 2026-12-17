@@ -110,7 +110,27 @@ export function validateImageSearch(c, generationOnly = false) {
   return true;
 }
 
-export function assess(report) {
+
+// New owner-approved policy is enforced for current photo production; historical receipts remain readable.
+function validatePhotoTypography(r) {
+  const c=r.checks.typography_mobile, art=r.checks.independent_art_review, bbox=r.checks.owner_benchmark?.export_metrics?.title_bbox_pct;
+  checked(c?.status==="pass" && c.policy==="photo_title_v1" && typeof c.required==="boolean" &&
+    typeof c.owner_no_text==="boolean" && c.required!==c.owner_no_text && c.reviewed_sha256===r.artifact_sha256,
+    "New photo requires explicit editorial typography policy evidence");
+  const norm=s=>String(s||"").normalize("NFKC").trim().toLowerCase().replace(/\s+/gu," ");
+  if(c.required){
+    checked(c.text_visible===true&&art?.text_visible===true&&Number.isInteger(art.artistic_scores?.typography)&&
+      nonempty(c.authored_title)&&nonempty(c.observed_title)&&norm(c.authored_title)===norm(c.observed_title)&&
+      c.mobile_readable===true&&nonempty(c.type_layout)&&Array.isArray(bbox)&&bbox[2]>0&&bbox[3]>0,
+      "Mandatory photo title missing, not transcribed or unreadable at mobile scale");
+  }else{
+    checked(nonempty(c.owner_exception)&&/без\s+(?:(?:каких[- ]либо|любых|всяких)\s+)?(?:текста|надпис(?:и|ей)|типографики|титр(?:а|ов)|заголовк(?:а|ов))|никак(?:ого|их|ой)\s+(?:текста|надписей|типографики|титров|заголовков)|не\s+(?:добавляй(?:те)?|накладывай(?:те)?|используй(?:те)?|пиши(?:те)?)\s+(?:на\s+(?:фото|изображении|картинке)\s+)?(?:текст|надписи|типографику|титры|заголовок)/iu.test(c.owner_exception)&&
+      c.text_visible===false&&art?.text_visible===false&&bbox===null&&!nonempty(c.authored_title)&&!nonempty(c.observed_title),
+      "A text-free photo requires the owner's explicit exception and corroborated absence");
+  }
+}
+
+export function assess(report,{requirePhotoTypography=false}={}) {
   checked(report && Array.isArray(report.requested) && report.requested.length > 0, "requested must be a nonempty stage list");
   checked(Array.isArray(report.results), "results must be an array");
   const ids = new Set();
@@ -235,6 +255,7 @@ export function assess(report) {
       }
       checked(check.repairable === undefined || (check.status === "fail" && typeof check.repairable === "boolean"), "repairable only applies to failures");
     }
+    if(kind==='image' && (requirePhotoTypography || report.photo_typography_policy_version===1) && r.checks?.typography_mobile?.status==='pass')validatePhotoTypography(r);
     byId.set(r.id, r);
   }
   const stages = report.requested.map(({id,kind}) => {

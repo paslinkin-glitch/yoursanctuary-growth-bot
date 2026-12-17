@@ -10,6 +10,8 @@ from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_
 from licensed_media import acquire_verified
 from media_pipeline import render_editorial_photo,build_video_reel,probe_video
 from qa_gate import audit_photo
+from operator_contract import photo_no_text_exception,photo_title_valid,load_contract
+from ai_client import extract_json_object
 CAT=BASE_DIR/"agent/material-catalog.json"
 BENCH=BASE_DIR/"chatgpt-inbox/agent-task-318525769.quality.json"
 ART=BASE_DIR/"agent/design-system/ART_REVIEW_2026-12-16.md"
@@ -160,6 +162,12 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
     checks["brand_and_readability"]=check(review["brand_observation"],reviewed_sha256=sha,forbidden_slogan_absent=True,legacy_logo_absent=True,public_name_visible=review["public_name_visible"],public_name=review.get("public_name"),observation=review["brand_observation"])
     checks["typography_mobile"]=check(obs["typography"],text_visible=review["text_visible"],reviewed_sha256=sha)
     if kind=="photo":
+        policy=meta.get("photo_typography")
+        gate_assert(policy and policy.get("policy")=="photo_title_v1" and type(policy.get("required")) is bool and type(policy.get("owner_no_text")) is bool and policy["owner_no_text"] is not policy["required"],"Нет обязательного правила типографики фото")
+        gate_assert(review.get("text_visible") is policy["required"],"Отсутствует обязательная типографика или нарушен запрос без текста")
+        gate_assert(not policy["required"] or (photo_title_valid(meta.get("authored_title")) and review.get("mobile_title_readable") is True and review.get("mobile_title_transcription") and review.get("mobile_title_matches") is True),"Не подтверждена читаемость авторского титра")
+        gate_assert(policy["required"] or bool(photo_no_text_exception(policy.get("owner_exception",""))),"Нет явного исключения владельца")
+        checks["typography_mobile"].update(**policy,authored_title=meta.get("authored_title",""),observed_title=review.get("mobile_title_transcription",""),mobile_readable=review.get("mobile_title_readable",False),type_layout=meta.get("type_layout"))
         searches=[]
         for rec in source_searches:
             if not rec.get("completed"):continue
@@ -198,6 +206,7 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
         "requested":[{"id":"caption","kind":"text"},{"id":"media","kind":k}],
         "results":[{"id":"caption","attempts":0,"checks":{key:check(text_evidence) for key in ("intent_and_brand","facts_and_originality","language_and_format")}},
                    {"id":"media","attempts":attempt,"catalog_id":draft_id,"artifact_sha256":sha,"delivery_url":link,"checks":checks}]}
+    if kind=="photo":report["photo_typography_policy_version"]=1
     if kind=="video":
         report["requested"].append({"id":"handoff","kind":"video_handoff"})
         report["results"].append({"id":"handoff","attempts":0,"artifact_sha256":sha,"delivery_url":link,"checks":{
@@ -207,6 +216,22 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
            "delivery_url":link,"title":pre["concept"][:120],"story_key":review["story_key"],"scene_key":review["scene_key"],"description":obs["meaning"],
            "source_sha256s":[c.sha256 for c in stock],"source_refs":[c.page_url for c in stock]}
     return report,entry,stock
+def resolve_photo_typography(runner,prompt,route):
+    exception=photo_no_text_exception(prompt)
+    if exception:return "", "", {"policy":"photo_title_v1","required":False,"owner_no_text":True,"owner_exception":exception}
+    title=" ".join(str(route.get("visual_title") or "").split())
+    subtitle=" ".join(str(route.get("visual_subtitle") or "").split())
+    if not photo_title_valid(title):
+        checkpoint(runner)
+        result=runner.router.complete("draft",load_contract().prompt("Придумай оригинальный русский редакционный титр 1–5 слов для самого изображения, а не подпись к посту. Текст должен быть конкретным, атмосферным, без клише, старого слогана и названия бренда. Верни JSON visual_title и optional visual_subtitle.", "3"),
+            "Поручение владельца: "+prompt[:650]+"\nСюжет: "+str(route.get("concept") or "")[:350],response_json=True,max_tokens=100)
+        data=extract_json_object(result.text)
+        title=" ".join(str(data.get("visual_title") or "").split())
+        subtitle=" ".join(str(data.get("visual_subtitle") or "").split())
+    gate_assert(photo_title_valid(title),"Не сформирован обязательный оригинальный титр изображения")
+    if len(subtitle)>60 or len(subtitle.split())>6 or re.search(r"(?iu)смени мир свайпом|yoursanctuary",subtitle):subtitle=""
+    return title,subtitle,{"policy":"photo_title_v1","required":True,"owner_no_text":False,"owner_exception":""}
+
 def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,excluded_hashes=(),*,validate_only=False):
     gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main","Медиа только в штатном GitHub исполнителе")
     gate_assert(len(caption.encode("utf-16-le"))//2<=600,"Подпись превышает манифест")
@@ -231,12 +256,18 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         work=Path(tmp);checkpoint(runner)
         candidates,searches=acquire_verified(runner.stock,route["stock_queries"],kind,work,lambda:checkpoint(runner),excluded,excluded_refs)
         path=directory/(draft_id+(".png" if kind=="photo" else ".mp4"))
-        # Do not add titles gratuitously; advertising may need a concrete brand line.
-        title=str(route.get("visual_title") or "") if (purpose=="ad" or re.search(r"(?i)титр|надпись|заголовок|текст на",prompt)) else ""
-        if re.search(r"(?i)титр|надпись|заголовок|текст на",prompt) and not re.search(r"(?i)без (?:текста|надписей|титров|типографики)",prompt) and not title:raise RuntimeError("Не сформирован обязательный титр")
-        subtitle=str(route.get("visual_subtitle") or "") if title else ""
-        brand="Твое пространство" if purpose=="ad" else ""
-        if re.search(r"(?i)без (?:текста|надписей|титров|типографики)",prompt):title=subtitle=brand=""
+        # The owner explicitly approved a mandatory editorial title for every new photograph.
+        photo_policy=None
+        if kind=="photo":
+            title,subtitle,photo_policy=resolve_photo_typography(runner,prompt,route)
+            brand="Твое пространство" if purpose=="ad" and photo_policy["required"] else ""
+            producer_brief+="\nОбязательный титр на фото: "+title+("; подзаголовок: "+subtitle if subtitle else "") if photo_policy["required"] else "\nВладелец явно заказал фото без видимого текста."
+        else:
+            title=str(route.get("visual_title") or "") if (purpose=="ad" or re.search(r"(?i)титр|надпись|заголовок|текст на",prompt)) else ""
+            if re.search(r"(?i)титр|надпись|заголовок|текст на",prompt) and not re.search(r"(?i)без (?:текста|надписей|титров|типографики)",prompt) and not title:raise RuntimeError("Не сформирован обязательный титр")
+            subtitle=str(route.get("visual_subtitle") or "") if title else ""
+            brand="Твое пространство" if purpose=="ad" else ""
+            if re.search(r"(?i)без (?:текста|надписей|титров|типографики)",prompt):title=subtitle=brand=""
         if re.search(r"(?i)смени мир свайпом|yoursanctuary",title+" "+subtitle):raise RuntimeError("Устаревший бренд в титре")
         previous=[]; failure=""; rejected=[]; cached_by=None
         for attempt in range(3):
@@ -256,10 +287,12 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 if kind=="photo":
                     size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
                     meta=render_editorial_photo(stock[0].local_path,path,size=size,title=title,subtitle=subtitle,brand_line=brand,crop_anchor=pre["crop_anchor"],color_grade=pre["color_grade"])
+                    meta["photo_typography"]=photo_policy
+                    gate_assert(bool(meta.get("title_bbox_pct"))==photo_policy["required"] and (not photo_policy["required"] or meta.get("authored_title")==title),"Обязательный титр не отрисован")
                     tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
                     stage="независимый визуальный допуск"
-                    review=review_photo(path,reviewer,producer_brief,caption,old_context,ref,title_expected=bool(meta.get("title_bbox_pct")),accepted_catalog=catalog["entries"])
+                    review=review_photo(path,reviewer,producer_brief,caption,old_context,ref,title_expected=photo_policy["required"],expected_title=title if photo_policy["required"] else None,accepted_catalog=catalog["entries"])
                 else:
                     requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
                     seconds=int(requested.group(1)) if requested else 10

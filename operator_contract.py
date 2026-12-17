@@ -46,6 +46,21 @@ def load_contract() -> Contract:
         raise RuntimeError("OPERATOR.md отсутствует или неполон: производство запрещено")
     return Contract(hashlib.sha256(raw).hexdigest(), sections)
 
+# Owner-approved photo rule: a no-title exception must be explicit in the owner's command.
+def photo_no_text_exception(prompt: str) -> str:
+    raw=str(prompt or "")
+    m=re.search(r"(?iu)\b(?:без\s+(?:(?:каких[- ]либо|любых|всяких)\s+)?(?:текста|надпис(?:и|ей)|типографики|титр(?:а|ов)|заголовк(?:а|ов))|никак(?:ого|их|ой)\s+(?:текста|надписей|типографики|титров|заголовков)|не\s+(?:добавляй(?:те)?|накладывай(?:те)?|используй(?:те)?|пиши(?:те)?)\s+(?:на\s+(?:фото|изображении|картинке)\s+)?(?:текст|надписи|типографику|титры|заголовок))\b",raw)
+    if not m:return ""
+    # A request to omit only the chat caption is not permission to omit the visual title.
+    if re.match(r"(?iu)\s+(?:в\s+подписи|под\s+(?:фото|изображением)|в\s+(?:сообщении|описании))",raw[m.end():]):return ""
+    return m.group(0)
+
+def photo_title_valid(value: str) -> bool:
+    t=" ".join(str(value or "").split())
+    return bool(t and len(t)<=60 and len(t.split())<=6 and re.search(r"[А-Яа-яЁё]",t) and
+        not re.search(r"(?iu)смени\s+мир\s+свайпом|yoursanctuary|медитаци|терапи|психоанализ",t) and
+        t.casefold().strip("«»\". !?") not in {"титр","заголовок","название","твое пространство","твоё пространство"})
+
 def text_gate_passed(result) -> bool:
     """No technical-only pass when the actual AI reviewer is absent or failed."""
     review = result.checks.get("ai_qa", {})

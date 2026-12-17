@@ -63,7 +63,7 @@ export function validateTelegramAttachment(body,report,catalog,taskRef,confirm=f
  if(!probe||probe.run_id!==50015449367||probe.job_id!==154175326292||probe.message_id!==240||probe.verified_bytes!==380)
    throw new Error("Verified original-document transport required");
  validateCatalog(catalog);
- const assessed=assess(report);
+ const assessed=assess(report,{requirePhotoTypography:!confirm||report.photo_typography_policy_version===1});
  if(assessed.status!=="ready"||!assessed.stages.some(s=>s.kind==="text"&&s.state==="accepted"))
    throw new Error("Direct delivery requires every stage accepted");
  const stages=assessed.stages.filter(s=>["image","video_review"].includes(s.kind));

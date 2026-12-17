@@ -72,4 +72,21 @@ class VisualGateTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"Повтор ранее принятого"):
                 review_photo(p,reviewer,"test","","","",accepted_catalog=[{"id":"prior","story_key":"winter-bench","scene_key":"other"}])
             self.assertEqual(reviewer.calls,1)
+    def test_expected_title_must_be_read_on_mobile(self):
+        v=valid()
+        v["text_visible"]=True;v["artistic_scores"]["typography"]=9
+        v.update(public_name_visible=False,people_visible=False,hands_visible=False,fingers_visible=False,object_contact_visible=False,
+                 forbidden_slogan_absent=True,legacy_logo_absent=True,anatomy_observation="No person visible in the natural image.",
+                 brand_observation="Title readable with no external logo.",story_key="A quiet abstract winter scene",scene_key="An entirely blue snow field")
+        class Reviewer:
+            def __init__(self,title):self.title=title
+            def request(self,prompt,images):
+                if "artistic_scores" in prompt:return v,{"reviewer_ref":"art","model":"test"}
+                return {"inspected":True,"passed":True,"critical_defects":0,"issues":[],"observation":"Clearly visible lettering and quiet natural background.","visible_title":self.title,"title_readable":True},{"reviewer_ref":"detail","model":"test"}
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"fixture.jpg";Image.new("RGB",(1080,1350),"blue").save(p)
+            with self.assertRaisesRegex(RuntimeError,"Авторский титр не прочитан"):
+                review_photo(p,Reviewer("Другой текст"),"test","","","",title_expected=True,expected_title="Первый свет")
+            result=review_photo(p,Reviewer("Первый свет"),"test","","","",title_expected=True,expected_title="Первый свет")
+            self.assertTrue(result["mobile_title_matches"])
 if __name__=="__main__":unittest.main()

@@ -7,7 +7,8 @@ from config import BASE_DIR
 from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
-from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography
+from operator_contract import photo_no_text_exception
 from licensed_media import select_license
 
 OBS="Concrete test fixture observation of different geometry and natural light."
@@ -45,6 +46,11 @@ class ProductionTests(unittest.TestCase):
         cat=json.loads(CAT.read_text());cat["entries"].append(entry)
         rp=self.work/"receipt.json";cp=self.work/"catalog.json";bp=self.work/"caption.txt"
         dump(rp,report);dump(cp,cat);bp.write_text("A technical fixture.")
+        if kind=="photo":
+            import copy
+            invalid=copy.deepcopy(report);invalid["results"][1]["checks"]["typography_mobile"].pop("policy");dump(rp,invalid)
+            with self.assertRaises(RuntimeError):run_cli(["agent/delivery-gate.mjs","--prepare-telegram",bp,rp,cp,"9999999"])
+            dump(rp,report)
         run_cli(["agent/quality-gate.mjs",rp])
         run_cli(["agent/delivery-gate.mjs","--prepare-telegram",bp,rp,cp,"9999999"])
         with self.assertRaises(RuntimeError):run_cli(["agent/delivery-gate.mjs","--confirm-telegram",bp,rp,cp,"9999999"])
@@ -57,8 +63,25 @@ class ProductionTests(unittest.TestCase):
         src=self.work/"src.png";out=self.work/"output.png"
         Image.new("RGB",(1200,1600),"green").save(src)
         meta=render_editorial_photo(src,out)
+        meta["photo_typography"]={"policy":"photo_title_v1","required":False,"owner_no_text":True,"owner_exception":"без текста"}
         with Image.open(out) as im:self.assertEqual(im.format,"PNG")
         self.verify_receipt("photo",out,{**art("photo"),"reviewed_sha256":exact_hash(out)},meta)
+    def test_photo_title_required_and_explicit_exception(self):
+        self.assertFalse(photo_no_text_exception("Подготовь зимнее утро согласно манифесту"))
+        self.assertTrue(photo_no_text_exception("Фото без каких-либо надписей"))
+        self.assertFalse(photo_no_text_exception("Фото, без текста в подписи"))
+        title,subtitle,policy=resolve_photo_typography(None,"Атмосферное фото",{"visual_title":"Первый свет","visual_subtitle":""})
+        self.assertEqual(title,"Первый свет");self.assertTrue(policy["required"])
+        title,subtitle,policy=resolve_photo_typography(None,"Фото без текста",{"visual_title":"Первый свет"})
+        self.assertEqual(title,"");self.assertTrue(policy["owner_no_text"])
+        src=self.work/"title-source.png";out=self.work/"title.png"
+        Image.new("RGB",(1200,1600),(210,220,235)).save(src)
+        meta=render_editorial_photo(src,out,title="Первый свет",subtitle="Зимнее утро")
+        self.assertIsNotNone(meta["title_bbox_pct"]);self.assertEqual(meta["authored_title"],"Первый свет")
+        meta["photo_typography"]={"policy":"photo_title_v1","required":True,"owner_no_text":False,"owner_exception":""}
+        review=art("photo");review["text_visible"]=True;review["artistic_scores"]["typography"]=9
+        review.update(reviewed_sha256=exact_hash(out),mobile_title_transcription="Первый свет",mobile_title_readable=True,mobile_title_matches=True)
+        self.verify_receipt("photo",out,review,meta)
     def test_video_receipt_and_temporal_sampling(self):
         for i,col in enumerate(("blue","green")):
             subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c="+col+":s=270x480:r=30:d=3","-c:v","libx264",str(self.work/f"v{i}.mp4")],check=True)

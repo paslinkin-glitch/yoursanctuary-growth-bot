@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
 from config import BASE_DIR
 
@@ -117,33 +117,67 @@ def render_editorial_photo(
     clean_brand = (brand_line or "").strip()
 
     text_boxes=[]
+    layout_name=None
     if clean_title or clean_sub or clean_brand:
-        canvas = _add_top_bottom_gradient(fitted.convert("RGBA"), alpha_max=135)
-        draw = ImageDraw.Draw(canvas)
-        pad_x = 84
-        max_w = target_w - pad_x * 2
-
+        canvas=fitted.convert("RGBA")
+        draw=ImageDraw.Draw(canvas)
+        pad=max(64,round(target_w*.075))
+        max_w=round(target_w*.76)
+        # Actual fit, not truncation; a short title is required by the production contract.
         if clean_title:
-            title_font = _load_font("CormorantGaramond-Regular.ttf", 72 if target_w >= 1000 else 56)
-            lines = _wrap_lines(draw, clean_title, title_font, max_w)
-            y = int(target_h * 0.72) if not clean_sub else int(target_h * 0.68)
-            for line in lines:
-                text_boxes.append(draw.textbbox((pad_x,y),line,font=title_font))
-                draw.text((pad_x, y), line, font=title_font, fill=(241, 237, 227, 248))
-                y += 80
-            if clean_sub:
-                sub_font = _load_font("Manrope-Light.ttf", 32)
-                for sline in _wrap_lines(draw, clean_sub, sub_font, max_w)[:2]:
-                    text_boxes.append(draw.textbbox((pad_x,y+10),sline,font=sub_font))
-                    draw.text((pad_x, y + 10), sline, font=sub_font, fill=(214, 199, 178, 235))
-                    y += 42
+            for sz in range(round(target_w*.1),round(target_w*.055)-1,-4):
+                title_font=_load_font("CormorantGaramond-Regular.ttf",sz)
+                lines=_wrap_lines(draw,clean_title,title_font,max_w)
+                if " ".join(lines)==" ".join(clean_title.split()) and len(lines)<=2 and all(draw.textlength(x,font=title_font)<=max_w for x in lines):
+                    break
+            else:raise RuntimeError("Титр не помещается без ухудшения читаемости")
+            sub_font=_load_font("Manrope-Light.ttf",round(target_w*.038))
+            sub_lines=_wrap_lines(draw,clean_sub,sub_font,max_w) if clean_sub else []
+            if " ".join(sub_lines)!=" ".join(clean_sub.split()) or len(sub_lines)>2:raise RuntimeError("Подзаголовок не помещается")
+            entries=[(line,title_font, round(sz*1.02)) for line in lines]
+            if sub_lines:entries += [(line,sub_font,round(target_w*.052)) for line in sub_lines]
+            width=round(max(draw.textlength(line,font=font) for line,font,_ in entries))+12
+            height=sum(step for _,_,step in entries)+round(target_w*.02)
+            # Place typography in comparatively quiet image space, without covering the whole scene.
+            gray=fitted.convert("L")
+            edge=gray.filter(ImageFilter.FIND_EDGES)
+            options=[]
+            for name,x,y in (("upper_left",pad,round(target_h*.13)),("lower_left",pad,round(target_h*.68)),("upper_right",target_w-pad-width,round(target_h*.13)),("lower_right",target_w-pad-width,round(target_h*.68)),("middle_left",pad,round(target_h*.43))):
+                if x<pad or x+width>target_w-pad or y+height>target_h-(145 if clean_brand else pad):continue
+                region=(x,y,x+width,y+height)
+                stat=ImageStat.Stat(gray.crop(region))
+                texture=ImageStat.Stat(edge.crop(region)).mean[0]
+                options.append((texture+stat.stddev[0]*.17,name,x,y,stat.mean[0]))
+            if not options:raise RuntimeError("Нет безопасной композиционной зоны для титра")
+            _,layout_name,x,y,mean=min(options,key=lambda row:row[0])
+            dark=mean>=154
+            fill=(30,30,33,255) if dark else (247,243,234,255)
+            # Soft localized tonal adjustment preserves the photograph; no opaque panel.
+            halo=round(target_w*.055)
+            mask=Image.new("L",canvas.size,0)
+            ImageDraw.Draw(mask).rounded_rectangle((max(0,x-halo//2),max(0,y-halo//2),min(target_w,x+width+halo//2),min(target_h,y+height+halo//2)),radius=halo,fill=112)
+            mask=mask.filter(ImageFilter.GaussianBlur(radius=halo))
+            veil=Image.new("RGBA",canvas.size,(248,245,238,0) if dark else (12,15,18,0));veil.putalpha(mask)
+            canvas=Image.alpha_composite(canvas,veil)
+            draw=ImageDraw.Draw(canvas)
+            cursor=y
+            for line,font,step in entries:
+                bbox=draw.textbbox((0,0),line,font=font)
+                origin=(x-bbox[0],cursor-bbox[1])
+                text_boxes.append(draw.textbbox(origin,line,font=font))
+                draw.text(origin,line,font=font,fill=fill)
+                cursor+=step
         if clean_brand:
-            b_font = _load_font("Manrope-Light.ttf", 24)
-            text_boxes.append(draw.textbbox((pad_x,target_h-68),clean_brand,font=b_font))
-            draw.text((pad_x, target_h - 68), clean_brand, font=b_font, fill=(201, 196, 184, 210))
-        final_img = canvas.convert("RGB")
+            b_font=_load_font("Manrope-Light.ttf",round(target_w*.032))
+            box=(pad,target_h-round(target_h*.065))
+            brand_w=round(draw.textlength(clean_brand,font=b_font))
+            b_luma=ImageStat.Stat(fitted.convert("L").crop((pad,max(0,box[1]-10),min(target_w,pad+brand_w+20),min(target_h,box[1]+55)))).mean[0]
+            b_fill=(25,25,28,255) if b_luma>=154 else (247,243,234,255)
+            text_boxes.append(draw.textbbox(box,clean_brand,font=b_font))
+            draw.text(box,clean_brand,font=b_font,fill=b_fill)
+        final_img=canvas.convert("RGB")
     else:
-        final_img = fitted
+        final_img=fitted
 
     if out.suffix.lower() == ".png":
         final_img.save(out, format="PNG", optimize=True)
@@ -154,7 +188,7 @@ def render_editorial_photo(
         "width": target_w,
         "height": target_h,
         "title_bbox_pct": _bbox_pct(text_boxes,target_w,target_h),
-        "crop_anchor":crop_anchor,"color_grade":color_grade,
+        "crop_anchor":crop_anchor,"color_grade":color_grade,"type_layout":layout_name,"authored_title":clean_title,
         "source_width": orig_w,
         "source_height": orig_h,
         "bytes": out.stat().st_size,
