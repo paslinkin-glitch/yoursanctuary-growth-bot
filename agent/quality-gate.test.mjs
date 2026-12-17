@@ -334,15 +334,54 @@ test("both exact owner-rejected trial artifacts stay blocked with synthetic perf
  }
 });
 
-test("weighted threshold: 8.5 photo and 8.0 video pass, just below does not; no rounding",()=>{
- const photo=artReport("image"), a=art(photo);
- Object.assign(a.artistic_scores,{meaning:8,composition:9,typography:9,realism:8,color:8,originality:9});
- assert.equal(assess(photo).status,"ready");
- a.artistic_scores.color=7;assert.throws(()=>assess(photo),/Weighted artistic score below 8.5/);
- const v=artReport("video_review"), b=art(v);
- Object.assign(b.artistic_scores,{meaning:8,composition:8,typography:8,realism:8,color:8,originality:8,dramaturgy:8,ending:8});
- assert.equal(assess(v).status,"ready");
- b.artistic_scores.ending=7;assert.throws(()=>assess(v),/Weighted artistic score below 8:/);
+test("owner calibration: absent or empty reference permits scores 5–8; nonempty restores exact thresholds", async()=>{
+ const {mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync}=await import("node:fs");
+ const {tmpdir}=await import("node:os");
+ const {join}=await import("node:path");
+ const {pathToFileURL}=await import("node:url");
+ const {spawnSync}=await import("node:child_process");
+ const dir=mkdtempSync(join(tmpdir(),"ys-quality-calibration-"));
+ try {
+  const gate=join(dir,"quality-gate.mjs"), reference=join(dir,"owner-reference.json"), report=join(dir,"report.json");
+  mkdirSync(join(dir,"design-system","v3"),{recursive:true});
+  copyFileSync(new URL("./quality-gate.mjs",import.meta.url),gate);
+  copyFileSync(new URL("./design-system/v3/tokens.json",import.meta.url),join(dir,"design-system","v3","tokens.json"));
+  const {assess:isolatedAssess}=await import(pathToFileURL(gate).href);
+  const cli=q=>{
+   writeFileSync(report,JSON.stringify(q));
+   return spawnSync(process.execPath,[gate,report],{encoding:"utf8",cwd:tmpdir()});
+  };
+  for(const state of ["absent","empty","whitespace","present"]){
+   if(state!=="absent")writeFileSync(reference,state==="empty"?"":state==="whitespace"?"  \n":"fixture owner reference");
+   for(const kind of ["image","video_review"]){
+    const q=artReport(kind),a=art(q);
+    for(const k of ART_CRITERIA[kind])a.artistic_scores[k]=5;
+    if(state==="present"){
+     assert.throws(()=>isolatedAssess(q),/Weighted artistic score below/);
+     assert.equal(cli(q).status,1);
+    }else{
+     assert.equal(isolatedAssess(q).stages[0].state,"accepted");
+     const result=cli(q);assert.equal(result.status,0,result.stderr);
+     assert.equal(JSON.parse(result.stdout).stages[0].state,"accepted");
+    }
+    a.artistic_scores.meaning=4;
+    assert.throws(()=>isolatedAssess(q),/Fatal artistic score/);
+    assert.equal(cli(q).status,1);
+    a.artistic_scores.meaning=10;
+    a.critical_defects=1;
+    assert.throws(()=>isolatedAssess(q),/zero critical defects/);
+    assert.equal(cli(q).status,1);
+   }
+  }
+  const photo=artReport("image"),a=art(photo);
+  Object.assign(a.artistic_scores,{meaning:8,composition:9,typography:9,realism:8,color:8,originality:9});
+  assert.equal(isolatedAssess(photo).status,"ready");
+  a.artistic_scores.color=7;assert.throws(()=>isolatedAssess(photo),/Weighted artistic score below 8.5/);
+  const v=artReport("video_review"),b=art(v);
+  Object.assign(b.artistic_scores,{meaning:8,composition:8,typography:8,realism:8,color:8,originality:8,dramaturgy:8,ending:8});
+  assert.equal(isolatedAssess(v).status,"ready");
+  b.artistic_scores.ending=7;assert.throws(()=>isolatedAssess(v),/Weighted artistic score below 8:/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
 
