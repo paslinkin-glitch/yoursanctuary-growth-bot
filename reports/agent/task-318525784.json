@@ -1,0 +1,458 @@
+{
+  "update_id": 318525784,
+  "draft_id": "d318525784_25b5b1b2",
+  "prompt": "Подготовь атмосферное изображение зимнего утра согласно манифесту. Не публикуй.",
+  "kind": "photo",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "winter morning frosty window light",
+      "snowy forest sunrise mist",
+      "quiet winter dawn snow path"
+    ],
+    "visual_title": "Зимнее утро",
+    "visual_subtitle": "Свет до первых слов",
+    "needs_text_caption": true,
+    "concept": "Тихое зимнее утро: морозный воздух, мягкий свет на снегу, ощущение паузы перед началом дня; финал — свет, который уже здесь, без слов и объяснений.",
+    "brand_connection": "«Твое пространство» — место, где утро начинается с тишины и внимания к состоянию; изображение передает атмосферу перехода, а не медитацию или терапию."
+  },
+  "tokens_used": 26472,
+  "run_tokens_used": 26472,
+  "token_budget": 30000,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 630,
+      "completion_tokens": 169,
+      "total_tokens": 799,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 663,
+      "completion_tokens": 34,
+      "total_tokens": 697,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 680,
+      "completion_tokens": 195,
+      "total_tokens": 875,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 616,
+      "completion_tokens": 139,
+      "total_tokens": 755,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 785,
+      "completion_tokens": 84,
+      "total_tokens": 869,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1231,
+      "completion_tokens": 70,
+      "total_tokens": 1301,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1231,
+      "completion_tokens": 58,
+      "total_tokens": 1289,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1231,
+      "completion_tokens": 82,
+      "total_tokens": 1313,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1231,
+      "completion_tokens": 87,
+      "total_tokens": 1318,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 1231,
+      "completion_tokens": 82,
+      "total_tokens": 1313,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 2591,
+      "completion_tokens": 120,
+      "total_tokens": 2711,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 2496,
+      "completion_tokens": 392,
+      "total_tokens": 2888,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 608,
+      "completion_tokens": 63,
+      "total_tokens": 671,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 608,
+      "completion_tokens": 52,
+      "total_tokens": 660,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 2633,
+      "completion_tokens": 119,
+      "total_tokens": 2752,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 2496,
+      "completion_tokens": 407,
+      "total_tokens": 2903,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 608,
+      "completion_tokens": 62,
+      "total_tokens": 670,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 608,
+      "completion_tokens": 68,
+      "total_tokens": 676,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 608,
+      "completion_tokens": 65,
+      "total_tokens": 673,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 608,
+      "completion_tokens": 57,
+      "total_tokens": 665,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    },
+    {
+      "prompt_tokens": 608,
+      "completion_tokens": 66,
+      "total_tokens": 674,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false
+    }
+  ],
+  "operator_manifest_sha256": "1473dc510c0e782d0f08f904fd5c62e85889ff0dd1d801b9d6f3c354e1cf8945",
+  "qa_passed": true,
+  "qa_checks": {
+    "deterministic": {
+      "passed": true,
+      "issues": [],
+      "chars": 396
+    },
+    "ai_qa": {
+      "status": "pass",
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "score": 9,
+      "issues": [],
+      "tokens": 869
+    },
+    "visual_independent": {
+      "artifact_inspected": true,
+      "passed": true,
+      "critical_defects": 0,
+      "issues": [],
+      "text_visible": false,
+      "artistic_scores": {
+        "meaning": 9,
+        "composition": 9,
+        "typography": null,
+        "realism": 8,
+        "color": 9,
+        "originality": 8
+      },
+      "individual_observations": {
+        "meaning": "Передает ощущение тишины и чистоты зимнего утра через масштаб природы",
+        "composition": "Многоплановая композиция с четким разделением на туманную долину и горы",
+        "typography": "typography=null так как текст на изображении не предусмотрен",
+        "realism": "Высокая детализация ландшафта носит характер качественной фотографии",
+        "color": "Гармоничное сочетание холодных синих теней и теплого золотого света",
+        "originality": "Сюжет классический для зимнего пейзажа без избыточной декоративности",
+        "style": "Стиль Cinematic Realism выдержан через работу со светом и глубиной"
+      },
+      "story_key": "тихое зимнее утро в горах с туманом в долине",
+      "scene_key": "заснеженные горы над туманной долиной с маленькой церковью на холме",
+      "public_name_visible": false,
+      "public_name": null,
+      "forbidden_slogan_absent": true,
+      "legacy_logo_absent": true,
+      "people_visible": false,
+      "hands_visible": false,
+      "fingers_visible": false,
+      "object_contact_visible": false,
+      "anatomy_observation": "люди и части тела отсутствуют",
+      "brand_observation": "логотипы и брендинг отсутствуют",
+      "reference_comparison": "композиция отличается от эталона отсутствием центрального силуэта на стене и использованием панорамного вида",
+      "catalog_comparison": "сюжет не дублирует ранее принятые работы, предлагая новый масштаб",
+      "adaptation_reason": "выбрана эстетика Quiet Luxury через минимализм природного масштаба и мягкий переход света",
+      "reviewer_ref": "475148f38f05429e8f3196c7adee8911",
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "usage": {
+        "prompt_tokens": 2496,
+        "completion_tokens": 407,
+        "total_tokens": 2903,
+        "neurons": 33.79090881347656
+      },
+      "status": "pass",
+      "reviewed_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+      "reviewer_kind": "separate_agent",
+      "weighted_score": 8.647058823529411,
+      "full_and_detail_inspected": true,
+      "detail_inspections": [
+        {
+          "view": "полный мобильный вид",
+          "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет и морозный воздух без посторонних надписей или дефектов.",
+          "reviewer_ref": "chatcmpl-db01b4cc-00da-4605-b190-e6fbf854cb53",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 608,
+            "completion_tokens": 62,
+            "total_tokens": 670,
+            "neurons": 7.218181610107422
+          }
+        },
+        {
+          "view": "верхний левый",
+          "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра с мягким светом на заснеженных горах, артефактов и посторонних надписей не обнаружено.",
+          "reviewer_ref": "chatcmpl-f925a12a-5b42-4d64-8db5-38f9ca9d15b9",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 608,
+            "completion_tokens": 68,
+            "total_tokens": 676,
+            "neurons": 7.3818182945251465
+          }
+        },
+        {
+          "view": "верхний правый",
+          "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет на заснеженных горах и отсутствие посторонних надписей или артефактов.",
+          "reviewer_ref": "ab474dbd6cf64bc9b7cd97bafd6ba1bd",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 608,
+            "completion_tokens": 65,
+            "total_tokens": 673,
+            "neurons": 7.300000190734863
+          }
+        },
+        {
+          "view": "нижний левый",
+          "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет и морозный воздух без визуальных дефектов.",
+          "reviewer_ref": "39b135f95b0645dfb2693591f6c03306",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 608,
+            "completion_tokens": 57,
+            "total_tokens": 665,
+            "neurons": 7.081818103790283
+          }
+        },
+        {
+          "view": "нижний правый",
+          "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра с мягким светом и туманом, посторонних надписей или артефактов не обнаружено.",
+          "reviewer_ref": "cf5491785b5b4f0681745799d18c869e",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 608,
+            "completion_tokens": 66,
+            "total_tokens": 674,
+            "neurons": 7.327272415161133
+          }
+        }
+      ]
+    }
+  },
+  "artifact_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/",
+      "license": "Pixabay Content License",
+      "author": "ninalozej",
+      "sha256": "916b8b7f4d89a005ef404dcd26ae433cb7a448bf4e8175549fe7aceb23d559b3"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "winter morning frosty window light",
+      "search_url": "https://pixabay.com/images/search/?q=winter+morning+frosty+window+light",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/frost-light-ice-snow-winter-5226279/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b20e0bd789c3b2b2e63623a14c9106fa7bab283745f7e7464afa4845253cafea"
+        },
+        {
+          "url": "https://pixabay.com/photos/frost-light-ice-snow-winter-5226278/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b5e2b4efb6796e59350010cdb0d4e45fd8449b9ac191c37aaad55e66194768aa"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "winter morning frosty window light"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "winter morning frosty window light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=winter+morning+frosty+window+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "snowy forest sunrise mist",
+      "search_url": "https://pixabay.com/images/search/?q=snowy+forest+sunrise+mist",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "916b8b7f4d89a005ef404dcd26ae433cb7a448bf4e8175549fe7aceb23d559b3"
+        },
+        {
+          "url": "https://pixabay.com/photos/forest-nature-landscape-mountains-9380292/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b63a5a22835db4100d57514a2c02314bf8606482a2815b79f6cb718eed440a8b"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "snowy forest sunrise mist"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "snowy forest sunrise mist",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=snowy+forest+sunrise+mist",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet winter dawn snow path",
+      "search_url": "https://pixabay.com/images/search/?q=quiet+winter+dawn+snow+path",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/fog-haze-mood-forest-path-4824574/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "c53b35aecc7e6f71e075a248553b1edb322e1f15bfbfd1b5d20664bec3149084"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet winter dawn snow path"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet winter dawn snow path",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+winter+dawn+snow+path",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 249
+}
