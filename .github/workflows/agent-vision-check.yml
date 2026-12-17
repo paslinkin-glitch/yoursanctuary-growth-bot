@@ -1,72 +1,29 @@
 name: Agent visual review diagnostic
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/agent-vision-check.yml'
 permissions:
   contents: read
   id-token: write
 jobs:
   diagnostic:
-    if: github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[YS-VISION-STYLE-318525783]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: pip install --quiet 'requests>=2.31,<3' 'Pillow>=10,<13'
-      - name: Actual source and final-image gate, strictly validate-only
+      - name: Test authenticated independent reviewer (no content, no Telegram)
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          AI_MODEL_LIGHT: ${{ vars.AI_MODEL_LIGHT || '' }}
-          AI_MODEL_STRONG: ${{ vars.AI_MODEL_STRONG || '' }}
-          TOKEN_BUDGET_PER_RUN: '30000'
+          FIXTURE_JPEG: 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
         run: |
-          python - <<'PY'
-          import os,tempfile
-          from pathlib import Path
-          from types import SimpleNamespace
-          from agent_runner import classify_prompt,draft_copy,rewrite_copy,D1Bridge,DEFAULT_REVIEW_WEBHOOK_URL
-          from ai_client import ModelRouter,TokenBudgetTracker
-          from operator_contract import text_gate_passed
-          from qa_gate import audit_text
-          from stock_media import StockAggregator
-          from media_production import prepare_media
-          tracker=TokenBudgetTracker()
-          router=ModelRouter(tracker=tracker)
-          bridge=D1Bridge(DEFAULT_REVIEW_WEBHOOK_URL,bot_token=os.environ['TG_BOT_TOKEN'])
-          runner=SimpleNamespace(d1=bridge,router=router,stock=StockAggregator())
-          prompt='Подготовь атмосферное изображение зимнего утра согласно манифесту. Не публикуй.'
-          try:
-              route=classify_prompt(prompt,router)
-              assert route['kind']=='photo' and route.get('concept') and route.get('brand_connection')
-              caption=draft_copy(prompt,route,router)
-              qp='Проверяется только готовая подпись к медиа; изображение отдельно проходит визуальный допуск. Поручение: '+prompt
-              qa=audit_text(qp,caption,router,max_chars=600)
-              for attempt in range(2):
-                  if text_gate_passed(qa):break
-                  caption=rewrite_copy(qp,caption,qa.fix_hint or '; '.join(qa.issues),'photo',router)
-                  qa=audit_text(qp,caption,router,max_chars=600)
-              assert text_gate_passed(qa),'caption gate: '+str(qa.issues)
-              print('DRY_CAPTION_PASS',len(caption.encode('utf-16-le'))//2,qa.checks['ai_qa'].get('score'))
-              with tempfile.TemporaryDirectory() as tmp:
-                  result=prepare_media(runner,9990000045,'fixture-validation-only',prompt,route,caption,qa,Path(tmp),validate_only=True)
-                  print('LIVE_COMPLETE_GATE_PASS', 'source_count',result['source_count'],'selected',result['selected_count'],'score',result['review']['weighted_score'],'sha',result['entry']['artifact_sha256'],'tokens',tracker.used_tokens)
-              print('NO_TELEGRAM_NO_QUEUE_NO_CATALOG_WRITE')
-          except Exception as e:
-              print('LIVE_DRY_FAILURE',type(e).__name__,str(e)[:700], 'tokens',tracker.used_tokens)
-              raise SystemExit(1)
-          PY
-      - name: Assert no tracked file was modified
-        if: always()
-        run: git diff --exit-code && git diff --cached --exit-code
+          node --input-type=module <<'JS'
+          const base="https://telegram-review.yoursanctuary-growth.workers.dev";
+          const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          url.searchParams.set("audience","ys-growth-telegram-review");
+          const tr=await fetch(url,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN},redirect:"error"});
+          if(!tr.ok)throw Error("OIDC request HTTP "+tr.status);
+          const {value:jwt}=await tr.json();
+          const body={prompt:"Return only JSON: background_color and center_color in English. Inspect the image, do not guess.",images:["data:image/jpeg;base64,"+process.env.FIXTURE_JPEG]};
+          const req=await fetch(base+"/internal/vision/review",{method:"POST",headers:{Authorization:"Bearer "+jwt,"Content-Type":"application/json"},body:JSON.stringify(body),redirect:"error"});
+          if(!req.ok){let reason="";try{reason=(await req.json()).reason||"";}catch{};throw Error("Vision endpoint HTTP "+req.status+" "+reason);}
+          const result=await req.json();
+          if(!result.ok||result.review?.background_color?.toLowerCase()!=="red"||result.review?.center_color?.toLowerCase()!=="blue")throw Error("Visual recognition failed");
+          console.log("VISION_ENDPOINT_PASS model="+result.model+" neurons="+result.usage?.neurons);
+          JS
