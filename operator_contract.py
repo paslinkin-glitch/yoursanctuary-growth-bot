@@ -55,6 +55,5 @@ def media_blocker(router) -> str:
     """The current runner cannot prove the full §6/6.1/7 gate.
     Never silently substitute a four-frame preview or technical check for it.
     """
-    if not router.has_vision_model:
-        return "нет независимой визуальной проверки по манифесту; DeepSeek в текущей настройке не видит медиа"
-    return "текущий исполнитель не поддерживает полный художественный допуск и доказательства §6–7 манифеста"
+    return ("визуальный рецензент подключён, но ещё не подтверждён полный допуск медиа: "
+            "лицензии и история источников, контроль точного файла и доставка по §4–7 манифеста")

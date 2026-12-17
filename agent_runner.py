@@ -154,6 +154,24 @@ class D1Bridge:
             raise RuntimeError(f"D1 bridge {path} HTTP {res.status_code}")
         return res.json()
 
+    def vision_review(self, prompt: str, images: List[str]) -> Dict[str, Any]:
+        """Independent visual inspection. OIDC only; never forward credentials to an event-supplied host."""
+        if self.base_url != DEFAULT_REVIEW_WEBHOOK_URL:
+            raise RuntimeError("Недоверенный адрес независимого визуального рецензента")
+        headers = self._headers()
+        authorization = headers.get("Authorization")
+        if not authorization:
+            raise RuntimeError("Нет GitHub OIDC для независимой визуальной проверки")
+        res = self.session.post(
+            DEFAULT_REVIEW_WEBHOOK_URL + "/internal/vision/review",
+            json={"prompt": prompt, "images": images},
+            headers={"Authorization": authorization, "Content-Type":"application/json"},
+            timeout=(8, 110), allow_redirects=False,
+        )
+        if res.status_code != 200:
+            raise RuntimeError(f"Независимая визуальная проверка недоступна: HTTP {res.status_code}")
+        return res.json()
+
     def fetch_pending_tasks(self) -> Dict[str, Any]:
         return self._request("GET", "/internal/tasks/pending")
 

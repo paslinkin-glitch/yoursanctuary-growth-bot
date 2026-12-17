@@ -1,0 +1,57 @@
+import copy
+import tempfile
+import unittest
+from pathlib import Path
+from PIL import Image
+from cloud_visual_qa import WEIGHTS, weighted_review, review_photo, exact_hash
+
+def valid(kind="photo"):
+    scores={k:9 for k in WEIGHTS[kind]}
+    scores["typography"]=None
+    return {"artifact_inspected":True,"critical_defects":0,"passed":True,"issues":[],
+            "artistic_scores":scores,"text_visible":False,
+            "individual_observations":{k:"Concrete observation of the visible composition." for k in [*WEIGHTS[kind],"style"]}}
+
+class VisualGateTests(unittest.TestCase):
+    def test_pass(self):
+        self.assertEqual(weighted_review(valid(),"photo"),9)
+    def test_unknown_is_blocked(self):
+        for edit in ({"artifact_inspected":False},{"critical_defects":1},{"passed":False},{"issues":["visible flaw"]},{"text_visible":None}):
+            with self.subTest(edit=edit), self.assertRaises(RuntimeError):
+                weighted_review({**valid(),**edit},"photo")
+    def test_weighted_threshold(self):
+        v=valid()
+        v["artistic_scores"]["meaning"]=6
+        with self.assertRaises(RuntimeError):weighted_review(v,"photo")
+    def test_fatal_score_cannot_be_compensated(self):
+        v=valid()
+        v["artistic_scores"]={k:10 for k in WEIGHTS["photo"]}
+        v["artistic_scores"]["typography"]=4
+        v["text_visible"]=True
+        with self.assertRaises(RuntimeError):weighted_review(v,"photo")
+    def test_missing_observation(self):
+        v=valid()
+        del v["individual_observations"]["style"]
+        with self.assertRaises(RuntimeError):weighted_review(v,"photo")
+    def test_no_text_requires_null(self):
+        v=valid()
+        v["artistic_scores"]["typography"]=9
+        with self.assertRaises(RuntimeError):weighted_review(v,"photo")
+    def test_output_evidence_is_not_model_controlled(self):
+        v=valid()
+        v.update({"public_name_visible":False,"people_visible":False,"hands_visible":False,
+                  "fingers_visible":False,"object_contact_visible":False,"forbidden_slogan_absent":True,
+                  "legacy_logo_absent":True,"anatomy_observation":"No person visible in the frame.",
+                  "brand_observation":"No lettering or mark in the frame.","story_key":"A quiet abstract scene",
+                  "scene_key":"An entirely red rectangular scene","reviewed_sha256":"bad","reviewer_ref":"fake"})
+        class Reviewer:
+            def request(self,prompt,images):
+                assert len(images)==5
+                return v,{"reviewer_ref":"confirmed","model":"test","usage":{}}
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"fixture.jpg"
+            Image.new("RGB",(1080,1350),"red").save(p)
+            result=review_photo(p,Reviewer(),"test","","","")
+            self.assertEqual(result["reviewed_sha256"],exact_hash(p))
+            self.assertEqual(result["reviewer_ref"],"confirmed")
+if __name__=="__main__":unittest.main()
