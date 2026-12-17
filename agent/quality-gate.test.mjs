@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assess, REQUIRED_CHECKS, OWNER_BENCHMARK_ACCOUNT, OWNER_REJECTED_SHA256, ART_CRITERIA, validateImageSearch } from "./quality-gate.mjs";
+import { obsoletePublicBrand } from "./delivery-gate.mjs";
+test("Official website is allowed in advertising caption; obsolete public brand is not",()=>{
+ assert.equal(obsoletePublicBrand("Откройте https://yoursanctuary.ru/."),false);
+ assert.equal(obsoletePublicBrand("Откройте yoursanctuary.ru"),false);
+ assert.equal(obsoletePublicBrand("YOURSANCTUARY"),true);
+ assert.equal(obsoletePublicBrand("https://yoursanctuary.ru.fake/"),true);
+ assert.equal(obsoletePublicBrand("Смени мир свайпом"),true);
+});
 const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
 test("Openverse must bind CC0 search to its actual upstream bank",()=>{

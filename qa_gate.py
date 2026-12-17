@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -19,6 +20,8 @@ from stock_media import OWNER_REJECTED_SHA256
 log = logging.getLogger(__name__)
 
 OBSOLETE_BRAND_RE = re.compile(r"смени\s+мир\s+свайпом", re.IGNORECASE)
+OFFICIAL_SITE_RE = re.compile(r"(?i)(?<![\w./@=\-])(?:https?://)?(?:www\.)?yoursanctuary\.ru(?=$|[/?#\s,!?;:)\]»\"']|\.(?:$|\s))")
+LEGACY_PUBLIC_NAME_RE = re.compile(r"(?i)\byoursanctuary\b")
 LIBRARY_URL_RE = re.compile(r"chatgpt\.com/library", re.IGNORECASE)
 
 TEXT_QA_SYSTEM = (
@@ -30,6 +33,44 @@ TEXT_QA_SYSTEM = (
     "В issues включай только конкретные нарушения поручения или регламента, которые действительно требуют исправления; не добавляй необязательные вкусовые замечания. Название «Твое пространство» само по себе не является запрещенным слоганом. Принятый текст должен иметь passed=true и issues=[].\n"
     'Верни строго JSON: {"passed": true/false, "score": 1-10, "issues": ["..."], "fix_hint": "..."}'
 )
+
+
+def media_caption_policy(prompt: str, kind: str) -> Dict[str, Any]:
+    """Stage-specific scope: a media caption is never a request to provide pixels."""
+    ad=bool(re.search(r"(?iu)реклам|баннер|промо",prompt))
+    no_cta=bool(re.search(r"(?iu)без\s+(?:ссыл(?:ок|ки)|призыв(?:а|ов)|CTA)|не\s+(?:добавляй(?:те)?|указывай(?:те)?|ставь(?:те)?)\s+(?:ссылку|сайт|CTA|призыв)",prompt))
+    alternate_url=any(not OFFICIAL_SITE_RE.search(url) for url in re.findall(r"(?i)https?://[^\s]+",prompt))
+    alternate_target=bool(re.search(r"(?iu)(?:призыв|CTA|перейти|перейдите|скача(?:й|йте|ть)|переход)\s+(?:[^.\n]{0,30}\s+)?(?:в|на)\s+(?:RuStore|Google Play|App Store|Telegram|Телеграм|канал|аккаунт)\b",prompt))
+    return {"scope":"media_caption","kind":kind,"purpose":"ad" if ad else "organic",
+            "cta":"official_site" if ad and not (no_cta or alternate_url or alternate_target) else ("owner_context" if alternate_url or alternate_target or no_cta else "not_required")}
+
+def caption_policy_instruction(policy: Dict[str, Any]) -> str:
+    if policy["cta"]=="official_site":
+        return "Для рекламы один спокойный конкретный CTA на официальный сайт https://yoursanctuary.ru/; укажи адрес, не используй старое латинское имя отдельно от домена."
+    if policy["cta"]=="owner_context":
+        return "Соблюдай явно указанное владельцем направление CTA или запрет ссылок/призывов. Не выдумывай адреса, аккаунты и доступность магазина."
+    return "Для органических материалов не добавляй рекламный CTA или сайт автоматически; учти явные требования владельца."
+
+MEDIA_CAPTION_QA_SYSTEM = (
+    "Ты — независимый редактор только ТЕКСТА ПОДПИСИ к медиа проекта «Твое пространство». "
+    "Вход содержит подпись, не само изображение/видео; на ЭТОМ этапе медиа ещё не производится. "
+    "Никогда не требуй, чтобы черновик подписи содержал картинку, видео, визуальный макет, скриншот, доказательства или титр на изображении. "
+    "Визуальный допуск, титры, источники и формат файла — отдельный обязательный этап после проверки подписи. "
+    "Оцени только смысл подписи, естественный язык, бренд, длину, соответствие теме и формату подписи, фактические ограничения и конкретный ненавязчивый CTA когда требуется. "
+    "В контексте владельца запрос на производство картинки/ролика — тема будущего медиа, а не критерий наличия файла в текстовом черновике. "
+    "Официальный адрес yoursanctuary.ru разрешён, старое латинское название вне URL запрещено. "
+    "Отражай только конкретные нарушения в подписи, не придумывай требования. "
+    'Верни строго JSON {"review_scope":"media_caption","passed":true/false,"score":1-10,"issues":["..."],"fix_hint":"..."}; при pass issues=[] и score>=7.'
+)
+
+def caption_scope_valid(data: Dict[str, Any]) -> bool:
+    if data.get("review_scope")!="media_caption":return False
+    # A review that demands the actual visual in the caption is invalid, not a failed caption.
+    for issue in data.get("issues") or []:
+        if re.search(r"(?iu)(?:визуал|макет|изображение|картинка|ролик|видео)(?:\s+\S+){0,3}\s+(?:не\s+(?:представлен\w*|предоставлен\w*|приложен\w*|сделан\w*|создан\w*)|отсутствует)|(?:отсутствует|нет)\s+(?:самого\s+|сам\s+|готового\s+)?(?:визуал[а-я]*|макет[а-я]*|изображени[ея]|картинк[аи]|ролик[а]?|видео)",str(issue)):
+            return False
+    return True
+
 
 VISION_QA_SYSTEM = (
     "Ты — независимый визуальный QA-рецензент.\n"
@@ -63,6 +104,8 @@ def deterministic_text_checks(text: str, *, max_chars: int = 3700) -> List[str]:
         issues.append("Обнаружены эмодзи (запрещено стилем)")
     if OBSOLETE_BRAND_RE.search(clean):
         issues.append("Обнаружен устаревший слоган")
+    if LEGACY_PUBLIC_NAME_RE.search(OFFICIAL_SITE_RE.sub("",clean)):
+        issues.append("Устаревшее латинское имя бренда вне официального адреса")
     if LIBRARY_URL_RE.search(clean):
         issues.append("Обнаружена закрытая ссылка chatgpt.com/library")
     low = clean.lower()
@@ -79,8 +122,11 @@ def audit_text(
     router: Optional[ModelRouter],
     *,
     max_chars: int = 3700,
+    media_policy: Optional[Dict[str, Any]] = None,
 ) -> QAResult:
     issues = deterministic_text_checks(draft_text, max_chars=max_chars)
+    if media_policy and media_policy.get("cta")=="official_site" and not OFFICIAL_SITE_RE.search(draft_text or ""):
+        issues.append("Рекламная подпись требует конкретный CTA на официальный сайт https://yoursanctuary.ru/")
     checks: Dict[str, Any] = {
         "deterministic": {"passed": not issues, "issues": list(issues), "chars": len((draft_text or "").strip())},
         "ai_qa": {"status": "skipped"},
@@ -89,14 +135,23 @@ def audit_text(
 
     if router and router.has_text_model and not issues:
         try:
-            res = router.complete(
-                "qa_text",
-                load_contract().prompt(TEXT_QA_SYSTEM, "3"),
-                f"Поручение владельца: {prompt[:600]}\n\nЧерновик:\n{draft_text[:2500]}",
-                temperature=0.1,
-                response_json=True,
-            )
-            data = extract_json_object(res.text)
+            if media_policy:
+                system=load_contract().prompt(MEDIA_CAPTION_QA_SYSTEM,"3")+"\n"+caption_policy_instruction(media_policy)
+                context=json.dumps({"purpose":media_policy["purpose"],"media_kind":media_policy["kind"],"owner_context":prompt[:900],"caption":draft_text[:2500]},ensure_ascii=False)
+                for n in range(2):
+                    res=router.complete("qa_text",system+("\nПредыдущий ответ оценивал не подпись. Проверь исключительно текст подписи." if n else ""),
+                        "Объект проверки — только поле caption. owner_context — тема и ограничения, не дополнительные этапы.\n"+context,
+                        temperature=0.1,response_json=True,max_tokens=350)
+                    data=extract_json_object(res.text)
+                    if caption_scope_valid(data):break
+                else:
+                    raise ValueError("Рецензент не подтвердил отдельный этап проверки подписи; визуал оценивается позже")
+            else:
+                res = router.complete(
+                    "qa_text",load_contract().prompt(TEXT_QA_SYSTEM, "3"),
+                    f"Поручение владельца: {prompt[:600]}\n\nЧерновик:\n{draft_text[:2500]}",
+                    temperature=0.1,response_json=True)
+                data = extract_json_object(res.text)
             ai_passed = data.get("passed") is True
             score = int(data.get("score") or 0)
             ai_issues = [str(x) for x in (data.get("issues") or []) if str(x).strip()]
@@ -107,6 +162,7 @@ def audit_text(
                 "score": score,
                 "issues": ai_issues,
                 "tokens": res.usage.total_tokens,
+                "review_scope":"media_caption" if media_policy else "text",
             }
             if not ai_passed or score < 7 or ai_issues:
                 issues.extend(ai_issues or [f"AI-QA оценка ниже порога ({score}/10)"])
@@ -117,7 +173,8 @@ def audit_text(
             checks["ai_qa"] = {"status": "error", "reason": str(exc)[:180]}
 
     if checks["ai_qa"].get("status") != "pass" and not issues:
-        issues.append("Нет подтверждённого результата проверки текста")
+        reason=checks["ai_qa"].get("reason","")
+        issues.append(("Не подтверждена отдельная проверка подписи: "+reason) if media_policy and reason else "Нет подтверждённого результата проверки текста")
     return QAResult(
         passed=len(issues) == 0,
         kind="text",

@@ -5,6 +5,13 @@ import { pathToFileURL } from "node:url";
 import { assess } from "./quality-gate.mjs";
 import { validateCatalog } from "./material-catalog.mjs";
 const linePattern=/^MEDIA_(IMAGE|VIDEO): (https:\/\/chatgpt\.com\/library\?file_id=libfile_[a-zA-Z0-9]+&account_id=personal)$/;
+
+// The exact approved site is not the obsolete Latin public brand.
+export function obsoletePublicBrand(text){
+ const cleaned=String(text||"").replace(/(?<![\w./@=\-])(?:https?:\/\/)?(?:www\.)?yoursanctuary\.ru(?=$|[/?#\s,!?;:)\]»"']|\.(?:$|\s))/giu,"");
+ return /смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(cleaned);
+}
+
 export function validateDelivery(body,report,catalog,taskRef){
  if(report?.decision?.kind==="concept"||/^\s*Концепция №/u.test(body))throw new Error("Concept approval is disabled; deliver finished materials or an unavoidable blocker");
  const lines=body.split(/\r?\n/).map(l=>l.trim());
@@ -16,12 +23,12 @@ export function validateDelivery(body,report,catalog,taskRef){
    if(lines.some(l=>/https:\/\/chatgpt\.com\/library\?file_id=libfile_[a-zA-Z0-9]+/i.test(l)))throw new Error("Private media link requires explicit MEDIA protocol");
    if(taskRef&&(/^Блокер:/u.test(body.trim())||report?.decision)){
      validateDecision(body,report,taskRef);
-     if(/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(body))throw new Error("Obsolete public brand in decision");
+     if(obsoletePublicBrand(body))throw new Error("Obsolete public brand in decision");
      return true;
    }
    if(taskRef) {
      if(!report||report.body_sha256!==bodyHash(body)||assess(report).status!=="ready")throw new Error("Ready text requires exact accepted Quality Gate receipt");
-     if(report.requested.some(s=>s.kind==="text")&&/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(body))throw new Error("Obsolete slogan or public name in creative text");
+     if(report.requested.some(s=>s.kind==="text")&&obsoletePublicBrand(body))throw new Error("Obsolete slogan or public name in creative text");
    }
    return true;
  }
@@ -33,7 +40,7 @@ export function validateDelivery(body,report,catalog,taskRef){
  }
  validateCatalog(catalog);
  const q=assess(report);
- if(lines.includes("CAPTION_BEGIN")&&(!q.stages.some(s=>s.kind==="text"&&s.state==="accepted")||/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(lines.slice(lines.indexOf("CAPTION_BEGIN")+1,lines.indexOf("CAPTION_END")).join(" "))))throw new Error("Caption must pass text gate without obsolete brand or slogan");
+ if(lines.includes("CAPTION_BEGIN")&&(!q.stages.some(s=>s.kind==="text"&&s.state==="accepted")||obsoletePublicBrand(lines.slice(lines.indexOf("CAPTION_BEGIN")+1,lines.indexOf("CAPTION_END")).join(" "))))throw new Error("Caption must pass text gate without obsolete brand or slogan");
  for(const m of media){
    const matching=report.results.filter(r=>r.delivery_url===m.url&&q.stages.some(s=>s.id===r.id&&s.kind===m.kind&&s.state==="accepted"));
    if(matching.length!==1)throw new Error("Missing accepted Quality Gate status for exact final media URL");
@@ -57,7 +64,7 @@ export function validateTelegramAttachment(body,report,catalog,taskRef,confirm=f
  if(!/^\d+$/.test(taskRef)||report?.task_ref!==taskRef||report.body_sha256!==bodyHash(body)||
     report.delivery_transport!=="telegram_private_document"||report.decision)
    throw new Error("Direct document receipt not bound to exact owner task/description");
- if(body.trim().length===0||body.trim().length>600||/смени\s+мир\s+свайпом|\bYOURSANCTUARY\b/iu.test(body))
+ if(body.trim().length===0||body.trim().length>600||obsoletePublicBrand(body))
    throw new Error("Invalid direct document caption");
  const probe=report.technical_delivery_probe;
  if(!probe||probe.run_id!==50015449367||probe.job_id!==154175326292||probe.message_id!==240||probe.verified_bytes!==380)
