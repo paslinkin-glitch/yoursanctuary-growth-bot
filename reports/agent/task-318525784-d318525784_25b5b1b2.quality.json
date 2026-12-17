@@ -1,0 +1,577 @@
+{
+  "task_ref": "318525784",
+  "body_sha256": "cb4fb3b2ec8861d6be890652e60a1832025b57485687ff5b885118c5ebf56cde",
+  "delivery_transport": "telegram_private_document",
+  "delivery_status": "prepared",
+  "technical_delivery_probe": {
+    "run_id": 50015449367,
+    "job_id": 154175326292,
+    "message_id": 240,
+    "verified_bytes": 380
+  },
+  "requested": [
+    {
+      "id": "caption",
+      "kind": "text"
+    },
+    {
+      "id": "media",
+      "kind": "image"
+    }
+  ],
+  "results": [
+    {
+      "id": "caption",
+      "attempts": 0,
+      "checks": {
+        "intent_and_brand": {
+          "status": "pass",
+          "evidence": "Обязательная фактическая QA-проверка текста: deepseek-chat, 9/10, замечаний нет; детерминированные проверки пройдены."
+        },
+        "facts_and_originality": {
+          "status": "pass",
+          "evidence": "Обязательная фактическая QA-проверка текста: deepseek-chat, 9/10, замечаний нет; детерминированные проверки пройдены."
+        },
+        "language_and_format": {
+          "status": "pass",
+          "evidence": "Обязательная фактическая QA-проверка текста: deepseek-chat, 9/10, замечаний нет; детерминированные проверки пройдены."
+        }
+      }
+    },
+    {
+      "id": "media",
+      "attempts": 1,
+      "catalog_id": "d318525784_25b5b1b2",
+      "artifact_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+      "delivery_url": "telegram-private-document:sha256:57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+      "checks": {
+        "production_preflight": {
+          "purpose": "organic",
+          "candidate_refs": [
+            "https://pixabay.com/photos/frost-light-ice-snow-winter-5226279/",
+            "https://pixabay.com/photos/frost-light-ice-snow-winter-5226278/",
+            "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/",
+            "https://pixabay.com/photos/forest-nature-landscape-mountains-9380292/",
+            "https://pixabay.com/photos/fog-haze-mood-forest-path-4824574/"
+          ],
+          "selected_source_ref": "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/",
+          "feasible_plan": "Панорамный вид на заснеженные вершины и церковь в тумане, кадрирование 4:5 с акцентом на розовый свет",
+          "crop_anchor": "center",
+          "color_grade": "soft",
+          "source_inspections": [
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "observation": "Крупный план морозных узоров на стекле, сквозь которые пробивается мягкий свет зимнего солнца; размытый холодный фон создает ощущение тишины.",
+              "source_sha256": "b20e0bd789c3b2b2e63623a14c9106fa7bab283745f7e7464afa4845253cafea",
+              "source_url": "https://pixabay.com/photos/frost-light-ice-snow-winter-5226279/",
+              "reviewer_ref": "4121894ff8894af4966504664ad573d4",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1231,
+                "completion_tokens": 70,
+                "total_tokens": 1301,
+                "neurons": 13.09999942779541
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "observation": "Крупный план морозных узоров на стекле, мягкий утренний свет и размытый холодный фон.",
+              "source_sha256": "b5e2b4efb6796e59350010cdb0d4e45fd8449b9ac191c37aaad55e66194768aa",
+              "source_url": "https://pixabay.com/photos/frost-light-ice-snow-winter-5226278/",
+              "reviewer_ref": "13e447c2aaeb40e9a5b760c60c3bf7e0",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1231,
+                "completion_tokens": 58,
+                "total_tokens": 1289,
+                "neurons": 12.772727012634277
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "observation": "Мягкий утренний свет окрашивает туман в розовые тона, освещая заснеженные горные вершины и одинокую церковь на холме.",
+              "source_sha256": "916b8b7f4d89a005ef404dcd26ae433cb7a448bf4e8175549fe7aceb23d559b3",
+              "source_url": "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/",
+              "reviewer_ref": "809b09a4e4974b03b2b3e20823fee553",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1231,
+                "completion_tokens": 82,
+                "total_tokens": 1313,
+                "neurons": 13.427271842956543
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "observation": "Солнечный свет пробивается сквозь заснеженные ели, создавая мягкое освещение; внизу виден густой слой тумана в долине между горами.",
+              "source_sha256": "b63a5a22835db4100d57514a2c02314bf8606482a2815b79f6cb718eed440a8b",
+              "source_url": "https://pixabay.com/photos/forest-nature-landscape-mountains-9380292/",
+              "reviewer_ref": "4e724aeb9c174d70b25a88ed543a2017",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1231,
+                "completion_tokens": 87,
+                "total_tokens": 1318,
+                "neurons": 13.56363582611084
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "observation": "Мягкий утренний свет пробивается сквозь густой туман, освещая заснеженную дорогу и ветви деревьев в инее.",
+              "source_sha256": "c53b35aecc7e6f71e075a248553b1edb322e1f15bfbfd1b5d20664bec3149084",
+              "source_url": "https://pixabay.com/photos/fog-haze-mood-forest-path-4824574/",
+              "reviewer_ref": "chatcmpl-e87123dd-900f-4729-9a37-0efdb24fa2f5",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1231,
+                "completion_tokens": 82,
+                "total_tokens": 1313,
+                "neurons": 13.427271842956543
+              }
+            }
+          ],
+          "completed_before_export": true,
+          "new_interface_capture": false,
+          "interface_mode": "not_shown",
+          "composition_mode": "brand_story_no_screen",
+          "brand_connection": "«Твое пространство» — место, где утро начинается с тишины и внимания к состоянию; изображение передает атмосферу перехода, а не медитацию или терапию.",
+          "reviewer_ref": "f7c775b1e25c46aa94ec2d0a5bf6449b",
+          "status": "pass",
+          "evidence": "Панорамный вид на заснеженные вершины и церковь в тумане, кадрирование 4:5 с акцентом на розовый свет"
+        },
+        "catalog_uniqueness": {
+          "catalog_id": "d318525784_25b5b1b2",
+          "catalog_checked_before_production": true,
+          "cross_format_compared": true,
+          "no_duplicate_story_or_scene": true,
+          "same_artistic_language": true,
+          "comparison_observation": "сюжет не дублирует ранее принятые работы, предлагая новый масштаб",
+          "status": "pass",
+          "evidence": "В отличие от одинокой скамьи (318525769), здесь масштаб природы и архитектурный акцент на церкви; сюжет не дублирует ранее принятые работы, предлагая новый масштаб"
+        },
+        "owner_benchmark": {
+          "reference_account": "goodmorning_helen",
+          "reference_url": "https://www.instagram.com/p/DgIME4MEeAJ/",
+          "reference_observed_on": "2026-12-17",
+          "reference_metrics": {
+            "dimensions": [
+              480,
+              640
+            ],
+            "luma_p10_p50_p90": [
+              6,
+              116,
+              157
+            ],
+            "title_bbox_pct": [
+              27.5,
+              51.5,
+              50,
+              26.5
+            ]
+          },
+          "reference_measurement_basis": "verified_dated_measurement",
+          "reference_inspected": true,
+          "reviewed_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+          "mobile_comparison": true,
+          "export_metrics": {
+            "dimensions": [
+              1080,
+              1350
+            ],
+            "luma_p10_p50_p90": [
+              60,
+              139,
+              194
+            ],
+            "title_bbox_pct": null,
+            "no_title_reason": "Экспорт намеренно без титра; независимый рецензент подтвердил отсутствие видимого текста."
+          },
+          "composition_observation": "Многоплановая композиция с четким разделением на туманную долину и горы",
+          "typography_observation": "typography=null так как текст на изображении не предусмотрен",
+          "originality_observation": "Сюжет классический для зимнего пейзажа без избыточной декоративности",
+          "adaptation_reason": "выбрана эстетика Quiet Luxury через минимализм природного масштаба и мягкий переход света",
+          "status": "pass",
+          "evidence": "Датированный проверенный замер из receipt 318525769 и фактическое измерение нового экспорта; композиция отличается от эталона отсутствием центрального силуэта на стене и использованием панорамного вида"
+        },
+        "reference_calibration": {
+          "reference_url": "https://www.instagram.com/p/DgIME4MEeAJ/",
+          "status": "pass",
+          "evidence": "композиция отличается от эталона отсутствием центрального силуэта на стене и использованием панорамного вида"
+        },
+        "independent_art_review": {
+          "artifact_inspected": true,
+          "passed": true,
+          "critical_defects": 0,
+          "issues": [],
+          "text_visible": false,
+          "artistic_scores": {
+            "meaning": 9,
+            "composition": 9,
+            "typography": null,
+            "realism": 8,
+            "color": 9,
+            "originality": 8
+          },
+          "individual_observations": {
+            "meaning": "Передает ощущение тишины и чистоты зимнего утра через масштаб природы",
+            "composition": "Многоплановая композиция с четким разделением на туманную долину и горы",
+            "typography": "typography=null так как текст на изображении не предусмотрен",
+            "realism": "Высокая детализация ландшафта носит характер качественной фотографии",
+            "color": "Гармоничное сочетание холодных синих теней и теплого золотого света",
+            "originality": "Сюжет классический для зимнего пейзажа без избыточной декоративности",
+            "style": "Стиль Cinematic Realism выдержан через работу со светом и глубиной"
+          },
+          "story_key": "тихое зимнее утро в горах с туманом в долине",
+          "scene_key": "заснеженные горы над туманной долиной с маленькой церковью на холме",
+          "public_name_visible": false,
+          "public_name": null,
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "people_visible": false,
+          "hands_visible": false,
+          "fingers_visible": false,
+          "object_contact_visible": false,
+          "anatomy_observation": "люди и части тела отсутствуют",
+          "brand_observation": "логотипы и брендинг отсутствуют",
+          "reference_comparison": "композиция отличается от эталона отсутствием центрального силуэта на стене и использованием панорамного вида",
+          "catalog_comparison": "сюжет не дублирует ранее принятые работы, предлагая новый масштаб",
+          "adaptation_reason": "выбрана эстетика Quiet Luxury через минимализм природного масштаба и мягкий переход света",
+          "reviewer_ref": "475148f38f05429e8f3196c7adee8911",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 2496,
+            "completion_tokens": 407,
+            "total_tokens": 2903,
+            "neurons": 33.79090881347656
+          },
+          "reviewed_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+          "reviewer_kind": "separate_agent",
+          "weighted_score": 8.647058823529411,
+          "full_and_detail_inspected": true,
+          "detail_inspections": [
+            {
+              "view": "полный мобильный вид",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет и морозный воздух без посторонних надписей или дефектов.",
+              "reviewer_ref": "chatcmpl-db01b4cc-00da-4605-b190-e6fbf854cb53",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 62,
+                "total_tokens": 670,
+                "neurons": 7.218181610107422
+              }
+            },
+            {
+              "view": "верхний левый",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра с мягким светом на заснеженных горах, артефактов и посторонних надписей не обнаружено.",
+              "reviewer_ref": "chatcmpl-f925a12a-5b42-4d64-8db5-38f9ca9d15b9",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 68,
+                "total_tokens": 676,
+                "neurons": 7.3818182945251465
+              }
+            },
+            {
+              "view": "верхний правый",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет на заснеженных горах и отсутствие посторонних надписей или артефактов.",
+              "reviewer_ref": "ab474dbd6cf64bc9b7cd97bafd6ba1bd",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 65,
+                "total_tokens": 673,
+                "neurons": 7.300000190734863
+              }
+            },
+            {
+              "view": "нижний левый",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет и морозный воздух без визуальных дефектов.",
+              "reviewer_ref": "39b135f95b0645dfb2693591f6c03306",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 57,
+                "total_tokens": 665,
+                "neurons": 7.081818103790283
+              }
+            },
+            {
+              "view": "нижний правый",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра с мягким светом и туманом, посторонних надписей или артефактов не обнаружено.",
+              "reviewer_ref": "cf5491785b5b4f0681745799d18c869e",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 66,
+                "total_tokens": 674,
+                "neurons": 7.327272415161133
+              }
+            }
+          ],
+          "status": "pass",
+          "evidence": "Стиль Cinematic Realism выдержан через работу со светом и глубиной"
+        },
+        "brand_and_readability": {
+          "reviewed_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "public_name_visible": false,
+          "public_name": null,
+          "observation": "логотипы и брендинг отсутствуют",
+          "status": "pass",
+          "evidence": "логотипы и брендинг отсутствуют"
+        },
+        "typography_mobile": {
+          "text_visible": false,
+          "reviewed_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+          "status": "pass",
+          "evidence": "typography=null так как текст на изображении не предусмотрен"
+        },
+        "image_source_search": {
+          "route": "licensed_photo",
+          "completed_before_production": true,
+          "searches": [
+            {
+              "provider": "pixabay",
+              "query": "winter morning frosty window light",
+              "search_url": "https://pixabay.com/images/search/?q=winter+morning+frosty+window+light",
+              "completed": true,
+              "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+              "candidates": [
+                {
+                  "url": "https://pixabay.com/photos/frost-light-ice-snow-winter-5226279/",
+                  "disposition": "eligible",
+                  "reason": "Крупный план морозных узоров на стекле, сквозь которые пробивается мягкий свет зимнего солнца; размытый холодный фон создает ощущение тишины.",
+                  "downloaded_sha256": "b20e0bd789c3b2b2e63623a14c9106fa7bab283745f7e7464afa4845253cafea",
+                  "inspected": true,
+                  "license_url": "https://pixabay.com/service/license-summary/",
+                  "author": "emminum",
+                  "commercial_and_adaptation_allowed": true
+                },
+                {
+                  "url": "https://pixabay.com/photos/frost-light-ice-snow-winter-5226278/",
+                  "disposition": "eligible",
+                  "reason": "Крупный план морозных узоров на стекле, мягкий утренний свет и размытый холодный фон.",
+                  "downloaded_sha256": "b5e2b4efb6796e59350010cdb0d4e45fd8449b9ac191c37aaad55e66194768aa",
+                  "inspected": true,
+                  "license_url": "https://pixabay.com/service/license-summary/",
+                  "author": "emminum",
+                  "commercial_and_adaptation_allowed": true
+                }
+              ]
+            },
+            {
+              "provider": "wikimedia",
+              "query": "winter morning frosty window light",
+              "search_url": "https://commons.wikimedia.org/w/index.php?q=winter+morning+frosty+window+light",
+              "completed": true,
+              "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+              "candidates": []
+            },
+            {
+              "provider": "pixabay",
+              "query": "snowy forest sunrise mist",
+              "search_url": "https://pixabay.com/images/search/?q=snowy+forest+sunrise+mist",
+              "completed": true,
+              "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+              "candidates": [
+                {
+                  "url": "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/",
+                  "disposition": "eligible",
+                  "reason": "Мягкий утренний свет окрашивает туман в розовые тона, освещая заснеженные горные вершины и одинокую церковь на холме.",
+                  "downloaded_sha256": "916b8b7f4d89a005ef404dcd26ae433cb7a448bf4e8175549fe7aceb23d559b3",
+                  "inspected": true,
+                  "license_url": "https://pixabay.com/service/license-summary/",
+                  "author": "ninalozej",
+                  "commercial_and_adaptation_allowed": true
+                },
+                {
+                  "url": "https://pixabay.com/photos/forest-nature-landscape-mountains-9380292/",
+                  "disposition": "eligible",
+                  "reason": "Солнечный свет пробивается сквозь заснеженные ели, создавая мягкое освещение; внизу виден густой слой тумана в долине между горами.",
+                  "downloaded_sha256": "b63a5a22835db4100d57514a2c02314bf8606482a2815b79f6cb718eed440a8b",
+                  "inspected": true,
+                  "license_url": "https://pixabay.com/service/license-summary/",
+                  "author": "shogun",
+                  "commercial_and_adaptation_allowed": true
+                }
+              ]
+            },
+            {
+              "provider": "wikimedia",
+              "query": "snowy forest sunrise mist",
+              "search_url": "https://commons.wikimedia.org/w/index.php?q=snowy+forest+sunrise+mist",
+              "completed": true,
+              "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+              "candidates": []
+            },
+            {
+              "provider": "pixabay",
+              "query": "quiet winter dawn snow path",
+              "search_url": "https://pixabay.com/images/search/?q=quiet+winter+dawn+snow+path",
+              "completed": true,
+              "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+              "candidates": [
+                {
+                  "url": "https://pixabay.com/photos/fog-haze-mood-forest-path-4824574/",
+                  "disposition": "eligible",
+                  "reason": "Мягкий утренний свет пробивается сквозь густой туман, освещая заснеженную дорогу и ветви деревьев в инее.",
+                  "downloaded_sha256": "c53b35aecc7e6f71e075a248553b1edb322e1f15bfbfd1b5d20664bec3149084",
+                  "inspected": true,
+                  "license_url": "https://pixabay.com/service/license-summary/",
+                  "author": "marcelkessler",
+                  "commercial_and_adaptation_allowed": true
+                }
+              ]
+            },
+            {
+              "provider": "wikimedia",
+              "query": "quiet winter dawn snow path",
+              "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+winter+dawn+snow+path",
+              "completed": true,
+              "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+              "candidates": []
+            }
+          ],
+          "selected_url": "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/",
+          "source_sha256": "916b8b7f4d89a005ef404dcd26ae433cb7a448bf4e8175549fe7aceb23d559b3",
+          "status": "pass",
+          "evidence": "Два завершённых официальных поиска; фактически загруженные и осмотренные варианты."
+        },
+        "actual_file_and_dimensions": {
+          "reviewed_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+          "dimensions": [
+            1080,
+            1350
+          ],
+          "status": "pass",
+          "evidence": "Полностью декодированный PNG; измерены размеры и SHA."
+        },
+        "source_and_rights": {
+          "source_url": "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/",
+          "license_url": "https://pixabay.com/service/license-summary/",
+          "author": "ninalozej",
+          "source_sha256": "916b8b7f4d89a005ef404dcd26ae433cb7a448bf4e8175549fe7aceb23d559b3",
+          "status": "pass",
+          "evidence": "Лицензированная фотография с официальной страницы и автором."
+        },
+        "visual_quality": {
+          "status": "pass",
+          "evidence": "Многоплановая композиция с четким разделением на туманную долину и горы; Высокая детализация ландшафта носит характер качественной фотографии"
+        },
+        "anatomy_and_interaction": {
+          "reviewed_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+          "full_and_detail_inspected": true,
+          "detail_inspections": [
+            {
+              "view": "полный мобильный вид",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет и морозный воздух без посторонних надписей или дефектов.",
+              "reviewer_ref": "chatcmpl-db01b4cc-00da-4605-b190-e6fbf854cb53",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 62,
+                "total_tokens": 670,
+                "neurons": 7.218181610107422
+              }
+            },
+            {
+              "view": "верхний левый",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра с мягким светом на заснеженных горах, артефактов и посторонних надписей не обнаружено.",
+              "reviewer_ref": "chatcmpl-f925a12a-5b42-4d64-8db5-38f9ca9d15b9",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 68,
+                "total_tokens": 676,
+                "neurons": 7.3818182945251465
+              }
+            },
+            {
+              "view": "верхний правый",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет на заснеженных горах и отсутствие посторонних надписей или артефактов.",
+              "reviewer_ref": "ab474dbd6cf64bc9b7cd97bafd6ba1bd",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 65,
+                "total_tokens": 673,
+                "neurons": 7.300000190734863
+              }
+            },
+            {
+              "view": "нижний левый",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра, мягкий свет и морозный воздух без визуальных дефектов.",
+              "reviewer_ref": "39b135f95b0645dfb2693591f6c03306",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 57,
+                "total_tokens": 665,
+                "neurons": 7.081818103790283
+              }
+            },
+            {
+              "view": "нижний правый",
+              "observation": "Изображение полностью соответствует манифесту: передана атмосфера зимнего утра с мягким светом и туманом, посторонних надписей или артефактов не обнаружено.",
+              "reviewer_ref": "cf5491785b5b4f0681745799d18c869e",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 608,
+                "completion_tokens": 66,
+                "total_tokens": 674,
+                "neurons": 7.327272415161133
+              }
+            }
+          ],
+          "critical_defects": 0,
+          "observation": "люди и части тела отсутствуют",
+          "people_visible": false,
+          "hands_visible": false,
+          "fingers_visible": false,
+          "object_contact_visible": false,
+          "body": "not_visible",
+          "hands": "not_visible",
+          "fingers": "not_visible",
+          "object_contact": "not_visible",
+          "status": "pass",
+          "evidence": "люди и части тела отсутствуют"
+        },
+        "art_direction_and_compositing": {
+          "status": "pass",
+          "evidence": "Передает ощущение тишины и чистоты зимнего утра через масштаб природы; Многоплановая композиция с четким разделением на туманную долину и горы"
+        },
+        "delivery_link": {
+          "transport": "telegram_private_document",
+          "prepared_only": true,
+          "technical_probe": {
+            "run_id": 50015449367,
+            "job_id": 154175326292,
+            "message_id": 240,
+            "verified_bytes": 380
+          },
+          "status": "pass",
+          "evidence": "Точный локальный SHA и подтверждённая отдельным техническим тестом передача оригинала в личный Telegram. Реальная доставка этого файла будет подтверждена отдельно."
+        }
+      }
+    }
+  ]
+}

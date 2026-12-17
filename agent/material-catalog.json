@@ -178,6 +178,25 @@
         "duration_seconds": 13.5,
         "audio_streams": 0
       }
+    },
+    {
+      "id": "d318525784_25b5b1b2",
+      "task_ref": "318525784",
+      "kind": "image",
+      "purpose": "organic",
+      "status": "accepted",
+      "artifact_sha256": "57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+      "delivery_url": "telegram-private-document:sha256:57ebf1faa614e1bbeba827e3d7bd7b91c777d2c814504a5bd2388131fe873c52",
+      "title": "Тихое зимнее утро: морозный воздух, мягкий свет на снегу, ощущение паузы перед началом дня; финал — свет, который уже зд",
+      "story_key": "тихое зимнее утро в горах с туманом в долине",
+      "scene_key": "заснеженные горы над туманной долиной с маленькой церковью на холме",
+      "description": "Передает ощущение тишины и чистоты зимнего утра через масштаб природы",
+      "source_sha256s": [
+        "916b8b7f4d89a005ef404dcd26ae433cb7a448bf4e8175549fe7aceb23d559b3"
+      ],
+      "source_refs": [
+        "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/"
+      ]
     }
   ],
   "legacy_uninspected": [
