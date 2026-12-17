@@ -212,7 +212,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
     if re.search(r"(?i)(скриншот|скринкаст|запис(?:ь|ать) экрана|покажи (?:экран|интерфейс)|логотип)",prompt):
         raise RuntimeError("Манифест запрещает новый логотип/захват интерфейса; требуется разрешённый готовый исходник")
     gate_assert(goodstr(route.get("concept")) and goodstr(route.get("brand_connection")),"Авторский замысел DeepSeek не подтверждён")
-    producer_brief=prompt+"\nКонцепция автора DeepSeek: "+route["concept"]+"\nСвязь с продуктом: "+route["brand_connection"]
+    producer_brief="Обязательное поручение владельца: "+prompt+"\nНеобязательный творческий ориентир DeepSeek (варианты деталей, не обязательные объекты, не требование титра): "+route["concept"]+"\nСвязь с продуктом: "+route["brand_connection"]
     if route["kind"]=="video" and re.search(r"(?i)(добавь музыку|с музыкой|озвучь|добавь звук)",prompt):raise RuntimeError("Добавленная музыка и звук запрещены манифестом")
     kind=route["kind"];purpose="ad" if re.search(r"(?i)реклам|баннер|промо",prompt) else "organic"
     gate_assert(not list(REPORTS.glob(f"task-{uid}-*.quality.json")),"Для этого номера уже сохранён принятый материал; повторное производство запрещено")
@@ -257,7 +257,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
                     stage="независимый визуальный допуск"
-                    review=review_photo(path,reviewer,producer_brief,caption,old_context,ref)
+                    review=review_photo(path,reviewer,producer_brief,caption,old_context,ref,title_expected=bool(meta.get("title_bbox_pct")))
                 else:
                     requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
                     seconds=int(requested.group(1)) if requested else 10

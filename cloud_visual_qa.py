@@ -103,10 +103,13 @@ def artistic_prompt(kind, task, caption, history, reference):
 Критерии: {criteria}. Ключи внутри artistic_scores строго {score_keys} (английские; каждый ключ присутствует, целые числа 1–10, только typography=null при отсутствии текста). Ключи внутри individual_observations строго {observation_keys} (каждый — конкретная строка на русском от 12 символов). Не переводить ключи. Не использовать многоточия. Для каждого критерия и style напиши конкретное наблюдение по видимому файлу. critical_defects — именно целое число, issues — настоящий массив.
 Верни только JSON: {{"artifact_inspected":true,"passed":true,"critical_defects":0,"issues":[],"text_visible":false,"artistic_scores":{{...}},"individual_observations":{{...}},"story_key":"описание события","scene_key":"описание композиции","public_name_visible":false,"public_name":null,"forbidden_slogan_absent":true,"legacy_logo_absent":true,"people_visible":false,"hands_visible":false,"fingers_visible":false,"object_contact_visible":false,"anatomy_observation":"конкретное наблюдение","brand_observation":"конкретное наблюдение","reference_comparison":"конкретное сопоставление с датированным эталоном","catalog_comparison":"конкретное сравнение с историей","adaptation_reason":"обоснование выбранной эстетики"}}. passed=false при дефекте или неизвестности. Без обещания, что материал объективно идеален."""
 
-def review_photo(path,reviewer,task,caption,history,reference):
+def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=None):
     sha=exact_hash(path)
     views=image_views(path)
     base=artistic_prompt("photo",task,caption,history,reference)
+    if title_expected is not None:
+        base+="\nПроверенное программой требование к титру на изображении: "+("титр обязателен и должен читаться" if title_expected else "титр не заказан. Его отсутствие не является дефектом; подпись к посту — отдельный текст, не визуальный титр.")
+    base+="\nТолько явно заказанные владельцем сюжет, сезон, формат и элементы обязательны. Детали авторской концепции и примеры референса — художественные ориентиры, не обязательный перечень объектов. Не требуй отсутствующие необязательные объекты, надписи или слоган. При этом соответствие основной теме, стилистике, отсутствие дефектов и порог 8,5 остаются обязательными."
     # Give the model the full composition separately, not an ambiguous multi-image packet.
     # A response-format repair is allowed only when the reviewer has not rejected content.
     with Image.open(path) as im:
@@ -119,6 +122,8 @@ def review_photo(path,reviewer,task,caption,history,reference):
         except RuntimeError as exc:
             if n or not str(exc).startswith(("Визуальная оценка неполная","Нет конкретного наблюдения по критерию")):
                 raise
+    if title_expected is not None and data["text_visible"]!=title_expected:
+        raise RuntimeError("Видимый текст не соответствует программному плану")
     # Exact exported mobile view and four original-resolution quadrants, separately bound.
     details=[]
     names=["полный мобильный вид","верхний левый","верхний правый","нижний левый","нижний правый"]
