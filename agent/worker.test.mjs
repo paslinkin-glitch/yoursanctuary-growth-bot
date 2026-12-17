@@ -182,3 +182,12 @@ test('draft:no revise callback dispatches worker_url in client_payload',async(t)
   assert.equal(calls[0].body.client_payload.draft_id,'d60');
   assert.equal(calls[0].body.client_payload.worker_url,'https://custom-sub.workers.dev');
 });
+test('vision rejects unsigned callers without using AI',async()=>{
+  let {REVIEWS}=setup();
+  let calls=0;
+  const r=await worker.fetch(new Request('https://test.local/internal/vision/review',{
+    method:'POST',headers:{'Content-Type':'application/json','X-Review-Key':'test-bridge'},
+    body:JSON.stringify({prompt:'test',images:['data:image/jpeg;base64,aA==']})
+  }),{REVIEWS,AI:{run:async()=>{calls++;return {};}}});
+  assert.equal(r.status,403);assert.equal(calls,0);
+});
