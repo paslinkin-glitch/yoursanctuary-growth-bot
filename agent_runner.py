@@ -321,32 +321,51 @@ def _fallback_copy(prompt: str) -> str:
     )
 
 
+def compact_media_caption(text: str, target: int = 450) -> str:
+    """Use complete sentences only. Never silently cut words or fabricate text.
+    The exact returned candidate still must pass independent text QA.
+    """
+    clean=(text or "").strip()
+    units=lambda value:len(value.encode("utf-16-le"))//2
+    if units(clean)<=target:
+        return clean
+    # Sentence boundaries; punctuation in URLs/decimal numbers is not a boundary.
+    ends=[m.end() for m in re.finditer(r"[.!?…]+(?:[»”\"')]+)?(?=\s|$)",clean)]
+    prefixes=[clean[:end].strip() for end in ends if units(clean[:end].strip())<=target]
+    # If a single indivisible sentence is too long, let normal QA reject it
+    # and require an autonomous rewrite. Never hand a fragment to the owner.
+    return prefixes[-1] if prefixes else clean
+
+
 def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> str:
     if not router.has_text_model:
         return _fallback_copy(prompt)
     role = "complex" if (route_info.get("complex") and route_info["kind"] == "text") else "draft"
-    limit_hint = "до 500 символов" if route_info["kind"] in {"photo", "video"} else "до 1400 символов"
+    is_media = route_info["kind"] in {"photo","video"}
+    limit_hint = "200–350 символов, одна или две законченные фразы" if is_media else "до 1400 символов"
     user_msg = (
         f"Поручение владельца: {prompt}\n"
         f"Формат: {route_info['kind']} ({limit_hint}).\n"+
         ("Замысел медиа: "+str(route_info.get("concept") or "")+"\n" if route_info["kind"] in {"photo","video"} else "")+
-        "Напиши готовый текст (без пояснений и без кавычек)."
+        ("Напиши ТОЛЬКО короткую атмосферную подпись к готовому медиа, не описание задания и не план. Не более 350 символов. Законченная мысль, без служебных пояснений." if is_media else "Напиши готовый текст (без пояснений и без кавычек).")
     )
-    res = router.complete(role, load_contract().prompt(WRITER_SYSTEM, "3"), user_msg, temperature=0.7)
-    return res.text.strip()
+    res = router.complete(role, load_contract().prompt(WRITER_SYSTEM, "3"), user_msg, temperature=0.4 if is_media else 0.7,max_tokens=220 if is_media else None)
+    return compact_media_caption(res.text) if is_media else res.text.strip()
 
 
 def rewrite_copy(prompt: str, draft_text: str, qa_hint: str, kind: str, router: ModelRouter) -> str:
     if not router.has_text_model:
         return draft_text
-    limit_hint = "до 650 символов" if kind in {"photo", "video"} else "до 1400 символов"
+    is_media=kind in {"photo","video"}
+    limit_hint = "200–350 символов; только 1–2 короткие законченные фразы без пояснений" if is_media else "до 1400 символов"
     res = router.complete(
         "rewrite",
         load_contract().prompt(REWRITE_SYSTEM, "3"),
         f"Поручение: {prompt[:600]}\nПредыдущий текст:\n{draft_text[:1500]}\nЗамечания QA: {qa_hint}\nЛимит: {limit_hint}.",
-        temperature=0.5,
+        temperature=0.25 if is_media else 0.5,
+        max_tokens=180 if is_media else None,
     )
-    return res.text.strip()
+    return compact_media_caption(res.text) if is_media else res.text.strip()
 
 
 def approval_keyboard(draft_id: str) -> Dict[str, Any]:
@@ -464,7 +483,8 @@ class InstantAgentRunner:
             raise RuntimeError("Пауза или состояние агента неизвестно")
 
         caption = draft_copy(effective_prompt, route_info, self.router)
-        text_qa = audit_text(effective_prompt, caption, self.router, max_chars=600 if kind != "text" else 3700)
+        caption_qa_prompt = ("Проверяется только готовая подпись к медиа; изображение/ролик отдельно проходит визуальный допуск. Поручение: "+effective_prompt) if kind in {"photo","video"} else effective_prompt
+        text_qa = audit_text(caption_qa_prompt, caption, self.router, max_chars=600 if kind != "text" else 3700)
         # OPERATOR.md permits up to two autonomous revisions, not just one.
         for _ in range(2):
             if text_gate_passed(text_qa) or self.router.tracker.remaining_run_tokens() < 600:
@@ -472,8 +492,8 @@ class InstantAgentRunner:
             if self.d1.fetch_pending_tasks().get("paused") != 0:
                 raise RuntimeError("Пауза; доработка остановлена")
             hint = text_qa.fix_hint or "; ".join(text_qa.issues)
-            caption = rewrite_copy(effective_prompt, caption, hint, kind, self.router)
-            text_qa = audit_text(effective_prompt, caption, self.router, max_chars=600 if kind != "text" else 3700)
+            caption = rewrite_copy(caption_qa_prompt, caption, hint, kind, self.router)
+            text_qa = audit_text(caption_qa_prompt, caption, self.router, max_chars=600 if kind != "text" else 3700)
         if not text_gate_passed(text_qa):
             raise RuntimeError("Текст не прошёл обязательную проверку по манифесту: " + ("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
 

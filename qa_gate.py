@@ -56,8 +56,9 @@ def deterministic_text_checks(text: str, *, max_chars: int = 3700) -> List[str]:
     clean = (text or "").strip()
     if not clean:
         return ["Текст пустой"]
-    if len(clean) > max_chars:
-        issues.append(f"Превышен лимит длины ({len(clean)} > {max_chars})")
+    length=len(clean.encode("utf-16-le"))//2 if max_chars<=600 else len(clean)
+    if length > max_chars:
+        issues.append(f"Превышен лимит длины ({length} > {max_chars})")
     if EMOJI_RE.search(clean):
         issues.append("Обнаружены эмодзи (запрещено стилем)")
     if OBSOLETE_BRAND_RE.search(clean):

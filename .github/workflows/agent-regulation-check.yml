@@ -17,6 +17,9 @@ on:
       - 'media_pipeline.py'
       - 'cloud_visual_qa.py'
       - 'tests/test_media_production.py'
+      - 'tests/test_media_caption.py'
+      - 'agent_runner.py'
+      - 'qa_gate.py'
       - '.github/workflows/agent-regulation-check.yml'
   workflow_dispatch:
 permissions:
@@ -74,4 +77,66 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_cloud_visual_qa.py'
           python -m unittest discover -s tests -p 'test_media_production.py'
+          python -m unittest discover -s tests -p 'test_media_caption.py'
           python -c 'import agent_runner; print("RUNNER_IMPORT_PASS")'
+
+  caption_and_source_live_check:
+    if: github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[YS-CAPTION-CHECK-318525782]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet 'requests>=2.31,<3' 'Pillow>=10,<13'
+      - name: Real short-caption QA, no queue mutation or delivery
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          AI_MODEL_LIGHT: ${{ vars.AI_MODEL_LIGHT || '' }}
+          AI_MODEL_STRONG: ${{ vars.AI_MODEL_STRONG || '' }}
+          TOKEN_BUDGET_PER_RUN: '30000'
+        run: |
+          python - <<'PY'
+          from agent_runner import classify_prompt,draft_copy,rewrite_copy
+          from ai_client import TokenBudgetTracker,ModelRouter
+          from operator_contract import text_gate_passed
+          from qa_gate import audit_text
+          # In-memory test of the failed stage only; no real order is reopened.
+          prompt='Технический тест подписи к атмосферному изображению зимнего утра согласно манифесту. Не публикуй.'
+          router=ModelRouter(tracker=TokenBudgetTracker())
+          route=classify_prompt(prompt,router)
+          assert route['kind']=='photo'
+          assert route.get('concept') and route.get('brand_connection')
+          caption=draft_copy(prompt,route,router)
+          qa_prompt='Проверяется только готовая подпись к медиа; изображение/ролик отдельно проходит визуальный допуск. Поручение: '+prompt
+          qa=audit_text(qa_prompt,caption,router,max_chars=600)
+          for attempt in range(2):
+              if text_gate_passed(qa):break
+              caption=rewrite_copy(qa_prompt,caption,qa.fix_hint or '; '.join(qa.issues),'photo',router)
+              qa=audit_text(qa_prompt,caption,router,max_chars=600)
+          print('CAPTION_LIVE_RESULT',len(caption.encode('utf-16-le'))//2,'QA',qa.passed,'score',qa.checks['ai_qa'].get('score'),'tokens',router.tracker.used_tokens)
+          if not text_gate_passed(qa):
+              print('CAPTION_CHECK_ISSUES',str(qa.issues)[:300])
+              raise SystemExit(1)
+          PY
+      - name: Real licensed-source acquisition only, no rendering or Telegram
+        if: always()
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          python - <<'PY'
+          import tempfile
+          from pathlib import Path
+          from stock_media import StockAggregator
+          from licensed_media import acquire_verified
+          try:
+              with tempfile.TemporaryDirectory() as work:
+                  items,search=acquire_verified(StockAggregator(),['autumn meadow sunrise','misty autumn field'], 'photo',Path(work),lambda:None)
+                  print('LICENSED_SOURCE_LIVE_PASS','downloaded',len(items),'completed_providers',len({s['provider'] for s in search if s.get('completed')}))
+                  for x in items:print('VERIFIED_SOURCE',x.provider,'origin',x.origin_verified,'bytes',x.bytes_size,'rights',bool(x.license_url))
+          except Exception as e:
+              print('LICENSED_SOURCE_LIVE_FAIL',type(e).__name__,str(e)[:200])
+              raise SystemExit(1)
+          PY
