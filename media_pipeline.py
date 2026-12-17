@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -331,6 +332,50 @@ def _run_ffmpeg(args: Sequence[str], timeout: int = 300) -> None:
         raise RuntimeError(f"FFmpeg error: {proc.stderr[:300]}")
 
 
+class VideoContinuityError(RuntimeError):
+    """An objective black-frame or source-window problem, not an art judgment."""
+
+
+def black_intervals(path, *, source=False, duration=None):
+    """Decode real frames, flag near-black full screens, never interpret lighting as a story.
+
+    98% of the image below the normalized 5% luminance threshold; minimum
+    interval zero. The source scan uses the output crop and grade before analysis.
+    """
+    limit=float(duration or probe_video(path)["duration"])
+    if source:limit=min(limit,60.0)
+    vf=("fps=30,scale=90:160:force_original_aspect_ratio=increase:force_divisible_by=2,"
+        "crop=90:160,eq=contrast=1.04:saturation=0.92:brightness=-0.02,"
+        if source else "scale=90:160,")+ "blackdetect=d=0:pix_th=0.05:pic_th=0.98"
+    p=subprocess.run(["ffmpeg","-nostdin","-v","info","-xerror","-i",str(path),"-t",f"{limit:.6f}",
+                      "-map","0:v:0","-an","-vf",vf,"-f","null","-"],capture_output=True,text=True,timeout=100)
+    if p.returncode:raise VideoContinuityError("Не удалось полностью декодировать видео для контроля непрерывности")
+    results=[]
+    for a,b in re.findall(r"black_start:([0-9.]+)\s+black_end:([0-9.]+)",p.stderr):
+        start,end=max(0.,float(a)),min(limit,float(b))
+        if end>=start:results.append((start,end))
+    # FFmpeg can report black_start with black_end at the same final timestamp.
+    return {"scan_seconds":limit,"black_intervals":results,"threshold_pct":98,"normalized_pixel_threshold":.05}
+
+
+def longest_clean_window(scan):
+    """Select a contiguous non-black span with two-frame margins at black cuts."""
+    end=float(scan["scan_seconds"]);start=0.;clean=[];margin=2/30
+    for a,b in sorted(scan["black_intervals"]):
+        if a-start>margin:clean.append((start,max(start,a-margin)))
+        start=max(start,min(end,b+margin))
+    if end>start:clean.append((start,end))
+    if not clean:raise VideoContinuityError("Исходник не содержит непрерывного светового окна без чёрного экрана")
+    return max(clean,key=lambda w:w[1]-w[0])
+
+
+def verify_video_continuity(path):
+    report=black_intervals(path)
+    if report["black_intervals"]:
+        raise VideoContinuityError("Точный экспорт содержит чёрные кадры: "+str(report["black_intervals"][:5]))
+    return report
+
+
 def reel_timeline(clips, seconds, plan=None):
     """Allocate exact 30fps timeline from real clip lengths; no looping or synthesis."""
     count=len(clips)
@@ -372,6 +417,7 @@ def build_video_reel(
     brand_line: str = "Твое пространство",
     total_seconds: float = 10.0,
     edit_plan=None,
+    edit_revision=0,
 ) -> Dict[str, Any]:
     """Монтирует вертикальный 1080x1920 30fps H.264 без аудиопотока (OPERATOR §4–5)."""
     if not clip_paths:
@@ -393,7 +439,16 @@ def build_video_reel(
         raise RuntimeError("Ни один из клипов не прошёл базовую проверку ffprobe")
 
     if len(valid_clips)!=len(clip_paths):raise RuntimeError("Утрачен один из проверенных исходников")
-    timeline=reel_timeline(valid_clips,total_seconds,edit_plan)
+    scans=[black_intervals(p,source=True,duration=duration) for p,duration in valid_clips]
+    windows=[longest_clean_window(scan) for scan in scans]
+    clean_clips=[(p,b-a) for (p,_),(a,b) in zip(valid_clips,windows)]
+    if edit_revision and edit_plan:
+        edit_plan=[{**r,"start_fraction":1-float(r["start_fraction"])} for r in edit_plan]
+    timeline=reel_timeline(clean_clips,total_seconds,edit_plan)
+    for row,(a,b),scan in zip(timeline,windows,scans):
+        row["start"]=round(row["start"]+a,3)
+        row["source_clean_window"]=[round(a,3),round(b,3)]
+        row["source_black_intervals"]=scan["black_intervals"]
     segments: List[Path] = []
     boundaries: List[float] = []
 
@@ -524,6 +579,7 @@ def build_video_reel(
         )
 
     final_meta = probe_video(out)
+    continuity=verify_video_continuity(out)
     return {
         "path": str(out),
         "width": final_meta["width"],
@@ -533,6 +589,7 @@ def build_video_reel(
         "sha256": file_sha256(out),
         "clips_used": len(segments),
         "editorial_timeline":timeline,
+        "continuity":continuity,
         "title_bbox_pct": title_bbox,
         "cut_times": boundaries[:-1],
         "title_start": t_start if (title or "").strip() or (brand_line or "").strip() else None,

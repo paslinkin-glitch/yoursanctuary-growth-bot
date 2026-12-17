@@ -115,7 +115,7 @@ def analytics_report(prompt, collect=collect_readonly):
     if explicit_web or (not explicit_post and not explicit_ig and not explicit_ga): names.append("metrika")
     if explicit_ig: names.append("instagram")
     reports = {name: collect(name) for name in dict.fromkeys(names)}
-    parts=[]; verified=0
+    parts=[]; verified=0; complete_sources=0
     for name, r in reports.items():
         checks = r.get("checks") or {}
         # Direct collector's checks are keyed by the account/provider.
@@ -123,7 +123,9 @@ def analytics_report(prompt, collect=collect_readonly):
         if name == "metrika":
             identity=(r.get("identity") or {}).get("status","unavailable")
             periods=r.get("periods") or {}
-            wanted=["30"] if re.search(r"30\s*д",low) and not re.search(r"7\s*д",low) else ["7","30"]
+            want7=bool(re.search(r"(?<!\d)7\s*(?:д|и\s*30|[/,–-]\s*30)",low))
+            want30=bool(re.search(r"(?<!\d)30\s*д",low))
+            wanted=["7","30"] if want7==want30 else ["7"] if want7 else ["30"]
             found=[]
             for n in wanted:
                 period=periods.get(n) or {}
@@ -135,6 +137,8 @@ def analytics_report(prompt, collect=collect_readonly):
                                  f"пользователей {totals[0]}, визитов {totals[1]}, просмотров {totals[2]}")
             if found:
                 verified+=1
+                if len(found)==len(wanted):complete_sources+=1
+                else:found.append("Не все запрошенные интервалы имеют подтверждённые данные.")
                 parts.append("Яндекс Метрика — кандидаты во внешнюю аудиторию после исключения классифицированных роботов и известных служебных посещений. "
                     +"\n"+"\n".join(found)+"\nИдентификация: "+str(identity)+". Неотмеченные устройства владельца могут остаться; это верхняя оценка, не число гарантированно внешних людей.")
                 continue
@@ -143,6 +147,7 @@ def analytics_report(prompt, collect=collect_readonly):
                    p.get("platform")=="instagram" and any(type(x) is int for x in (p.get("metrics") or {}).values())]
             if posts:
                 verified += 1
+                complete_sources += 1
                 latest=sorted(posts,key=lambda p:p.get("publishedAt",""),reverse=True)[:3]
                 lines=[f"{p.get('publicUrl','')}: просмотры {p['metrics'].get('views','н/д')}, охват {p['metrics'].get('reach','н/д')}" for p in latest]
                 parts.append(f"{name}: Reels с фактическими метриками — {len(posts)}. Снимки на {r.get('observedAt','не указано')}.\n"+"\n".join(lines)+"\nСравнение эффективности требует одинакового возраста публикаций.")
@@ -151,4 +156,4 @@ def analytics_report(prompt, collect=collect_readonly):
     if explicit_ga:
         parts.append("Google Analytics: в агенте нет проверенного read-only сборщика/доступа.")
     requested=len(reports)+int(explicit_ga)
-    return {"reports":reports,"verified_sources":verified,"requested_sources":requested,"complete":requested>0 and verified==requested,"text":"\n\n".join(parts) or "Нет проверенного источника данных."}
+    return {"reports":reports,"verified_sources":verified,"requested_sources":requested,"complete":requested>0 and complete_sources==requested,"text":"\n\n".join(parts) or "Нет проверенного источника данных."}

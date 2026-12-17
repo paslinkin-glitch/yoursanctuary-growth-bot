@@ -270,7 +270,7 @@ def contact_sheet(paths):
         with Image.open(p) as f: im.paste(ImageOps.fit(f.convert("RGB"),(360,640)),(i*360,0))
     return image_uri(im,(1800,640))
 
-def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=()):
+def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None):
     sha=exact_hash(path)
     frames,duration=video_frames(path,workdir)
     groups=[frames[i:i+5] for i in range(0,len(frames),5)]
@@ -282,6 +282,14 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
             with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
         prompt=f"""Проверь последовательные кадры реального финального видео, группа {i+1}/{len(groups)}, интервал 0,5 сек, последний кадр может идти раньше. Поручение: {task[:1000]}. Проверить все кадры: отсутствие черного кадра, нечитаемого титра, дефектов рук/анатомии, выдуманного интерфейса, водяного знака, резкого визуального сбоя, чужого логотипа. Верни строго JSON с inspected_frames (количество), passed (boolean), issues (массив), observation (конкретное наблюдение о последовательности). Не угадывай. Если не можешь проверить, passed=false."""
         data,evidence=reviewer.request(prompt,images)
+        issues=data.get("issues")
+        if (continuity is not None and continuity.get("black_intervals")==[] and isinstance(issues,list) and issues and
+                all("черн" in str(x).casefold().replace("ё","е") and "кадр" in str(x).casefold() for x in issues)):
+            # The deterministic scan of the exact export and visual answer
+            # disagree. Repeat only this exact packet once; no automatic pass.
+            prompt+="\nТехническое декодирование точного финального файла не нашло полноэкранных чёрных кадров (98% пикселей ниже 5% яркости). Есть противоречие. Повторно независимо осмотри те же кадры и различи реальный чёрный экран от естественной тени/тёмного предмета. Если дефект виден, отклони и укажи номер кадра."
+            data,evidence=reviewer.request(prompt,images)
+            evidence={**evidence,"resolved_black_disagreement":data.get("passed") is True and data.get("issues")==[]}
         if data.get("inspected_frames")!=len(images) or data.get("passed") is not True or data.get("issues")!=[] or len(str(data.get("observation","")))<12:
             raise RuntimeError("Временная проверка отклонила группу "+str(i+1)+": "+str(data.get("issues"))[:180])
         batch_evidence.append({**data,**evidence})

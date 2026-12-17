@@ -1,6 +1,7 @@
 {
-  "request_id": "qualification-2026-12-17-owner-001",
+  "request_id": "qualification-2026-12-17-reels-002",
   "expires_at": "2026-12-18T00:00:00Z",
   "allow_private_delivery": true,
-  "allow_publication": false
+  "allow_publication": false,
+  "modules": ["reels", "analytics"]
 }

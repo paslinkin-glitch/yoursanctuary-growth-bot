@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
-import json, tempfile, unittest
+import json, tempfile, unittest, subprocess
 from pathlib import Path
 from agent_execution import requested_kind, task_order, reel_signal_context, analytics_report
-from media_pipeline import reel_timeline
+from media_pipeline import reel_timeline, black_intervals, longest_clean_window, verify_video_continuity, VideoContinuityError
 
 class ExecutionTests(unittest.TestCase):
     def test_priority(self):
@@ -40,3 +40,25 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(out["verified_sources"],1)
         self.assertIn("пользователей 27",out["text"])
         self.assertIn("верхняя оценка",out["text"])
+    def test_analytics_two_periods(self):
+        periods={n:{"date1":"2026-12-01","date2":"2026-12-15","externalCandidate":{"status":200,"sampled":False,"totals":[3,4,5]}} for n in ("7","30")}
+        out=analytics_report("Яндекс Метрика за 7 и 30 дней",lambda _:{"periods":periods})
+        self.assertTrue(out["complete"])
+        self.assertIn("7 дней",out["text"])
+        self.assertIn("30 дней",out["text"])
+        del periods["7"]
+        out=analytics_report("Яндекс Метрика за 7 и 30 дней",lambda _:{"periods":periods})
+        self.assertFalse(out["complete"])
+        self.assertEqual(out["verified_sources"],1)
+    def test_actual_decode_black_frames(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"fixtures-black-then-red.mp4"
+            subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c=black:s=270x480:r=30:d=0.7","-f","lavfi","-i","color=c=red:s=270x480:r=30:d=3","-filter_complex","[0:v][1:v]concat=n=2:v=1:a=0[v]","-map","[v]","-c:v","libx264","-pix_fmt","yuv420p",str(p)],check=True)
+            scan=black_intervals(p,source=True)
+            self.assertTrue(scan["black_intervals"])
+            self.assertAlmostEqual(scan["black_intervals"][0][0],0)
+            self.assertGreater(longest_clean_window(scan)[0],0.6)
+            with self.assertRaises(VideoContinuityError):verify_video_continuity(p)
+            out=Path(d)/"fixture-clean.mp4"
+            subprocess.run(["ffmpeg","-v","error","-y","-ss","0.8","-i",str(p),"-c:v","libx264",str(out)],check=True)
+            self.assertEqual(verify_video_continuity(out)["black_intervals"],[])

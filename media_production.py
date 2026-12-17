@@ -9,7 +9,7 @@ from config import BASE_DIR,env
 from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,ReviewServiceUnavailable,design_issue
 from licensed_media import acquire_verified,SourceExhausted
 from imagegen_bridge import request_imagegen
-from media_pipeline import render_editorial_photo,build_video_reel,probe_video
+from media_pipeline import render_editorial_photo,build_video_reel,probe_video,VideoContinuityError
 from qa_gate import audit_photo
 from operator_contract import photo_no_text_exception,photo_title_valid,load_contract
 from ai_client import extract_json_object
@@ -107,6 +107,8 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         raise SourceExhausted("После независимого осмотра не осталось достаточного числа пригодных исходников",candidates,inspections=by)
     ids=["A","B","C","D","E"]
     selectable=[i for i in usable if kind!="photo" or [i] not in excluded_sequences]
+    if kind=="video" and excluded_sequences and len(usable)<=2:
+        raise SourceExhausted("Нет нового смыслового набора клипов: не переставлять уже отклонённую пару",candidates,inspections=by)
     if len(selectable)<(1 if kind=="photo" else 2):
         raise SourceExhausted("Других пригодных осмотренных исходников для доработки нет",candidates,inspections=by)
     # Keep a review packet within the service limits; all alternatives were separately inspected.
@@ -403,11 +405,11 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
                     seconds=int(requested.group(1)) if requested else 10
                     gate_assert(4<=seconds<=12,"Текущая проверенная конфигурация поддерживает 4–12 секунд")
-                    meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"])
+                    meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=layout_revision)
                     if requested:gate_assert(abs(meta["duration"]-seconds)<=.25,"Не выдержана порученная длительность")
                     cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") is not None else [])
                     stage="независимый визуальный допуск"
-                    review=review_video(path,attempt_work/"review",reviewer,producer_brief,caption,old_context,ref,critical_times=cuts)
+                    review=review_video(path,attempt_work/"review",reviewer,producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"])
                 meta["required_brand"]=bool(brand)
                 gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
                 stage="проверка доказательств и финального файла"
@@ -417,6 +419,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 if kind=="video":
                     report["reel_signals"]=route.get("reel_signals",{"status":"unavailable","external_market_trends":"unverified"})
                     report["editorial_timeline"]=meta["editorial_timeline"]
+                    report["video_continuity"]=meta["continuity"]
                 # Core existing Quality Gate and append-only catalog run on actual facts before any send.
                 newcat=copy.deepcopy(catalog);newcat["entries"].append(entry)
                 newcat_path=attempt_work/"new-catalog.json";dump(newcat_path,newcat)
@@ -471,6 +474,10 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 repairable=(stage=="техническая сборка" and design_issue(failure)) or (stage=="независимый визуальный допуск" and isinstance(exc,PhotoReviewRejected) and exc.design)
                 artistic_rejection=(kind=="photo" and isinstance(exc,PhotoReviewRejected)) or (kind=="video" and stage in ("техническая сборка","независимый визуальный допуск"))
                 if render_attempts<3 and retained_plan is not None and runner.router.tracker.remaining_run_tokens()>=4600:
+                    if kind=="video" and isinstance(exc,VideoContinuityError) and layout_revision==0:
+                        layout_revision=1
+                        recovery.append({"stage":"video_continuity","action":"reedit_same_sources","reason":failure})
+                        continue
                     if kind=="photo" and repairable and layout_revision==0:
                         layout_revision=1
                         if title:title,subtitle=correct_photo_wording(runner,prompt,title,subtitle,failure)
