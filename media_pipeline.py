@@ -13,6 +13,10 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 from config import BASE_DIR
 
 FONTS_DIR = BASE_DIR / "assets" / "fonts"
+DESIGN = json.loads((BASE_DIR / "agent/design-system/v2/tokens.json").read_text(encoding="utf-8"))
+PHOTO = DESIGN["photo"]
+REEL = DESIGN["reel"]
+FONTS = DESIGN["fonts"]
 REEL_W = 1080
 REEL_H = 1920
 POST_W = 1080
@@ -61,7 +65,7 @@ def _wrap_lines(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int)
             lines.append(cur)
             cur = w
     lines.append(cur)
-    return lines[:3]
+    return lines
 
 
 def _add_top_bottom_gradient(rgba: Image.Image, alpha_max: int = 125) -> Image.Image:
@@ -105,7 +109,7 @@ def _legible_block(canvas, entries, *, revision=0):
     x1,y1=max(b[2] for b in boxes),max(b[3] for b in boxes)
     mean=ImageStat.Stat(canvas.convert('L').crop((x0,y0,x1,y1))).mean[0]
     dark=mean>=154
-    ink=(30,30,33) if dark else (247,243,234)
+    ink=tuple(DESIGN["ink"]["graphite" if dark else "paper"])
     veil_rgb=(248,245,238) if dark else (12,15,18)
     halo=max(22,round(w*.045)); feather=max(8,halo//2)
     glyph_masks=[]
@@ -114,7 +118,7 @@ def _legible_block(canvas, entries, *, revision=0):
         ImageDraw.Draw(glyph).text((origin[0]-b[0],origin[1]-b[1]),line,font=font,fill=255)
         glyph_masks.append((b,glyph.point(lambda p:255 if p>=180 else 0),minimum))
     ink_y=_luminance(ink)
-    for opacity in ((145,185,225,245) if revision else (100,145,185,225,245)):
+    for opacity in ((145,185,225,245) if revision else (0,55,100,145,185,225,245)):
         mask=Image.new('L',canvas.size,0)
         ImageDraw.Draw(mask).rounded_rectangle((x0-halo,y0-halo,x1+halo,y1+halo),radius=halo,fill=opacity)
         mask=mask.filter(ImageFilter.GaussianBlur(feather))
@@ -153,7 +157,7 @@ def render_editorial_photo(
     out.parent.mkdir(parents=True, exist_ok=True)
     target_w, target_h = size
     anchors={"center":(.5,.5),"left":(.1,.5),"right":(.9,.5),"top":(.5,.1),"bottom":(.5,.9)}
-    grades={"neutral":(1.03,.98,.99),"muted":(1.06,.92,.96),"soft":(.96,.93,1.02),"clear":(1.08,.98,1.00)}
+    grades=PHOTO["grades"]
     if crop_anchor not in anchors or color_grade not in grades:raise ValueError("Неизвестный план кадрирования/цветокоррекции")
     with Image.open(src) as im:
         im = ImageOps.exif_transpose(im)
@@ -178,19 +182,19 @@ def render_editorial_photo(
     if clean_title or clean_sub or clean_brand:
         canvas=fitted.convert("RGBA")
         draw=ImageDraw.Draw(canvas)
-        pad=max(64,round(target_w*.075))
-        max_w=round(target_w*.76)
+        pad=max(64,round(target_w*PHOTO["margin"]))
+        max_w=round(target_w*PHOTO["width"])
         # Actual fit, not truncation; a short title is required by the production contract.
         if clean_title:
-            for sz in range(round(target_w*.1),round(target_w*.055)-1,-4):
-                title_font=_load_font("CormorantGaramond-Regular.ttf",sz)
+            for sz in range(round(target_w*PHOTO["title"][0]/1080),round(target_w*PHOTO["title"][1]/1080)-1,-4):
+                title_font=_load_font(FONTS["display"],sz)
                 lines=_wrap_lines(draw,clean_title,title_font,max_w)
                 if " ".join(lines)==" ".join(clean_title.split()) and len(lines)<=2 and all(draw.textlength(x,font=title_font)<=max_w for x in lines):
                     break
             else:raise RuntimeError("Титр не помещается без ухудшения читаемости")
-            sub_font=_load_font("Inter-Regular.ttf",round(target_w*.041))
+            sub_font=_load_font(FONTS["support"],round(target_w*PHOTO["subtitle"]/1080))
             sub_lines=_wrap_lines(draw,clean_sub,sub_font,max_w) if clean_sub else []
-            if " ".join(sub_lines)!=" ".join(clean_sub.split()) or len(sub_lines)>2:raise RuntimeError("Подзаголовок не помещается")
+            if " ".join(sub_lines)!=" ".join(clean_sub.split()) or len(sub_lines)>2 or any(draw.textlength(line,font=sub_font)>max_w for line in sub_lines):raise RuntimeError("Подзаголовок не помещается")
             entries=[(line,title_font,3.0) for line in lines]
             if sub_lines:entries += [(line,sub_font,4.5) for line in sub_lines]
             bounds=[draw.textbbox((0,0),line,font=font) for line,font,_ in entries]
@@ -219,7 +223,7 @@ def render_editorial_photo(
             canvas,boxes,scores=_legible_block(canvas,placed,revision=layout_revision)
             text_boxes.extend(boxes);contrast_scores.extend(scores)
         if clean_brand:
-            b_font=_load_font("Inter-Regular.ttf",round(target_w*.043))
+            b_font=_load_font(FONTS["support"],round(target_w*PHOTO["brand"]/1080))
             b=ImageDraw.Draw(canvas).textbbox((0,0),clean_brand,font=b_font)
             origin=(pad-b[0],target_h-pad-b[3])
             canvas,boxes,scores=_legible_block(canvas,[(clean_brand,b_font,origin,4.5)],revision=layout_revision)
@@ -235,6 +239,7 @@ def render_editorial_photo(
     else:
         final_img.save(out, format="JPEG", quality=92, optimize=True, progressive=True)
     return {
+        "design_version": DESIGN["version"],
         "path": str(out),
         "width": target_w,
         "height": target_h,
@@ -264,35 +269,43 @@ def _render_title_overlay_png(
 ) -> Path:
     canvas = Image.new("RGBA", (REEL_W, REEL_H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
-    pad_x = 92
-    max_w = REEL_W - pad_x - 170
+    x = REEL["left"]
+    width = REEL_W - x - REEL["right"]
+    ink = tuple(DESIGN["ink"]["paper"]) + (255,)
 
-    # Деликатная тёмная дымка снизу, чтобы текст читался на любом кадре.
-    grad = Image.new("RGBA", (1, REEL_H), (0, 0, 0, 0))
-    px = grad.load()
-    for y in range(REEL_H):
-        ratio = y / (REEL_H - 1)
-        a = int(145 * ((ratio - 0.55) / 0.45) ** 1.4) if ratio > 0.55 else 0
-        px[0, y] = (8, 8, 10, a)
-    canvas = Image.alpha_composite(canvas, grad.resize((REEL_W, REEL_H), Image.Resampling.BILINEAR))
-    draw = ImageDraw.Draw(canvas)
+    def fit(text, family, sizes, limit):
+        if not text.strip():
+            return []
+        for size in range(sizes[0], sizes[1]-1, -4):
+            font = _load_font(FONTS[family], size)
+            lines = _wrap_lines(draw, text, font, width)
+            rows = [(s, font, draw.textbbox((0,0),s,font=font)) for s in lines]
+            if len(rows) <= limit and all(b[2]-b[0] <= width for _,_,b in rows):
+                return rows
+        raise RuntimeError("Текст Reels не помещается в безопасную зону без сокращения")
 
-    y = 1120
-    if title.strip():
-        t_font = _load_font("CormorantGaramond-Regular.ttf", 84)
-        for line in _wrap_lines(draw, title.strip(), t_font, max_w):
-            draw.text((pad_x, y), line, font=t_font, fill=(241, 237, 227, 250))
-            y += 92
-            if y>1510:raise RuntimeError("Типографика Reels выходит за безопасную зону")
-    if subtitle.strip():
-        s_font = _load_font("Manrope-Light.ttf", 42)
-        y += 12
-        for line in _wrap_lines(draw, subtitle.strip(), s_font, max_w)[:2]:
-            draw.text((pad_x, y), line, font=s_font, fill=(214, 199, 178, 240))
-            y += 44
-    if brand_line.strip():
-        b_font = _load_font("Manrope-Light.ttf", 47)
-        draw.text((pad_x, REEL_H - 440), brand_line.strip(), font=b_font, fill=(201, 196, 184, 225))
+    body = fit(title, "display", REEL["title"], 2)
+    body += fit(subtitle, "support", [REEL["subtitle"]]*2, 2)
+    brand = fit(brand_line, "support", [REEL["brand"]]*2, 1)
+    placements = []
+    for rows, bottom in ((brand, REEL["brandBottom"]), (body, REEL["bodyBottom"])):
+        if bottom > REEL_H - REEL["bottom"]:
+            raise RuntimeError("Нарушено нижнее поле Reels")
+        for line, font, b in reversed(rows):
+            y = bottom - (b[3]-b[1])
+            if y < REEL["top"] or any(bottom > r[3] for r in placements):
+                raise RuntimeError("Пересечение строк или выход за границу Reels")
+            placements.append((line, font, (x-b[0], bottom-b[3]), y))
+            bottom = y - 22
+    if placements:
+        top = min(r[3] for r in placements)
+        # Keep the feather below the alpha threshold used to measure the title.
+        shade = Image.new("L",(1,REEL_H))
+        shade.putdata([round(148*max(0,min(1,(y-top+250)/250))) for y in range(REEL_H)])
+        canvas.putalpha(shade.resize(canvas.size))
+        draw = ImageDraw.Draw(canvas)
+        for line,font,origin,_ in placements:
+            draw.text(origin,line,font=font,fill=ink)
 
     canvas.save(output_png, format="PNG")
     return output_png
@@ -468,13 +481,14 @@ def build_video_reel(
     segments: List[Path] = []
     boundaries: List[float] = []
 
+    contrast,saturation,brightness = REEL["grade"]
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
         seg_len = timeline[idx]["duration"]
         seg_path = work / f"seg_{idx}.mp4"
         vf = (
             f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
             f"crop={REEL_W}:{REEL_H},setsar=1,fps=30,"
-            "eq=contrast=1.04:saturation=0.92:brightness=-0.02,"
+            f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness},"
             "format=yuv420p"
         )
         _run_ffmpeg(
@@ -517,12 +531,12 @@ def build_video_reel(
     merged_dur = probe_video(merged)["duration"]
 
     title_bbox=None
-    if (title or "").strip() or (brand_line or "").strip():
+    if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip():
         overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line)
         with Image.open(overlay_png) as overlay:
             bbox=overlay.getchannel("A").point(lambda a:255 if a>160 else 0).getbbox()
             title_bbox=_bbox_pct([bbox] if bbox else [],REEL_W,REEL_H)
-        t_start = max(1.0, round(merged_dur * 0.2, 2))
+        t_start = max(1.0, round(merged_dur * REEL["entry"], 2))
         t_end = round(merged_dur, 2)
         _run_ffmpeg(
             [
@@ -597,6 +611,7 @@ def build_video_reel(
     final_meta = probe_video(out)
     continuity=verify_video_continuity(out)
     return {
+        "design_version": DESIGN["version"],
         "path": str(out),
         "width": final_meta["width"],
         "height": final_meta["height"],
@@ -608,7 +623,7 @@ def build_video_reel(
         "continuity":continuity,
         "title_bbox_pct": title_bbox,
         "cut_times": boundaries[:-1],
-        "title_start": t_start if (title or "").strip() or (brand_line or "").strip() else None,
+        "title_start": t_start if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip() else None,
     }
 
 
