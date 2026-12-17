@@ -1,0 +1,45 @@
+{
+  "update_id": 318525814,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Попытка 1, предварительный осмотр: Недостаточное качество клипа",
+  "tokens_used": 2518,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1335,
+      "completion_tokens": 148,
+      "total_tokens": 1483,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1008,
+      "completion_tokens": 27,
+      "total_tokens": 1035,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 1483,
+    "qa_text": 1035
+  },
+  "run_tokens_used": 2518,
+  "token_budget": 80000,
+  "remaining_run_tokens": 77482,
+  "daily_tokens_used": 669049,
+  "daily_token_budget": 800000,
+  "remaining_daily_tokens": 130951,
+  "kind": "video",
+  "causes": [
+    "other-959095ecafbc"
+  ]
+}
