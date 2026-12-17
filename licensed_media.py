@@ -4,7 +4,9 @@ No preview scraping, no local fallback, no image generation, no unverified right
 from __future__ import annotations
 import hashlib,html,json,re,time
 from pathlib import Path
-from urllib.parse import urlsplit,quote_plus,urlencode
+from html.parser import HTMLParser
+from PIL import Image,ImageOps
+from urllib.parse import urlsplit,quote_plus,urlencode,urljoin
 from stock_media import StockCandidate, download_stock_file, USER_AGENT
 from config import BASE_DIR
 
@@ -14,12 +16,13 @@ HOSTS={"pixabay":{"pixabay.com","www.pixabay.com","cdn.pixabay.com"},
        "pexels":{"pexels.com","www.pexels.com","images.pexels.com","videos.pexels.com"},
        "wikimedia":{"commons.wikimedia.org","upload.wikimedia.org"},
        "stocksnap":{"cdn.stocksnap.io","stocksnap.io","www.stocksnap.io"},
-       "wordpress":{"pd.w.org"}}
+       "wordpress":{"pd.w.org"},
+       "flickr":{"live.staticflickr.com","staticflickr.com","farm1.staticflickr.com","farm2.staticflickr.com","farm3.staticflickr.com","farm4.staticflickr.com","farm5.staticflickr.com","farm6.staticflickr.com","farm7.staticflickr.com","farm8.staticflickr.com","farm9.staticflickr.com"}}
 PAGE_HOSTS={"pixabay":{"pixabay.com","www.pixabay.com"},
             "pexels":{"pexels.com","www.pexels.com"},"wikimedia":{"commons.wikimedia.org"},
-            "stocksnap":{"stocksnap.io","www.stocksnap.io"}, "wordpress":{"wordpress.org"}}
+            "stocksnap":{"stocksnap.io","www.stocksnap.io"}, "wordpress":{"wordpress.org"},"flickr":{"www.flickr.com","flickr.com"}}
 CACHE_DIR=BASE_DIR/"state"/"stock-cache"
-OPENVERSE_PROVIDERS=("stocksnap","wordpress")
+OPENVERSE_PROVIDERS=("stocksnap","wordpress","flickr")
 CC0="https://creativecommons.org/publicdomain/zero/1.0/"
 class SourceExhausted(RuntimeError):
     """Bounded search found too few rights-verified candidates; retry with fresh queries."""
@@ -40,6 +43,33 @@ def select_license(c,session=None):
         return c.license_url
     raise RuntimeError("Лицензия конкретного медиа не доказана без дополнительных условий")
 
+class DownloadLinks(HTMLParser):
+    def __init__(self):
+        super().__init__();self.urls=[]
+    def handle_starttag(self,tag,attrs):
+        for key,value in attrs:
+            if value and key in ("href","src","data-src","data-download","data-download-url"):
+                self.urls.append(value)
+
+def stocksnap_original(c,raw,item_id):
+    parser=DownloadLinks();parser.feed(raw)
+    for ref in parser.urls:
+        url=urljoin(c.page_url,ref)
+        if not allowed_url(url,HOSTS["stocksnap"]):continue
+        path=urlsplit(url).path
+        # Only an explicitly linked full-file or official download endpoint; never construct CDN URLs from the thumbnail.
+        if re.fullmatch(r"/(?:download|img)/"+re.escape(item_id)+r"(?:\.(?:jpg|jpeg|png))?/?",path,re.I):
+            return url
+    raise RuntimeError("StockSnap: нет подтверждённой ссылки на полноразмерный оригинал")
+
+def verified_photo_dimensions(path):
+    with Image.open(path) as im:
+        im.load()
+        w,h=ImageOps.exif_transpose(im).size
+        if min(w,h)<700:
+            raise RuntimeError("Недостаточное фактическое разрешение исходника")
+        return w,h
+
 def verify_upstream(c,session):
     # Openverse is a discovery index, not a rights authority. Both the real
     # upstream item page and its official file must refer to the same photo.
@@ -48,6 +78,9 @@ def verify_upstream(c,session):
     if c.provider=="stocksnap":
         item=re.fullmatch(r"/photo/(?:[\w-]+-)?([a-zA-Z0-9]{10})",page_path)
         same=item and item.group(1).lower() in file_path.lower()
+    elif c.provider=="flickr":
+        item=re.fullmatch(r"/photos/[^/]+/(\d+)",page_path)
+        same=item and re.search(r"/"+re.escape(item.group(1))+r"_[^/]+\.(?:jpg|jpeg|png)$",file_path,re.I)
     else:
         item=re.fullmatch(r"/photos/photo/([a-zA-Z0-9]+)",page_path)
         same=item and item.group(1).lower() in file_path.lower()
@@ -59,6 +92,8 @@ def verify_upstream(c,session):
     author=" ".join(c.author.split()).casefold()
     if author not in plain or not re.search(r"\bcc0\b|creativecommons\.org/publicdomain/zero/1\.0",plain+" "+raw.lower()):
         raise RuntimeError("На оригинальной странице не подтверждены автор и CC0")
+    if c.provider=="stocksnap":
+        c.download_url=stocksnap_original(c,resp.text,item.group(1))
 def normalize_source(url):
     p=urlsplit(url);return p.hostname.removeprefix("www.")+p.path.rstrip("/")
 def _cache_api(stock,provider,query,kind):
@@ -89,7 +124,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     # Unsplash API guidelines disallow automated use. Other catalog scrapes lack individual proof.
     limit=5 if kind=='photo' else 3
     unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:3]
-    providers=("pixabay","pexels") if kind=="video" else ("pixabay","pexels","stocksnap","wordpress","wikimedia")
+    providers=("pixabay","pexels") if kind=="video" else ("pixabay","pexels","wordpress","flickr","wikimedia","stocksnap")
     if search_round and kind=="photo":
         offset=(2*search_round)%len(providers)
         providers=providers[offset:]+providers[:offset]
@@ -125,6 +160,10 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     path,sha,size=download_stock_file(cand.download_url,kind,Path(workdir),"source-"+str(len(candidates)+1),session=stock.session,allowed_hosts=HOSTS[provider])
                     if sha in excluded_h or sha in downloaded_hashes:
                         path.unlink(missing_ok=True);continue
+                    if kind=="photo":
+                        try:cand.width,cand.height=verified_photo_dimensions(path)
+                        except Exception:
+                            path.unlink(missing_ok=True);continue
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
                     rec["candidates"].append({"url":cand.page_url,"disposition":"rejected","reason":"Downloaded; independent source inspection still pending.", "downloaded_sha256":sha})

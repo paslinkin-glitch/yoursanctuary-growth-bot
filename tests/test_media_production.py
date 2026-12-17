@@ -168,7 +168,7 @@ from unittest.mock import Mock, patch
 from pathlib import Path
 from types import SimpleNamespace
 from stock_media import StockAggregator, StockCandidate
-from licensed_media import select_license, SourceExhausted
+from licensed_media import select_license, SourceExhausted, verified_photo_dimensions
 from media_production import prepare_media, retry_stock_queries
 
 CC0="https://creativecommons.org/publicdomain/zero/1.0/"
@@ -176,6 +176,9 @@ def candidate(provider="stocksnap"):
     if provider=="stocksnap":
         page="https://stocksnap.io/photo/winter-ABCDEFGHIJ"
         download="https://cdn.stocksnap.io/img-thumbs/960w/ABCDEFGHIJ.jpg"
+    elif provider=="flickr":
+        page="https://www.flickr.com/photos/testauthor/1234567890/"
+        download="https://live.staticflickr.com/1234/1234567890_test_b.jpg"
     else:
         page="https://wordpress.org/photos/photo/123abcdef/"
         download="https://pd.w.org/2024/12/123abcdef.jpg"
@@ -183,7 +186,7 @@ def candidate(provider="stocksnap"):
 
 class PhotoSourceTests(unittest.TestCase):
     def test_openverse_filters_providers_and_licenses(self):
-        for provider in ("stocksnap","wordpress"):
+        for provider in ("stocksnap","wordpress","flickr"):
             c=candidate(provider)
             item={"provider":provider,"source":provider,"license":"cc0","license_version":"1.0","license_url":CC0,
                   "foreign_landing_url":c.page_url,"url":c.download_url,"creator":c.author,"title":c.title,"width":1000,"height":1300}
@@ -196,15 +199,25 @@ class PhotoSourceTests(unittest.TestCase):
             self.assertEqual(found[0].page_url,c.page_url)
             self.assertEqual(session.get.call_args.kwargs["params"]["source"],provider)
     def test_upstream_item_and_license_are_required(self):
-        for provider in ("stocksnap","wordpress"):
+        for provider in ("stocksnap","wordpress","flickr"):
             c=candidate(provider)
             session=Mock()
-            session.get.return_value=Mock(status_code=200,text="<p>Test Author</p><p>CC0</p>")
+            session.get.return_value=Mock(status_code=200,text='<p>Test Author</p><p>CC0</p><a href="/download/ABCDEFGHIJ">Download</a>')
             self.assertEqual(select_license(c,session),CC0)
             session.get.return_value.text="<p>Unrelated creator</p><p>CC0</p>"
             with self.assertRaises(RuntimeError):select_license(c,session)
-            c.download_url=c.download_url.replace("ABCDEFGHIJ","wrong").replace("123abcdef","wrong")
+            c.download_url=c.download_url.replace("ABCDEFGHIJ","wrong").replace("123abcdef","wrong").replace("1234567890","wrong")
             with self.assertRaises(RuntimeError):select_license(c,session)
+    def test_thumbnail_cannot_be_used_as_original(self):
+        c=candidate();session=Mock()
+        session.get.return_value=Mock(status_code=200,text="<p>Test Author</p><p>CC0</p>")
+        with self.assertRaisesRegex(RuntimeError,"полноразмерный оригинал"):select_license(c,session)
+    def test_actual_decoded_dimensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"test.png";Image.new("RGB",(960,540)).save(p)
+            with self.assertRaises(RuntimeError):verified_photo_dimensions(p)
+            Image.new("RGB",(1080,1350)).save(p)
+            self.assertEqual(verified_photo_dimensions(p),(1080,1350))
     def test_query_variants_preserve_subject(self):
         q=["quiet winter morning","cinematic forest trail","calm window light"]
         self.assertEqual(retry_stock_queries(q,1),["winter morning","forest trail","window light"])

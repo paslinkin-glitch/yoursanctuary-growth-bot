@@ -84,7 +84,7 @@ const httpsRef = s => typeof s === "string" && /^https:\/\/[^\s]+$/.test(s);
 const host = s => { try { return new URL(s).hostname.replace(/^www\./, ""); } catch { return ""; } };
 // The discovery URL is Openverse but the linked asset must be from the named
 // upstream stock provider. Do not allow arbitrary cross-host search evidence.
-const upstreamPhotoHosts = Object.freeze({stocksnap:"stocksnap.io",wordpress:"wordpress.org"});
+const upstreamPhotoHosts = Object.freeze({stocksnap:"stocksnap.io",wordpress:"wordpress.org",flickr:"flickr.com"});
 const searchHost = s => {
   const h=host(s.search_url);
   if(h!=="api.openverse.org")return h;

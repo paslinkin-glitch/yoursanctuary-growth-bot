@@ -29,6 +29,7 @@ STOCK_SOURCES: List[Dict[str, Any]] = [
     {"id": "pexels", "name": "Pexels", "kinds": ("photo", "video"), "mode": "api_key", "license": "Pexels License"},
     {"id": "unsplash", "name": "Unsplash", "kinds": ("photo",), "mode": "api_key_or_public", "license": "Unsplash License"},
     {"id": "stocksnap", "name": "StockSnap via Openverse", "kinds": ("photo",), "mode": "public_api", "license": "CC0 1.0"},
+    {"id": "flickr", "name": "Flickr CC0 via Openverse", "kinds": ("photo",), "mode": "public_api", "license": "CC0 1.0"},
     {"id": "wordpress", "name": "WordPress Photo Directory via Openverse", "kinds": ("photo",), "mode": "public_api", "license": "CC0 1.0"},
     {"id": "wikimedia", "name": "Wikimedia Commons", "kinds": ("photo", "video"), "mode": "public_api", "license": "CC0 / Public Domain / CC BY"},
     {"id": "mixkit", "name": "Mixkit", "kinds": ("video",), "mode": "public_web", "license": "Mixkit Stock Video Free License"},
@@ -528,6 +529,9 @@ class StockAggregator:
     def _search_stocksnap(self, query: str, kind: str) -> List[StockCandidate]:
         return self._search_openverse_photos(query, kind, "stocksnap")
 
+    def _search_flickr(self, query: str, kind: str) -> List[StockCandidate]:
+        return self._search_openverse_photos(query, kind, "flickr")
+
     def _search_wordpress(self, query: str, kind: str) -> List[StockCandidate]:
         return self._search_openverse_photos(query, kind, "wordpress")
 
@@ -609,7 +613,7 @@ class StockAggregator:
         if kind == "photo":
             adapters.append(("unsplash", lambda: self._search_unsplash(query, kind)))
         if kind == "photo":
-            adapters.extend([("stocksnap", lambda: self._search_stocksnap(query, kind)), ("wordpress", lambda: self._search_wordpress(query, kind))])
+            adapters.extend([("stocksnap", lambda: self._search_stocksnap(query, kind)), ("wordpress", lambda: self._search_wordpress(query, kind)), ("flickr", lambda: self._search_flickr(query, kind))])
         adapters.append(("wikimedia", lambda: self._search_wikimedia(query, kind)))
         # Scraped previews have no per-file rights proof. Excluded from automatic acquisition.
 
