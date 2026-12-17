@@ -537,7 +537,11 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
     ref=json.dumps(bench,ensure_ascii=False)
     excluded=set(excluded_hashes)|{h for e in catalog["entries"] for h in [e["artifact_sha256"],*e["source_sha256s"]]}
     excluded_refs=[r for e in catalog["entries"] for r in e["source_refs"]]
-    reviewer=CloudVisualReviewer(runner.d1,runner.router.tracker)
+    if kind=="video":
+        from reel_frame_recovery import ReelReviewer
+        reviewer=ReelReviewer(runner.d1,runner.router.tracker,lambda: checkpoint(runner))
+    else:
+        reviewer=CloudVisualReviewer(runner.d1,runner.router.tracker)
     directory.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ys-media-") as tmp:
         work=Path(tmp);checkpoint(runner)
