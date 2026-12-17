@@ -40,7 +40,31 @@ def image_uri(im, max_size=(1200,1600)):
             return s
     raise RuntimeError("Визуальная проверка: слишком большой кадр")
 
-def image_views(path):
+def photo_detail_boxes(w,h,text_boxes=()):
+    """Overlapping exact crops, expanded to include every intersecting authored
+    text line completely. No artificial cut through a glyph or word; all pixels
+    of the exported image remain covered by at least one inspection crop.
+    """
+    x0,y0=round(w*.40),round(h*.40);x1,y1=round(w*.60),round(h*.60)
+    boxes=[(0,0,x1,y1),(x0,0,w,y1),(0,y0,x1,h),(x0,y0,w,h)]
+    protected=[];margin=max(12,round(w*.012))
+    for b in text_boxes:
+        if len(b)!=4 or not all(type(v) is int for v in b) or not (0<=b[0]<b[2]<=w and 0<=b[1]<b[3]<=h):
+            raise RuntimeError("Некорректные фактические границы типографики")
+        protected.append((max(0,b[0]-margin),max(0,b[1]-margin),min(w,b[2]+margin),min(h,b[3]+margin)))
+    expanded=[]
+    for original in boxes:
+        a=original
+        while True:
+            before=a
+            for b in protected:
+                if a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]:
+                    a=(min(a[0],b[0]),min(a[1],b[1]),max(a[2],b[2]),max(a[3],b[3]))
+            if a==before:break
+        expanded.append(a)
+    return expanded
+
+def image_views(path,text_boxes=(),*,with_bounds=False):
     with Image.open(path) as source:
         source.load()
         im=ImageOps.exif_transpose(source).convert("RGB")
@@ -49,10 +73,10 @@ def image_views(path):
     # Overlap makes most glyphs/details visible in at least one crop; crop edges
     # are not actual edges of the final image.
     views=[image_uri(im.copy(),(360,640))]
-    x0,y0=round(w*.40),round(h*.40);x1,y1=round(w*.60),round(h*.60)
-    for box in ((0,0,x1,y1),(x0,0,w,y1),(0,y0,x1,h),(x0,y0,w,h)):
+    boxes=photo_detail_boxes(w,h,text_boxes)
+    for box in boxes:
         views.append(image_uri(im.crop(box)))
-    return views
+    return (views,[(0,0,w,h),*boxes],(w,h)) if with_bounds else views
 
 def weighted_review(review, kind):
     weights=WEIGHTS[kind]
@@ -131,9 +155,9 @@ def artistic_prompt(kind, task, caption, history, reference):
 Критерии: {criteria}. Веса: {weight_text}; если typography=null, её вес исключается из знаменателя. Не добавляй художественный недостаток в critical_defects, если это не фактический критический брак из перечня; оцени его числом и конкретным наблюдением в соответствующем критерии. Стилевое отклонение, которое делает весь материал явно мимо задания, по-прежнему блокирует. Ключи внутри artistic_scores строго {score_keys} (английские; каждый ключ присутствует, целые числа 1–10, только typography=null при отсутствии текста). Ключи внутри individual_observations строго {observation_keys} (каждый — конкретная строка на русском от 12 символов). Не переводить ключи. Не использовать многоточия. Для каждого критерия и style напиши конкретное наблюдение по видимому файлу. critical_defects — именно целое число, issues — настоящий массив.
 Верни только JSON: {{"artifact_inspected":true,"passed":true,"critical_defects":0,"issues":[],"text_visible":false,"artistic_scores":{{...}},"individual_observations":{{...}},"story_key":"описание события","scene_key":"описание композиции","public_name_visible":false,"public_name":null,"forbidden_slogan_absent":true,"legacy_logo_absent":true,"people_visible":false,"hands_visible":false,"fingers_visible":false,"object_contact_visible":false,"anatomy_observation":"конкретное наблюдение","brand_observation":"конкретное наблюдение","reference_comparison":"конкретное сопоставление с датированным эталоном","catalog_comparison":"конкретное сравнение с историей","adaptation_reason":"обоснование выбранной эстетики"}}. passed=false при дефекте или неизвестности. Без обещания, что материал объективно идеален."""
 
-def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=None,expected_title=None,expected_subtitle="",expected_brand="",accepted_catalog=()):
+def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=None,expected_title=None,expected_subtitle="",expected_brand="",text_boxes=(),accepted_catalog=()):
     sha=exact_hash(path)
-    views=image_views(path)
+    views,view_bounds,full_size=image_views(path,text_boxes,with_bounds=True)
     base=artistic_prompt("photo",task,caption,history,reference)
     if title_expected is not None:
         base+="\nПроверенное программой требование к титру на изображении: "+("титр обязателен и должен читаться" if title_expected else "титр не заказан. Его отсутствие не является дефектом; подпись к посту — отдельный текст, не визуальный титр.")
@@ -167,16 +191,18 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
     # Exact exported mobile view and four original-resolution quadrants, separately bound.
     details=[]; mobile_title_transcription='';mobile_title_readable=False
     names=["полный мобильный вид","верхний левый","верхний правый","нижний левый","нижний правый"]
-    real_edges={"верхний левый":"верхний и левый","верхний правый":"верхний и правый","нижний левый":"нижний и левый","нижний правый":"нижний и правый"}
-    for name,view in zip(names,views):
+    for index,(name,view,bounds) in enumerate(zip(names,views,view_bounds)):
         detail_prompt=f"""Ты независимый проверяющий точного финального изображения. Сейчас вход ровно один: {name}. Поручение {task[:400]}. Осмотри реальные детали: отсутствие чужой надписи, водяного знака, дефектов лица/тела/рук/контакта, выдуманного экрана, явного артефакта и нечитаемого обязательного текста. Не считай намеренное отсутствие текста дефектом. Для отдельного фрагмента допустим естественно нерезкий фон, если он часть одобренной полной композиции; не требуй, чтобы каждый угол содержал резкий объект. Если размытый главный объект, заметный дефект или невозможно проверить нужную деталь, отклони. Если виден титр, проверь читаемость на полном мобильном виде; фрагмент может содержать лишь часть титра. При неизвестности или дефекте отказ. Ответ строго JSON: {{"inspected":true,"passed":true,"critical_defects":0,"issues":[],"observation":"конкретный видимый факт минимум 25 символов"}}. Ничего не выдумывай."""
         if name=="полный мобильный вид" and expected_title:
             # Independent transcription from actual pixels: do not give the expected words.
             detail_prompt="""Ты независимый визуальный рецензент. На входе ровно один мобильный вид финального изображения. Проверь читаемость дизайнерского титра, иерархию, контраст, отсутствие чужого логотипа, водяного знака и критических визуальных дефектов. Перепиши дословно главный крупный титр, без подзаголовка и отдельной подписи бренда. Не угадывай невидимые буквы. Верни только JSON: {"inspected":true,"passed":true,"critical_defects":0,"issues":[],"observation":"конкретное наблюдение минимум 25 символов","visible_title":"фактически прочитанный титр","title_readable":true}. Если текст нечитаем или отсутствует, title_readable=false, passed=false."""
             if expected_subtitle:detail_prompt+=' Дополнительно верни visible_subtitle: дословно прочитанный отдельный подзаголовок; если не читается, отклони.'
             if expected_brand:detail_prompt+=' Дополнительно верни visible_brand: дословно прочитанная отдельная фирменная строка; если не читается, отклони.'
-        if name in real_edges:
-            detail_prompt+=f"\nВАЖНО: это увеличенный фрагмент, а не целый экспорт. Только {real_edges[name]} края фрагмента совпадают с реальными краями финального холста. Два оставшихся края — искусственная граница увеличения. Текст/предмет, продолжающийся за такой внутренней границей, НЕ обрезан в финальном файле: его целостность и читаемость проверяются отдельно по полному виду. Не отклоняй только из-за этой границы. Реальные края, водяной знак, локальный дефект анатомии, искажение глифов внутри фрагмента или действительно нечитаемый участок остаются основанием для отказа. Если находишь дефект, точно укажи, на фактическом или внутреннем крае он расположен."
+        if index:
+            w,h=full_size;x0,y0,x1,y1=bounds
+            edges=[edge for edge,match in (("верхний",y0==0),("нижний",y1==h),("левый",x0==0),("правый",x1==w)) if match]
+            real=" и ".join(edges)
+            detail_prompt+=f"\nВАЖНО: это увеличенный фрагмент точного финального изображения, координаты {list(bounds)} из {w}×{h}. Только {real} края фрагмента совпадают с реальными краями финального холста. Остальные края — искусственная граница увеличения. Фрагмент программно расширен так, чтобы каждая пересекающаяся авторская строка входила целиком. Предмет за внутренней границей не обрезан в финальном файле. Целостность и читаемость также проверяются отдельно по полному виду. Реальные края, водяной знак, локальный дефект анатомии, искажение глифов внутри фрагмента или действительно нечитаемый участок остаются основанием для отказа. При дефекте укажи точное видимое нарушение."
         detail,proof=reviewer.request(detail_prompt,[view])
         if not (detail.get("inspected") is True and detail.get("passed") is True and type(detail.get("critical_defects")) is int and detail["critical_defects"]==0 and detail.get("issues")==[] and isinstance(detail.get("observation"),str) and len(detail["observation"].strip())>=25):
             raise PhotoReviewRejected("Отдельный осмотр "+name+" не пройден: "+str(detail.get("issues",[]))[:150],design=design_issue(detail.get("issues")))
@@ -189,7 +215,7 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
                 if expected and title_norm(detail.get(key,""))!=title_norm(expected):
                     raise PhotoReviewRejected("Подзаголовок или фирменная строка не прочитаны дословно на мобильном кадре",design=True)
             mobile_title_readable=True
-        details.append({"view":name,"observation":detail["observation"],**proof})
+        details.append({"view":name,"observation":detail["observation"],"bounds_px":list(bounds),**proof})
     if not all(type(data.get(x)) is bool for x in ("public_name_visible","people_visible","hands_visible","fingers_visible","object_contact_visible")):
         raise RuntimeError("Нет полной проверки деталей и бренда")
     if data.get("forbidden_slogan_absent") is not True or data.get("legacy_logo_absent") is not True:

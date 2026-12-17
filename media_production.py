@@ -387,7 +387,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
                     stage="независимый визуальный допуск"
                     photo_review_brief=photo_base_brief+("\nОбязательный титр на фото: "+title+("; подзаголовок: "+subtitle if subtitle else "") if photo_policy["required"] else "\nВладелец явно заказал фото без видимого текста.")
-                    review=review_photo(path,reviewer,photo_review_brief,caption,old_context,ref,title_expected=photo_policy["required"],expected_title=title if photo_policy["required"] else None,expected_subtitle=subtitle,expected_brand=brand,accepted_catalog=catalog["entries"])
+                    review=review_photo(path,reviewer,photo_review_brief,caption,old_context,ref,title_expected=photo_policy["required"],expected_title=title if photo_policy["required"] else None,expected_subtitle=subtitle,expected_brand=brand,text_boxes=meta["text_boxes_px"],accepted_catalog=catalog["entries"])
                 else:
                     requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
                     seconds=int(requested.group(1)) if requested else 10

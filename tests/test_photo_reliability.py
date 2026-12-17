@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock,patch
 from PIL import Image,ImageDraw
 from media_pipeline import render_editorial_photo
-from cloud_visual_qa import PhotoReviewRejected,ReviewServiceUnavailable,exact_hash,review_photo
+from cloud_visual_qa import PhotoReviewRejected,ReviewServiceUnavailable,exact_hash,review_photo,photo_detail_boxes
 from media_production import prepare_media,resolve_photo_typography
 from stock_media import StockCandidate
 from licensed_media import SourceExhausted
@@ -36,6 +36,13 @@ class ReliabilityTests(unittest.TestCase):
                     self.assertTrue(all(0<=x0<x1<=size[0] and 0<=y0<y1<=size[1] for x0,y0,x1,y1 in boxes))
                     for j,a in enumerate(boxes):
                         for b in boxes[j+1:]:self.assertFalse(a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1])
+                    # Every intersected authored line is fully included in the
+                    # exact detail view. No cropped text can trigger false QA.
+                    crops=photo_detail_boxes(*size,boxes)
+                    for a in crops:
+                        for b in boxes:
+                            if a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]:
+                                self.assertTrue(a[0]<=b[0] and a[1]<=b[1] and a[2]>=b[2] and a[3]>=b[3])
                     with Image.open(dst) as output:self.assertEqual(output.size,size)
     def test_optional_subtitle_only_when_requested(self):
         route={"visual_title":"Первый свет","visual_subtitle":"Мягкое утро"}
