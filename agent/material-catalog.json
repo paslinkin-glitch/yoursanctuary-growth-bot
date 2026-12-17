@@ -144,6 +144,40 @@
         "duration_seconds": 15,
         "audio_streams": 0
       }
+    },
+    {
+      "id": "318525771-ad-route-revision",
+      "task_ref": "318525771",
+      "kind": "video_review",
+      "purpose": "ad",
+      "status": "accepted",
+      "artifact_sha256": "0e202b856dca06226b947db3b81a9adb8b2d92d9c3d8f5fe1d833e49d5c37e6d",
+      "delivery_url": "https://chatgpt.com/library?file_id=libfile_8d4854c2a2e48191884506ab4d9fca0d&account_id=personal",
+      "title": "Привычный маршрут",
+      "story_key": "commute smartphone coast brand revised advertisement",
+      "scene_key": "subway platform traveler phone in moving train sea cliff",
+      "description": "Владелец попросил ясный замысел и удалить адресную фразу из финала. Новые реальные клипы поезда, телефона у окна и морского берега; четкий продуктовый финал без CTA и домена.",
+      "source_sha256s": [
+        "57eb8f81ed8ca4c7230e7788a17f8ee3267a51a4043e6a1c5a8f9c0d68f2847c",
+        "182a5b60a5078048c2291e71330e0708abe43b76d7b05df17452a6c741b15153",
+        "ea90fe4b4c1eace5bab8c0b6f55574dc8531b145b93221e8eca7a2796e13dd1b"
+      ],
+      "source_refs": [
+        "https://www.pexels.com/video/footage-of-man-waiting-at-subway-station-9599442/",
+        "https://www.pexels.com/video/person-using-smartphone-on-train-33117489/",
+        "https://www.pexels.com/video/a-cliff-with-waves-crashing-on-the-shore-19688507/"
+      ],
+      "revision_of": "318525768-ad-window",
+      "owner_requested_revision": true,
+      "export": {
+        "file": "agent-task-318525771-ad-revision.mp4",
+        "width": 1080,
+        "height": 1920,
+        "format": "MP4 H.264",
+        "fps": 30,
+        "duration_seconds": 13.5,
+        "audio_streams": 0
+      }
     }
   ],
   "legacy_uninspected": [
