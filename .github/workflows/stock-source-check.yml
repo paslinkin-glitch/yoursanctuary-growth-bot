@@ -1,0 +1,57 @@
+name: Stock source connectivity (read-only)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stock-source-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install local verification dependencies
+        run: pip install --quiet 'requests>=2.31,<3' 'Pillow>=10,<13'
+      - name: Check two public sources without production, queue or Telegram
+        run: |
+          python -u - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from PIL import Image
+          from stock_media import StockAggregator,download_stock_file
+          from licensed_media import select_license,HOSTS
+          stock=StockAggregator(pixabay_key="",pexels_key="",unsplash_key="")
+          failed=[]
+          for provider in ("stocksnap","wordpress"):
+              passed=False
+              for query in ("winter forest","snow mountain"):
+                  try:
+                      found=getattr(stock,"_search_"+provider)(query,"photo")
+                      print(provider, "search", repr(query), "candidates", len(found))
+                  except Exception as exc:
+                      print(provider, "SEARCH_FAILED", type(exc).__name__, str(exc)[:150])
+                      continue
+                  for c in found[:4]:
+                      try:
+                          license_url=select_license(c,stock.session)
+                          with TemporaryDirectory() as tmp:
+                              p,sha,size=download_stock_file(c.download_url,"photo",Path(tmp),"stock-probe",
+                                  session=stock.session,allowed_hosts=HOSTS[provider],timeout=(5,12))
+                              with Image.open(p) as im:
+                                  im.load()
+                                  assert min(im.size)>=700, "source resolution too small"
+                                  print(provider, "SOURCE_PROBE_PASS", "dimensions", im.size, "bytes", size, "license", license_url)
+                          passed=True
+                          break
+                      except Exception as exc:
+                          print(provider, "CANDIDATE_REJECTED", type(exc).__name__, str(exc)[:160])
+                  if passed:break
+              if not passed:failed.append(provider)
+          if failed:raise SystemExit("Source connectivity not verified: "+", ".join(failed))
+          PY
