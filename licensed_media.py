@@ -50,16 +50,17 @@ def _cache_api(stock,provider,query,kind):
     return found,False
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=()):
-    """At most 3 owner-derived queries; materialize 2–3 actual eligible choices."""
+    """At most 3 owner-derived queries; materialize 2–5 actual eligible choices."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
     excluded_u|={normalize_source(u) for u in stock.used_urls if u.startswith("https://")}
     candidates=[]; searches=[]; refs=set(); downloaded_hashes=set()
     # Unsplash API guidelines disallow automated use. Other catalog scrapes lack individual proof.
+    limit=5 if kind=='photo' else 3
     unique_queries=list(dict.fromkeys(queries))[:3]
     for position,q in enumerate(unique_queries):
         # Reserve one slot for each later search idea; avoid three near-identical picks from query one.
-        target=3 if position==len(unique_queries)-1 else min(3,len(candidates)+1)
+        target=limit if position==len(unique_queries)-1 else min(limit,len(candidates)+(2 if kind=='photo' else 1))
         for provider in ("pixabay","pexels","wikimedia"):
             if kind=="video" and provider=="wikimedia":continue
             checkpoint()
@@ -95,7 +96,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                 except Exception:
                     continue
         completed={s["provider"] for s in searches if s["completed"]}
-        if len(candidates)>=3 and (kind=="video" or len(completed)>=2):break
+        if len(candidates)>=limit and (kind=="video" or len(completed)>=2):break
     if kind=="photo" and len({s["provider"] for s in searches if s["completed"]})<2:
         raise RuntimeError("Нет двух завершённых поисков по разным лицензированным фотобанкам")
     if len(candidates)<2:raise RuntimeError("Нет двух разных скачанных источников с доказанными правами и происхождением")

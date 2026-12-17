@@ -59,7 +59,7 @@ def source_view(c,work):
     if c.kind=="photo":
         with Image.open(c.local_path) as im:
             im.load();gate_assert(min(im.size)>=700,"Недостаточное разрешение исходника")
-            return image_uri(ImageOps.exif_transpose(im),(800,1000))
+            return image_uri(ImageOps.exif_transpose(im),(740,920))
     meta=probe_video(c.local_path)
     gate_assert(meta["duration"]>=3 and min(meta["width"],meta["height"])>=540,"Недостаточное качество клипа")
     sheet=Image.new("RGB",(960,480))
@@ -80,7 +80,7 @@ def inspect_source(reviewer,candidate,image,task,kind):
                     "reviewer_ref":evidence["reviewer_ref"],"model":evidence["model"],"usage":evidence["usage"]}
     raise RuntimeError(f"Не получен полный независимый осмотр исходника {candidate.provider}")
 def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None):
-    gate_assert(2<=len(candidates)<=3,"Нет двух разных источников для предварительной проверки")
+    gate_assert(2<=len(candidates)<=(5 if kind=="photo" else 3),"Нет двух разных источников для предварительной проверки")
     images=[source_view(c,work) for c in candidates]
     if cached_inspections is None:
         by={i:inspect_source(reviewer,c,img,task,kind) for i,(c,img) in enumerate(zip(candidates,images))}
@@ -89,9 +89,11 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         gate_assert(set(by)==set(range(len(candidates))) and all(by[i].get("source_sha256")==exact_hash(c.local_path)==c.sha256 for i,c in enumerate(candidates)),"Изменился уже осмотренный оригинал")
     usable=[i for i,row in by.items() if row["usable"] and row["real_camera"] and not row["third_party_rights_risk"]]
     gate_assert(len(usable)>=(1 if kind=="photo" else 2),"После независимого осмотра не осталось достаточного числа пригодных исходников")
-    ids=["A","B","C"]
+    ids=["A","B","C","D","E"]
     selectable=[i for i in usable if kind!="photo" or [i] not in excluded_sequences]
     gate_assert(len(selectable)>=(1 if kind=="photo" else 2),"Других пригодных осмотренных исходников для доработки нет")
+    # Keep a review packet within the service limits; all alternatives were separately inspected.
+    if kind=="photo":selectable=selectable[:4]
     choice={ids[i]:i for i in selectable}
     excluded_labels=[[ids[i] for i in seq] for seq in excluded_sequences]
     observed=[{"id":ids[i],"observation":by[i]["observation"],"source_title":candidates[i].title[:100]}

@@ -112,6 +112,18 @@ class ProductionTests(unittest.TestCase):
         result=review_photo(path,reviewer,"fixture","caption","history","ref")
         self.assertEqual(reviewer.calls,7);self.assertEqual(len(result["detail_inspections"]),5)
         self.assertEqual(result["reviewed_sha256"],exact_hash(path))
+    def test_five_photo_candidates_keep_unused_alternatives(self):
+        candidates=self.sources("photo")+self.sources("photo")+self.sources("photo")[:1]
+        cached={}
+        for i,c in enumerate(candidates):
+            p=self.work/f"five{i}.png";Image.new("RGB",(1000,1200),(i*40,20,100)).save(p);c.local_path=str(p);c.sha256=exact_hash(p)
+            cached[i]={"usable":True,"real_camera":True,"third_party_rights_risk":False,"source_sha256":c.sha256,"observation":OBS}
+        class Reviewer:
+            def request(self,prompt,images):
+                assert len(images)==3
+                return {"passed":True,"same_artistic_language":True,"no_duplicate_story_or_scene":True,"selected_source_ids":["E"],"crop_anchor":"center","color_grade":"neutral","feasible_plan":OBS,"catalog_comparison":OBS},{"reviewer_ref":"mock","model":"mock","usage":{}}
+        _,_,_,_,selected=preflight(Reviewer(),candidates,"fixture","history","reference",self.work,"photo","organic",excluded_sequences=[[0],[1]],cached_inspections=cached)
+        self.assertEqual(selected,[4])
     def test_missing_inspection_still_blocks(self):
         candidates=self.sources("photo")
         for i,c in enumerate(candidates):
