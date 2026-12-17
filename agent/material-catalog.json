@@ -197,6 +197,27 @@
       "source_refs": [
         "https://pixabay.com/photos/slovenia-morning-winter-sunrise-10273246/"
       ]
+    },
+    {
+      "id": "d318525800_f2c8333b",
+      "task_ref": "318525800",
+      "kind": "video_review",
+      "purpose": "organic",
+      "status": "accepted",
+      "artifact_sha256": "ddb80dfdea4a407612e6b1faa93b9ff57a577cdf05db0f808ae8946dfe74df36",
+      "delivery_url": "telegram-private-document:sha256:ddb80dfdea4a407612e6b1faa93b9ff57a577cdf05db0f808ae8946dfe74df36",
+      "title": "От резкого звука падения монеты к бескрайнему небу с птицами, символизирующему освобождение и простор.",
+      "story_key": "переход от падения монеты к полету птиц в небе",
+      "scene_key": "макро-план монеты на текстурной поверхности и силуэты птиц на светлом небе",
+      "description": "метафора перехода от мелкого бытового шума к состоянию свободы",
+      "source_sha256s": [
+        "bcbc27dc73f59d554d95541e099065a439e87ff86cdcf42e7048442e6c457c56",
+        "fb94a63b7cd79cba734039c236cd6450f915be844618d95673f2d37588683594"
+      ],
+      "source_refs": [
+        "https://pixabay.com/videos/id-12564/",
+        "https://pixabay.com/videos/id-138891/"
+      ]
     }
   ],
   "legacy_uninspected": [
