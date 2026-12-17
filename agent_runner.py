@@ -409,6 +409,14 @@ def _save_report(task_id: str, payload: Dict[str, Any]) -> Path:
     return path
 
 
+def _stage_totals(entries: List[Dict[str, Any]]) -> Dict[str, int]:
+    totals: Dict[str, int] = {}
+    for entry in entries:
+        key = str(entry.get("stage") or entry.get("role") or "other")
+        totals[key] = totals.get(key, 0) + int(entry.get("total_tokens") or 0)
+    return totals
+
+
 class MediaDeliveryUncertain(RuntimeError):
     """Preserve drafted status and never re-send an uncertain document."""
 
@@ -438,6 +446,26 @@ class InstantAgentRunner:
         if not admin:
             raise RuntimeError("TG_ADMIN_CHAT_ID не задан")
         return admin
+
+    def _notify_owner_once(self, uid: int, key: str, text: str) -> None:
+        """One plain-language notice per task and notice type; never fail the run."""
+        if not self.telegram or not getattr(self.telegram, "admin_chat_id", ""):
+            return
+        meta_key = f"notice:{key}:{uid}"
+        try:
+            if self.db.get_meta(meta_key):
+                return
+        except Exception:
+            pass
+        try:
+            msg = self.telegram.send_message(self.telegram.admin_chat_id, text)
+            if isinstance(msg, dict) and msg.get("message_id"):
+                try:
+                    self.db.set_meta(meta_key, "1")
+                except Exception:
+                    log.warning("Не удалось сохранить отметку уведомления %s", meta_key)
+        except Exception:
+            log.exception("Не подтверждена отправка уведомления %s", meta_key)
 
     def _deliver_draft_to_admin(
         self,
@@ -628,6 +656,7 @@ class InstantAgentRunner:
         budget_summary = self.router.tracker.summary()
         task_tokens_used = max(0, budget_summary["tokens_used"] - tokens_before)
         task_breakdown = budget_summary["breakdown"][calls_before:]
+        task_stage_totals = _stage_totals(task_breakdown)
         day_iso = datetime.now(timezone.utc).date().isoformat()
         self.db.add_daily_tokens(day_iso, task_tokens_used)
         for used_cand in stock_used:
@@ -654,6 +683,7 @@ class InstantAgentRunner:
             "tokens_used": task_tokens_used,
             "run_tokens_used": budget_summary["tokens_used"],
             "token_budget": budget_summary["token_budget"],
+            "stage_totals": task_stage_totals,
             "token_breakdown": task_breakdown,
             "operator_manifest_sha256": contract.sha256,
             "qa_passed": qa_report.passed,
@@ -840,13 +870,19 @@ class InstantAgentRunner:
             uid = int(item["update_id"])
             if requested_kind(item["prompt"])=="video":
                 match=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",item["prompt"])
-                seconds=int(match.group(1)) if match else 8
+                seconds=int(match.group(1)) if match else 12
                 title=bool(re.search(r"(?i)реклам|баннер|промо|титр|надпись|заголовок|текст на",item["prompt"]))
                 shots=reel_control.shot_count(item["prompt"])
                 required=reel_control.admission(seconds,title,shots) if 8<=seconds<=18 and (shots is None or 2<=shots<=8) else 600
                 if reel_resume.requested(item["prompt"]):required=4500
-                if reel_control.available(self.router.tracker)<required:
-                    log.warning("REEL_DEFERRED_BEFORE_CLAIM uid=%s required=%s",uid,required)
+                available=reel_control.available(self.router.tracker)
+                if available<required:
+                    log.warning("REEL_DEFERRED_BEFORE_CLAIM uid=%s required=%s available=%s run=%s daily=%s",
+                                uid,required,available,self.router.tracker.remaining_run_tokens(),
+                                self.router.tracker.remaining_daily_tokens())
+                    self._notify_owner_once(uid,"budget",
+                        f"Ролик №{uid} пока не запущен: не хватает запаса на полный цикл. "
+                        f"Нужно около {required} токенов, осталось {available}. Запуск не начат, чтобы не тратить бюджет впустую.")
                     failures+=1
                     continue
             if self.d1.fetch_pending_tasks().get("paused") != 0:
@@ -880,7 +916,17 @@ class InstantAgentRunner:
                 self.db.add_daily_tokens(datetime.now(timezone.utc).date().isoformat(),max(0,self.router.tracker.used_tokens-task_tokens_before))
                 log.exception("Ошибка выполнения поручения №%s", uid)
                 # Persist the actual failure even if Telegram is currently unavailable.
-                report_payload={"update_id":uid,"status":"blocked","qa_passed":False,"reason":str(exc)[:500],"tokens_used":max(0,self.router.tracker.used_tokens-task_tokens_before),"token_breakdown":self.router.tracker.history[calls_before:],"run_tokens_used":self.router.tracker.used_tokens}
+                summary=self.router.tracker.summary()
+                task_breakdown=summary["breakdown"][calls_before:]
+                report_payload={"update_id":uid,"status":"blocked","qa_passed":False,"reason":str(exc)[:500],
+                    "tokens_used":max(0,summary["tokens_used"]-task_tokens_before),
+                    "token_breakdown":task_breakdown,
+                    "stage_totals":_stage_totals(task_breakdown),
+                    "run_tokens_used":summary["tokens_used"],"token_budget":summary["token_budget"],
+                    "remaining_run_tokens":summary["remaining_tokens"],
+                    "daily_tokens_used":summary["daily_tokens_used"],
+                    "daily_token_budget":summary["daily_token_budget"],
+                    "remaining_daily_tokens":max(0,summary["daily_token_budget"]-summary["daily_tokens_used"])}
                 is_reel=requested_kind(item["prompt"])=="video"
                 if is_reel:
                     report_payload["kind"]="video"
@@ -902,6 +948,11 @@ class InstantAgentRunner:
                             _save_report(str(uid),{**report_payload,"telegram_message_id":msg["message_id"]})
                     except Exception:
                         log.exception("Нет подтверждения доставки блокера; не повторять отправку")
+                if is_reel:
+                    self._notify_owner_once(uid,"reel_blocked",
+                        f"Ролик №{uid} не получился. Я остановился, чтобы не тратить бюджет впустую. "
+                        f"Причина: {str(exc)[-240:]}")
+
         log.info("AGENT_RUN_OUTCOME failed_or_unconfirmed=%s tokens=%s",failures,self.router.tracker.used_tokens)
         return 2 if failures else 0
 

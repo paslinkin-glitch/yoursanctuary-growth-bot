@@ -23,6 +23,10 @@ on:
       - 'tests/test_photo_reliability.py'
       - 'photo_validation.py'
       - 'tests/test_media_caption.py'
+      - 'tests/**'
+      - 'agent/*.test.mjs'
+      - 'reel_control.py'
+      - 'reel_resume.py'
       - 'agent_runner.py'
       - 'agent_execution.py'
       - 'agent_qualification.py'
@@ -43,7 +47,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test agent/quality-gate.test.mjs agent/decision-gate.test.mjs agent/worker.test.mjs agent/telegram-control.test.mjs agent/stock-fetch.test.mjs
+      - run: node --test agent/*.test.mjs
       - run: node agent/material-catalog.mjs agent/material-catalog.json
       - run: node --check workers/telegram-review.mjs
       - name: Verify no scheduled background GitHub workflows
@@ -85,12 +89,7 @@ jobs:
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
       - name: Local-only gate regressions (no Telegram, no queue, no AI)
         run: |
-          python -m unittest discover -s tests -p 'test_cloud_visual_qa.py'
-          python -m unittest discover -s tests -p 'test_media_production.py'
-          python -m unittest discover -s tests -p 'test_media_caption.py'
-          python -m unittest discover -s tests -p 'test_imagegen_bridge.py'
-          python -m unittest discover -s tests -p 'test_photo_reliability.py'
-          python -m unittest discover -s tests -p 'test_agent_execution.py'
+          python -m unittest discover -s tests -p 'test_*.py'
           python -m py_compile agent_qualification.py
           node --check agent/metrika-owner-report.mjs
           python -c 'import agent_runner; print("RUNNER_IMPORT_PASS")'

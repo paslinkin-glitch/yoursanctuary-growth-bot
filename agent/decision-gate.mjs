@@ -62,15 +62,14 @@ export function claimDisposition(candidate,existing=null){
  const keys=["task_ref","reply_update_id","choice","request_body_sha256","request_commit_sha","request_message_id"];
  return keys.every(k=>Object.hasOwn(existing,k)&&existing[k]===candidate[k])?"resume":"duplicate";
 }
-export const RUN_LIMITS=Object.freeze({max_tasks:3,max_ms:40*60*1000,token_budget:30000});
+export const RUN_LIMITS=Object.freeze({max_tasks:3,max_ms:40*60*1000,token_budget:80000});
 export function runLimitsAt(started_at_ms){
  try{
   const p=JSON.parse(readFileSync(new URL("./temporary-token-budget.json",import.meta.url),"utf8"));
   const start=Date.parse(p.starts_at),end=Date.parse(p.expires_at);
-  const temporary=p.starts_at==="2026-12-17T00:00:00Z" && p.expires_at==="2026-12-18T00:00:00Z";
   if(start<=started_at_ms&&started_at_ms<end&&end-start<=86400000&&
-     Number.isSafeInteger(p.token_budget)&&p.token_budget>=30000&&p.token_budget<=(temporary ? 100000 : 60000)&&
-     Number.isSafeInteger(p.max_daily_tokens)&&p.max_daily_tokens>=150000&&p.max_daily_tokens<=(temporary ? 600000 : 300000))
+     Number.isSafeInteger(p.token_budget)&&p.token_budget>=RUN_LIMITS.token_budget&&p.token_budget<=2*RUN_LIMITS.token_budget&&
+     Number.isSafeInteger(p.max_daily_tokens)&&p.max_daily_tokens>=150000&&p.max_daily_tokens<=300000)
    return {...RUN_LIMITS,token_budget:p.token_budget};
  }catch{}
  return RUN_LIMITS;

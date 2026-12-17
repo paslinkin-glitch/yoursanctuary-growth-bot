@@ -380,6 +380,48 @@ class VideoContinuityError(RuntimeError):
     """An objective black-frame or source-window problem, not an art judgment."""
 
 
+def sharpness_metrics(image: Image.Image) -> Dict[str, Any]:
+    """Cheap, deterministic edge-energy screen for hard source blur.
+
+    The score is deliberately block-local: a sharp subject against intentionally
+    blurred background (bokeh) must not be rejected as a blurred source.
+    """
+    gray = ImageOps.fit(image.convert("L"), (360, 640), method=Image.Resampling.LANCZOS)
+    edges = gray.filter(
+        ImageFilter.Kernel((3, 3), (0, 1, 0, 1, -4, 1, 0, 1, 0), scale=1, offset=128)
+    )
+
+    def score(box):
+        return round(float(ImageStat.Stat(edges.crop(box)).stddev[0]), 3)
+
+    blocks = []
+    for row in range(4):
+        for col in range(3):
+            x0, y0 = col * 120, row * 160
+            blocks.append(score((x0, y0, x0 + 120, y0 + 160)))
+    return {
+        "global_stddev": score((0, 0, 360, 640)),
+        "center_stddev": score((120, 160, 240, 480)),
+        "best_block_stddev": max(blocks),
+        "block_scores": blocks,
+    }
+
+
+def sharpness_metrics_from_frames(paths: Sequence[Path | str]) -> Dict[str, Any]:
+    samples = []
+    for path in paths:
+        with Image.open(path) as im:
+            samples.append(sharpness_metrics(im))
+    if not samples:
+        return {"samples": [], "best_block_stddev": 0, "center_stddev": 0, "global_stddev": 0}
+    return {
+        "samples": samples,
+        "best_block_stddev": min(s["best_block_stddev"] for s in samples),
+        "center_stddev": min(s["center_stddev"] for s in samples),
+        "global_stddev": min(s["global_stddev"] for s in samples),
+    }
+
+
 def black_intervals(path, *, source=False, duration=None):
     """Decode real frames, flag near-black full screens, never interpret lighting as a story.
 
@@ -464,6 +506,7 @@ def build_video_reel(
     edit_plan=None,
     edit_revision=0,
     typography_revision=0,
+    cache_dir: Path | str | None = None,
 ) -> Dict[str, Any]:
     """Монтирует вертикальный 1080x1920 30fps H.264 без аудиопотока (OPERATOR §4–5)."""
     if not clip_paths:
@@ -472,6 +515,9 @@ def build_video_reel(
     out.parent.mkdir(parents=True, exist_ok=True)
     work = Path(workdir)
     work.mkdir(parents=True, exist_ok=True)
+    cache = Path(cache_dir) if cache_dir else None
+    if cache:
+        cache.mkdir(parents=True, exist_ok=True)
 
     valid_clips: List[Tuple[Path, float]] = []
     for raw_p in clip_paths:
@@ -513,11 +559,11 @@ def build_video_reel(
         row["source_black_intervals"]=scan["black_intervals"]
     segments: List[Path] = []
     boundaries: List[float] = []
+    cache_hits = 0
 
     contrast,saturation,brightness = REEL["grade"]
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
         seg_len = timeline[idx]["duration"]
-        seg_path = work / f"seg_{idx}.mp4"
         # Match nearby exposures gently, preserving deliberate night/day differences.
         raw_luma=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-ss",str(timeline[idx]["start"]),
             "-t",str(seg_len),"-i",str(clip_path),"-an","-vf","fps=2,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
@@ -527,49 +573,86 @@ def build_video_reel(
         if not idx:anchor_light=light
         shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020))
         timeline[idx].update(mean_luma=round(light,1),brightness=round(shift,4))
+        # A byte-identical render recipe has the same segment; reuse it across
+        # a title-only or one-shot repair instead of re-encoding every clip.
+        seg_key = hashlib.sha256(json.dumps({
+            "source": file_sha256(clip_path),
+            "start": round(timeline[idx]["start"], 3),
+            "frames": int(timeline[idx]["frames"]),
+            "duration": round(seg_len, 6),
+            "width": REEL_W, "height": REEL_H, "fps": 30,
+            "grade": list(REEL["grade"]), "brightness": round(shift, 4),
+        }, sort_keys=True).encode()).hexdigest()
+        seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
             f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
             f"crop={REEL_W}:{REEL_H},setsar=1,fps=30,"
             f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f},"
             "format=yuv420p"
         )
-        _run_ffmpeg(
-            [
-                "-ss",
-                f"{timeline[idx]['start']:.3f}",
-                "-t",
-                f"{seg_len:.6f}",
-                "-i",
-                str(clip_path),
-                "-map",
-                "0:v:0",
-                "-an",
-                "-vf",
-                vf,
-                "-c:v",
-                "libx264",
-                "-preset",
-                "fast",
-                "-crf",
-                "19",
-                "-pix_fmt",
-                "yuv420p",
-                "-r",
-                "30",
-                "-frames:v",str(timeline[idx]["frames"]),
-                str(seg_path),
-            ]
-        )
+        if cache and seg_path.is_file():
+            cache_hits += 1
+        else:
+            render_path = seg_path.with_name(seg_path.stem + ".part.mp4") if cache else seg_path
+            _run_ffmpeg(
+                [
+                    "-ss",
+                    f"{timeline[idx]['start']:.3f}",
+                    "-t",
+                    f"{seg_len:.6f}",
+                    "-i",
+                    str(clip_path),
+                    "-map",
+                    "0:v:0",
+                    "-an",
+                    "-vf",
+                    vf,
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "fast",
+                    "-crf",
+                    "19",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-r",
+                    "30",
+                    "-frames:v",str(timeline[idx]["frames"]),
+                    str(render_path),
+                ]
+            )
+            if cache:
+                render_path.replace(seg_path)
         segments.append(seg_path)
         boundaries.append(round(sum(probe_video(seg)["duration"] for seg in segments),6))
 
-    concat_list = work / "concat.txt"
-    concat_list.write_text(
-        "\n".join(f"file '{seg.resolve().as_posix()}'" for seg in segments),
-        encoding="utf-8",
-    )
     merged = work / "merged.mp4"
-    _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(merged)])
+    merged_hit = False
+    if cache:
+        merged_key = hashlib.sha256(
+            "\n".join(file_sha256(seg) for seg in segments).encode()
+        ).hexdigest()
+        cached_merged = cache / f"merged-{merged_key}.mp4"
+        if cached_merged.is_file():
+            merged = cached_merged
+            merged_hit = True
+        else:
+            concat_list = work / "concat.txt"
+            concat_list.write_text(
+                "\n".join(f"file '{seg.resolve().as_posix()}'" for seg in segments),
+                encoding="utf-8",
+            )
+            merged_part = cached_merged.with_name(cached_merged.stem + ".part.mp4")
+            _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(merged_part)])
+            merged_part.replace(cached_merged)
+            merged = cached_merged
+    else:
+        concat_list = work / "concat.txt"
+        concat_list.write_text(
+            "\n".join(f"file '{seg.resolve().as_posix()}'" for seg in segments),
+            encoding="utf-8",
+        )
+        _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(merged)])
     merged_dur = probe_video(merged)["duration"]
 
     title_bbox=None
@@ -671,7 +754,73 @@ def build_video_reel(
         "title_bbox_pct": title_bbox,
         "cut_times": boundaries[:-1],
         "title_start": t_start if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip() else None,
+        "render_cache": {"segment_hits": cache_hits, "merged_hit": merged_hit},
     }
+
+
+def reel_plan_preview(
+    clip_paths: Sequence[Path | str],
+    plan,
+    output_dir: Path | str,
+    *,
+    title: str = "",
+    subtitle: str = "",
+    brand_line: str = "",
+) -> Dict[str, Any]:
+    """Pre-build storyboard plus a real title-overlay proof, not a finished reel."""
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    frames = []
+    for index, raw_clip in enumerate(clip_paths):
+        meta = probe_video(raw_clip)
+        fraction = float(plan[index].get("start_fraction", .15)) if plan else .15
+        usable = max(.2, meta["duration"] - 1.2)
+        at = max(.15, min(meta["duration"] - .15, .15 + fraction * usable))
+        dest = out / f"plan-shot-{index + 1}.jpg"
+        contrast, saturation, brightness = REEL["grade"]
+        _run_ffmpeg([
+            "-ss", f"{at:.3f}", "-i", str(raw_clip), "-frames:v", "1",
+            "-vf", (
+                f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+                f"crop={REEL_W}:{REEL_H},setsar=1,"
+                f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness},format=yuv420p"
+            ),
+            "-q:v", "2", str(dest),
+        ])
+        frames.append(dest)
+    if not frames:
+        raise RuntimeError("Нет кадров для раскадровки")
+
+    thumb_w, thumb_h = 270, 480
+    columns = min(3, max(1, len(frames)))
+    rows = max(1, (len(frames) + columns - 1) // columns)
+    board = Image.new("RGB", (columns * thumb_w, rows * thumb_h), (7, 7, 9))
+    draw = ImageDraw.Draw(board)
+    label_font = _load_font("Manrope-Light.ttf", 26)
+    for index, frame_path in enumerate(frames):
+        with Image.open(frame_path) as im:
+            board.paste(ImageOps.fit(im.convert("RGB"), (thumb_w, thumb_h), method=Image.Resampling.LANCZOS),
+                        ((index % columns) * thumb_w, (index // columns) * thumb_h))
+        x, y = (index % columns) * thumb_w, (index // columns) * thumb_h
+        draw.rectangle((x + 8, y + 8, x + 74, y + 48), fill=(7, 7, 9))
+        draw.text((x + 20, y + 12), str(index + 1), font=label_font, fill=(245, 245, 240))
+    storyboard = out / "plan-storyboard.jpg"
+    board.save(storyboard, format="JPEG", quality=88, optimize=True)
+
+    title_preview = None
+    if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip():
+        samples = []
+        for frame_path in frames:
+            with Image.open(frame_path) as im:
+                samples.append(ImageOps.fit(im.convert("RGB"), (90, 160), method=Image.Resampling.LANCZOS))
+        overlay = _render_title_overlay_png(out / "plan-title-overlay.png", title, subtitle, brand_line,
+                                            samples=samples, typography_revision=0)
+        with Image.open(frames[min(1, len(frames) - 1)]) as bg, Image.open(overlay) as layer:
+            composed = Image.alpha_composite(bg.convert("RGBA"), layer.convert("RGBA"))
+            composed = composed.convert("RGB").resize((540, 960), Image.Resampling.LANCZOS)
+            title_preview = out / "plan-title.jpg"
+            composed.save(title_preview, format="JPEG", quality=88, optimize=True)
+    return {"storyboard": str(storyboard), "title": str(title_preview) if title_preview else None, "frames": [str(x) for x in frames]}
 
 
 def extract_contact_sheet(

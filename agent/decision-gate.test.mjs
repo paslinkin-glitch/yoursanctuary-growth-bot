@@ -43,12 +43,12 @@ test('approved, revised and blocked decisions are bound to exact queued owner re
  assert.equal(resolveDecision(b,br,evidence,reply('1 123')).choice,'1');
  assert.throws(()=>resolveDecision(b,br,evidence,reply('3 123')));
 });
-test('run budget stops at the third task, 40 minutes or 30000 measured tokens',()=>{
- const base={started_at_ms:100,now_ms:200,tasks_started:2,tokens_used:29999};
+test('run budget stops at the third task, 40 minutes or 80000 measured tokens',()=>{
+ const base={started_at_ms:100,now_ms:200,tasks_started:2,tokens_used:79999};
  assert.equal(canStartNext(base),true);
  assert.equal(canStartNext({...base,tasks_started:3}),false);
  assert.equal(canStartNext({...base,now_ms:100+40*60*1000}),false);
- assert.equal(canStartNext({...base,tokens_used:30000}),false);
+ assert.equal(canStartNext({...base,tokens_used:80000}),false);
  assert.equal(canStartNext({...base,tokens_used:null}),true);
  assert.throws(()=>canStartNext({...base,tokens_used:-1}));
 });
@@ -67,12 +67,12 @@ test('mixed blocker permits only exact single blocker line and proven status',()
  assert.throws(()=>resolveDecision(body+'\nБлокер: extra',{...r,body_sha256:bodyHash(body+'\nБлокер: extra')},evidence,reply('2 123')));
 });
 
-test('temporary owner budget is automatically reverted at UTC reset',()=>{
+test('baseline budget is used when no dated policy is present',()=>{
  const start=Date.parse("2026-12-17T12:00:00Z");
  const expiry=Date.parse("2026-12-18T00:00:00Z");
  const base={started_at_ms:start,now_ms:start,tasks_started:0,tokens_used:30000};
  assert.equal(canStartNext(base),true);
- assert.equal(canStartNext({...base,tokens_used:59999}),true);
- assert.equal(canStartNext({...base,tokens_used:60000}),false);
- assert.equal(canStartNext({...base,started_at_ms:expiry,now_ms:expiry}),false);
+ assert.equal(canStartNext({...base,tokens_used:79999}),true);
+ assert.equal(canStartNext({...base,tokens_used:80000}),false);
+ assert.equal(canStartNext({...base,started_at_ms:expiry,now_ms:expiry}),true);
 });

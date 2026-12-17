@@ -12,10 +12,10 @@ import copy,hashlib,json,re,subprocess,tempfile,logging,itertools
 from pathlib import Path
 from PIL import Image, ImageOps
 from config import BASE_DIR,env
-from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,VideoReviewRejected,VideoTypographyRejected,ReviewServiceUnavailable,design_issue
+from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,VideoReviewRejected,VideoTypographyRejected,ReviewServiceUnavailable,design_issue,set_reviewer_stage,artistic_prompt,final_reel_review
 from licensed_media import acquire_verified,SourceExhausted
 from imagegen_bridge import request_imagegen
-from media_pipeline import DESIGN,render_editorial_photo,build_video_reel,probe_video,VideoContinuityError
+from media_pipeline import DESIGN,render_editorial_photo,build_video_reel,probe_video,VideoContinuityError,sharpness_metrics,sharpness_metrics_from_frames,reel_plan_preview
 from qa_gate import audit_photo
 from operator_contract import photo_no_text_exception,photo_title_valid,load_contract
 from ai_client import extract_json_object
@@ -25,6 +25,10 @@ ART=BASE_DIR/"agent/design-system/ART_REVIEW_2026-12-16.md"
 REPORTS=BASE_DIR/"reports/agent"
 log=logging.getLogger("media_production")
 DOC_TEST={"run_id":50015449367,"job_id":154175326292,"message_id":240,"verified_bytes":380}
+class PlanReviewRejected(RuntimeError):
+    """The storyboard/title proof was rejected before expensive assembly."""
+
+
 def gate_assert(cond,msg):
     if not cond:raise RuntimeError(msg)
 def goodstr(x):
@@ -71,6 +75,10 @@ def source_view(c,work):
     if c.kind=="photo":
         with Image.open(c.local_path) as im:
             im.load();gate_assert(min(im.size)>=700,"Недостаточное разрешение исходника")
+            metrics=sharpness_metrics(ImageOps.exif_transpose(im))
+            (work/f"sharpness-{c.sha256}.json").write_text(json.dumps(metrics,ensure_ascii=False),encoding="utf-8")
+            log.info("SOURCE_SHARPNESS kind=photo sha=%s best=%s center=%s global=%s",c.sha256[:12],
+                     metrics["best_block_stddev"],metrics["center_stddev"],metrics["global_stddev"])
             return image_uri(ImageOps.exif_transpose(im),(740,920))
     cache=work/("sheet-"+c.sha256+".txt")
     if exact_hash(c.local_path)!=c.sha256:raise RuntimeError("Изменился исходный файл")
@@ -78,10 +86,16 @@ def source_view(c,work):
     meta=probe_video(c.local_path)
     gate_assert(meta["duration"]>=3 and min(meta["width"],meta["height"])>=540,"Недостаточное качество клипа")
     sheet=Image.new("RGB",(1280,480))
+    sample_paths=[]
     for i,t in enumerate((.1,min(.8,meta["duration"]*.25),meta["duration"]*.5,max(.1,meta["duration"]-.15))):
         dest=work/f"source-{c.sha256[:10]}-{i}.jpg"
         subprocess.run(["ffmpeg","-v","error","-nostdin","-xerror","-y","-ss",str(t),"-i",c.local_path,"-frames:v","1",str(dest)],check=True,timeout=40,capture_output=True)
+        sample_paths.append(dest)
         with Image.open(dest) as im: sheet.paste(ImageOps.contain(im.convert("RGB"),(320,480)),(i*320,0))
+    metrics=sharpness_metrics_from_frames(sample_paths)
+    (work/f"sharpness-{c.sha256}.json").write_text(json.dumps(metrics,ensure_ascii=False),encoding="utf-8")
+    log.info("SOURCE_SHARPNESS kind=video sha=%s best=%s center=%s global=%s",c.sha256[:12],
+             metrics["best_block_stddev"],metrics["center_stddev"],metrics["global_stddev"])
     uri=image_uri(sheet,(1280,480))
     cache.write_text(uri)
     return uri
@@ -110,6 +124,7 @@ def inspect_source(reviewer,candidate,image,task,kind,history=''):
                 and all(r in ("hook","transition","resolution") for r in saved["roles"])):
             log.info("REEL_INSPECTION_REUSED sha=%s",candidate.sha256[:12])
             return saved
+    set_reviewer_stage(reviewer,"source_inspection")
     for attempt in range(2):
         prompt=base if attempt==0 else base+"\nПовтори проверку ТОГО ЖЕ изображения: все логические поля из схемы и одно конкретное наблюдение. Не угадывай и не добавляй другие поля."
         row,evidence=reviewer.request(prompt,[image])
@@ -208,12 +223,16 @@ def selected_cut(row, options):
     return video_plan_result({**row,"segments":segments},{key:seq})
 
 
-def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose):
+def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose,*,plan_title="",plan_subtitle="",plan_brand=""):
     ids=list("ABCDEFGHI")
     plans=cut_options(feasible)
     observed=[{"id":ids[i],"observation":by[i]["observation"],"roles":by[i]["roles"]} for i in selectable]
     options={k:["".join(ids[i] for i in seq),CUT_PROFILES[len(seq)].index(profile)+1] for k,(seq,profile) in plans.items()}
     prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Варианты [буквы клипов по порядку, номер профиля]. Профили по количеству планов, нумерация с 1: {json.dumps({n:CUT_PROFILES[n] for n in sorted(set(map(len,feasible)))})}. Каждая пара чисел задаёт относительный вес длительности и долю смещения внутри доступного запаса клипа. Выбери ритм и точки входа по видимому действию, обоснуй стыки в feasible_plan. Если монтаж не подходит, отклони. Список ID: {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Обязательные требования владельца должны быть выполнены всем сценарием; не добавляй отсутствующие предметы. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history}. Датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true). Верни только перечисленные поля. Выбранный sequence_id уже определяет все параметры нарезки. Не добавляй массивы и числа. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
+    if plan_title or plan_subtitle or plan_brand:
+        prompt+=("\nУтверждаемые строки для будущего ролика: "+json.dumps(
+            {"титр":plan_title,"подзаголовок":plan_subtitle,"название":plan_brand},ensure_ascii=False)+
+            ". Они появятся поверх монтажа. Выбранная последовательность и ритм должны оставлять им читаемое место и не противоречить им. Если заданный титр несовместим с материалом, отклони план.")
     correction=""
     packet=[images[i] for i in selectable]
     if len(packet)>5:
@@ -228,6 +247,7 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
         packet=paired
         prompt+=" Каждая строка из четырёх кадров — один отдельный клип. Читай листы по порядку, сверху вниз."
 
+    set_reviewer_stage(reviewer,"plan_review")
     for attempt in range(2):
         row,evidence=reviewer.request(prompt+correction,packet)
         result,errors=selected_cut(row,plans)
@@ -239,7 +259,51 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
         correction="\nПовтори проверку того же пакета. Для монтажа верни только один sequence_id из списка без параметров нарезки. Сохрани все обязательные художественные поля. Исправь поля: "+", ".join(errors)+". Не угадывай."
     raise ReviewServiceUnavailable("Неполный независимый сценарный допуск ("+", ".join(errors)+"); новый поиск/монтаж не обоснован")
 
-def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None,review_budget=None,explicit_shots=None):
+def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,history,reference,title,subtitle,brand):
+    """Full artistic decision on the storyboard/title proof, before any assembly."""
+    preview=reel_plan_preview([candidates[i].local_path for i in selected],pre["edit_plan"],
+                              Path(work)/"plan-preview",title=title,subtitle=subtitle,brand_line=brand)
+    paths=[preview["storyboard"]]+([preview["title"]] if preview.get("title") else [])
+    images=[]
+    for path in paths:
+        with Image.open(path) as im:
+            images.append(image_uri(im.convert("RGB"),(1000,1600)))
+    prompt=artistic_prompt("video",task,caption,history,reference)
+    prompt+="\n\nЭто предварительная раскадровка ДО сборки, а не готовый ролик. Вход 1 — кадры выбранных планов в порядке монтажа. "
+    if preview.get("title"):
+        prompt+="Вход 2 — реальный макет титра на одном из кадров. "
+    prompt+="Утверждаемый план: "+json.dumps({
+        "concept":str(pre.get("concept") or "")[:700],
+        "brand_connection":str(pre.get("brand_connection") or "")[:500],
+        "feasible_plan":str(pre.get("feasible_plan") or "")[:700],
+        "edit_plan":pre.get("edit_plan"),
+    },ensure_ascii=False)+". "
+    prompt+="Оцени замысел, композицию, титр, реализм, цвет, оригинальность, драматургию и финал именно этого плана. "
+    prompt+="Не требуй финального движения, звука или полного монтажа и не придумывай отсутствующие объекты/события. "
+    if preview.get("title"):
+        prompt+="На последнем входе — макет титра. Дословно прочитай с него visible_title, visible_subtitle, public_name; для отсутствующих строк верни пустую строку. Не восстанавливай текст по подписи."
+    else:
+        prompt+="Титр не заказан; не требуй текста и верни text_visible=false, typography=null."
+    try:
+        data,evidence,score=final_reel_review(reviewer,prompt,images,title,subtitle,brand,stage="plan_art")
+    except VideoTypographyRejected as exc:
+        raise PlanReviewRejected("Титр плана отклонён до сборки: "+str(exc)[:500]) from exc
+    except VideoReviewRejected as exc:
+        raise PlanReviewRejected("План отклонён до сборки: "+str(exc)[:500]) from exc
+    plan_sha=hashlib.sha256((
+        exact_hash(preview["storyboard"])+":"+(exact_hash(preview["title"]) if preview.get("title") else "")
+    ).encode()).hexdigest()
+    preview_evidence={
+        "storyboard_sha256":exact_hash(preview["storyboard"]),
+        "title_sha256":exact_hash(preview["title"]) if preview.get("title") else None,
+        "plan_sha256":plan_sha,
+    }
+    art={**data,**evidence,"reviewer_kind":"separate_agent","weighted_score":score,"status":"pass",
+         "decision_stage":"plan","reviewed_plan_sha256":plan_sha,"plan_preview":preview_evidence}
+    return art,preview_evidence
+
+
+def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None,review_budget=None,explicit_shots=None,plan_title="",plan_subtitle="",plan_brand=""):
     minimum=1 if kind=="photo" and all(c.provider!="chatgpt_imagegen" for c in candidates) else 2
     if not minimum<=len(candidates)<=(5 if kind=="photo" else 9):
         raise SourceExhausted("Недостаточно разных исходников для предварительной проверки",candidates,inspections=cached_inspections)
@@ -291,7 +355,8 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     if kind=="video":
         if memory and memory.guidance():
             task=task[:1260]+"\nУчитывай предыдущие дефекты. "+memory.guidance()
-        review,evidence,selected=choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose)
+        review,evidence,selected=choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose,
+                                                    plan_title=plan_title,plan_subtitle=plan_subtitle,plan_brand=plan_brand)
         return review,evidence,by,usable,selected
     choice={ids[i]:i for i in selectable}
     excluded_labels=[[ids[i] for i in seq] for seq in excluded_sequences]
@@ -300,6 +365,7 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Сырые исходники до оформления (фотографии либо явно маркированные оригиналы ImageGen), не готовые рекламные макеты. Не требуй готовой типографики; выбирай основу, которую можно оформить. Входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history}; датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID. Укажи crop_anchor (center, left, right, top или bottom) и color_grade (neutral, muted, soft или clear); они реально будут применены при экспорте. Сохрани главный объект и композицию при вертикальном 4:5 или 9:16 кадрировании. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"crop_anchor":"center","color_grade":"neutral","feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
 
     selected=None
+    set_reviewer_stage(reviewer,"plan_review")
     for attempt in range(2):
         review,evidence=reviewer.request(prompt+("\nОтвет должен содержать только указанные ключи и реальные буквенные ID." if attempt else ""),[images[i] for i in selectable])
         if review.get("passed") is False:raise SourceExhausted("Предварительный художественный отбор отклонён",candidates,inspections=by)
@@ -352,7 +418,7 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
     checks={}
     refs=[candidates[i].page_url for i in by]
     checks["production_preflight"]=check(pre["feasible_plan"],purpose=purpose,candidate_refs=refs,selected_source_ref=stock[0].page_url,
-        feasible_plan=pre["feasible_plan"],crop_anchor=meta.get("crop_anchor"),color_grade=meta.get("color_grade"),source_inspections=[by[i] for i in sorted(by)],completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"])
+        feasible_plan=pre["feasible_plan"],crop_anchor=meta.get("crop_anchor"),color_grade=meta.get("color_grade"),source_inspections=[by[i] for i in sorted(by)],completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"],plan_preview=pre.get("plan_preview"))
     if kind=="video" and pre.get("sequence_id"):
         checks["production_preflight"]["source_first_plan"]={"sequence_id":pre["sequence_id"],"concept":pre["concept"],"edit_plan":[{**segment,"source_sha256":candidates[i].sha256} for segment,i in zip(pre["edit_plan"],selected)]}
     checks["catalog_uniqueness"]=check(pre["catalog_comparison"]+"; "+review["catalog_comparison"],catalog_id=draft_id,catalog_checked_before_production=True,cross_format_compared=True,no_duplicate_story_or_scene=True,same_artistic_language=True,comparison_observation=review["catalog_comparison"])
@@ -370,7 +436,7 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
         "artifact_sha256":sha,"kind":k,"layout":meta.get("type_layout") if kind=="photo" else "sequence",
         "shots":len(stock),"cuts":meta.get("cut_times",[]),"contrast":meta.get("text_contrast_p10",[])}
     checks["brand_and_readability"]=check(review["brand_observation"],reviewed_sha256=sha,forbidden_slogan_absent=True,legacy_logo_absent=True,public_name_visible=review["public_name_visible"],public_name=review.get("public_name"),observation=review["brand_observation"])
-    checks["typography_mobile"]=check(obs["typography"],text_visible=review["text_visible"],reviewed_sha256=sha)
+    checks["typography_mobile"]=check(review.get("typography_execution") or obs["typography"],text_visible=review["text_visible"],reviewed_sha256=sha)
     if kind=="video" and meta.get("authored_lines"):
         checks["typography_mobile"]["authored_lines"]=meta["authored_lines"]
     if kind=="photo":
@@ -414,9 +480,14 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
         checks["temporal_review"]=check("Декодирован весь точный MP4, осмотрены последовательные кадры и каждый кадр критических окон.",reviewed_sha256=sha,decoded_all_frames=True,duration_seconds=review["duration_seconds"],covered_from=0,covered_to=review["duration_seconds"],method="ordered_frame_review",max_sample_gap_seconds=.5,critical_windows=str(review["critical_frame_numbers"]),critical_frames_inspected=True)
         checks["exact_file_and_full_review"]=check("Полное декодирование MP4 и независимый осмотр временного ряда.",reviewed_sha256=sha)
         checks["technical_format_and_audio"]=check("Точный H.264 1080×1920, 30 fps, ноль аудиопотоков.",reviewed_sha256=sha)
-        checks["dramaturgy_and_editing"]=check(obs["dramaturgy"]+"; "+obs["ending"])
-        checks["color_and_realism"]=check(obs["color"]+"; "+obs["realism"])
-        checks["screen_continuity_and_compositing"]=check("Независимый осмотр без показа интерфейса: "+obs["composition"])
+        checks["final_execution_review"]=check(review["execution_observation"],
+            reviewed_sha256=sha,plan_compliance=review["plan_compliance"],plan_preview_sha256=review["plan_preview_sha256"],
+            critical_defects=review["critical_defects"],issues=review["issues"],
+            plan_deviation=review.get("plan_deviation",""),reviewer_kind=review.get("reviewer_kind"),
+            reviewer_ref=review.get("execution_reviewer_ref"),artifact_inspected=review["artifact_inspected"])
+        checks["dramaturgy_and_editing"]=check(review["sequence_execution"]+"; "+review["ending_execution"])
+        checks["color_and_realism"]=check(review["color_execution"]+"; "+review["realism_execution"])
+        checks["screen_continuity_and_compositing"]=check("Независимый осмотр без показа интерфейса: "+review["composition_execution"]+"; "+review["focus_execution"])
         checks["rights_and_sources"]=check("Официальные страницы, лицензии, авторы и SHA всех клипов.",source_clips=clips)
     tr=text_qa.checks["ai_qa"]
     text_evidence="Обязательная фактическая QA-проверка текста: "+str(tr["model"])+", "+str(tr["score"])+"/10, замечаний нет; детерминированные проверки пройдены."
@@ -560,7 +631,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
             brand="Твое пространство" if purpose=="ad" else ""
             if re.search(r"(?i)без (?:текста|надписей|титров|типографики)",prompt):title=subtitle=brand=""
         if re.search(r"(?i)смени мир свайпом|yoursanctuary",title+" "+subtitle):raise RuntimeError("Устаревший бренд в титре")
-        limit=6 if kind=="video" else 3
+        limit=2 if kind=="video" else 3
         memory=reel_learning.Memory(uid,readonly=validate_only) if kind=="video" else None
         anchor=None
         if memory:
@@ -602,16 +673,17 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 # Keep a retained cut's duration unchanged when repairing only the layout.
                 if retained_plan:fixed=seconds
                 seconds=reel_control.choose_duration(available,fixed,bool(title or brand),shots,
-                                                     overhead=planning+1700*minimum)
+                                                     overhead=planning+1700*minimum+reel_control.repair_reserve())
                 if not seconds:
                     raise TokenBudgetExceeded("Нет резерва на полную проверку Reels с заданными параметрами")
-                required=planning+reel_control.reserve(seconds,bool(title or brand),shots)
+                required=planning+reel_control.reserve(seconds,bool(title or brand),shots)+reel_control.repair_reserve()
                 if need_sources:
                     batch_limit=min(9-len(candidates),max(shots,3),(available-required)//1700)
                     gate_assert(batch_limit>=minimum,"Нет резерва на дополнительный осмотр")
                     required+=1700*batch_limit
                 tracker.ensure_available(required)
             iteration+=1
+            reviewer.attempt=max(1,render_attempts+1)
             attempt_work=work/("attempt-"+str(iteration));attempt_work.mkdir()
             stage="поиск исходников"
             try:
@@ -642,11 +714,23 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                                      review_budget=(tracker,fixed,bool(title or brand)))
                     pre,pre_ref,by,usable,selected=preflight(
                         reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,
-                        excluded_sequences=previous,cached_inspections=cached_by,**options)
+                        excluded_sequences=previous,cached_inspections=cached_by,
+                        plan_title=title,plan_subtitle=subtitle,plan_brand=brand,**options)
                     cached_by=by
                     if generation_auth is None and usable:had_eligible=True
                     gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
                     retained_plan=(pre,pre_ref,by,usable,selected)
+                if kind=="video":
+                    if not pre.get("plan_art_review"):
+                        if resume:
+                            raise RuntimeError("В архивной проверке отсутствует художественный допуск плана по новым правилам")
+                        art_evidence=review_reel_plan_art(reviewer,pre,candidates,selected,work,prompt,caption,
+                                                         old_context,ref,title,subtitle,brand)
+                        pre["plan_art_review"],pre["plan_preview"]=art_evidence
+                        retained_plan=(pre,pre_ref,by,usable,selected)
+                    gate_assert(pre["plan_art_review"].get("design_verdict")=="pass" and
+                                pre["plan_art_review"].get("passed") is True,
+                                "Художественный допуск плана не подтверждён")
                 gate_assert(render_attempts<limit,"Завершён цикл исправлений")
                 if kind=="photo":
                     pre["concept"]=route["concept"]
@@ -654,7 +738,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 else:
                     # The approved concept comes from the selected, actually inspected footage.
                     gate_assert(goodstr(pre.get("concept")) and goodstr(pre.get("brand_connection")),"Нет утверждённого сценария из проверенных исходников")
-                    producer_brief="Обязательное поручение владельца: "+prompt+"\nСценарий из проверенных исходников: "+pre["concept"]+"\nСвязь с продуктом: "+pre["brand_connection"]+"\nПлан монтажа: "+pre["feasible_plan"]
+                    producer_brief="Обязательное поручение владельца: "+prompt+"\nСценарий из проверенных исходников: "+pre["concept"]+"\nСвязь с продуктом: "+pre["brand_connection"]+"\nПлан монтажа: "+pre["feasible_plan"]+"\nПлан и титр утверждены до сборки. Финальная проверка подтверждает их исполнение и критические дефекты, а не придумывает новый сюжет."
                 stock=[candidates[i] for i in selected]
                 stage="техническая сборка"
                 render_attempts+=1
@@ -675,11 +759,12 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         gate_assert(exact_hash(path)==resume["sha"],"Оригинал изменён")
                         meta["continuity"]=verify_video_continuity(path)
                     else:
-                        seconds=reel_control.choose_duration(reel_control.available(tracker),fixed,bool(title or brand),len(stock))
+                        seconds=reel_control.choose_duration(reel_control.available(tracker),fixed,bool(title or brand),len(stock),
+                                                            overhead=reel_control.repair_reserve())
                         if not seconds:raise TokenBudgetExceeded("План не помещается в остаток бюджета проверки")
-                        tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock)))
+                        tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock))+reel_control.repair_reserve())
                         checkpoint(runner)
-                        meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=int(layout_revision==1),typography_revision=typography_revision)
+                        meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,edit_plan=pre["edit_plan"],edit_revision=int(layout_revision==1),typography_revision=typography_revision,cache_dir=work/"render-cache")
                     if requested_count:gate_assert(len(stock)==requested_count,"Не выдержано заказанное число планов")
                     if requested:gate_assert(abs(meta["duration"]-seconds)<=.25,"Не выдержана порученная длительность")
                     if exact_hash(path) in memory.rejected:
@@ -692,7 +777,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                             usable=usable,candidates=[{**vars(c),"local_path":""} for c in candidates],
                             rounds=search_rounds,attempts=render_attempts,journal=reviewer.temporal_journal))
                     checkpoint(runner)
-                    review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"],edit_cuts=meta["cut_times"],expected_title=title,expected_subtitle=subtitle,expected_brand=brand,title_start=meta.get("title_start"))
+                    reviewer.attempt=render_attempts
+                    review=review_video(path,attempt_work/"review",reviewer,"Режим "+purpose+". "+producer_brief,caption,old_context,ref,critical_times=cuts,continuity=meta["continuity"],edit_cuts=meta["cut_times"],expected_title=title,expected_subtitle=subtitle,expected_brand=brand,title_start=meta.get("title_start"),plan_art_review=pre.get("plan_art_review"))
                 meta["required_brand"]=bool(brand)
                 if kind=="video":
                     meta["authored_lines"]={"visible_title":title,"visible_subtitle":subtitle,"public_name":brand}
@@ -745,6 +831,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 if isinstance(exc,ReviewServiceUnavailable) or "Независимая визуальная проверка временно недоступна" in str(exc):
                     raise RuntimeError("Нет подтверждённого независимого визуального допуска: "+str(exc)+". Генерация и отправка приостановлены.") from exc
                 if isinstance(exc,TokenBudgetExceeded):raise
+                if isinstance(exc,PlanReviewRejected):
+                    raise RuntimeError("Раскадровка не утверждена до сборки: "+str(exc)[:500]+". Монтаж не запускался.") from exc
                 number=render_attempts if stage in ("техническая сборка","независимый визуальный допуск","проверка доказательств и финального файла") else search_rounds
                 rejected.append(f"Попытка {number}, {stage}: {failure}")
                 log.warning("MEDIA_ATTEMPT_REJECTED %s",rejected[-1])

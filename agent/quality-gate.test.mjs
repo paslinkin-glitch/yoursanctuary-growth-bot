@@ -11,6 +11,7 @@ test("Official website is allowed in advertising caption; obsolete public brand 
 });
 const stage=(id,kind)=>({id,kind});
 const fixtureHash="a".repeat(64);
+const planHash="c".repeat(64);
 test("Openverse must bind CC0 search to its actual upstream bank",()=>{
  const record=(provider,host)=>({provider,search_url:"https://api.openverse.org/v1/images/?q=winter&source="+provider+"&license=cc0",query:"winter",completed:true,observation:"official provider search",candidates:[{url:"https://"+host+"/photo/fixture",disposition:"rejected",reason:"rejected fixture"}]});
  const c={status:"pass",evidence:"two real searches",route:"imagegen",completed_before_production:true,fallback_authorized:true,fallback_reason:"No suitable photos",searches:[record("stocksnap","stocksnap.io"),record("wordpress","wordpress.org")]};
@@ -22,17 +23,18 @@ test("Openverse must bind CC0 search to its actual upstream bank",()=>{
  assert.throws(()=>validateImageSearch(c,true));
 });
 const fixtureFields = (key, kind) => ({
+ final_execution_review:{reviewed_sha256:fixtureHash,plan_compliance:true,plan_preview_sha256:planHash,plan_deviation:"",critical_defects:0,issues:[],artifact_inspected:true,reviewer_kind:"separate_agent",reviewer_ref:"fixture-execution",execution_observation:"fixture execution follows approved plan"},
  typography_mobile:{text_visible:true,policy:"photo_title_v1",required:true,owner_no_text:false,reviewed_sha256:fixtureHash,authored_title:"Свет",observed_title:"Свет",mobile_readable:true,type_layout:"center",text_contrast_p10:[5]},
  catalog_uniqueness:{catalog_id:"fixture-catalog",catalog_checked_before_production:true,cross_format_compared:true,no_duplicate_story_or_scene:true,same_artistic_language:true,comparison_observation:"fixture different narrative"},
  video_source_policy:{reviewed_sha256:fixtureHash,source_clips:[{sha256:"b".repeat(64),source_url:"https://a.example/second",license_url:"https://a.example/license",author:"fixture",real_camera:true,commercial_and_adaptation_allowed:true,inspected:true},{sha256:fixtureHash,source_url:"https://a.example/video",license_url:"https://a.example/license",author:"fixture",real_camera:true,commercial_and_adaptation_allowed:true,inspected:true}],ai_generated:false,animated_photo:false,no_added_music:true,no_added_audio:true,audio_checked:true,audio_mode:"silent",audio_streams:0},
  brand_and_readability:{reviewed_sha256:fixtureHash,forbidden_slogan_absent:true,legacy_logo_absent:true,public_name_visible:true,public_name:"Твое пространство",observation:"fixture exact name and legibility"},
  image_source_search:{route:"licensed_photo",completed_before_production:true,searches:[{provider:"A",search_url:"https://a.example/search",query:"winter",completed:true,observation:"fixture candidate checked",candidates:[{url:"https://a.example/photo",disposition:"eligible",reason:"usable fixture",inspected:true,downloaded_sha256:fixtureHash,license_url:"https://a.example/license",author:"fixture author",commercial_and_adaptation_allowed:true}]},{provider:"B",search_url:"https://b.example/search",query:"winter",completed:true,observation:"fixture no relevant results",candidates:[]}],selected_url:"https://a.example/photo",source_sha256:fixtureHash},
  anatomy_and_interaction:{reviewed_sha256:fixtureHash,full_and_detail_inspected:true,people_visible:true,hands_visible:true,fingers_visible:true,object_contact_visible:true,critical_defects:0,body:"pass",hands:"pass",fingers:"pass",object_contact:"pass",observation:"fixture inspected body, grip and fingers"},
- production_preflight:{purpose:"ad",candidate_refs:["source-a","source-b"],selected_source_ref:"source-a",feasible_plan:"verified fixture plan",completed_before_export:true,new_interface_capture:false,interface_mode:"owner_provided_existing",owner_existing_source_authorized:true,product_source_ref:"actual-app",product_source_sha256:fixtureHash,composition_mode:kind==="image"?"integrated_scene":"motivated_screen_cut"},
+ production_preflight:{purpose:"ad",candidate_refs:["source-a","source-b"],selected_source_ref:"source-a",feasible_plan:"verified fixture plan",completed_before_export:true,new_interface_capture:false,interface_mode:"owner_provided_existing",owner_existing_source_authorized:true,product_source_ref:"actual-app",product_source_sha256:fixtureHash,composition_mode:kind==="image"?"integrated_scene":"motivated_screen_cut",plan_preview:{plan_sha256:planHash}},
  owner_benchmark:{reference_account:OWNER_BENCHMARK_ACCOUNT,reference_url:"https://www.instagram.com/reel/fixture/",reference_observed_on:"2026-12-16",reference_inspected:true,reference_measurement_basis:"visible_capture",reference_metrics:{dimensions:[720,1280],luma_p10_p50_p90:[20,100,200],title_bbox_pct:[25,40,50,8]},export_metrics:{dimensions:[1080,1920],luma_p10_p50_p90:[28,110,201],title_bbox_pct:[25,42,48,8]},adaptation_reason:"fixture original composition",reference_timed_observations:[{seconds:0,observation:"opening"},{seconds:3,observation:"cut"}],reference_media_kind:"video",motion_observation:"fixture cuts and timing",reviewed_sha256:fixtureHash,mobile_comparison:true,composition_observation:"fixture composition",typography_observation:"fixture typography",originality_observation:"fixture originality"},
  temporal_review:{reviewed_sha256:fixtureHash,decoded_all_frames:true,duration_seconds:10,covered_from:0,covered_to:10,method:"ordered_frame_review",max_sample_gap_seconds:0.5,critical_windows:"fixture 2–3s",critical_frames_inspected:true}
 }[key]??{});
-const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",design_verdict:"pass",passed:true,issues:[],design:{version:"3.0",standard_sha256:DESIGN_HASH,artifact_sha256:fixtureHash,kind,purpose:"ad",layout:"center",contrast:[5],shots:2,cuts:[4]},reviewed_sha256:fixtureHash,artifact_inspected:true,critical_defects:0,text_visible:true,artistic_scores:Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,9])),individual_observations:{...Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,"fixture observation: "+k])),style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
+const pass=(id,kind)=>({id,attempts:0,artifact_sha256:fixtureHash,catalog_id:"fixture-catalog",checks:Object.fromEntries(REQUIRED_CHECKS[kind].map(key=>[key,key==="independent_art_review"?{status:"pass",evidence:"verified fixture: "+key,reviewer_kind:"separate_agent",reviewer_ref:"fixture-review",decision_stage:"plan",plan_preview_sha256:planHash,design_verdict:"pass",passed:true,issues:[],design:{version:"3.0",standard_sha256:DESIGN_HASH,artifact_sha256:fixtureHash,kind,purpose:"ad",layout:"center",contrast:[5],shots:2,cuts:[4]},reviewed_sha256:fixtureHash,artifact_inspected:true,critical_defects:0,text_visible:true,artistic_scores:Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,9])),individual_observations:{...Object.fromEntries(ART_CRITERIA[kind].map(k=>[k,"fixture observation: "+k])),style:"fixture style"}}:{status:"pass",evidence:"verified fixture: "+key,...fixtureFields(key,kind)}]))});
 test("all required checks accepted; delivery and public publication remain unassessed",()=>{
  const requested=[stage("t","text"),stage("p","publishing_draft")];
  const draft=pass("p","publishing_draft");delete draft.artifact_sha256;draft.checks.exact_media_and_rights.text_only=true;
@@ -75,12 +77,12 @@ test("video editing and color cannot be inferred from successful export",()=>{
  const x=assess({requested:[stage("v","video_review")],results:[r]});
  assert.equal(x.status,"blocked");assert.deepEqual(x.stages[0].issues.map(i=>i.check),["dramaturgy_and_editing","color_and_realism","typography_mobile"]);
 });
-test("video title design permits five repairs and requires a passing review",()=>{
+test("video title design permits one repair and requires a passing review",()=>{
  const r=pass("v","video_review");r.checks.typography_mobile={status:"fail",evidence:"Title reads like automatic subtitles and loses contrast at a cut",repairable:true};
  assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"revise");
- r.attempts=2;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"revise");
- r.attempts=5;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"blocked");
- r.attempts=6;assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}));
+ r.attempts=1;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"revise");
+ r.attempts=2;assert.equal(assess({requested:[stage("v","video_review")],results:[r]}).status,"blocked");
+ r.attempts=3;assert.throws(()=>assess({requested:[stage("v","video_review")],results:[r]}));
 });
 
 test("reference calibration cannot be replaced by a generic quality pass",()=>{
@@ -109,12 +111,31 @@ test("independent art review is tied to the exact new file; self-review is inval
  r.checks.independent_art_review.reviewer_kind="human";
  assert.equal(assess(report).status,"ready");
 });
+test("video art is decided on the plan; final execution is a separate non-art gate",()=>{
+ const q=artReport("video_review"),r=q.results[0];
+ delete r.checks.final_execution_review;
+ let verdict=assess(q);
+ assert.equal(verdict.status,"blocked");
+ assert.ok(verdict.stages[0].issues.some(i=>i.check==="final_execution_review"));
+
+ const extra=artReport("video_review");
+ extra.results[0].checks.final_execution_review.artistic_scores={meaning:9};
+ assert.throws(()=>assess(extra),/second subjective art review/);
+
+ const wrongPlan=artReport("video_review");
+ wrongPlan.results[0].checks.final_execution_review.plan_preview_sha256="d".repeat(64);
+ assert.throws(()=>assess(wrongPlan),/same plan proof/);
+
+ const wrongStage=artReport("video_review");
+ wrongStage.results[0].checks.independent_art_review.decision_stage="final";
+ assert.throws(()=>assess(wrongStage),/plan proof before assembly/);
+});
 test("screen seams and inconsistent screen-to-app cuts block otherwise valid exports",()=>{
  for (const [kind,key,detail] of [["image","art_direction_and_compositing","white strips along curved screen edge"],["video_review","screen_continuity_and_compositing","phone shows forest; next shot unrelated misty meadow"]]) {
   const r=pass("v",kind);r.checks[key]={status:"fail",evidence:detail,repairable:true};
   const report={requested:[stage("v",kind)],results:[r]};
   assert.equal(assess(report).status,"revise");
-  r.attempts=kind==="video_review"?5:2;assert.equal(assess(report).status,"blocked");
+  r.attempts=2;assert.equal(assess(report).status,"blocked");
  }
 });
 test("reviewer rejection cannot be offset by other passing criteria",()=>{

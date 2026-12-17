@@ -8,7 +8,12 @@ import time
 from config import BASE_DIR
 
 INDEX = BASE_DIR / "state" / "stock-cache" / "reels-v4"
+FRAME_INDEX = BASE_DIR / "state" / "stock-cache" / "reel-frames"
 LOG = logging.getLogger("reel_control")
+# Reserve enough for one targeted repair after an independent rejection.
+REPAIR_TOKENS = 20000
+PLAN_PREVIEW_TOKENS = 5000
+ADMISSION_FLOOR = 60000
 
 
 def digest(value):
@@ -33,14 +38,27 @@ def shot_count(prompt):
     return int(match[1]) if match else None
 
 
+def repair_reserve():
+    return REPAIR_TOKENS
+
+
 def admission(seconds, title, shots=None):
-    # Route, copy, minimum inspections, one editorial decision and full review.
-    return 3000 + source_count(shots) * 1700 + 4200 + reserve(seconds, title, shots or 2)
+    # Route/copy, minimum inspections, one editorial decision, a pre-build
+    # plan proof, the full review and one targeted repair.
+    expected = (3000 + source_count(shots) * 1700 + 4200 + reserve(seconds, title, shots or 2)
+                + PLAN_PREVIEW_TOKENS + REPAIR_TOKENS)
+    return max(ADMISSION_FLOOR, expected)
 
 
 def inspection_key(candidate, prompt, image, model):
     return digest([4, candidate.sha256, candidate.page_url, candidate.license_url,
                    candidate.author, prompt, image, model])
+
+
+def frame_key(image, question, model):
+    """Exact extracted-frame SHA plus the stable visual question and model."""
+    return digest(["reel-frame", 1, hashlib.sha256(str(image).encode()).hexdigest(),
+                   str(question), str(model)])
 
 
 def recall(key, root=INDEX):

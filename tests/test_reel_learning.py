@@ -42,7 +42,7 @@ class Recovery(unittest.TestCase):
         self.assertEqual(ctx.exception.frame_number,108)
         self.assertEqual(target(ctx.exception,dict(cut_times=[3.6]),[2,3]),1)
 
-    def test_five_repairs_and_new_review_each_time(self):
+    def test_second_rejection_stops_before_a_third_review(self):
         files=[]
         for i in range(5):
             p=self.root/f"clip{i}"
@@ -65,10 +65,12 @@ class Recovery(unittest.TestCase):
         review=Mock(side_effect=[VideoReviewRejected("размытие фокуса",125) for _ in range(5)]+[{"status":"pass"}])
         with patch.dict(os.environ,GITHUB_ACTIONS="true",GITHUB_REF_NAME="main"),patch.multiple(mp,
             acquire_verified=Mock(return_value=(files,[])),build_video_reel=render,review_video=review,
+            review_reel_plan_art=Mock(return_value=({"design_verdict":"pass","passed":True},{"plan_sha256":"c"*64})),
             preflight=plan,luma_metrics=Mock(return_value={}),run_cli=Mock(),construct_receipt=Mock(return_value=({}, {},files))):
-            out=mp.prepare_media(runner,900002,"fixture","Сделай рилс",dict(kind="video",concept="Подробная концепция",brand_connection="Подробная связь с проектом",stock_queries=["forest"]),"caption",{},self.root,validate_only=True)
-        self.assertEqual(out["attempt"],5)
-        self.assertEqual(review.call_count,6)
+            with self.assertRaises(RuntimeError):
+                mp.prepare_media(runner,900002,"fixture","Сделай рилс",dict(kind="video",concept="Подробная концепция",brand_connection="Подробная связь с проектом",stock_queries=["forest"]),"caption",{},self.root,validate_only=True)
+        self.assertEqual(len(exports),2)
+        self.assertEqual(review.call_count,2)
         self.assertTrue(all(e[0][0]==files[0].local_path for e in exports))
 
     def test_final_brand_check_reworks_same_footage_after_artistic_pass(self):
@@ -94,20 +96,21 @@ class Recovery(unittest.TestCase):
         def review(path,*a,**kwargs):
             self.assertEqual(kwargs["expected_brand"],"Твое пространство")
             return {"status":"pass","reviewed_sha256":exact_hash(path),"text_visible":True,
-                    "public_name_visible":len(revisions)>=3,"public_name":"Твое пространство" if len(revisions)>=3 else None}
+                    "public_name_visible":len(revisions)>=2,"public_name":"Твое пространство" if len(revisions)>=2 else None}
         actual=mp.construct_receipt
         def receipt(*args,**kwargs):
-            if len(revisions)<3:return actual(*args,**kwargs)
+            if len(revisions)<2:return actual(*args,**kwargs)
             return {},{},files
         with patch.dict(os.environ,GITHUB_ACTIONS="true",GITHUB_REF_NAME="main"),patch.multiple(mp,
             acquire_verified=Mock(return_value=(files,[])),build_video_reel=render,review_video=Mock(side_effect=review),
+            review_reel_plan_art=Mock(return_value=({"design_verdict":"pass","passed":True},{"plan_sha256":"c"*64})),
             preflight=plan,luma_metrics=Mock(return_value={}),run_cli=Mock(),construct_receipt=Mock(side_effect=receipt)):
             out=mp.prepare_media(runner,900003,"fixture","Сделай рекламный рилс",dict(kind="video",concept="Подробная концепция",brand_connection="Подробная связь с проектом",stock_queries=["forest"],visual_title="Время выдохнуть"),"caption",{},self.root,validate_only=True)
-        self.assertEqual(revisions,[0,1,2])
+        self.assertEqual(revisions,[0,1])
         self.assertEqual(plan.call_count,1)
-        self.assertEqual(paths,[paths[0]]*3)
-        self.assertEqual(out["attempt"],2)
-        self.assertEqual([r["action"] for r in out["production_stages"]["recovery"]],["strengthen_typography"]*2)
+        self.assertEqual(paths,[paths[0]]*2)
+        self.assertEqual(out["attempt"],1)
+        self.assertEqual([r["action"] for r in out["production_stages"]["recovery"]],["strengthen_typography"])
 
     def test_brand_repair_does_not_turn_corrupt_evidence_into_pass(self):
         from cloud_visual_qa import VideoTypographyRejected
@@ -125,8 +128,8 @@ class BudgetAndHistory(unittest.TestCase):
         self.assertEqual(choose_duration(amount,12,True,2),0)
         self.assertEqual(choose_duration(amount-1,None,True,2),0)
         self.assertEqual(choose_duration(80000,18,True,5),18)
-        self.assertEqual(admission(12,False,2),26600)
-        self.assertLessEqual(admission(8,True,3),30000)
+        self.assertGreaterEqual(admission(12,False,2),60000)
+        self.assertLessEqual(admission(8,True,3),80000)
 
     def test_history_prioritizes_only_feasible_choices(self):
         with tempfile.TemporaryDirectory() as tmp:

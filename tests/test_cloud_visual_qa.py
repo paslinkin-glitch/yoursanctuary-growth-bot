@@ -2,6 +2,7 @@ import copy
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from PIL import Image
 from cloud_visual_qa import WEIGHTS, weighted_review, review_photo, exact_hash, review_temporal_packet, ReviewServiceUnavailable, VideoReviewRejected
 
@@ -31,7 +32,10 @@ class VisualGateTests(unittest.TestCase):
     def test_weighted_threshold(self):
         v=valid()
         v["artistic_scores"]["meaning"]=6
-        with self.assertRaises(RuntimeError):weighted_review(v,"photo")
+        with patch("cloud_visual_qa.has_owner_reference",return_value=False):
+            self.assertAlmostEqual(weighted_review(v,"photo"),690/85)
+        with patch("cloud_visual_qa.has_owner_reference",return_value=True):
+            with self.assertRaises(RuntimeError):weighted_review(v,"photo")
     def test_fatal_score_cannot_be_compensated(self):
         v=valid()
         v["artistic_scores"]={k:10 for k in WEIGHTS["photo"]}
@@ -169,8 +173,11 @@ class TemporalPacketTests(unittest.TestCase):
         v["artistic_scores"]={k:8 for k in WEIGHTS["video"]}
         self.assertEqual(weighted_review(v,"video"),8)
         v["artistic_scores"]["ending"]=7
-        with self.assertRaisesRegex(RuntimeError,"ниже 8,0"):
-            weighted_review(v,"video")
+        with patch("cloud_visual_qa.has_owner_reference",return_value=False):
+            self.assertGreater(weighted_review(v,"video"),0)
+        with patch("cloud_visual_qa.has_owner_reference",return_value=True):
+            with self.assertRaisesRegex(RuntimeError,"ниже 8,0"):
+                weighted_review(v,"video")
         v["artistic_scores"]["meaning"]=10;v["artistic_scores"]["ending"]=4
         with self.assertRaisesRegex(RuntimeError,"не прошёл"):
             weighted_review(v,"video")

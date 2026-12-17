@@ -33,7 +33,8 @@ def write(path,data):
 
 def policy():
     return [load_contract().sha256,DESIGN_HASH,MODEL,exact_hash(BASE_DIR/"cloud_visual_qa.py"),
-            exact_hash(BASE_DIR/"reel_backup.py")]
+            exact_hash(BASE_DIR/"reel_backup.py"),exact_hash(BASE_DIR/"media_production.py"),
+            exact_hash(BASE_DIR/"media_pipeline.py")]
 
 
 def begin(uid,path,reviewer,context):

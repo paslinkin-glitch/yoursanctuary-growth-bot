@@ -63,7 +63,7 @@ export const REQUIRED_CHECKS = Object.freeze({
   text: ["intent_and_brand", "facts_and_originality", "language_and_format"],
   image: ["catalog_uniqueness", "image_source_search", "production_preflight", "owner_benchmark", "actual_file_and_dimensions", "source_and_rights", "visual_quality", "anatomy_and_interaction", "brand_and_readability", "typography_mobile", "reference_calibration", "art_direction_and_compositing", "independent_art_review", "delivery_link"],
   video_brief: ["intent_and_concept", "shot_plan_and_brand", "reference_calibration", "source_and_approval_conditions"],
-  video_review: ["catalog_uniqueness", "video_source_policy", "production_preflight", "owner_benchmark", "temporal_review", "exact_file_and_full_review", "technical_format_and_audio", "dramaturgy_and_editing", "color_and_realism", "brand_and_readability", "typography_mobile", "reference_calibration", "screen_continuity_and_compositing", "independent_art_review", "rights_and_sources"],
+  video_review: ["catalog_uniqueness", "video_source_policy", "production_preflight", "owner_benchmark", "temporal_review", "exact_file_and_full_review", "technical_format_and_audio", "final_execution_review", "dramaturgy_and_editing", "color_and_realism", "brand_and_readability", "typography_mobile", "reference_calibration", "screen_continuity_and_compositing", "independent_art_review", "rights_and_sources"],
   video_handoff: ["exact_file_and_version", "access_and_private_link"],
   analytics: ["source_and_period", "calculation_and_denominator", "limitations_and_next_action"],
   publishing_draft: ["exact_media_and_rights", "channel_and_caption", "private_draft_package"],
@@ -223,7 +223,7 @@ export function assess(report,{requirePhotoTypography=false}={}) {
   const byId = new Map();
   for (const r of report.results) {
     checked(r && expected.has(r.id) && !byId.has(r.id), "unexpected or duplicate result");
-    checked(Number.isInteger(r.attempts) && r.attempts >= 0 && r.attempts <= (expected.get(r.id)==="video_review"?5:2), "attempts outside stage limit");
+    checked(Number.isInteger(r.attempts) && r.attempts >= 0 && r.attempts <= 2, "attempts outside stage limit");
     checked(r.checks && typeof r.checks === "object" && !Array.isArray(r.checks), "checks must be an object");
     const kind = expected.get(r.id);
     if (mediaKinds.has(kind) && Object.values(r.checks).some(c => c?.status === "pass")) {
@@ -339,8 +339,28 @@ export function assess(report,{requirePhotoTypography=false}={}) {
             "Ordered review requires dense temporal sampling and critical transition frame inspection");
         }
       }
+      if (key === "final_execution_review" && check.status === "pass") {
+        checked(validSha256(r.artifact_sha256) && check.reviewed_sha256 === r.artifact_sha256,
+          "Final execution review must identify the exact final artifact SHA-256");
+        checked(["separate_agent", "human"].includes(check.reviewer_kind) && nonempty(check.reviewer_ref),
+          "Final execution review requires a separate reviewer reference");
+        checked(check.artifact_inspected === true && check.plan_compliance === true &&
+          check.critical_defects === 0 && Array.isArray(check.issues) && check.issues.length === 0 &&
+          typeof check.plan_deviation === "string" && !check.plan_deviation.trim() &&
+          validSha256(check.plan_preview_sha256) &&
+          check.plan_preview_sha256 === r.checks.production_preflight?.plan_preview?.plan_sha256,
+          "Final execution review must confirm the approved plan, zero critical defects and the same plan proof");
+        checked(!Object.hasOwn(check, "artistic_scores") && !Object.hasOwn(check, "design_verdict") &&
+          !Object.hasOwn(check, "individual_observations"),
+          "Final execution review must not perform a second subjective art review");
+      }
       if (key === "independent_art_review" && check.status === "pass") {
         checked(validSha256(r.artifact_sha256) && check.reviewed_sha256 === r.artifact_sha256, "Independent art review must identify the exact artifact SHA-256");
+        if (kind === "video_review") {
+          checked(check.decision_stage === "plan" && validSha256(check.plan_preview_sha256) &&
+            check.plan_preview_sha256 === r.checks.production_preflight?.plan_preview?.plan_sha256,
+            "Video art decision must be made on the plan proof before assembly; the final file only confirms execution");
+        }
         checked(["separate_agent", "human"].includes(check.reviewer_kind), "Independent art review requires a separate reviewer, not self-review");
         checked(nonempty(check.reviewer_ref), "Independent art review requires reviewer reference");
         validateArtScores(check, r, kind);
@@ -376,7 +396,7 @@ export function assess(report,{requirePhotoTypography=false}={}) {
     if (mediaKinds.has(kind) && OWNER_REJECTED_SHA256.includes(r?.artifact_sha256)) {
       issues.push({check:"owner_decision",status:"fail",evidence:"Owner explicitly rejected this exact export",repairable:false});
     }
-    const state = issues.length === 0 ? "accepted" : issues.some(i => i.status === "fail" && i.repairable) && attempts < (kind==="video_review"?5:2) ? "revise" : "blocked";
+    const state = issues.length === 0 ? "accepted" : issues.some(i => i.status === "fail" && i.repairable) && attempts < 2 ? "revise" : "blocked";
     return {id,kind,state,attempts,issues};
   });
   // A draft cannot inherit an approval from another export or another order.

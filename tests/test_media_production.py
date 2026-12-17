@@ -7,11 +7,33 @@ from config import BASE_DIR
 from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash,review_temporal_packet,ReviewServiceUnavailable,VideoReviewRejected
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
-from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source,next_video_queries,video_plan_result,choose_video_plan
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source,next_video_queries,video_plan_result,choose_video_plan,review_reel_plan_art,PlanReviewRejected
 from operator_contract import photo_no_text_exception
 from licensed_media import select_license, SourceExhausted
 
 OBS="Concrete test fixture observation of different geometry and natural light."
+PLAN_HASH="c"*64
+
+def execution(*,text_visible=False,title="",subtitle="",brand="",public_name_visible=False,public_name=""):
+    return {"artifact_inspected":True,"passed":True,"critical_defects":0,"issues":[],
+            "plan_compliance":True,"plan_deviation":"","text_visible":text_visible,
+            "visible_title":title,"visible_subtitle":subtitle,"public_name":public_name,
+            "public_name_visible":public_name_visible,"forbidden_slogan_absent":True,
+            "legacy_logo_absent":True,"brand_observation":OBS,"typography_execution":OBS,
+            "execution_observation":OBS,"sequence_execution":OBS,"ending_execution":OBS,
+            "color_execution":OBS,"realism_execution":OBS,"composition_execution":OBS,
+            "focus_execution":OBS}
+
+def plan_art(text_visible=False,title="",subtitle="",brand="",public_name_visible=False,public_name=""):
+    row=art("video")
+    row.update({"decision_stage":"plan","reviewed_plan_sha256":PLAN_HASH,
+                "reviewer_ref":"plan-fixture","plan_preview":{"plan_sha256":PLAN_HASH},
+                "text_visible":text_visible,"visible_title":title,"visible_subtitle":subtitle,
+                "public_name":public_name,"public_name_visible":public_name_visible})
+    if text_visible:
+        row["artistic_scores"]["typography"]=9
+    return row
+
 def art(kind):
     scores={k:9 for k in WEIGHTS[kind]};scores["typography"]=None
     return {"design_verdict":"pass","status":"pass","artifact_inspected":True,"passed":True,"critical_defects":0,"issues":[],
@@ -22,6 +44,8 @@ def art(kind):
       "adaptation_reason":OBS,"reviewer_kind":"separate_agent","reviewer_ref":"TEST_ONLY","full_and_detail_inspected":True}
 class MockReviewer:
     def request(self,prompt,images):
+        if "проверяешь ТОЛЬКО исполнение" in prompt:
+            return execution(),{"reviewer_ref":"TEST_EXECUTION","model":"mock","usage":{}}
         if "artistic_scores" in prompt:return art("video"),{"reviewer_ref":"TEST_FIXTURE","model":"mock"}
         return {"frames":[{"frame":i,"status":"clear","observation":OBS} for i in range(1,len(images)+1)]},{"reviewer_ref":"TEST_FIXTURE","model":"mock"}
 class ProductionTests(unittest.TestCase):
@@ -40,6 +64,7 @@ class ProductionTests(unittest.TestCase):
                  "candidates":[{"url":c.page_url,"reason":OBS,"disposition":"eligible","downloaded_sha256":c.sha256} for c in candidates]},
                 {"provider":"wikimedia","query":"fixture test","search_url":"https://commons.wikimedia.org/w/index.php","completed":True,"observation":OBS,"candidates":[]}]
         pre={k:OBS for k in ("concept","brand_connection","feasible_plan","catalog_comparison")}
+        pre["plan_preview"]={"storyboard_sha256":"d"*64,"title_sha256":None,"plan_sha256":PLAN_HASH}
         text_qa=SimpleNamespace(checks={"ai_qa":{"model":"mock","score":9}})
         metrics=luma_metrics(path,kind,meta,self.work)
         report,entry,_=construct_receipt(kind,9999999,"TEST_FIXTURE_"+kind,"A technical fixture.",path,candidates,search,
@@ -114,7 +139,7 @@ class ProductionTests(unittest.TestCase):
             subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c="+col+":s=270x480:r=30:d=5","-c:v","libx264",str(self.work/f"v{i}.mp4")],check=True)
         path=self.work/"output.mp4"
         meta=build_video_reel([self.work/"v0.mp4",self.work/"v1.mp4"],path,self.work/"montage",brand_line="",total_seconds=8)
-        review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"])
+        review=review_video(path,self.work/"review",MockReviewer(),"fixture","caption","history","benchmark",critical_times=meta["cut_times"],plan_art_review=plan_art("video"))
         self.assertTrue(review["critical_frames_inspected"])
         self.verify_receipt("video",path,review,meta)
     def test_extended_edit(self):
@@ -138,13 +163,10 @@ class ProductionTests(unittest.TestCase):
         class Technical(MockReviewer):
             def request(self,prompt,images):
                 if len(images)>5:raise AssertionError("packet overflow")
-                data,proof=super().request(prompt,images)
-                if "artistic_scores" in data:
-                    data["text_visible"]=True
-                    data["artistic_scores"]["typography"]=9
-                    data["visible_title"]="Первый свет"
-                return data,proof
-        review=review_video(path,self.work/"full",Technical(),"fixture","caption","history","benchmark",critical_times=info["cut_times"],expected_title="Первый свет",title_start=0)
+                if "проверяешь ТОЛЬКО исполнение" in prompt:
+                    return execution(text_visible=True,title="Первый свет"),{"reviewer_ref":"TEST_EXECUTION","model":"mock","usage":{}}
+                return super().request(prompt,images)
+        review=review_video(path,self.work/"full",Technical(),"fixture","caption","history","benchmark",critical_times=info["cut_times"],expected_title="Первый свет",title_start=0,plan_art_review=plan_art(text_visible=True,title="Первый свет"))
         self.assertEqual(len(review["frame_groups"]),8)
         self.assertEqual(len(review["critical_frame_numbers"]),41)
 
@@ -235,6 +257,21 @@ class ProductionTests(unittest.TestCase):
             self.assertIsNone(selected_cut({**row,**change},options)[0])
         self.assertIsNone(selected_cut({"decision":"unknown"},options)[0])
 
+    def test_plan_prompt_includes_title_before_build(self):
+        calls=[]
+        class Review:
+            def request(self,prompt,images):
+                calls.append(prompt)
+                row=dict(decision="accept",sequence_id="S1",concept=OBS,brand_connection=OBS,
+                    feasible_plan=OBS,catalog_comparison=OBS,same_artistic_language=True,no_duplicate_story_or_scene=True)
+                return row,{"reviewer_ref":"fixture"}
+        by={0:{"roles":["resolution"],"observation":OBS},1:{"roles":["hook"],"observation":OBS}}
+        choose_video_plan(Review(),[],by,[0,1],[(1,0)],["a","b"],"brief","history","ref","ad",
+                          plan_title="Первый свет",plan_subtitle="Тихое утро",plan_brand="Твое пространство")
+        self.assertIn("Первый свет",calls[0])
+        self.assertIn("Тихое утро",calls[0])
+        self.assertIn("Твое пространство",calls[0])
+
     def test_plan_797_retry_on_same_sources(self):
         calls=[]
         class Review:
@@ -271,6 +308,34 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(r.calls[0][1],r.calls[1][1])
         self.assertIn("independent_review_unknown",r.calls[1][0])
         self.assertNotIn("crop_anchor",r.calls[0][0])
+
+    def test_plan_art_decision_approves_before_export_and_blocks_defect(self):
+        board=self.work/"board.png";title=self.work/"title.png"
+        Image.new("RGB",(600,900),"blue").save(board);Image.new("RGB",(540,960),"green").save(title)
+        pre={k:OBS for k in ("concept","brand_connection","feasible_plan","catalog_comparison")}
+        pre["edit_plan"]=[{"weight":3,"start_fraction":0},{"weight":7,"start_fraction":.5}]
+        candidates=[SimpleNamespace(local_path=self.work/"a"),SimpleNamespace(local_path=self.work/"b")]
+        good=art("video");good.update(text_visible=True,visible_title="Первый свет")
+        good["artistic_scores"]["typography"]=9
+        class Approve:
+            def request(self,prompt,images):
+                assert len(images)==2 and "раскадровка" in prompt
+                return good,{"reviewer_ref":"plan-ok","model":"mock","usage":{}}
+        from unittest.mock import patch
+        with patch("media_production.reel_plan_preview",return_value={"storyboard":str(board),"title":str(title)}):
+            art_row,preview=review_reel_plan_art(Approve(),pre,candidates,[0,1],self.work,"brief",
+                                                 "caption","history","reference","Первый свет","","")
+        self.assertEqual(art_row["decision_stage"],"plan")
+        self.assertEqual(art_row["reviewer_ref"],"plan-ok")
+        self.assertEqual(preview["plan_sha256"],art_row["reviewed_plan_sha256"])
+        bad={**good,"critical_defects":1,"passed":False,"issues":["Видимый дефект"]}
+        class Reject:
+            def request(self,prompt,images):
+                return bad,{"reviewer_ref":"plan-no","model":"mock","usage":{}}
+        with patch("media_production.reel_plan_preview",return_value={"storyboard":str(board),"title":str(title)}):
+            with self.assertRaises(PlanReviewRejected):
+                review_reel_plan_art(Reject(),pre,candidates,[0,1],self.work,"brief",
+                                     "caption","history","reference","Первый свет","","")
 
     def test_video_plan_actual_rejection_stops_before_export(self):
         class Review:

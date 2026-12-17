@@ -124,7 +124,8 @@ def mask_secret(value: str) -> str:
 BASE_RUN_LIMITS = {
     "max_tasks": 3,
     "max_ms": 40 * 60 * 1000,
-    "token_budget": 30000,
+    # A Reels cycle is ~33-69k tokens; leave room for one targeted repair.
+    "token_budget": 80000,
     "max_daily_tokens": 150000,
 }
 
@@ -140,8 +141,6 @@ def run_limits_at(now: datetime | None = None) -> dict:
         if start <= now < end and 0 < (end - start).total_seconds() <= 86400:
             for key in ("token_budget", "max_daily_tokens"):
                 ceiling = 2 * BASE_RUN_LIMITS[key]
-                if policy["starts_at"] == "2026-12-17T00:00:00Z" and policy["expires_at"] == "2026-12-18T00:00:00Z":
-                    ceiling = 600000 if key == "max_daily_tokens" else 100000
                 if type(policy[key]) is not int or not BASE_RUN_LIMITS[key] <= policy[key] <= ceiling:
                     return dict(BASE_RUN_LIMITS)
             limits.update(token_budget=policy["token_budget"], max_daily_tokens=policy["max_daily_tokens"])
@@ -187,8 +186,8 @@ def model_routing_config(
         "light_model": env("AI_MODEL_LIGHT", default_light),
         "strong_model": env("AI_MODEL_STRONG", default_strong),
         "vision_model": env("AI_MODEL_VISION", default_vision),
-        "token_budget": max(1000, env_int("TOKEN_BUDGET_PER_RUN", RUN_LIMITS["token_budget"])),
-        "max_daily_tokens": max(5000, env_int("MAX_DAILY_TOKENS", RUN_LIMITS["max_daily_tokens"])),
+        "token_budget": int(RUN_LIMITS["token_budget"]),
+        "max_daily_tokens": int(RUN_LIMITS["max_daily_tokens"]),
         "max_tokens_route": max(150, min(600, env_int("AI_MAX_TOKENS_ROUTE", 350))),
         "max_tokens_light": max(200, min(1500, env_int("AI_MAX_TOKENS_LIGHT", 900))),
         "max_tokens_strong": max(300, min(8000, env_int("AI_MAX_TOKENS_STRONG", 4000 if not has_openai else 1600))),

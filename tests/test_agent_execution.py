@@ -95,7 +95,8 @@ class ReelsControlTests(unittest.TestCase):
     def test_regular_limit_allows_admission(self):
         from reel_control import admission
         for s in range(4,13):
-            self.assertLessEqual(admission(s,True),30000)
+            self.assertGreaterEqual(admission(s,True),60000)
+            self.assertLessEqual(admission(s,True),80000)
 
     def test_cache_integrity_expiry(self):
         from reel_control import remember,recall

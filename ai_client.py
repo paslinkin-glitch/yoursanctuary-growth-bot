@@ -58,6 +58,8 @@ class AIUsage:
     provider: str
     role: str
     estimated: bool = False
+    stage: str = ""
+    attempt: int = 0
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -68,6 +70,8 @@ class AIUsage:
             "provider": self.provider,
             "role": self.role,
             "estimated": self.estimated,
+            "stage": self.stage,
+            "attempt": self.attempt,
         }
 
 
@@ -98,14 +102,16 @@ class TokenBudgetTracker:
     def ensure_available(self, min_reserve: int = 150) -> None:
         if self.used_tokens >= self.run_budget or self.remaining_run_tokens() < min_reserve:
             raise TokenBudgetExceeded(
-                f"Исчерпан лимит токенов запуска ({self.used_tokens}/{self.run_budget})"
+                f"Исчерпан лимит токенов запуска ({self.used_tokens}/{self.run_budget}); "
+                f"нужно ещё {int(min_reserve)}, осталось {self.remaining_run_tokens()}"
             )
         if (
             self.daily_used_start + self.used_tokens >= self.daily_budget
             or self.remaining_daily_tokens() < min_reserve
         ):
             raise TokenBudgetExceeded(
-                f"Исчерпан суточный лимит токенов ({self.daily_used_start + self.used_tokens}/{self.daily_budget})"
+                f"Исчерпан суточный лимит токенов ({self.daily_used_start + self.used_tokens}/{self.daily_budget}); "
+                f"нужно ещё {int(min_reserve)}, осталось {self.remaining_daily_tokens()}"
             )
 
     def record(
@@ -117,6 +123,8 @@ class TokenBudgetTracker:
         role: str,
         prompt_text: str = "",
         completion_text: str = "",
+        stage: str = "",
+        attempt: int = 0,
     ) -> AIUsage:
         usage = usage_payload if isinstance(usage_payload, dict) else {}
         p_tok = usage.get("prompt_tokens")
@@ -155,11 +163,17 @@ class TokenBudgetTracker:
             provider=provider,
             role=role,
             estimated=estimated,
+            stage=stage or role,
+            attempt=max(0, int(attempt)),
         )
         self.history.append(entry.as_dict())
         return entry
 
     def summary(self) -> Dict[str, Any]:
+        by_stage: Dict[str, int] = {}
+        for entry in self.history:
+            key = str(entry.get("stage") or entry.get("role") or "other")
+            by_stage[key] = by_stage.get(key, 0) + int(entry.get("total_tokens") or 0)
         return {
             "tokens_used": int(self.used_tokens),
             "prompt_tokens": int(self.prompt_tokens),
@@ -168,7 +182,9 @@ class TokenBudgetTracker:
             "remaining_tokens": self.remaining_run_tokens(),
             "daily_tokens_used": int(self.daily_used_start + self.used_tokens),
             "daily_token_budget": int(self.daily_budget),
+            "remaining_daily_tokens": self.remaining_daily_tokens(),
             "calls": len(self.history),
+            "stage_totals": by_stage,
             "breakdown": list(self.history),
         }
 

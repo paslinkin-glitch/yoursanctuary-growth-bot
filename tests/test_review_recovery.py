@@ -82,7 +82,7 @@ class Recovery(unittest.TestCase):
                     with self.assertRaises(RuntimeError):rr.restore(123456,123457,root/"dest",None)
 
     def test_resume_exact_cut_through_both_gates_without_search_or_render(self):
-        from test_media_production import MockReviewer,OBS
+        from test_media_production import MockReviewer,OBS,plan_art,PLAN_HASH
         import media_production as mp
         from media_pipeline import build_video_reel
         from stock_media import StockCandidate
@@ -106,6 +106,8 @@ class Recovery(unittest.TestCase):
                 uid=100001,restored=str(video),sha=exact_hash(video),meta=meta,candidates=items,by=by,
                 pre={k:OBS for k in ("concept","brand_connection","feasible_plan","catalog_comparison")},
                 selected=[0,1],pre_ref={"reviewer_ref":"fixture"},usable=[0,1],attempts=1,rounds=1,journal={})
+            resume["pre"]["plan_art_review"]=plan_art("video")
+            resume["pre"]["plan_preview"]={"storyboard_sha256":"d"*64,"title_sha256":None,"plan_sha256":PLAN_HASH}
             def download(url,*args,**kw):
                 path=paths[int(url[-1])]
                 return path,exact_hash(path),path.stat().st_size

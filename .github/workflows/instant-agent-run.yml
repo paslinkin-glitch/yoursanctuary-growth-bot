@@ -57,8 +57,6 @@ jobs:
           AI_MODEL_LIGHT: ${{ vars.AI_MODEL_LIGHT || '' }}
           AI_MODEL_STRONG: ${{ vars.AI_MODEL_STRONG || '' }}
           AI_MODEL_VISION: ${{ vars.AI_MODEL_VISION || '' }}
-          TOKEN_BUDGET_PER_RUN: ${{ vars.TOKEN_BUDGET_PER_RUN || '30000' }}
-          MAX_DAILY_TOKENS: ${{ vars.MAX_DAILY_TOKENS || '150000' }}
           YS_REVIEW_WEBHOOK_URL: ${{ vars.YS_REVIEW_WEBHOOK_URL || secrets.YS_REVIEW_WEBHOOK_URL || 'https://telegram-review.yoursanctuary-growth.workers.dev' }}
           DISPATCH_PAYLOAD: ${{ toJson(github.event.client_payload) }}
           POSTZEN_ANALYTICS_READONLY_KEY: ${{ secrets.POSTZEN_ANALYTICS_READONLY_KEY }}
