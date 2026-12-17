@@ -80,7 +80,7 @@ def inspect_source(reviewer,candidate,image,task,kind,history=''):
     if kind=="video":
         # Source review is deliberately role-local. A single real shot need
         # not depict the full transition; only the ordered edit must do so.
-        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Бриф целого ролика: {task[:1300]}. Это НЕ ролик целиком. Нельзя требовать от одного клипа всю последовательность событий, завязку, переход И финал одновременно или готовый титр. Отдельно установи, может ли он выполнять хотя бы одну роль в будущем монтаже: hook (выразительная завязка, видимое движение/событие, соответствующее НАЧАЛУ брифа), transition (промежуточный визуальный мост), resolution (самостоятельное завершение по брифу, даже если нет резкого движения). Например, природный пейзаж без интерьера может быть финалом перехода из повседневности в природу; в таком именно брифе бытовой интерьер не является природным финалом, а динамичное природное событие не является бытовой завязкой само по себе. Не требуй авторских необязательных деталей как слова владельца. Не приписывай движение, если его нельзя наблюдать по кадрам. Проверь визуальные признаки реальной камеры, права третьих лиц, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции и видимом риске. Лицензия и происхождение проверяются программой, не нужно искать EXIF в пикселях. Укажи конкретные наблюдаемые объекты, изменение положения/света, композицию и роль. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["resolution"],"observation":"конкретные наблюдения"}}. roles — только реально пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо реальном дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
+        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Поручение владельца и эмоциональная тема (не готовый сценарий): {task[:1300]}. Это НЕ ролик целиком. Финальный сценарий ещё не существует и будет построен после осмотра исходников. Не объявляй придуманный предмет или сцену обязательными. Проверяй соответствие теме и только явным требованиям владельца; обязательный объект/событие, относящийся к целому ролику, может быть в другом клипе. Оцени потенциальные роли видимого материала: hook — выразительное визуальное событие, движение или сильное открытие; transition — видимое изменение или визуальный мост; resolution — выразительный самостоятельный итог, простор, покой или разрешение эмоции. Один клип может подходить для нескольких ролей. Не требуй комнату, героиню, окно или другую конкретную сцену, если владелец не заказал её прямо. Не приписывай движение, которого не видно. Проверь признаки реальной камеры, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции или видимом риске. Лицензия и происхождение проверяются программой, не ищи EXIF в кадрах. Опиши конкретные наблюдаемые объекты, изменение положения/света и композицию. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["resolution"],"observation":"конкретные наблюдения"}}. roles — только фактически пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
     generated=candidate.provider=="chatgpt_imagegen"
     if not generated and candidate.origin_verified is True:
         base+="\nПроисхождение исходника дополнительно подтверждено на уровне официального поставщика; при визуальном отсутствии признаков генерации не отклоняй только потому, что EXIF не показан в картинке."
@@ -106,6 +106,55 @@ def video_sequences(by,usable,excluded=()):
             if all(role in by[idx].get("roles",[]) for idx,role in zip(seq,roles)):pairs.append(seq)
     return pairs
 
+def video_plan_result(row,plans):
+    """One plan ID selects the exact verified ordered sources; no duplicate model IDs."""
+    if not isinstance(row,dict):return None,["response_not_object"]
+    decision=row.get("decision")
+    if decision=="reject" and set(row)=={"decision","reason"} and goodstr(row.get("reason")):
+        return {"rejected":row["reason"]},[]
+    if decision=="unknown":return None,["independent_review_unknown"]
+    errors=[]
+    if decision!="accept":errors.append("decision")
+    if set(row)!={"decision","sequence_id","concept","brand_connection","feasible_plan","catalog_comparison","same_artistic_language","no_duplicate_story_or_scene","segments"}:errors.append("unexpected_or_missing_keys")
+    key=row.get("sequence_id")
+    seq=plans.get(key) if isinstance(key,str) else None
+    if seq is None:errors.append("sequence_id")
+    for field in ("concept","brand_connection","feasible_plan","catalog_comparison"):
+        if not goodstr(row.get(field)) or len(row[field].strip())<25:errors.append(field)
+    for field in ("same_artistic_language","no_duplicate_story_or_scene"):
+        if row.get(field) is not True:errors.append(field)
+    segments=row.get("segments")
+    if not isinstance(segments,list) or seq is None or len(segments)!=len(seq):
+        errors.append("segments_count")
+    elif any(not isinstance(s,dict) or set(s)!={"weight","start_fraction"} or
+             type(s.get("weight")) not in (int,float) or not 1<=s["weight"]<=10 or
+             type(s.get("start_fraction")) not in (int,float) or not 0<=s["start_fraction"]<=1 for s in segments):
+        errors.append("segments_values")
+    if errors:return None,errors
+    ids=list("ABCDEFGHI")
+    result={**row,"passed":True,"selected_source_ids":[ids[i] for i in seq],
+            "edit_plan":[{"id":ids[i],**segment} for i,segment in zip(seq,segments)]}
+    return result,[]
+
+def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose):
+    ids=list("ABCDEFGHI")
+    plans={f"S{i+1}":seq for i,seq in enumerate(feasible)}
+    observed=[{"id":ids[i],"observation":by[i]["observation"],"roles":by[i]["roles"]} for i in selectable]
+    options={k:[ids[i] for i in seq] for k,seq in plans.items()}
+    prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Допустимые последовательности (порядок обязателен): {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Обязательные требования владельца должны быть выполнены всем сценарием; не добавляй отсутствующие предметы. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history}. Датированный эталон: {ref[:1500]}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true), segments (по одному объекту на каждый клип выбранной последовательности, строго в том же порядке; каждый объект только weight: число 1–10, start_fraction: число 0–1). Не возвращай повторно selected_source_ids или edit_plan: они вычисляются по sequence_id. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
+    correction=""
+    packet=[images[i] for i in selectable]
+    for attempt in range(2):
+        row,evidence=reviewer.request(prompt+correction,packet)
+        result,errors=video_plan_result(row,plans)
+        if result is not None:
+            if "rejected" in result:
+                raise SourceExhausted("Предварительный художественный отбор: "+result["rejected"][:200],candidates,inspections=by)
+            return result,evidence,list(plans[result["sequence_id"]])
+        log.warning("VIDEO_PLAN_INCOMPLETE attempt=%s errors=%s",attempt+1,",".join(errors))
+        correction="\nПовтори проверку того же пакета. Исправь поля: "+", ".join(errors)+". Не угадывай."
+    raise ReviewServiceUnavailable("Неполный независимый сценарный допуск ("+", ".join(errors)+"); новый поиск/монтаж не обоснован")
+
 def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None):
     if not 2<=len(candidates)<=(5 if kind=="photo" else 9):
         raise SourceExhausted("Недостаточно разных исходников для предварительной проверки",candidates,inspections=cached_inspections)
@@ -127,19 +176,22 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         if not feasible:
             raise SourceExhausted("Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый",candidates,inspections=by)
         # Prioritize complete feasible story sets, not five random candidates.
-        selectable=list(dict.fromkeys(i for seq in feasible for i in seq))[:5]
+        prioritized=sorted(feasible,key=lambda seq:-len(seq))
+        selectable=list(dict.fromkeys(i for seq in prioritized for i in seq))[:5]
         feasible=[seq for seq in feasible if set(seq)<=set(selectable)]
     if len(selectable)<(1 if kind=="photo" else 2):
         raise SourceExhausted("Других пригодных осмотренных исходников для доработки нет",candidates,inspections=by)
     # Keep a review packet within the service limits; all alternatives were separately inspected.
     if kind=="photo":selectable=selectable[:4]
+    if kind=="video":
+        review,evidence,selected=choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose)
+        return review,evidence,by,usable,selected
     choice={ids[i]:i for i in selectable}
     excluded_labels=[[ids[i] for i in seq] for seq in excluded_sequences]
     observed=[{"id":ids[i],"observation":by[i]["observation"],"source_title":candidates[i].title[:100],**({"roles":by[i]["roles"]} if kind=="video" else {})}
               for i in selectable]
-    prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Сырые исходники до оформления (фотографии либо явно маркированные оригиналы ImageGen), не готовые рекламные макеты. Не требуй готовой типографики; выбирай основу, которую можно оформить. Входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history}; датированный эталон: {ref[:1500]}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID, для видео 2–3 ID в порядке монтажа. Для фото укажи crop_anchor (center, left, right, top или bottom) и color_grade (neutral, muted, soft или clear); они реально будут применены при экспорте. Сохрани главный объект и композицию при вертикальном 4:5 или 9:16 кадрировании. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"crop_anchor":"center","color_grade":"neutral","feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
-    if kind=="video":
-        prompt+=" Выбирай только один из подтверждённых комплементарных наборов: "+json.dumps([[ids[i] for i in seq] for seq in feasible],ensure_ascii=False)+". Не требуй весь сюжет от каждого клипа. Только совокупный план соответствует полному брифу; при двух клипах прямой переход между завязкой и финалом допустим. Авторская необязательная деталь не является требованием владельца. Для выбранных клипов добавь edit_plan в том же порядке: массив объектов {id, weight, start_fraction}. weight от 1 до 10 — относительная длительность, start_fraction от 0 до 1 — положение в доступном исходнике. Первый клип — выразительная завязка (не медленный пустой кадр), средний — переход, последний — разрешение. Планы должны отличаться по функции и визуальному событию."
+    prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Сырые исходники до оформления (фотографии либо явно маркированные оригиналы ImageGen), не готовые рекламные макеты. Не требуй готовой типографики; выбирай основу, которую можно оформить. Входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history}; датированный эталон: {ref[:1500]}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID. Укажи crop_anchor (center, left, right, top или bottom) и color_grade (neutral, muted, soft или clear); они реально будут применены при экспорте. Сохрани главный объект и композицию при вертикальном 4:5 или 9:16 кадрировании. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"crop_anchor":"center","color_grade":"neutral","feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
+
     selected=None
     for attempt in range(2):
         review,evidence=reviewer.request(prompt+("\nОтвет должен содержать только указанные ключи и реальные буквенные ID." if attempt else ""),[images[i] for i in selectable])
@@ -147,18 +199,10 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         keys=review.get("selected_source_ids")
         if (review.get("passed") is True and review.get("same_artistic_language") is True and review.get("no_duplicate_story_or_scene") is True
             and all(goodstr(review.get(k)) for k in ("feasible_plan","catalog_comparison"))
-            and (kind!="photo" or (review.get("crop_anchor") in ("center","left","right","top","bottom") and review.get("color_grade") in ("neutral","muted","soft","clear")))
+            and review.get("crop_anchor") in ("center","left","right","top","bottom") and review.get("color_grade") in ("neutral","muted","soft","clear")
             and isinstance(keys,list) and all(isinstance(k,str) and k.strip().upper() in choice for k in keys)):
             selected=[choice[k.strip().upper()] for k in keys]
-            if len(set(selected))==len(selected) and selected not in excluded_sequences and (len(selected)==1 if kind=="photo" else 2<=len(selected)<=3):
-                if kind=="photo":break
-                if tuple(selected) not in feasible:
-                    selected=None;continue
-                plan=review.get("edit_plan")
-                if (isinstance(plan,list) and len(plan)==len(selected) and all(isinstance(r,dict) and
-                    r.get("id")==ids[i] and type(r.get("weight")) in (int,float) and 1<=r["weight"]<=10 and
-                    type(r.get("start_fraction")) in (int,float) and 0<=r["start_fraction"]<=1
-                    for r,i in zip(plan,selected))):break
+            if len(selected)==1 and selected not in excluded_sequences:break
         selected=None
     gate_assert(selected is not None,"Неполное подтверждение выбора осмотренных источников")
     return review,evidence,by,usable,selected
@@ -197,6 +241,8 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
     refs=[candidates[i].page_url for i in by]
     checks["production_preflight"]=check(pre["feasible_plan"],purpose=purpose,candidate_refs=refs,selected_source_ref=stock[0].page_url,
         feasible_plan=pre["feasible_plan"],crop_anchor=meta.get("crop_anchor"),color_grade=meta.get("color_grade"),source_inspections=[by[i] for i in sorted(by)],completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"])
+    if kind=="video" and pre.get("sequence_id"):
+        checks["production_preflight"]["source_first_plan"]={"sequence_id":pre["sequence_id"],"concept":pre["concept"],"edit_plan":[{**segment,"source_sha256":candidates[i].sha256} for segment,i in zip(pre["edit_plan"],selected)]}
     checks["catalog_uniqueness"]=check(pre["catalog_comparison"]+"; "+review["catalog_comparison"],catalog_id=draft_id,catalog_checked_before_production=True,cross_format_compared=True,no_duplicate_story_or_scene=True,same_artistic_language=True,comparison_observation=review["catalog_comparison"])
     obs=review["individual_observations"]
     common={key:value for key,value in bench.items() if key not in ("archived_observations",)}
@@ -323,11 +369,9 @@ def next_video_queries(queries,attempt,inspections):
     if not attempt or not initial:return initial
     roles={r for row in (inspections or {}).values() if row.get("usable") and row.get("real_camera") and not row.get("third_party_rights_risk") for r in row.get("roles",[])}
     if "hook" not in roles:
-        q=initial[0]
-        return list(dict.fromkeys([q,q+" movement"," ".join(q.split()[:2])]))[:3]
+        return list(dict.fromkeys([q+(" movement" if attempt==1 else " motion") for q in initial]))[:3]
     if "resolution" not in roles:
-        q=initial[-1]
-        return list(dict.fromkeys([q," ".join(q.split()[:2]),q+" wide"]))[:3]
+        return list(dict.fromkeys([q+(" wide" if attempt==1 else " wide shot") for q in initial]))[:3]
     return retry_stock_queries(initial,attempt)
 
 def exhaustion_receipt(records,candidates,inspections):
@@ -358,7 +402,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         raise RuntimeError("Манифест запрещает новый логотип/захват интерфейса; требуется разрешённый готовый исходник")
     gate_assert(goodstr(route.get("concept")) and goodstr(route.get("brand_connection")),"Авторский замысел DeepSeek не подтверждён")
     producer_brief="Обязательное поручение владельца: "+prompt+"\nНеобязательный творческий ориентир DeepSeek (варианты деталей, не обязательные объекты, не требование титра): "+route["concept"]+"\nСвязь с продуктом: "+route["brand_connection"]
-    source_brief=producer_brief+"\nНа этом этапе рассматривается только исходный визуальный кадр до оформления; обязательные текст и бренд добавляет вёрстка. Необязательная творческая идея допускает другие подходящие оригинальные композиции." if route["kind"]=="photo" else producer_brief
+    source_brief=producer_brief+"\nНа этом этапе рассматривается только исходный визуальный кадр до оформления; обязательные текст и бренд добавляет вёрстка. Необязательная творческая идея допускает другие подходящие оригинальные композиции." if route["kind"]=="photo" else ("Обязательное поручение владельца: "+prompt+"\nЭмоциональная тема и продуктовая цель (не сценарий и не перечень объектов): "+route["concept"]+"; "+route["brand_connection"])
     if route["kind"]=="video" and re.search(r"(?i)(добавь музыку|с музыкой|озвучь|добавь звук)",prompt):raise RuntimeError("Добавленная музыка и звук запрещены манифестом")
     kind=route["kind"];purpose="ad" if re.search(r"(?i)реклам|баннер|промо",prompt) else "organic"
     gate_assert(not list(REPORTS.glob(f"task-{uid}-*.quality.json")),"Для этого номера уже сохранён принятый материал; повторное производство запрещено")
@@ -430,8 +474,13 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
                     retained_plan=(pre,pre_ref,by,usable,selected)
                 gate_assert(render_attempts<3,"Исчерпаны два допустимых исправления готового материала")
-                pre["concept"]=route["concept"]
-                pre["brand_connection"]=route["brand_connection"]
+                if kind=="photo":
+                    pre["concept"]=route["concept"]
+                    pre["brand_connection"]=route["brand_connection"]
+                else:
+                    # The approved concept comes from the selected, actually inspected footage.
+                    gate_assert(goodstr(pre.get("concept")) and goodstr(pre.get("brand_connection")),"Нет утверждённого сценария из проверенных исходников")
+                    producer_brief="Обязательное поручение владельца: "+prompt+"\nСценарий из проверенных исходников: "+pre["concept"]+"\nСвязь с продуктом: "+pre["brand_connection"]+"\nПлан монтажа: "+pre["feasible_plan"]
                 stock=[candidates[i] for i in selected]
                 stage="техническая сборка"
                 render_attempts+=1

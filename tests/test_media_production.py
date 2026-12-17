@@ -7,7 +7,7 @@ from config import BASE_DIR
 from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash,review_temporal_packet,ReviewServiceUnavailable,VideoReviewRejected
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
-from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source,next_video_queries
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source,next_video_queries,video_plan_result,choose_video_plan
 from operator_contract import photo_no_text_exception
 from licensed_media import select_license, SourceExhausted
 
@@ -109,8 +109,8 @@ class ProductionTests(unittest.TestCase):
         queries=["open window curtains","walk outside doorway","forest sunrise"]
         checked={0:{"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"]}}
         retry=next_video_queries(queries,1,checked)
-        self.assertEqual(retry[0],queries[0]);self.assertNotIn("forest sunrise",retry)
-        self.assertIn("open window curtains movement",retry)
+        self.assertEqual(retry,["open window curtains movement","walk outside doorway movement","forest sunrise movement"])
+        self.assertNotEqual(next_video_queries(queries,2,checked),retry)
     def test_reels_role_complementarity_and_no_reversed_repeat(self):
         rows={0:{"roles":["hook"]},1:{"roles":["resolution"]},2:{"roles":["transition"]},3:{"roles":["resolution"]}}
         self.assertEqual(video_sequences(rows,[1,2]),[])
@@ -122,7 +122,7 @@ class ProductionTests(unittest.TestCase):
         c=self.sources("video")[0]
         class Reviewer:
             def request(self,prompt,images):
-                assert "Это НЕ ролик целиком" in prompt and "природный пейзаж без интерьера может быть финалом" in prompt
+                assert "Это НЕ ролик целиком" in prompt and "Финальный сценарий ещё не существует" in prompt
                 return {"inspected":True,"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"],"observation":OBS},{"reviewer_ref":"fixture","model":"mock","usage":{}}
         row=inspect_source(Reviewer(),c,"fixture-packet","Переход от комнаты в природу","video")
         self.assertTrue(row["usable"])
@@ -139,12 +139,57 @@ class ProductionTests(unittest.TestCase):
                 self.n+=1
                 ev={"reviewer_ref":"fixture","model":"mock","usage":{}}
                 if self.n==1:return {"inspected":True,"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"],"observation":OBS},ev
-                return {"passed":True,"same_artistic_language":True,"no_duplicate_story_or_scene":True,"selected_source_ids":["A","B"],"feasible_plan":OBS,"catalog_comparison":OBS,"edit_plan":[{"id":"A","weight":3,"start_fraction":0},{"id":"B","weight":7,"start_fraction":.3}]},ev
+                return {"decision":"accept","sequence_id":"S1","same_artistic_language":True,"no_duplicate_story_or_scene":True,"concept":OBS,"brand_connection":OBS,"feasible_plan":OBS,"catalog_comparison":OBS,"segments":[{"weight":3,"start_fraction":0},{"weight":7,"start_fraction":.3}]},ev
         reviewer=Review()
         with patch("media_production.source_view",return_value="fixture-packet"):
             _,_,by,_,selected=preflight(reviewer,clips,"fixture","history","ref",self.work,"video","organic",cached_inspections=cached)
         self.assertEqual(reviewer.n,2)
         self.assertEqual(selected,[0,1]);self.assertEqual(by[0],cached[0])
+    def test_video_source_first_plan_has_bound_sequence_and_no_photo_fields(self):
+        row={"decision":"accept","sequence_id":"S2","concept":OBS,"brand_connection":OBS,"feasible_plan":OBS,
+             "catalog_comparison":OBS,"same_artistic_language":True,"no_duplicate_story_or_scene":True,
+             "segments":[{"weight":3,"start_fraction":0},{"weight":7,"start_fraction":.5}]}
+        result,errors=video_plan_result(row,{"S1":(0,1),"S2":(2,4)})
+        self.assertEqual(errors,[])
+        self.assertEqual(result["selected_source_ids"],["C","E"])
+        self.assertEqual([s["id"] for s in result["edit_plan"]],["C","E"])
+        for change in ({"sequence_id":"S99"},{"segments":[{"weight":3,"start_fraction":0}]},
+                       {"segments":[{"weight":True,"start_fraction":0},{"weight":7,"start_fraction":.5}]},
+                       {"concept":""},{"no_duplicate_story_or_scene":False},{"passed":False}):
+            with self.subTest(change=change):
+                accepted,errors=video_plan_result({**row,**change},{"S2":(2,4)})
+                self.assertIsNone(accepted);self.assertTrue(errors)
+
+    def test_video_metadata_rank_prioritizes_relevant_before_crop(self):
+        from licensed_media import rank_video_candidates
+        clips=self.sources("video")
+        clips[0].title="Unrelated kitchen jar";clips[0].width=1080;clips[0].height=1920
+        clips[1].title="Forest morning sun";clips[1].width=1920;clips[1].height=1080
+        self.assertIs(rank_video_candidates(clips,"forest morning")[0],clips[1])
+
+    def test_video_plan_invalid_retries_same_images_without_new_search(self):
+        class Review:
+            def __init__(self):self.calls=[]
+            def request(self,prompt,images):
+                self.calls.append((prompt,list(images)))
+                return {"decision":"unknown","reason":"No verified complete answer."},{"reviewer_ref":"fixture"}
+        r=Review()
+        rows={0:{"roles":["hook"],"observation":OBS},1:{"roles":["resolution"],"observation":OBS}}
+        with self.assertRaisesRegex(ReviewServiceUnavailable,"сценарный допуск"):
+            choose_video_plan(r,[],rows,[0,1],[(0,1)],["frame-A","frame-B"],"owner brief","history","ref","ad")
+        self.assertEqual(len(r.calls),2)
+        self.assertEqual(r.calls[0][1],r.calls[1][1])
+        self.assertIn("independent_review_unknown",r.calls[1][0])
+        self.assertNotIn("crop_anchor",r.calls[0][0])
+
+    def test_video_plan_actual_rejection_stops_before_export(self):
+        class Review:
+            def request(self,prompt,images):
+                return {"decision":"reject","reason":"Different lighting and no visual transition between scenes."},{"reviewer_ref":"fixture"}
+        rows={0:{"roles":["hook"],"observation":OBS},1:{"roles":["resolution"],"observation":OBS}}
+        with self.assertRaises(SourceExhausted):
+            choose_video_plan(Review(),[],rows,[0,1],[(0,1)],["frame-A","frame-B"],"owner brief","history","ref","ad")
+
     def test_each_source_is_inspected_separately_and_rejected_alternative_is_documented(self):
         candidates=self.sources("photo")
         for i,c in enumerate(candidates):

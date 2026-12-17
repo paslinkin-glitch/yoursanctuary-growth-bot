@@ -130,6 +130,19 @@ def rank_photo_candidates(found,query):
         return (relevant,crop,min(c.width,c.height))
     return sorted(found,key=score,reverse=True)
 
+def rank_video_candidates(found,query):
+    """Rank only provider metadata; source license and pixels are still independently checked."""
+    ignored={"a","the","of","in","on","and","with","quiet","calm","cinematic","atmospheric","peaceful","beautiful","minimalist","soft","movement","wide"}
+    def words(x):return {w for w in re.findall(r"[a-z0-9]+",str(x).lower()) if w not in ignored and len(w)>2}
+    wanted=words(query)
+    def score(c):
+        tagged=words(str(c.title or "")+" "+str(c.tags or ""))
+        relevant=sum(any(w==q or (min(len(w),len(q))>=4 and (w.startswith(q) or q.startswith(w))) for w in tagged) for q in wanted)
+        ratio=c.width/c.height if c.width>0 and c.height>0 else 1.0
+        crop=min(ratio/(9/16),(9/16)/ratio)
+        return relevant,crop
+    return sorted(found,key=score,reverse=True)
+
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0):
     """At most 3 owner-derived queries; materialize 2–5 actual eligible choices."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
@@ -140,8 +153,8 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     limit=3  # bounded shortlist; each candidate still gets an independent review
     unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:3]
     providers=("pexels","pixabay","wikimedia") if kind=="video" else ("pixabay","pexels","wordpress","flickr","wikimedia","stocksnap")
-    if search_round and kind=="photo":
-        offset=(2*search_round)%len(providers)
+    if search_round:
+        offset=(2*search_round if kind=="photo" else search_round)%len(providers)
         providers=providers[offset:]+providers[:offset]
     for position,q in enumerate(unique_queries):
         # Reserve one slot for each later search idea; avoid three near-identical picks from query one.
@@ -163,7 +176,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                 import logging
                 logging.getLogger("licensed_media").info("STOCK_SEARCH provider=%s query=%s discovered=%s cache=%s",provider," ".join(q.split())[:100],len(found),cached)
             # One retrieval from each source per query; no bulk downloads.
-            shortlisted=rank_photo_candidates(found,q) if kind=="photo" else found
+            shortlisted=rank_photo_candidates(found,q) if kind=="photo" else rank_video_candidates(found,q)
             for cand in shortlisted[:16 if kind=="photo" else 12]:
                 if len(candidates)>=target:break
                 checkpoint()
