@@ -89,4 +89,18 @@ class VisualGateTests(unittest.TestCase):
                 review_photo(p,Reviewer("Другой текст"),"test","","","",title_expected=True,expected_title="Первый свет")
             result=review_photo(p,Reviewer("Первый свет"),"test","","","",title_expected=True,expected_title="Первый свет")
             self.assertTrue(result["mobile_title_matches"])
+    def test_crops_have_explicit_real_edges_and_real_defect_still_fails(self):
+        v=valid();v.update(public_name_visible=False,people_visible=False,hands_visible=False,fingers_visible=False,object_contact_visible=False,forbidden_slogan_absent=True,legacy_logo_absent=True,anatomy_observation="Concrete observation of no person in the scene.",brand_observation="Concrete observation of no text in the scene.",story_key="Different visible scene",scene_key="Different composition")
+        class Reviewer:
+            def __init__(self):self.prompts=[]
+            def request(self,prompt,images):
+                self.prompts.append(prompt)
+                if "artistic_scores" in prompt:return v,{"reviewer_ref":"fixture","model":"test"}
+                if "нижний правый" in prompt:
+                    return {"inspected":True,"passed":False,"critical_defects":1,"issues":["Брак у реального правого края"],"observation":"Concrete fixture observation of actual edge."},{"reviewer_ref":"fixture","model":"test"}
+                return {"inspected":True,"passed":True,"critical_defects":0,"issues":[],"observation":"Concrete fixture inspection of a visible region."},{"reviewer_ref":"fixture","model":"test"}
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"fixture.png";Image.new("RGB",(1080,1350),"green").save(p);r=Reviewer()
+            with self.assertRaisesRegex(RuntimeError,"реального правого края"):review_photo(p,r,"test","","","")
+            self.assertIn("Только нижний и правый края",r.prompts[-1]);self.assertIn("искусственная граница",r.prompts[-1])
 if __name__=="__main__":unittest.main()

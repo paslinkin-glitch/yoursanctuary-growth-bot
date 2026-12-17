@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'Action (drain | telegram_task | publish)'
+        description: 'Action (drain | telegram_task | publish | photo_validation)'
         type: choice
-        options: [drain, telegram_task, publish]
+        options: [drain, telegram_task, publish, photo_validation]
         default: drain
         required: true
       prompt:
@@ -112,6 +112,7 @@ jobs:
           name: instant-agent-${{ github.run_id }}
           path: |
             state/media/instant/*
+            state/media/instant/qualification-*/**
             reports/agent/*.json
           if-no-files-found: ignore
           retention-days: 3

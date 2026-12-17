@@ -79,6 +79,61 @@ def _add_top_bottom_gradient(rgba: Image.Image, alpha_max: int = 125) -> Image.I
     return Image.alpha_composite(rgba, grad.resize((w, h), Image.Resampling.BILINEAR))
 
 
+def _luminance(rgb):
+    def linear(v):
+        v=v/255
+        return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
+    return sum(w*linear(v) for w,v in zip((.2126,.7152,.0722),rgb))
+
+
+def _legible_block(canvas, entries, *, revision=0):
+    """Render every line from exact font bounds; prove contrast under the glyphs.
+
+    The soft tonal correction is local, not an opaque text panel. The renderer
+    never silently truncates text or accepts clipped/overlapping glyphs.
+    """
+    w,h=canvas.size
+    boxes=[ImageDraw.Draw(canvas).textbbox(origin,line,font=font) for line,font,origin,_ in entries]
+    if any(b[0]<0 or b[1]<0 or b[2]>w or b[3]>h for b in boxes):
+        raise RuntimeError("Типографика: текст выходит за пределы холста")
+    for i,a in enumerate(boxes):
+        for b in boxes[i+1:]:
+            if a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]:
+                raise RuntimeError("Типографика: наложение строк")
+    x0,y0=min(b[0] for b in boxes),min(b[1] for b in boxes)
+    x1,y1=max(b[2] for b in boxes),max(b[3] for b in boxes)
+    mean=ImageStat.Stat(canvas.convert('L').crop((x0,y0,x1,y1))).mean[0]
+    dark=mean>=154
+    ink=(30,30,33) if dark else (247,243,234)
+    veil_rgb=(248,245,238) if dark else (12,15,18)
+    halo=max(22,round(w*.045)); feather=max(8,halo//2)
+    glyph_masks=[]
+    for (line,font,origin,minimum),b in zip(entries,boxes):
+        glyph=Image.new('L',(b[2]-b[0],b[3]-b[1]),0)
+        ImageDraw.Draw(glyph).text((origin[0]-b[0],origin[1]-b[1]),line,font=font,fill=255)
+        glyph_masks.append((b,glyph.point(lambda p:255 if p>=180 else 0),minimum))
+    ink_y=_luminance(ink)
+    for opacity in ((145,185,225,245) if revision else (100,145,185,225,245)):
+        mask=Image.new('L',canvas.size,0)
+        ImageDraw.Draw(mask).rounded_rectangle((x0-halo,y0-halo,x1+halo,y1+halo),radius=halo,fill=opacity)
+        mask=mask.filter(ImageFilter.GaussianBlur(feather))
+        veil=Image.new('RGBA',canvas.size,(*veil_rgb,0));veil.putalpha(mask)
+        adjusted=Image.alpha_composite(canvas,veil)
+        scores=[]
+        for b,glyph,minimum in glyph_masks:
+            ratios=[]
+            for pixel,g in zip(adjusted.crop(b).convert('RGB').getdata(),glyph.getdata()):
+                if not g:continue
+                y=_luminance(pixel);ratios.append((max(y,ink_y)+.05)/(min(y,ink_y)+.05))
+            if not ratios:raise RuntimeError('Типографика: нет отрисованных глифов')
+            ratios.sort();p10=ratios[len(ratios)//10];scores.append((p10,minimum))
+        if all(value>=minimum for value,minimum in scores):
+            draw=ImageDraw.Draw(adjusted)
+            for line,font,origin,_ in entries:draw.text(origin,line,font=font,fill=(*ink,255))
+            return adjusted,boxes,[round(v,2) for v,_ in scores]
+    raise RuntimeError('Типографика: контраст недостаточен на фоне')
+
+
 def render_editorial_photo(
     source_path: Path | str,
     output_path: Path | str,
@@ -89,6 +144,7 @@ def render_editorial_photo(
     brand_line: str = "",
     crop_anchor: str = "center",
     color_grade: str = "muted",
+    layout_revision: int = 0,
 ) -> Dict[str, Any]:
     """Готовит фото 1080x1350 (4:5) или 1080x1920 (9:16) с аккуратной типографикой."""
     src = Path(source_path)
@@ -116,7 +172,7 @@ def render_editorial_photo(
     clean_sub = (subtitle or "").strip()
     clean_brand = (brand_line or "").strip()
 
-    text_boxes=[]
+    text_boxes=[];contrast_scores=[]
     layout_name=None
     if clean_title or clean_sub or clean_brand:
         canvas=fitted.convert("RGBA")
@@ -131,13 +187,14 @@ def render_editorial_photo(
                 if " ".join(lines)==" ".join(clean_title.split()) and len(lines)<=2 and all(draw.textlength(x,font=title_font)<=max_w for x in lines):
                     break
             else:raise RuntimeError("Титр не помещается без ухудшения читаемости")
-            sub_font=_load_font("Manrope-Light.ttf",round(target_w*.038))
+            sub_font=_load_font("Inter-Regular.ttf",round(target_w*.041))
             sub_lines=_wrap_lines(draw,clean_sub,sub_font,max_w) if clean_sub else []
             if " ".join(sub_lines)!=" ".join(clean_sub.split()) or len(sub_lines)>2:raise RuntimeError("Подзаголовок не помещается")
-            entries=[(line,title_font, round(sz*1.02)) for line in lines]
-            if sub_lines:entries += [(line,sub_font,round(target_w*.052)) for line in sub_lines]
-            width=round(max(draw.textlength(line,font=font) for line,font,_ in entries))+12
-            height=sum(step for _,_,step in entries)+round(target_w*.02)
+            entries=[(line,title_font,3.0) for line in lines]
+            if sub_lines:entries += [(line,sub_font,4.5) for line in sub_lines]
+            bounds=[draw.textbbox((0,0),line,font=font) for line,font,_ in entries]
+            width=max(b[2]-b[0] for b in bounds)+12
+            height=sum(b[3]-b[1]+round(target_w*.025) for b in bounds)
             # Place typography in comparatively quiet image space, without covering the whole scene.
             gray=fitted.convert("L")
             edge=gray.filter(ImageFilter.FIND_EDGES)
@@ -149,32 +206,25 @@ def render_editorial_photo(
                 texture=ImageStat.Stat(edge.crop(region)).mean[0]
                 options.append((texture+stat.stddev[0]*.17,name,x,y,stat.mean[0]))
             if not options:raise RuntimeError("Нет безопасной композиционной зоны для титра")
-            _,layout_name,x,y,mean=min(options,key=lambda row:row[0])
-            dark=mean>=154
-            fill=(30,30,33,255) if dark else (247,243,234,255)
-            # Soft localized tonal adjustment preserves the photograph; no opaque panel.
-            halo=round(target_w*.055)
-            mask=Image.new("L",canvas.size,0)
-            ImageDraw.Draw(mask).rounded_rectangle((max(0,x-halo//2),max(0,y-halo//2),min(target_w,x+width+halo//2),min(target_h,y+height+halo//2)),radius=halo,fill=112)
-            mask=mask.filter(ImageFilter.GaussianBlur(radius=halo))
-            veil=Image.new("RGBA",canvas.size,(248,245,238,0) if dark else (12,15,18,0));veil.putalpha(mask)
-            canvas=Image.alpha_composite(canvas,veil)
-            draw=ImageDraw.Draw(canvas)
+            options.sort(key=lambda row:row[0])
+            _,layout_name,x,y,_=options[min(layout_revision,len(options)-1)]
             cursor=y
-            for line,font,step in entries:
+            placed=[]
+            for line,font,minimum in entries:
                 bbox=draw.textbbox((0,0),line,font=font)
                 origin=(x-bbox[0],cursor-bbox[1])
-                text_boxes.append(draw.textbbox(origin,line,font=font))
-                draw.text(origin,line,font=font,fill=fill)
-                cursor+=step
+                placed.append((line,font,origin,minimum))
+                cursor+=bbox[3]-bbox[1]+round(target_w*.025)
+            canvas,boxes,scores=_legible_block(canvas,placed,revision=layout_revision)
+            text_boxes.extend(boxes);contrast_scores.extend(scores)
         if clean_brand:
-            b_font=_load_font("Manrope-Light.ttf",round(target_w*.032))
-            box=(pad,target_h-round(target_h*.065))
-            brand_w=round(draw.textlength(clean_brand,font=b_font))
-            b_luma=ImageStat.Stat(fitted.convert("L").crop((pad,max(0,box[1]-10),min(target_w,pad+brand_w+20),min(target_h,box[1]+55)))).mean[0]
-            b_fill=(25,25,28,255) if b_luma>=154 else (247,243,234,255)
-            text_boxes.append(draw.textbbox(box,clean_brand,font=b_font))
-            draw.text(box,clean_brand,font=b_font,fill=b_fill)
+            b_font=_load_font("Inter-Regular.ttf",round(target_w*.043))
+            b=ImageDraw.Draw(canvas).textbbox((0,0),clean_brand,font=b_font)
+            origin=(pad-b[0],target_h-pad-b[3])
+            canvas,boxes,scores=_legible_block(canvas,[(clean_brand,b_font,origin,4.5)],revision=layout_revision)
+            if any(a[0]<z[2] and a[2]>z[0] and a[1]<z[3] and a[3]>z[1] for a in text_boxes for z in boxes):
+                raise RuntimeError('Типографика: фирменная строка перекрывает титр')
+            text_boxes.extend(boxes);contrast_scores.extend(scores)
         final_img=canvas.convert("RGB")
     else:
         final_img=fitted
@@ -189,6 +239,8 @@ def render_editorial_photo(
         "height": target_h,
         "title_bbox_pct": _bbox_pct(text_boxes,target_w,target_h),
         "crop_anchor":crop_anchor,"color_grade":color_grade,"type_layout":layout_name,"authored_title":clean_title,
+        "authored_subtitle":clean_sub,"authored_brand":clean_brand,"layout_revision":layout_revision,
+        "text_boxes_px":[list(b) for b in text_boxes],"text_contrast_p10":contrast_scores,
         "source_width": orig_w,
         "source_height": orig_h,
         "bytes": out.stat().st_size,

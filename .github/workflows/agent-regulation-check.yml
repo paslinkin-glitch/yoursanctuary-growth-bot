@@ -20,6 +20,8 @@ on:
       - 'media_pipeline.py'
       - 'cloud_visual_qa.py'
       - 'tests/test_media_production.py'
+      - 'tests/test_photo_reliability.py'
+      - 'photo_validation.py'
       - 'tests/test_media_caption.py'
       - 'agent_runner.py'
       - 'qa_gate.py'
@@ -82,5 +84,6 @@ jobs:
           python -m unittest discover -s tests -p 'test_media_production.py'
           python -m unittest discover -s tests -p 'test_media_caption.py'
           python -m unittest discover -s tests -p 'test_imagegen_bridge.py'
+          python -m unittest discover -s tests -p 'test_photo_reliability.py'
           python -c 'import agent_runner; print("RUNNER_IMPORT_PASS")'
 

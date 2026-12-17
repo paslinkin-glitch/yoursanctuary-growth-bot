@@ -36,7 +36,7 @@ from media_pipeline import build_video_reel, render_editorial_photo
 from qa_gate import QAResult, audit_photo, audit_text, audit_video, media_caption_policy, caption_policy_instruction
 from operator_contract import load_contract, text_gate_passed
 from media_production import prepare_media, checkpoint as media_checkpoint, run_cli as media_cli, dump as media_dump, CAT as MEDIA_CATALOG, git_run as media_git
-from cloud_visual_qa import exact_hash
+from cloud_visual_qa import exact_hash, VisualTransportError
 from stock_media import StockAggregator, StockCandidate
 from telegram_client import TelegramAPI, TelegramError
 from webhook_bridge import AUDIENCE, review_key
@@ -144,14 +144,16 @@ class D1Bridge:
     def _request(self, method: str, path: str, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         if not self.base_url:
             raise RuntimeError("YS_REVIEW_WEBHOOK_URL не задан")
-        res = self.session.request(
-            method,
-            f"{self.base_url}{path}",
-            json=payload,
-            headers=self._headers(),
-            timeout=(5, 20),
-            allow_redirects=False,
-        )
+        # Read-only state checks may safely repeat after a transient transport
+        # error. Never repeat an uncertain write/claim/Telegram operation.
+        for attempt in range(2 if method=="GET" else 1):
+            try:
+                res = self.session.request(method,f"{self.base_url}{path}",json=payload,headers=self._headers(),timeout=(5,20),allow_redirects=False)
+            except (requests.exceptions.Timeout,requests.exceptions.ConnectionError):
+                if method!="GET" or attempt:raise
+                continue
+            if method=="GET" and attempt==0 and res.status_code in (429,500,502,503,504):continue
+            break
         if res.status_code != 200:
             raise RuntimeError(f"D1 bridge {path} HTTP {res.status_code}")
         return res.json()
@@ -172,6 +174,7 @@ class D1Bridge:
             timeout=(8, 110), allow_redirects=False,
         )
         if res.status_code != 200:
+            if res.status_code in (429,500,502,503,504):raise VisualTransportError(f"Независимая визуальная проверка временно недоступна: HTTP {res.status_code}")
             raise RuntimeError(f"Независимая визуальная проверка недоступна: HTTP {res.status_code}")
         return res.json()
 
@@ -455,6 +458,22 @@ class InstantAgentRunner:
         msg = self.telegram.send_message(admin, caption, reply_markup=kb)
         return msg.get("message_id"), None
 
+    def prepare_caption(self,effective_prompt,route_info):
+        """The same author/QA/repair cycle serves live orders and read-only validation."""
+        kind=route_info["kind"]
+        caption=draft_copy(effective_prompt,route_info,self.router)
+        caption_policy=media_caption_policy(effective_prompt,kind) if kind in {"photo","video"} else None
+        text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600 if kind!="text" else 3700,media_policy=caption_policy)
+        for _ in range(2):
+            if text_gate_passed(text_qa) or self.router.tracker.remaining_run_tokens()<600:break
+            if caption_policy and text_qa.checks.get("ai_qa",{}).get("status")=="error" and not text_qa.checks.get("deterministic",{}).get("issues"):break
+            media_checkpoint(self)
+            hint=text_qa.fix_hint or "; ".join(text_qa.issues)
+            caption=rewrite_copy(effective_prompt,caption,hint,kind,self.router)
+            text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600 if kind!="text" else 3700,media_policy=caption_policy)
+        if not text_gate_passed(text_qa):raise RuntimeError("Текст не прошёл обязательную проверку по манифесту: "+("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
+        return caption,text_qa
+
     def process_task(
         self,
         *,
@@ -484,23 +503,7 @@ class InstantAgentRunner:
         if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
             raise RuntimeError("Пауза или состояние агента неизвестно")
 
-        caption = draft_copy(effective_prompt, route_info, self.router)
-        caption_policy=media_caption_policy(effective_prompt,kind) if kind in {"photo","video"} else None
-        text_qa = audit_text(effective_prompt, caption, self.router, max_chars=600 if kind != "text" else 3700,media_policy=caption_policy)
-        # OPERATOR.md permits up to two autonomous revisions, not just one.
-        for _ in range(2):
-            if text_gate_passed(text_qa) or self.router.tracker.remaining_run_tokens() < 600:
-                break
-            if caption_policy and text_qa.checks.get("ai_qa",{}).get("status")=="error" and not text_qa.checks.get("deterministic",{}).get("issues"):
-                # A reviewer protocol/availability failure is not a defect to rewrite in the caption.
-                break
-            if self.d1.fetch_pending_tasks().get("paused") != 0:
-                raise RuntimeError("Пауза; доработка остановлена")
-            hint = text_qa.fix_hint or "; ".join(text_qa.issues)
-            caption = rewrite_copy(effective_prompt, caption, hint, kind, self.router)
-            text_qa = audit_text(effective_prompt, caption, self.router, max_chars=600 if kind != "text" else 3700,media_policy=caption_policy)
-        if not text_gate_passed(text_qa):
-            raise RuntimeError("Текст не прошёл обязательную проверку по манифесту: " + ("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
+        caption,text_qa=self.prepare_caption(effective_prompt,route_info)
 
         artifact_path: Optional[Path] = None
         media_meta: Dict[str, Any] = {}
@@ -706,6 +709,9 @@ class InstantAgentRunner:
 
     def run_event(self, payload: Dict[str, Any]) -> int:
         action = str(payload.get("action") or "drain").strip().lower()
+        if action=="photo_validation":
+            from photo_validation import run_photo_series
+            return run_photo_series(self,classify_prompt,DRAFTS_MEDIA_DIR)
         if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
             log.info("AGENT_PAUSED_OR_UNKNOWN_IN_D1")
             return 0
@@ -769,15 +775,7 @@ class InstantAgentRunner:
             if uid == 318525761:
                 log.info("FROZEN_TASK_SKIPPED")
                 return 0
-            claimed_ok = False
-            if self.d1:
-                try:
-                    claim_res = self.d1.claim_task(uid)
-                    claimed_ok = bool(claim_res.get("claimed"))
-                except Exception as exc:
-                    log.warning("Claim в D1 недоступен, поручение не запускается: %s", exc)
-            if claimed_ok:
-                tasks.append({"update_id": uid, "prompt": str(payload["prompt"])})
+            tasks.append({"update_id":uid,"prompt":str(payload["prompt"])})
 
         if self.d1 and len(tasks) < RUN_LIMITS["max_tasks"]:
             try:
@@ -791,9 +789,7 @@ class InstantAgentRunner:
                     uid = int(row["update_id"])
                     if uid == 318525761 or any(t["update_id"] == uid for t in tasks):
                         continue
-                    claim_res = self.d1.claim_task(uid)
-                    if claim_res.get("claimed"):
-                        tasks.append({"update_id": uid, "prompt": str(row["prompt"])})
+                    tasks.append({"update_id":uid,"prompt":str(row["prompt"])})
             except Exception as exc:
                 log.warning("Чтение очереди D1 пропущено: %s", exc)
 
@@ -804,12 +800,22 @@ class InstantAgentRunner:
         for idx, item in enumerate(tasks):
             if idx >= RUN_LIMITS["max_tasks"]:
                 break
-            if self.router.tracker.used_tokens >= RUN_LIMITS["token_budget"]:
+            if self.router.tracker.remaining_run_tokens()<600 or self.router.tracker.remaining_daily_tokens()<600:
                 log.warning("TOKEN_BUDGET_REACHED %s", self.router.tracker.used_tokens)
                 break
             uid = int(item["update_id"])
             if self.d1.fetch_pending_tasks().get("paused") != 0:
                 break
+            # Claim immediately before work, not an entire batch up front.
+            # Unprocessed tasks remain queued when the token budget/pause stops us.
+            try:
+                claim_res=self.d1.claim_task(uid)
+                if not claim_res.get("claimed"):continue
+                claimed=claim_res.get("task") or {}
+                if int(claimed.get("update_id",uid))!=uid:raise RuntimeError("D1 вернул другой номер поручения")
+                item={**item,"prompt":str(claimed.get("prompt") or item["prompt"])}
+            except Exception as exc:
+                log.warning("Claim в D1 недоступен, поручение не запускается: %s",exc);continue
             task_tokens_before=self.router.tracker.used_tokens
             try:
                 self.process_task(update_id=uid, prompt=str(item["prompt"]))
@@ -820,6 +826,11 @@ class InstantAgentRunner:
             except Exception as exc:
                 self.db.add_daily_tokens(datetime.now(timezone.utc).date().isoformat(),max(0,self.router.tracker.used_tokens-task_tokens_before))
                 log.exception("Ошибка выполнения поручения №%s", uid)
+                # Persist the actual failure even if Telegram is currently unavailable.
+                report_payload={"update_id":uid,"status":"blocked","qa_passed":False,"reason":str(exc)[:500]}
+                report_path=_save_report(str(uid),report_payload)
+                try:self.d1.finish_task(uid,"blocked",result_path=str(report_path.relative_to(BASE_DIR)),commit_sha=env("GITHUB_SHA") or None)
+                except Exception:log.exception("Не подтверждена фиксация блокера в D1; отчёт сохранён")
                 if self.telegram and self.telegram.admin_chat_id:
                     try:
                         if self.d1.fetch_pending_tasks().get("paused") != 0:
@@ -829,11 +840,7 @@ class InstantAgentRunner:
                             f"Блокер: {str(exc)[:300]}. Поручение №{uid}.",
                         )
                         if msg.get("message_id"):
-                            report_path = _save_report(str(uid), {
-                                "update_id": uid, "status": "blocked", "qa_passed": False,
-                                "reason": str(exc)[:300], "telegram_message_id": msg["message_id"],
-                            })
-                            self.d1.finish_task(uid, "blocked", result_path=str(report_path.relative_to(BASE_DIR)), commit_sha=env("GITHUB_SHA") or None)
+                            _save_report(str(uid),{**report_payload,"telegram_message_id":msg["message_id"]})
                     except Exception:
                         log.exception("Нет подтверждения доставки блокера; не повторять отправку")
         return 0
@@ -876,13 +883,13 @@ def main() -> int:
         daily_used_start=db.get_daily_tokens(day_iso),
     )
     router = ModelRouter(tracker=tracker)
+    payload = build_event_payload_from_env()
     tg = (
         TelegramAPI(env("TG_BOT_TOKEN"), env("TG_CHANNEL_ID", "@yoursanctuary_ru"), env("TG_ADMIN_CHAT_ID"))
-        if env("TG_BOT_TOKEN")
+        if env("TG_BOT_TOKEN") and payload.get("action")!="photo_validation"
         else None
     )
     stock = StockAggregator(used_urls=db.used_media_urls())
-    payload = build_event_payload_from_env()
     d1 = D1Bridge.from_env(payload)
     runner = InstantAgentRunner(db=db, telegram=tg, router=router, stock=stock, d1=d1)
     code = runner.run_event(payload)

@@ -6,7 +6,7 @@ import copy,hashlib,json,re,subprocess,tempfile,logging
 from pathlib import Path
 from PIL import Image, ImageOps
 from config import BASE_DIR,env
-from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash
+from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,ReviewServiceUnavailable,design_issue
 from licensed_media import acquire_verified,SourceExhausted
 from imagegen_bridge import request_imagegen
 from media_pipeline import render_editorial_photo,build_video_reel,probe_video
@@ -179,7 +179,7 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
         gate_assert(review.get("text_visible") is policy["required"],"Отсутствует обязательная типографика или нарушен запрос без текста")
         gate_assert(not policy["required"] or (photo_title_valid(meta.get("authored_title")) and review.get("mobile_title_readable") is True and review.get("mobile_title_transcription") and review.get("mobile_title_matches") is True),"Не подтверждена читаемость авторского титра")
         gate_assert(policy["required"] or bool(photo_no_text_exception(policy.get("owner_exception",""))),"Нет явного исключения владельца")
-        checks["typography_mobile"].update(**policy,authored_title=meta.get("authored_title",""),observed_title=review.get("mobile_title_transcription",""),mobile_readable=review.get("mobile_title_readable",False),type_layout=meta.get("type_layout"))
+        checks["typography_mobile"].update(**policy,authored_title=meta.get("authored_title",""),observed_title=review.get("mobile_title_transcription",""),mobile_readable=review.get("mobile_title_readable",False),type_layout=meta.get("type_layout"),layout_revision=meta.get("layout_revision",0),text_boxes_px=meta.get("text_boxes_px",[]),text_contrast_p10=meta.get("text_contrast_p10",[]))
         if generation_auth is not None:
             gate_assert(all(c.provider=="chatgpt_imagegen" for c in candidates),"Смешивание источников ImageGen и стоков запрещено")
             checks["image_source_search"]=copy.deepcopy(generation_auth)
@@ -249,8 +249,25 @@ def resolve_photo_typography(runner,prompt,route):
         title=" ".join(str(data.get("visual_title") or "").split())
         subtitle=" ".join(str(data.get("visual_subtitle") or "").split())
     gate_assert(photo_title_valid(title),"Не сформирован обязательный оригинальный титр изображения")
-    if len(subtitle)>60 or len(subtitle.split())>6 or re.search(r"(?iu)смени мир свайпом|yoursanctuary",subtitle):subtitle=""
+    # Editorial minimalism: a short headline and (for ads) the brand are sufficient.
+    # An optional model-generated subtitle must not turn into a mandatory failure point.
+    subtitle_requested=bool(re.search(r"(?iu)подзаголов",prompt)) and not re.search(r"(?iu)без\s+подзаголов",prompt)
+    if not subtitle_requested:subtitle=""
+    elif not subtitle or len(subtitle)>60 or len(subtitle.split())>6 or re.search(r"(?iu)смени мир свайпом|yoursanctuary",subtitle):
+        raise RuntimeError("Не сформирован явно запрошенный подзаголовок")
     return title,subtitle,{"policy":"photo_title_v1","required":True,"owner_no_text":False,"owner_exception":""}
+
+def correct_photo_wording(runner,prompt,title,subtitle,feedback):
+    """Repair a reported language defect once, never rewrite literal owner copy."""
+    if not re.search(r"(?iu)опечат|орфограф|граммат|ошибк.{0,40}(текст|титр|подзаголов|надпис)",feedback):return title,subtitle
+    if re.search(r"(?iu)(титр|заголовок|подзаголовок|надпись|текст на (?:фото|изображении))\s*[:\-—«\"]",prompt):return title,subtitle
+    checkpoint(runner)
+    result=runner.router.complete("rewrite",load_contract().prompt("Исправь только языковой дефект заголовка изображения. Одна естественная оригинальная русская фраза 1–5 слов, без названия бренда, устаревшего слогана или повторов. Сохрани обязательный смысл, не добавляй подзаголовок, если его не было. JSON visual_title, visual_subtitle.","3"),json.dumps({"owner_prompt":prompt[:650],"visual_title":title,"visual_subtitle":subtitle,"review_feedback":feedback[:200]},ensure_ascii=False),response_json=True,max_tokens=120)
+    data=extract_json_object(result.text)
+    new_title=" ".join(str(data.get("visual_title") or "").split());new_sub=" ".join(str(data.get("visual_subtitle") or "").split()) if subtitle else ""
+    if not photo_title_valid(new_title) or (subtitle and (not new_sub or len(new_sub)>60 or len(new_sub.split())>6 or re.search(r"(?iu)смени мир свайпом|yoursanctuary",new_sub))):
+        raise RuntimeError("Не удалось исправить языковой дефект титра")
+    return new_title,new_sub
 
 def retry_stock_queries(queries,attempt):
     """Broaden only owner-derived search terms, keeping the original mandatory brief for QA."""
@@ -286,7 +303,7 @@ def exhaustion_receipt(records,candidates,inspections):
         completed.append(r)
     return completed,found_eligible
 
-def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,excluded_hashes=(),*,validate_only=False):
+def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,excluded_hashes=(),*,validate_only=False,validation_catalog_entries=()):
     gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main","Медиа только в штатном GitHub исполнителе")
     gate_assert(len(caption.encode("utf-16-le"))//2<=600,"Подпись превышает манифест")
     # Reject requests for a product capture/logo until owner actually supplies an authorized authentic asset.
@@ -299,6 +316,9 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
     kind=route["kind"];purpose="ad" if re.search(r"(?i)реклам|баннер|промо",prompt) else "organic"
     gate_assert(not list(REPORTS.glob(f"task-{uid}-*.quality.json")),"Для этого номера уже сохранён принятый материал; повторное производство запрещено")
     catalog=json.loads(CAT.read_text(encoding="utf-8"))
+    if validation_catalog_entries:
+        gate_assert(validate_only,"Тестовый каталог запрещён в реальной доставке")
+        catalog["entries"].extend(copy.deepcopy(list(validation_catalog_entries)))
     run_cli(["agent/material-catalog.mjs",CAT])
     old_context=catalog_context(catalog)
     bench=benchmark(kind)
@@ -312,7 +332,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         candidates=[];searches=[];attempted_hashes=set(excluded);attempted_refs=list(excluded_refs)
         path=directory/(draft_id+(".png" if kind=="photo" else ".mp4"))
         # The owner explicitly approved a mandatory editorial title for every new photograph.
-        photo_policy=None
+        photo_policy=None;photo_base_brief=producer_brief
         if kind=="photo":
             title,subtitle,photo_policy=resolve_photo_typography(runner,prompt,route)
             brand="Твое пространство" if purpose=="ad" and photo_policy["required"] else ""
@@ -326,36 +346,48 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         if re.search(r"(?i)смени мир свайпом|yoursanctuary",title+" "+subtitle):raise RuntimeError("Устаревший бренд в титре")
         previous=[]; failure=""; rejected=[]; cached_by=None
         failed_searches=[]; had_eligible=False; generation_auth=None
-        # Generation can only be entered through the final unsuccessful search, never after export QA failure.
-        for attempt in range(4):
+        # Separate search rounds from *export* attempts. No source is lost just
+        # because a font, contrast or page layout failed. The catalog and exact
+        # delivery gates remain downstream of the accepted final export.
+        search_rounds=0; render_attempts=0; iteration=0; layout_revision=0; retained_plan=None; recovery=[]
+        while True:
             checkpoint(runner)
-            attempt_work=work/("attempt-"+str(attempt));attempt_work.mkdir()
+            iteration+=1
+            attempt_work=work/("attempt-"+str(iteration));attempt_work.mkdir()
             stage="поиск исходников"
             try:
                 if not candidates:
-                    gate_assert(attempt<3,"Нет авторизованных исходников ImageGen")
+                    gate_assert(search_rounds<3,"Исчерпаны три цикла поиска")
                     batch=attempt_work/"sources"
-                    candidates,searches=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],attempt),kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,search_round=attempt)
+                    search_round=search_rounds;search_rounds+=1
+                    candidates,searches=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],search_round),kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,search_round=search_round)
                 stage="предварительный осмотр"
-                revised_prompt=source_brief if not previous else source_brief+"\nВнутренняя доработка после отказа: не повторяй точную последовательность индексов "+str(previous)+". Причина: "+failure[:180]
-                pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,excluded_sequences=previous,cached_inspections=cached_by)
-                cached_by=by
-                if generation_auth is None and usable:had_eligible=True
-                gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
-                previous.append(selected)
+                if retained_plan is not None:
+                    pre,pre_ref,by,usable,selected=retained_plan
+                    gate_assert(all(exact_hash(candidates[i].local_path)==candidates[i].sha256==by[i]["source_sha256"] for i in selected),"Изменился ранее утверждённый исходник")
+                else:
+                    revised_prompt=source_brief if not previous else source_brief+"\nВнутренняя доработка после отказа: не повторяй отклонённые источники "+str(previous)+". Причина: "+failure[:180]
+                    pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,excluded_sequences=previous,cached_inspections=cached_by)
+                    cached_by=by
+                    if generation_auth is None and usable:had_eligible=True
+                    gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
+                    retained_plan=(pre,pre_ref,by,usable,selected)
+                gate_assert(render_attempts<3,"Исчерпаны два допустимых исправления готового материала")
                 pre["concept"]=route["concept"]
                 pre["brand_connection"]=route["brand_connection"]
                 stock=[candidates[i] for i in selected]
                 stage="техническая сборка"
+                render_attempts+=1
                 if kind=="photo":
                     size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
-                    meta=render_editorial_photo(stock[0].local_path,path,size=size,title=title,subtitle=subtitle,brand_line=brand,crop_anchor=pre["crop_anchor"],color_grade=pre["color_grade"])
+                    meta=render_editorial_photo(stock[0].local_path,path,size=size,title=title,subtitle=subtitle,brand_line=brand,crop_anchor=pre["crop_anchor"],color_grade=pre["color_grade"],layout_revision=layout_revision)
                     meta["photo_typography"]=photo_policy
                     gate_assert(bool(meta.get("title_bbox_pct"))==photo_policy["required"] and (not photo_policy["required"] or meta.get("authored_title")==title),"Обязательный титр не отрисован")
                     tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
                     stage="независимый визуальный допуск"
-                    review=review_photo(path,reviewer,producer_brief,caption,old_context,ref,title_expected=photo_policy["required"],expected_title=title if photo_policy["required"] else None,accepted_catalog=catalog["entries"])
+                    photo_review_brief=photo_base_brief+("\nОбязательный титр на фото: "+title+("; подзаголовок: "+subtitle if subtitle else "") if photo_policy["required"] else "\nВладелец явно заказал фото без видимого текста.")
+                    review=review_photo(path,reviewer,photo_review_brief,caption,old_context,ref,title_expected=photo_policy["required"],expected_title=title if photo_policy["required"] else None,expected_subtitle=subtitle,expected_brand=brand,accepted_catalog=catalog["entries"])
                 else:
                     requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
                     seconds=int(requested.group(1)) if requested else 10
@@ -369,7 +401,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
                 stage="проверка доказательств и финального файла"
                 metrics=luma_metrics(path,kind,meta,attempt_work)
-                report,entry,stock=construct_receipt(kind,uid,draft_id,caption,path,candidates,searches,by,usable,selected,pre,pre_ref,review,meta,metrics,bench,text_qa,purpose,0 if generation_auth is not None else attempt,generation_auth=generation_auth)
+                report,entry,stock=construct_receipt(kind,uid,draft_id,caption,path,candidates,searches,by,usable,selected,pre,pre_ref,review,meta,metrics,bench,text_qa,purpose,render_attempts-1,generation_auth=generation_auth)
+                report["production_stages"]={"stock_search_rounds":search_rounds,"export_attempts":render_attempts,"recovery":recovery}
                 # Core existing Quality Gate and append-only catalog run on actual facts before any send.
                 newcat=copy.deepcopy(catalog);newcat["entries"].append(entry)
                 newcat_path=attempt_work/"new-catalog.json";dump(newcat_path,newcat)
@@ -381,13 +414,13 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
             except Exception as exc:
                 path.unlink(missing_ok=True)
                 failure=str(exc)[:200]
-                if "Независимая визуальная проверка временно недоступна" in str(exc):
-                    raise RuntimeError("Независимая визуальная проверка не ответила после двух попыток. Пригодность фото не установлена; генерация и отправка приостановлены.") from exc
-                rejected.append(f"Попытка {attempt+1}, {stage}: {failure}")
+                if isinstance(exc,ReviewServiceUnavailable) or "Независимая визуальная проверка временно недоступна" in str(exc):
+                    raise RuntimeError("Нет подтверждённого независимого визуального допуска: "+str(exc)+". Генерация и отправка приостановлены.") from exc
+                number=render_attempts if stage in ("техническая сборка","независимый визуальный допуск","проверка доказательств и финального файла") else search_rounds
+                rejected.append(f"Попытка {number}, {stage}: {failure}")
                 log.warning("MEDIA_ATTEMPT_REJECTED %s",rejected[-1])
-                if generation_auth is not None or attempt>=3:
-                    raise RuntimeError("ImageGen: "+failure) from exc
                 if isinstance(exc,SourceExhausted):
+                    if generation_auth is not None:raise RuntimeError("ImageGen: "+failure) from exc
                     batch_candidates=candidates or exc.candidates
                     batch_searches=searches or exc.searches
                     if kind=="photo" and not validate_only and env("YS_IMAGEGEN_BRIDGE_ENABLED")=="1":
@@ -397,13 +430,13 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                             inspections={i:inspect_source(reviewer,c,source_view(c,work),source_brief,kind,old_context)
                                          for i,c in enumerate(batch_candidates)}
                         batch_evidence,eligible=exhaustion_receipt(batch_searches,batch_candidates,inspections)
-                        failed_searches.extend({**rec,"search_round":attempt+1} for rec in batch_evidence);had_eligible=had_eligible or eligible
+                        failed_searches.extend({**rec,"search_round":search_rounds} for rec in batch_evidence);had_eligible=had_eligible or eligible
                     for c in list(candidates)+exc.candidates:
                         if c.sha256:attempted_hashes.add(c.sha256)
                         if c.page_url:attempted_refs.append(c.page_url)
                         if c.download_url:attempted_refs.append(c.download_url)
-                    candidates=[];searches=[];previous=[];cached_by=None
-                    if kind=="photo" and attempt==2 and not validate_only and env("YS_IMAGEGEN_BRIDGE_ENABLED")=="1" and not had_eligible:
+                    candidates=[];searches=[];previous=[];cached_by=None;retained_plan=None;layout_revision=0
+                    if kind=="photo" and search_rounds==3 and not validate_only and env("YS_IMAGEGEN_BRIDGE_ENABLED")=="1" and not had_eligible:
                         gate_assert({r["search_round"] for r in failed_searches}=={1,2,3},"Нет трёх завершённых циклов поисков")
                         authorization=check("Три фактических цикла лицензированного поиска; независимый осмотр скачанных оригиналов не выявил пригодных вариантов.",
                             route="imagegen",completed_before_production=True,searches=failed_searches,
@@ -417,13 +450,27 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         candidates=request_imagegen(uid,draft_id,source_brief,route.get("aspect") or "4:5",authorization,generated_dir,lambda:checkpoint(runner))
                         gate_assert(all(c.sha256 not in attempted_hashes for c in candidates),"ImageGen повторил ранее использованный исходник")
                         continue
-                if attempt>=2 or runner.router.tracker.remaining_run_tokens()<4600 or (not previous and not isinstance(exc,SourceExhausted)):
-                    reason="; ".join(rejected)[:500]
-                    raise RuntimeError(reason) from exc
-        else:raise RuntimeError("Не удалось получить принятый материал")
+                    if search_rounds<3 and render_attempts<3 and runner.router.tracker.remaining_run_tokens()>=4600:
+                        recovery.append({"stage":"source_search","action":"new_batch","round":search_rounds});continue
+                    raise RuntimeError("; ".join(rejected)[-650:]) from exc
+                # Infrastructure/proof validation failures are not artistic rejections.
+                repairable=(stage=="техническая сборка" and design_issue(failure)) or (stage=="независимый визуальный допуск" and isinstance(exc,PhotoReviewRejected) and exc.design)
+                artistic_rejection=(kind=="photo" and isinstance(exc,PhotoReviewRejected)) or (kind=="video" and stage in ("техническая сборка","независимый визуальный допуск"))
+                if render_attempts<3 and retained_plan is not None and runner.router.tracker.remaining_run_tokens()>=4600:
+                    if kind=="photo" and repairable and layout_revision==0:
+                        layout_revision=1
+                        if title:title,subtitle=correct_photo_wording(runner,prompt,title,subtitle,failure)
+                        recovery.append({"stage":"design","action":"rerender_same_source","source_sha":stock[0].sha256,"reason":failure})
+                        log.info("STAGE_RECOVERY design same_source=%s render_attempt=%s",stock[0].sha256[:12],render_attempts+1)
+                        continue
+                    if artistic_rejection or repairable:
+                        previous.append(selected);retained_plan=None;layout_revision=0
+                        recovery.append({"stage":"art_review","action":"choose_other_source","reason":failure})
+                        continue
+                raise RuntimeError("; ".join(rejected)[-650:]) from exc
         if validate_only:
             # Technical diagnostic: the actual gate is already satisfied, but no catalog, queue, Git or Telegram write is allowed.
-            return {"report":report,"entry":entry,"review":review,"source_count":len(candidates),"selected_count":len(stock),"attempt":attempt}
+            return {"report":report,"entry":entry,"review":review,"source_count":len(candidates),"selected_count":len(stock),"attempt":render_attempts-1,"artifact_path":str(path),"meta":meta,"production_stages":report["production_stages"]}
         try:
             checkpoint(runner)
             # Commit accepted catalog and exact receipt atomically before the single send.

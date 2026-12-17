@@ -3,7 +3,7 @@ No external keys or fallback; exact artifact and evidence are fail-closed.
 """
 from __future__ import annotations
 import base64, hashlib, io, json, math, subprocess, unicodedata, logging
-from requests.exceptions import Timeout
+from requests.exceptions import Timeout, ConnectionError
 from pathlib import Path
 from PIL import Image, ImageOps, ImageDraw
 
@@ -11,6 +11,20 @@ MODEL="@cf/google/gemma-4-26b-a4b-it"
 WEIGHTS={"photo":{"meaning":25,"composition":20,"typography":15,"realism":15,"color":10,"originality":15},
          "video":{"meaning":20,"composition":15,"typography":10,"realism":15,"color":10,"originality":10,"dramaturgy":15,"ending":5}}
 REFERENCE=Path(__file__).resolve().parent/"agent"/"design-system"/"ART_REVIEW_2026-12-16.md"
+
+class VisualTransportError(RuntimeError):
+    """Only transient network/HTTP failures; safe to repeat the exact inspection."""
+
+class ReviewServiceUnavailable(RuntimeError):
+    """No trustworthy independent decision; never replace a source on this basis."""
+
+class PhotoReviewRejected(RuntimeError):
+    def __init__(self,message,*,design=False):
+        super().__init__(message);self.design=design
+
+def design_issue(value):
+    import re
+    return bool(re.search(r"(?iu)титр|типограф|подзаголов|надпис|текст|читаем|шрифт|букв|бренд|контраст|typography|caption|font|letter|readable",str(value)))
 
 def exact_hash(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -31,10 +45,12 @@ def image_views(path):
         source.load()
         im=ImageOps.exif_transpose(source).convert("RGB")
     w,h=im.size
-    # Full composition at mobile scale, then original-resolution quadrants.
+    # Full composition at mobile scale, then overlapping original-resolution details.
+    # Overlap makes most glyphs/details visible in at least one crop; crop edges
+    # are not actual edges of the final image.
     views=[image_uri(im.copy(),(360,640))]
-    for box in ((0,0,(w+1)//2,(h+1)//2),(w//2,0,w,(h+1)//2),
-                (0,h//2,(w+1)//2,h),(w//2,h//2,w,h)):
+    x0,y0=round(w*.40),round(h*.40);x1,y1=round(w*.60),round(h*.60)
+    for box in ((0,0,x1,y1),(x0,0,w,y1),(0,y0,x1,h),(x0,y0,w,h)):
         views.append(image_uri(im.crop(box)))
     return views
 
@@ -78,7 +94,7 @@ class CloudVisualReviewer:
         self.tracker.ensure_available(min_reserve=2200)
         try:
             response=self.bridge.vision_review(prompt,images)
-        except Timeout:
+        except (Timeout,ConnectionError,VisualTransportError):
             # A transport failure is not a negative artwork review. Retry the exact same packet once.
             # Never fabricate independent evidence; respect pause and the existing token reserve.
             logging.getLogger("cloud_visual_qa").warning("VISION_TIMEOUT_RETRY_SAME_PACKET")
@@ -86,7 +102,7 @@ class CloudVisualReviewer:
             if self.bridge.fetch_pending_tasks().get("paused")!=0:
                 raise RuntimeError("Пауза агента; независимая проверка остановлена")
             try:response=self.bridge.vision_review(prompt,images)
-            except Timeout as exc:raise RuntimeError("Независимая визуальная проверка временно недоступна после двух попыток") from exc
+            except (Timeout,ConnectionError,VisualTransportError) as exc:raise ReviewServiceUnavailable("Независимая визуальная проверка временно недоступна после двух попыток") from exc
         if response.get("ok") is not True or response.get("model") not in {MODEL, MODEL+"-external"} or not response.get("request_id"):
             raise RuntimeError("Нет доказанного независимого ответа Cloudflare")
         usage=response.get("usage") or {}
@@ -115,12 +131,14 @@ def artistic_prompt(kind, task, caption, history, reference):
 Критерии: {criteria}. Веса: {weight_text}; если typography=null, её вес исключается из знаменателя. Не добавляй художественный недостаток в critical_defects, если это не фактический критический брак из перечня; оцени его числом и конкретным наблюдением в соответствующем критерии. Стилевое отклонение, которое делает весь материал явно мимо задания, по-прежнему блокирует. Ключи внутри artistic_scores строго {score_keys} (английские; каждый ключ присутствует, целые числа 1–10, только typography=null при отсутствии текста). Ключи внутри individual_observations строго {observation_keys} (каждый — конкретная строка на русском от 12 символов). Не переводить ключи. Не использовать многоточия. Для каждого критерия и style напиши конкретное наблюдение по видимому файлу. critical_defects — именно целое число, issues — настоящий массив.
 Верни только JSON: {{"artifact_inspected":true,"passed":true,"critical_defects":0,"issues":[],"text_visible":false,"artistic_scores":{{...}},"individual_observations":{{...}},"story_key":"описание события","scene_key":"описание композиции","public_name_visible":false,"public_name":null,"forbidden_slogan_absent":true,"legacy_logo_absent":true,"people_visible":false,"hands_visible":false,"fingers_visible":false,"object_contact_visible":false,"anatomy_observation":"конкретное наблюдение","brand_observation":"конкретное наблюдение","reference_comparison":"конкретное сопоставление с датированным эталоном","catalog_comparison":"конкретное сравнение с историей","adaptation_reason":"обоснование выбранной эстетики"}}. passed=false при дефекте или неизвестности. Без обещания, что материал объективно идеален."""
 
-def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=None,expected_title=None,accepted_catalog=()):
+def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=None,expected_title=None,expected_subtitle="",expected_brand="",accepted_catalog=()):
     sha=exact_hash(path)
     views=image_views(path)
     base=artistic_prompt("photo",task,caption,history,reference)
     if title_expected is not None:
         base+="\nПроверенное программой требование к титру на изображении: "+("титр обязателен и должен читаться" if title_expected else "титр не заказан. Его отсутствие не является дефектом; подпись к посту — отдельный текст, не визуальный титр.")
+    if expected_title:
+        base+="\nРедакционно утверждённые для этого экспорта строки: "+json.dumps({"главный титр":expected_title,"подзаголовок":expected_subtitle or "отсутствует","название":expected_brand or "отсутствует"},ensure_ascii=False)+". Сверь написание реально видимых строк; не путай их с подписью поста. Не требуй отсутствующий необязательный подзаголовок."
     base+="\nИсточник и контрольная сумма финального файла подтверждены программно; юридические права проверяются отдельным блоком. Не оценивай лицензию по пикселям. Манифест для органики допускает крупную бытовую или природную деталь (иней на ветви, морозное стекло), естественную малую глубину резкости и оптическое боке, без человека. На новых фото титр обязателен, кроме явного запроса владельца без текста. Учитывай конкретное программное требование к тексту выше. Оценивай резкий главный предмет, настоящий свет и настроение: размытие дальнего фона не равно непроверенному файлу или дефекту, если ясно виден уместный сюжет. Если главный предмет неразличим или тема не читается, это реальный повод для отказа. Дефект «непроверяемый материал» только если действительно невозможно увидеть/прочитать изображение, опиши конкретную визуальную причину; не делай вывод из отсутствия метаданных. Художественный стиль оцени по весам; отсутствие широкого плана при уместной крупной детали не является критическим дефектом. Не завышай баллы, не скрывай реальный брак. Только явно заказанные владельцем сюжет, сезон, формат и элементы обязательны. Детали авторской концепции и примеры референса — художественные ориентиры, не обязательный перечень объектов. Не требуй отсутствующие необязательные объекты, надписи или слоган. При этом соответствие основной теме, стилистике, отсутствие дефектов и порог 8,5 остаются обязательными."
     # Give the model the full composition separately, not an ambiguous multi-image packet.
     # A response-format repair is allowed only when the reviewer has not rejected content.
@@ -132,33 +150,44 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
             score=weighted_review(data,"photo")
             break
         except RuntimeError as exc:
-            if n or not str(exc).startswith(("Визуальная оценка неполная","Нет конкретного наблюдения по критерию")):
-                raise
+            incomplete=str(exc).startswith(("Визуальная оценка неполная","Нет конкретного наблюдения по критерию","Визуальный ответ неизвестен"))
+            if incomplete:
+                if n:raise ReviewServiceUnavailable(str(exc)) from exc
+                continue
+            raise PhotoReviewRejected(str(exc),design=design_issue(str(exc)) or (isinstance(data,dict) and isinstance(data.get("artistic_scores"),dict) and data["artistic_scores"].get("typography") in (1,2,3,4))) from exc
     if title_expected is not None and data["text_visible"]!=title_expected:
-        raise RuntimeError("Видимый текст не соответствует программному плану")
+        raise PhotoReviewRejected("Видимый текст не соответствует программному плану",design=True)
     # Reject exact storyboard/composition collisions before spending five detail-review calls.
     def norm(s):
         return " ".join("".join(" " if c.isspace() or unicodedata.category(c)[0] in "PS" else c for c in unicodedata.normalize("NFKC",str(s or "")).lower()).split())
     for old in accepted_catalog:
         for k in ("story_key","scene_key"):
             if norm(data.get(k)) and norm(data.get(k))==norm(old.get(k)):
-                raise RuntimeError("Повтор ранее принятого сюжета/композиции: "+str(old.get("id"))+" ("+k+")")
+                raise PhotoReviewRejected("Повтор ранее принятого сюжета/композиции: "+str(old.get("id"))+" ("+k+")")
     # Exact exported mobile view and four original-resolution quadrants, separately bound.
     details=[]; mobile_title_transcription='';mobile_title_readable=False
     names=["полный мобильный вид","верхний левый","верхний правый","нижний левый","нижний правый"]
+    real_edges={"верхний левый":"верхний и левый","верхний правый":"верхний и правый","нижний левый":"нижний и левый","нижний правый":"нижний и правый"}
     for name,view in zip(names,views):
         detail_prompt=f"""Ты независимый проверяющий точного финального изображения. Сейчас вход ровно один: {name}. Поручение {task[:400]}. Осмотри реальные детали: отсутствие чужой надписи, водяного знака, дефектов лица/тела/рук/контакта, выдуманного экрана, явного артефакта и нечитаемого обязательного текста. Не считай намеренное отсутствие текста дефектом. Для отдельного фрагмента допустим естественно нерезкий фон, если он часть одобренной полной композиции; не требуй, чтобы каждый угол содержал резкий объект. Если размытый главный объект, заметный дефект или невозможно проверить нужную деталь, отклони. Если виден титр, проверь читаемость на полном мобильном виде; фрагмент может содержать лишь часть титра. При неизвестности или дефекте отказ. Ответ строго JSON: {{"inspected":true,"passed":true,"critical_defects":0,"issues":[],"observation":"конкретный видимый факт минимум 25 символов"}}. Ничего не выдумывай."""
         if name=="полный мобильный вид" and expected_title:
             # Independent transcription from actual pixels: do not give the expected words.
             detail_prompt="""Ты независимый визуальный рецензент. На входе ровно один мобильный вид финального изображения. Проверь читаемость дизайнерского титра, иерархию, контраст, отсутствие чужого логотипа, водяного знака и критических визуальных дефектов. Перепиши дословно главный крупный титр, без подзаголовка и отдельной подписи бренда. Не угадывай невидимые буквы. Верни только JSON: {"inspected":true,"passed":true,"critical_defects":0,"issues":[],"observation":"конкретное наблюдение минимум 25 символов","visible_title":"фактически прочитанный титр","title_readable":true}. Если текст нечитаем или отсутствует, title_readable=false, passed=false."""
+            if expected_subtitle:detail_prompt+=' Дополнительно верни visible_subtitle: дословно прочитанный отдельный подзаголовок; если не читается, отклони.'
+            if expected_brand:detail_prompt+=' Дополнительно верни visible_brand: дословно прочитанная отдельная фирменная строка; если не читается, отклони.'
+        if name in real_edges:
+            detail_prompt+=f"\nВАЖНО: это увеличенный фрагмент, а не целый экспорт. Только {real_edges[name]} края фрагмента совпадают с реальными краями финального холста. Два оставшихся края — искусственная граница увеличения. Текст/предмет, продолжающийся за такой внутренней границей, НЕ обрезан в финальном файле: его целостность и читаемость проверяются отдельно по полному виду. Не отклоняй только из-за этой границы. Реальные края, водяной знак, локальный дефект анатомии, искажение глифов внутри фрагмента или действительно нечитаемый участок остаются основанием для отказа. Если находишь дефект, точно укажи, на фактическом или внутреннем крае он расположен."
         detail,proof=reviewer.request(detail_prompt,[view])
         if not (detail.get("inspected") is True and detail.get("passed") is True and type(detail.get("critical_defects")) is int and detail["critical_defects"]==0 and detail.get("issues")==[] and isinstance(detail.get("observation"),str) and len(detail["observation"].strip())>=25):
-            raise RuntimeError("Отдельный осмотр "+name+" не пройден: "+str(detail.get("issues",[]))[:150])
+            raise PhotoReviewRejected("Отдельный осмотр "+name+" не пройден: "+str(detail.get("issues",[]))[:150],design=design_issue(detail.get("issues")))
         if name=="полный мобильный вид" and expected_title:
             mobile_title_transcription=str(detail.get("visible_title") or "").strip()
             def title_norm(s):return " ".join(unicodedata.normalize("NFKC",str(s)).casefold().split())
             if detail.get("title_readable") is not True or title_norm(mobile_title_transcription)!=title_norm(expected_title):
-                raise RuntimeError("Авторский титр не прочитан дословно на мобильном кадре")
+                raise PhotoReviewRejected("Авторский титр не прочитан дословно на мобильном кадре",design=True)
+            for key,expected in (("visible_subtitle",expected_subtitle),("visible_brand",expected_brand)):
+                if expected and title_norm(detail.get(key,""))!=title_norm(expected):
+                    raise PhotoReviewRejected("Подзаголовок или фирменная строка не прочитаны дословно на мобильном кадре",design=True)
             mobile_title_readable=True
         details.append({"view":name,"observation":detail["observation"],**proof})
     if not all(type(data.get(x)) is bool for x in ("public_name_visible","people_visible","hands_visible","fingers_visible","object_contact_visible")):
@@ -172,6 +201,8 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
             raise RuntimeError("Нет конкретного наблюдения: "+key)
     if data["public_name_visible"] and not data["text_visible"]:
         raise RuntimeError("Противоречивая проверка бренда")
+    if expected_brand and (data["public_name_visible"] is not True or data.get("public_name")!=expected_brand):
+        raise PhotoReviewRejected("Название бренда не подтверждено на полном изображении",design=True)
     if exact_hash(path)!=sha:raise RuntimeError("Изменился проверенный файл")
     return {**data,**evidence,"status":"pass","reviewed_sha256":sha,"reviewer_kind":"separate_agent","weighted_score":score,
             "full_and_detail_inspected":True,"detail_inspections":details,"mobile_title_transcription":mobile_title_transcription,"mobile_title_readable":mobile_title_readable,"mobile_title_matches":bool(expected_title and mobile_title_readable)}
