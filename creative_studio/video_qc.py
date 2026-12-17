@@ -77,7 +77,13 @@ def _detect(path: Path, filter_expr: str) -> str:
     return result.stderr
 
 
-def qc(path: Path) -> dict:
+def qc(
+    path: Path,
+    *,
+    allow_silent: bool = False,
+    min_duration: float = DURATION_RANGE[0],
+    max_duration: float = DURATION_RANGE[1],
+) -> dict:
     path = Path(path)
     checks: list[dict] = []
     failures: list[str] = []
@@ -122,17 +128,20 @@ def qc(path: Path) -> dict:
         "nb_frames": int(video.get("nb_frames") or 0) if str(video.get("nb_frames") or "").isdigit() else None,
     }
 
-    check("DURATION_10S", DURATION_RANGE[0] <= duration <= DURATION_RANGE[1], metadata["duration"])
+    check("DURATION_IN_RANGE", min_duration <= duration <= max_duration, metadata["duration"])
     check("WIDTH_1080", metadata["width"] == 1080, metadata["width"])
     check("HEIGHT_1920", metadata["height"] == 1920, metadata["height"])
     check("FPS_30", FPS_RANGE[0] <= fps <= FPS_RANGE[1], metadata["fps"])
     check("CODEC_H264", video.get("codec_name") == "h264", metadata["video_codec"])
     check("PIX_FMT_YUV420P", video.get("pix_fmt") == "yuv420p", metadata["pix_fmt"])
-    check("AUDIO_AAC_48K", bool(audio)
-          and audio.get("codec_name") == "aac"
-          and int(audio.get("sample_rate") or 0) == 48000,
-          f"{metadata['audio_codec']}/{metadata['audio_sample_rate']}")
-    check("AUDIO_STEREO", metadata["audio_channels"] == 2, metadata["audio_channels"])
+    if allow_silent and audio is None:
+        check("AUDIO_MODE_SILENT", True, "silent")
+    else:
+        check("AUDIO_AAC_48K", bool(audio)
+              and audio.get("codec_name") == "aac"
+              and int(audio.get("sample_rate") or 0) == 48000,
+              f"{metadata['audio_codec']}/{metadata['audio_sample_rate']}")
+        check("AUDIO_STEREO", metadata["audio_channels"] == 2, metadata["audio_channels"])
     check("FASTSTART", metadata["faststart"], metadata["faststart"])
 
     decode = _run(

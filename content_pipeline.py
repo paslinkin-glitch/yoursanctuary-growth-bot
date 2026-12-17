@@ -474,11 +474,15 @@ class ContentPipeline:
             "ru_subhead, en_headline, en_subhead."
         )
         try:
+            compact_brief = (
+                "Бренд: Твое пространство (yoursanctuary.ru). Эстетика: Quiet Luxury, без медитации/терапии/штампов. "
+                f"Серия: {journey.get('scene_count', 20)} сцен, {len(journey.get('episodes', []))} эпизодов (тестовый маршрут)."
+            )
             raw = self.deepseek.chat(
-                SYSTEM_PROMPT + "\n\nCurrent canonical social art direction (apply only to relevant editorial copy; preserve factual and safety constraints):\n" + standard + "\n\nCanonical test-journey specification (do not claim production availability):\n" + json.dumps(journey, ensure_ascii=False),
+                SYSTEM_PROMPT + "\n\n" + compact_brief,
                 user_prompt,
                 temperature=0.9,
-                max_tokens=1400,
+                max_tokens=1100,
             )
             data = extract_json_object(raw)
             ru = clean_ru_text(str(data.get("ru_text") or ""), fallback.ru_text)

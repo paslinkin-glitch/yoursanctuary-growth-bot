@@ -117,3 +117,53 @@ def mask_secret(value: str) -> str:
     if len(value) <= 8:
         return "***"
     return f"{value[:4]}…{value[-4:]}"
+
+
+RUN_LIMITS = {
+    "max_tasks": 3,
+    "max_ms": 40 * 60 * 1000,
+    "token_budget": 30000,
+    "max_daily_tokens": 150000,
+}
+
+
+def model_routing_config(
+    *,
+    has_deepseek: bool | None = None,
+    has_openai: bool | None = None,
+    has_gemini: bool | None = None,
+) -> dict:
+    """Конфигурация разведения моделей и жёстких лимитов токенов."""
+    if has_deepseek is None:
+        has_deepseek = bool(env("DEEPSEEK_API_KEY"))
+    if has_openai is None:
+        has_openai = bool(env("OPENAI_API_KEY"))
+    if has_gemini is None:
+        has_gemini = bool(env("GEMINI_FREE_API_KEY"))
+
+    default_light = (
+        "deepseek-chat"
+        if (has_deepseek or not has_openai)
+        else (env("OPENAI_MODEL", "gpt-4o-mini") or "gpt-4o-mini")
+    )
+    default_strong = (
+        env("OPENAI_STRONG_MODEL", "gpt-4o")
+        if has_openai
+        else env("DEEPSEEK_STRONG_MODEL", "deepseek-reasoner")
+    )
+    default_vision = (
+        env("OPENAI_VISION_MODEL", "gpt-4o-mini")
+        if has_openai
+        else (env("GEMINI_VISION_MODEL", "gemini-2.5-flash") if has_gemini else "")
+    )
+    return {
+        "light_model": env("AI_MODEL_LIGHT", default_light),
+        "strong_model": env("AI_MODEL_STRONG", default_strong),
+        "vision_model": env("AI_MODEL_VISION", default_vision),
+        "token_budget": max(1000, env_int("TOKEN_BUDGET_PER_RUN", RUN_LIMITS["token_budget"])),
+        "max_daily_tokens": max(5000, env_int("MAX_DAILY_TOKENS", RUN_LIMITS["max_daily_tokens"])),
+        "max_tokens_route": max(150, min(600, env_int("AI_MAX_TOKENS_ROUTE", 350))),
+        "max_tokens_light": max(200, min(1500, env_int("AI_MAX_TOKENS_LIGHT", 900))),
+        "max_tokens_strong": max(300, min(8000, env_int("AI_MAX_TOKENS_STRONG", 4000 if not has_openai else 1600))),
+        "max_tokens_vision": max(200, min(1000, env_int("AI_MAX_TOKENS_VISION", 550))),
+    }

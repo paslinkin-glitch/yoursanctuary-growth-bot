@@ -28,3 +28,27 @@ CREATE TABLE IF NOT EXISTS agent_tasks (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS agent_task_status ON agent_tasks(status,update_id);
+
+CREATE TABLE IF NOT EXISTS agent_drafts (
+  draft_id TEXT PRIMARY KEY,
+  task_update_id INTEGER,
+  kind TEXT NOT NULL CHECK(kind IN ('text','photo','video')),
+  caption TEXT NOT NULL DEFAULT '',
+  artifact_path TEXT,
+  admin_message_id INTEGER,
+  telegram_file_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','published','failed')),
+  published_message_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS agent_draft_status ON agent_drafts(status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_publications (
+  draft_id TEXT PRIMARY KEY,
+  update_id INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','published','failed')),
+  channel_message_id INTEGER,
+  requested_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
