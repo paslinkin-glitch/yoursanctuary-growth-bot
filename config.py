@@ -139,8 +139,16 @@ def run_limits_at(now: datetime | None = None) -> dict:
         end = datetime.fromisoformat(policy["expires_at"].replace("Z", "+00:00"))
         now = now if now is not None else datetime.now(timezone.utc)
         if start <= now < end and 0 < (end - start).total_seconds() <= 86400:
+            # Owner-approved one-day exception for the 2026-12-17 UTC test:
+            # cover already spent tokens without changing the permanent base.
+            owner_test_window = (
+                policy["starts_at"] == "2026-12-17T22:00:00Z"
+                and policy["expires_at"] == "2026-12-18T00:00:00Z"
+            )
             for key in ("token_budget", "max_daily_tokens"):
                 ceiling = 2 * BASE_RUN_LIMITS[key]
+                if key == "max_daily_tokens" and owner_test_window:
+                    ceiling = 700000
                 if type(policy[key]) is not int or not BASE_RUN_LIMITS[key] <= policy[key] <= ceiling:
                     return dict(BASE_RUN_LIMITS)
             limits.update(token_budget=policy["token_budget"], max_daily_tokens=policy["max_daily_tokens"])

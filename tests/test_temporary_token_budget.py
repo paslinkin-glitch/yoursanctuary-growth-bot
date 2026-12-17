@@ -15,6 +15,22 @@ class TemporaryBudgetTest(unittest.TestCase):
         self.assertEqual((limits["token_budget"], limits["max_daily_tokens"]), (80000, 150000))
         self.assertEqual((limits["max_tasks"], limits["max_ms"]), (3, 40 * 60 * 1000))
 
+    def test_owner_test_window_covers_spent_tokens_and_expires(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "agent").mkdir()
+            (root / "agent" / "temporary-token-budget.json").write_text(json.dumps({
+                "starts_at": "2026-12-17T22:00:00Z",
+                "expires_at": "2026-12-18T00:00:00Z",
+                "token_budget": 80000,
+                "max_daily_tokens": 700000,
+            }))
+            with patch.object(config, "BASE_DIR", root):
+                inside = config.run_limits_at(datetime(2026, 12, 17, 23, tzinfo=timezone.utc))
+                expired = config.run_limits_at(datetime(2026, 12, 18, 0, tzinfo=timezone.utc))
+        self.assertEqual((inside["token_budget"], inside["max_daily_tokens"]), (80000, 700000))
+        self.assertEqual((expired["token_budget"], expired["max_daily_tokens"]), (80000, 150000))
+
     def test_dated_policy_is_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
