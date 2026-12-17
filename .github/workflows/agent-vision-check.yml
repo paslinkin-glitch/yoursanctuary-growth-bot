@@ -10,7 +10,7 @@ permissions:
   id-token: write
 jobs:
   diagnostic:
-    if: github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[YS-VISION-DRY-318525783]')
+    if: github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[YS-VISION-DRY-FINAL-318525783]')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -46,7 +46,7 @@ jobs:
           router=ModelRouter(tracker=tracker)
           bridge=D1Bridge(DEFAULT_REVIEW_WEBHOOK_URL,bot_token=os.environ['TG_BOT_TOKEN'])
           runner=SimpleNamespace(d1=bridge,router=router,stock=StockAggregator())
-          prompt='Подготовь атмосферное изображение туманного утра у озера без надписей согласно манифесту. Не публикуй.'
+          prompt='Подготовь атмосферное изображение золотистого рассвета над осенним полем без надписей согласно манифесту. Не публикуй.'
           try:
               route=classify_prompt(prompt,router)
               assert route['kind']=='photo' and route.get('concept') and route.get('brand_connection')

@@ -88,11 +88,11 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
                     rec["candidates"].append({"url":cand.page_url,"disposition":"rejected","reason":"Downloaded; independent source inspection still pending.", "downloaded_sha256":sha})
-                    if len(candidates)>=2:break
+                    if len(candidates)>=3:break
                 except Exception:
                     continue
         completed={s["provider"] for s in searches if s["completed"]}
-        if len(candidates)>=2 and (kind=="video" or len(completed)>=2):break
+        if len(candidates)>=3 and (kind=="video" or len(completed)>=2):break
     if kind=="photo" and len({s["provider"] for s in searches if s["completed"]})<2:
         raise RuntimeError("Нет двух завершённых поисков по разным лицензированным фотобанкам")
     if len(candidates)<2:raise RuntimeError("Нет двух разных скачанных источников с доказанными правами и происхождением")

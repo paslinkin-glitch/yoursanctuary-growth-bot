@@ -2,7 +2,7 @@
 No fallback that bypasses a failed gate. Catalog is committed before private delivery.
 """
 from __future__ import annotations
-import copy,hashlib,json,re,subprocess,tempfile
+import copy,hashlib,json,re,subprocess,tempfile,logging
 from pathlib import Path
 from PIL import Image, ImageOps
 from config import BASE_DIR,env
@@ -14,6 +14,7 @@ CAT=BASE_DIR/"agent/material-catalog.json"
 BENCH=BASE_DIR/"chatgpt-inbox/agent-task-318525769.quality.json"
 ART=BASE_DIR/"agent/design-system/ART_REVIEW_2026-12-16.md"
 REPORTS=BASE_DIR/"reports/agent"
+log=logging.getLogger("media_production")
 DOC_TEST={"run_id":50015449367,"job_id":154175326292,"message_id":240,"verified_bytes":380}
 def gate_assert(cond,msg):
     if not cond:raise RuntimeError(msg)
@@ -78,26 +79,34 @@ def inspect_source(reviewer,candidate,image,task,kind):
             return {**row,"source_sha256":candidate.sha256,"source_url":candidate.page_url,
                     "reviewer_ref":evidence["reviewer_ref"],"model":evidence["model"],"usage":evidence["usage"]}
     raise RuntimeError(f"Не получен полный независимый осмотр исходника {candidate.provider}")
-def preflight(reviewer,candidates,task,history,ref,work,kind,purpose):
+def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None):
     gate_assert(2<=len(candidates)<=3,"Нет двух разных источников для предварительной проверки")
     images=[source_view(c,work) for c in candidates]
-    by={i:inspect_source(reviewer,c,img,task,kind) for i,(c,img) in enumerate(zip(candidates,images))}
+    if cached_inspections is None:
+        by={i:inspect_source(reviewer,c,img,task,kind) for i,(c,img) in enumerate(zip(candidates,images))}
+    else:
+        by=cached_inspections
+        gate_assert(set(by)==set(range(len(candidates))) and all(by[i].get("source_sha256")==exact_hash(c.local_path)==c.sha256 for i,c in enumerate(candidates)),"Изменился уже осмотренный оригинал")
     usable=[i for i,row in by.items() if row["usable"] and row["real_camera"] and not row["third_party_rights_risk"]]
     gate_assert(len(usable)>=(1 if kind=="photo" else 2),"После независимого осмотра не осталось достаточного числа пригодных исходников")
-    ids=["A","B","C"]; choice={ids[i]:i for i in usable}
+    ids=["A","B","C"]
+    selectable=[i for i in usable if kind!="photo" or [i] not in excluded_sequences]
+    gate_assert(len(selectable)>=(1 if kind=="photo" else 2),"Других пригодных осмотренных исходников для доработки нет")
+    choice={ids[i]:i for i in selectable}
+    excluded_labels=[[ids[i] for i in seq] for seq in excluded_sequences]
     observed=[{"id":ids[i],"observation":by[i]["observation"],"source_title":candidates[i].title[:100]}
-              for i in usable]
-    prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Реальные входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. История: {history}; датированный эталон: {ref[:1500]}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID, для видео 2–3 ID в порядке монтажа. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
+              for i in selectable]
+    prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Реальные входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history}; датированный эталон: {ref[:1500]}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID, для видео 2–3 ID в порядке монтажа. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
     selected=None
     for attempt in range(2):
-        review,evidence=reviewer.request(prompt+("\nОтвет должен содержать только указанные ключи и реальные буквенные ID." if attempt else ""),[images[i] for i in usable])
+        review,evidence=reviewer.request(prompt+("\nОтвет должен содержать только указанные ключи и реальные буквенные ID." if attempt else ""),[images[i] for i in selectable])
         if review.get("passed") is False:raise RuntimeError("Предварительный художественный отбор отклонён")
         keys=review.get("selected_source_ids")
         if (review.get("passed") is True and review.get("same_artistic_language") is True and review.get("no_duplicate_story_or_scene") is True
             and all(goodstr(review.get(k)) for k in ("feasible_plan","catalog_comparison"))
             and isinstance(keys,list) and all(isinstance(k,str) and k.strip().upper() in choice for k in keys)):
             selected=[choice[k.strip().upper()] for k in keys]
-            if len(set(selected))==len(selected) and (len(selected)==1 if kind=="photo" else 2<=len(selected)<=3):break
+            if len(set(selected))==len(selected) and selected not in excluded_sequences and (len(selected)==1 if kind=="photo" else 2<=len(selected)<=3):break
         selected=None
     gate_assert(selected is not None,"Неполное подтверждение выбора осмотренных источников")
     return review,evidence,by,usable,selected
@@ -226,23 +235,27 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         brand="Твое пространство" if purpose=="ad" else ""
         if re.search(r"(?i)без (?:текста|надписей|титров|типографики)",prompt):title=subtitle=brand=""
         if re.search(r"(?i)смени мир свайпом|yoursanctuary",title+" "+subtitle):raise RuntimeError("Устаревший бренд в титре")
-        previous=[]; failure=""
+        previous=[]; failure=""; rejected=[]; cached_by=None
         for attempt in range(3):
             checkpoint(runner)
             attempt_work=work/("attempt-"+str(attempt));attempt_work.mkdir()
+            stage="предварительный осмотр"
             try:
                 revised_prompt=producer_brief if not previous else producer_brief+"\nВнутренняя доработка после отказа: не повторяй точную последовательность индексов "+str(previous)+". Причина: "+failure[:180]
-                pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose)
+                pre,pre_ref,by,usable,selected=preflight(reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,excluded_sequences=previous,cached_inspections=cached_by)
+                cached_by=by
                 gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
                 previous.append(selected)
                 pre["concept"]=route["concept"]
                 pre["brand_connection"]=route["brand_connection"]
                 stock=[candidates[i] for i in selected]
+                stage="техническая сборка"
                 if kind=="photo":
                     size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
                     meta=render_editorial_photo(stock[0].local_path,path,size=size,title=title,subtitle=subtitle,brand_line=brand)
                     tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     gate_assert(tech.passed,"Технический брак фото: "+"; ".join(tech.issues))
+                    stage="независимый визуальный допуск"
                     review=review_photo(path,reviewer,producer_brief,caption,old_context,ref)
                 else:
                     requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
@@ -251,9 +264,11 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     meta=build_video_reel([c.local_path for c in stock],path,attempt_work/"edit",title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds)
                     if requested:gate_assert(abs(meta["duration"]-seconds)<=.25,"Не выдержана порученная длительность")
                     cuts=meta["cut_times"]+([meta["title_start"]] if meta.get("title_start") is not None else [])
+                    stage="независимый визуальный допуск"
                     review=review_video(path,attempt_work/"review",reviewer,producer_brief,caption,old_context,ref,critical_times=cuts)
                 meta["required_brand"]=bool(brand)
                 gate_assert(path.stat().st_size<=19_000_000,"Файл больше лимита обратной проверки Telegram")
+                stage="проверка доказательств и финального файла"
                 metrics=luma_metrics(path,kind,meta,attempt_work)
                 report,entry,stock=construct_receipt(kind,uid,draft_id,caption,path,candidates,searches,by,usable,selected,pre,pre_ref,review,meta,metrics,bench,text_qa,purpose,attempt)
                 # Core existing Quality Gate and append-only catalog run on actual facts before any send.
@@ -267,7 +282,10 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
             except Exception as exc:
                 path.unlink(missing_ok=True)
                 failure=str(exc)[:200]
-                if attempt>=2 or runner.router.tracker.remaining_run_tokens()<4600 or not previous:raise
+                rejected.append(f"Попытка {attempt+1}, {stage}: {failure}")
+                log.warning("MEDIA_ATTEMPT_REJECTED %s",rejected[-1])
+                if attempt>=2 or runner.router.tracker.remaining_run_tokens()<4600 or not previous or ("Других пригодных" in failure):
+                    raise RuntimeError("; ".join(rejected)[:500]) from exc
         else:raise RuntimeError("Не удалось получить принятый материал")
         if validate_only:
             # Technical diagnostic: the actual gate is already satisfied, but no catalog, queue, Git or Telegram write is allowed.
