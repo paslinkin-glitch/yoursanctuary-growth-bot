@@ -584,13 +584,37 @@ def exhaustion_receipt(records,candidates,inspections):
         completed.append(r)
     return completed,found_eligible
 
+_NEGATED_CAPTURE_REQUEST = re.compile(
+    r"|".join([
+        r"\bбез\s+(?:старого\s+|нового\s+|какого-либо\s+)?(?:логотип\w*|экран\w*|интерфейс\w*|съ[её]мк\w*|запис\w*|показ\w*)\b",
+        r"\b(?:экран|интерфейс)(?:\s+приложения)?\s+не\s+(?:снимать|снять|снимай|записывать|записать|записывай|показывать|показать|показывай)\b",
+        r"\bне\s+(?:снимать|снять|снимай|записывать|записать|записывай|показывать|показать|показывай|добавлять|добавить|добавляй|использовать|создавать|создать|рисовать|нарисовать)\s+(?:новый\s+|старый\s+|существующий\s+|никакой\s+)?(?:логотип\w*|экран\w*|интерфейс\w*)\b",
+        r"\bлоготип\w*\s+не\s+(?:нужен|нужны|использовать|показывать|добавлять|создавать)\b",
+    ]),
+    re.IGNORECASE,
+)
+_CAPTURE_REQUEST = re.compile(
+    r"\b(?:скриншот\w*|скринкаст\w*|логотип\w*|"
+    r"(?:снять|снимать|сними|записать|записывать|запиши|запись|покажи|показывать|показать|показ)\s+(?:экран\w*|интерфейс\w*))\b",
+    re.IGNORECASE,
+)
+
+def forbidden_capture_request(prompt):
+    """True only for a positive request for a logo or interface capture.
+
+    Explicit prohibitions such as «без старого логотипа», «не снимать экран»
+    and «не показывать интерфейс» are removed before the positive check.
+    """
+    remaining = _NEGATED_CAPTURE_REQUEST.sub(" ", str(prompt or ""))
+    return bool(_CAPTURE_REQUEST.search(remaining))
+
 def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,excluded_hashes=(),*,validate_only=False,validation_catalog_entries=(),resume=None):
     gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main","Медиа только в штатном GitHub исполнителе")
     gate_assert(len(caption.encode("utf-16-le"))//2<=600,"Подпись превышает манифест")
     # Reject requests for a product capture/logo until owner actually supplies an authorized authentic asset.
     if re.search(r"(?i)\bкарусел[ьияею]\b",prompt) and not re.search(r"(?i)без карусели",prompt):
         raise RuntimeError("Карусель требует отдельной сборки и проверки порядка слайдов. Одиночный файл не выдан.")
-    if re.search(r"(?i)(скриншот|скринкаст|запис(?:ь|ать) экрана|покажи (?:экран|интерфейс)|логотип)",prompt):
+    if forbidden_capture_request(prompt):
         raise RuntimeError("Манифест запрещает новый логотип/захват интерфейса; требуется разрешённый готовый исходник")
     gate_assert(goodstr(route.get("concept")) and goodstr(route.get("brand_connection")),"Авторский замысел DeepSeek не подтверждён")
     producer_brief="Обязательное поручение владельца: "+prompt+"\nНеобязательный творческий ориентир DeepSeek (варианты деталей, не обязательные объекты, не требование титра): "+route["concept"]+"\nСвязь с продуктом: "+route["brand_connection"]
