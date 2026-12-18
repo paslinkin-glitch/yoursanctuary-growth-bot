@@ -218,6 +218,29 @@
         "https://pixabay.com/videos/id-12564/",
         "https://pixabay.com/videos/id-138891/"
       ]
+    },
+    {
+      "id": "d318525818_bccaa077",
+      "task_ref": "318525818",
+      "kind": "video_review",
+      "purpose": "organic",
+      "status": "accepted",
+      "artifact_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+      "delivery_url": "telegram-private-document:sha256:2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+      "title": "Переход от человеческого присутствия к абстрактной медитации и завершение масштабным спокойствием природы.",
+      "story_key": "переход от человеческого присутствия к абстрактной медитации и природному спокойствию",
+      "scene_key": "профиль женщины, макро чернил и панорама зеленых гор",
+      "description": "Переход от личного присутствия к абстракции и масштабу природы",
+      "source_sha256s": [
+        "ff835f296ad0b8f73d3b4437f5c95e9e423b062fa2c65321198691ef0c0c2d6d",
+        "736b4b6196b91038c637e65c449d0e0f4fad9e5f57da0601f125b5d48fb96239",
+        "bb934a7f639a7f091d491263e75ff01ebccf7950f568560138c2be9767449ce0"
+      ],
+      "source_refs": [
+        "https://coverr.co/videos/contemplative-woman-in-the-park",
+        "https://pixabay.com/videos/id-27915/",
+        "https://mixkit.co/free-stock-video/lush-green-mountains-under-cloudy-skies-100415/"
+      ]
     }
   ],
   "legacy_uninspected": [

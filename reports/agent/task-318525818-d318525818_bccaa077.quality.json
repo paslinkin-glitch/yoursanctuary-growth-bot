@@ -1,0 +1,1646 @@
+{
+  "task_ref": "318525818",
+  "body_sha256": "a5c41d1cfc6bc77daac1fdf07fc8deee38fa7bf8303d471ec94c5838034c37bd",
+  "delivery_transport": "telegram_private_document",
+  "delivery_status": "prepared",
+  "technical_delivery_probe": {
+    "run_id": 50015449367,
+    "job_id": 154175326292,
+    "message_id": 240,
+    "verified_bytes": 380
+  },
+  "requested": [
+    {
+      "id": "caption",
+      "kind": "text"
+    },
+    {
+      "id": "media",
+      "kind": "video_review"
+    },
+    {
+      "id": "handoff",
+      "kind": "video_handoff"
+    }
+  ],
+  "results": [
+    {
+      "id": "caption",
+      "attempts": 0,
+      "checks": {
+        "intent_and_brand": {
+          "status": "pass",
+          "evidence": "Обязательная фактическая QA-проверка текста: deepseek-chat, 8/10, замечаний нет; детерминированные проверки пройдены."
+        },
+        "facts_and_originality": {
+          "status": "pass",
+          "evidence": "Обязательная фактическая QA-проверка текста: deepseek-chat, 8/10, замечаний нет; детерминированные проверки пройдены."
+        },
+        "language_and_format": {
+          "status": "pass",
+          "evidence": "Обязательная фактическая QA-проверка текста: deepseek-chat, 8/10, замечаний нет; детерминированные проверки пройдены."
+        }
+      }
+    },
+    {
+      "id": "media",
+      "attempts": 0,
+      "catalog_id": "d318525818_bccaa077",
+      "artifact_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+      "delivery_url": "telegram-private-document:sha256:2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+      "checks": {
+        "production_preflight": {
+          "purpose": "organic",
+          "candidate_refs": [
+            "https://pixabay.com/videos/id-209131/",
+            "https://coverr.co/videos/the-incoming-waves-of-the-ocean-gently-splash-onto-the-shore-k2svtxnlhx",
+            "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+            "https://pixabay.com/videos/id-220444/",
+            "https://coverr.co/videos/a-beautiful-city-shoreline-ihhvbk0lmk",
+            "https://coverr.co/videos/green-trees-in-the-park-with-a-blue-sky-background-apq4hd0z4t",
+            "https://mixkit.co/free-stock-video/lush-green-mountains-under-cloudy-skies-100415/",
+            "https://pixabay.com/videos/id-27915/",
+            "https://coverr.co/videos/contemplative-woman-in-the-park"
+          ],
+          "selected_source_ref": "https://coverr.co/videos/contemplative-woman-in-the-park",
+          "feasible_plan": "Начинаем с динамичного хука (I) с жестом женщины, переходим через макро-абстракцию чернил (H) для смены состояния и завершаем статичным, глубоким панорамным видом гор (G).",
+          "crop_anchor": null,
+          "color_grade": null,
+          "source_inspections": [
+            {
+              "inspected": true,
+              "usable": false,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "roles": [],
+              "observation": "На четырех кадрах представлена низкая точка съемки (low angle) на мокрую ребристую поверхность (вероятно, металлическая крыша или настил) под дождем. На заднем плане в сильном боке видны размытые очертания предметов (белая ткань, конструкция). Основная проблема: на всех кадрах отсутствует фокус на главном объекте (текстуре поверхности и каплях), изображение представляет собой сплошное размытие (out of focus). Из-за полной потери резкости во всем кадре материал не может выполнять роли hook, transition или resolution.",
+              "source_sha256": "98f0d124efe3a2da68130f4db94c0a47a494cc27c861f8bc0f6aab2b4d427eb7",
+              "source_url": "https://pixabay.com/videos/id-209131/",
+              "reviewer_ref": "3c7b6c5813b94f60bd4efec0927cb917",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1593,
+                "completion_tokens": 164,
+                "total_tokens": 1757,
+                "neurons": 18.954545974731445
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "roles": [
+                "resolution"
+              ],
+              "observation": "Видео демонстрирует морской пейзаж в сумерках или ранним утром. Кадр 1: крупный план текстуры воды с небольшим волнением. Кадр 2: камера немного отдаляется или меняет угол, показывая поверхность воды. Кадр 3: открывается вид на темные скалистые острова в море и набегающую пену волн. Кадр 4: общий план морского горизонта с островами и едва заметным силуэтом моста вдалеке. Фокус на воде и скалах стабилен, резкость сохранена, посторонних логотипов или интерфейсов не обнаружено. Визуальный ряд идеально соответствует эмоциональной теме спокойствия, тишины и созерцания природы.",
+              "source_sha256": "d2c5f006985ade26d6e2b81d957c0ded4da1e0d2c9806879a9c8f1e8b42590a8",
+              "source_url": "https://coverr.co/videos/the-incoming-waves-of-the-ocean-gently-splash-onto-the-shore-k2svtxnlhx",
+              "reviewer_ref": "e7162d613a234d4bb08121d088ccd8fa",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1593,
+                "completion_tokens": 190,
+                "total_tokens": 1783,
+                "neurons": 19.66363525390625
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "roles": [
+                "transition",
+                "resolution"
+              ],
+              "observation": "Четыре кадра демонстрируют движение камеры вдоль ледяного потока воды. Кадр 1-2: вид сверху на темную бурлящую воду в окружении льда под динамичным небом. Кадр 3: переход к более светлой, бирюзовой воде и ледяным глыбам. Кадр 4: фиксация на мощном потоке водопада, окутанном водяной пылью и льдом. Резкость объектов (лед, вода) сохранена, фокус на движении стихии. Композиция позволяет использовать видео как визуальный мост (transition) от движения к покою или как финальное разрешение (resolution) через масштаб природы. Соответствует теме спокойствия и смены состояния через природу.",
+              "source_sha256": "99d96b7b50dc1a55f86399cc297d474e344eeb148c25a45ce51ed824c5a6fdd2",
+              "source_url": "https://pixabay.com/videos/id-220444/",
+              "reviewer_ref": "chatcmpl-7579adf0-4fb3-4389-8673-30040ed9d27c",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1593,
+                "completion_tokens": 197,
+                "total_tokens": 1790,
+                "neurons": 19.85454559326172
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "roles": [
+                "resolution"
+              ],
+              "observation": "На четырех кадрах представлена статичная панорамная композиция: береговая линия с каменной набережной, скалистыми выступами и белыми зданиями на возвышенности под светлым небом. Движения камеры или объектов в кадре не наблюдается. Резкость сохраняется по всей глубине сцены, от камней на переднем плане до архитектуры на заднем. Дефектов, логотипов или потери фокуса не обнаружено. Кадр соответствует эмоциональной теме «спокойствия и тишины» и может служить финальным аккордом (resolution), создавая ощущение простора и завершенности.",
+              "source_sha256": "90f99564d4186d443aa212435ceec76b66924a003de4ec5999704028f4780809",
+              "source_url": "https://coverr.co/videos/a-beautiful-city-shoreline-ihhvbk0lmk",
+              "reviewer_ref": "60b5eff121c14816aec74b80b1544c17",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1593,
+                "completion_tokens": 172,
+                "total_tokens": 1765,
+                "neurons": 19.172727584838867
+              }
+            },
+            {
+              "inspected": true,
+              "usable": false,
+              "real_camera": false,
+              "third_party_rights_risk": false,
+              "roles": [],
+              "observation": "Представленное изображение не является видеоклипом; это статичный коллаж из четырех повторяющихся фрагментов одного и того же изображения (зеленая листва деревьев на фоне неба). Отсутствует движение, хронология кадров и глубина, необходимые для выполнения роли (hook, transition или resolution). Визуальные артефакты на стыках фрагментов указывают на монтажную склейку или генерацию паттерна, а не на съемку реальной камерой.",
+              "source_sha256": "1b1c0e9ded4e56a24cb65eff6a63704e29c0ae256130223d6cfe7682e4594d97",
+              "source_url": "https://coverr.co/videos/green-trees-in-the-park-with-a-blue-sky-background-apq4hd0z4t",
+              "reviewer_ref": "cf0b5d0cca3c42d187441ff08460435a",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1593,
+                "completion_tokens": 132,
+                "total_tokens": 1725,
+                "neurons": 18.081817626953125
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "roles": [
+                "resolution"
+              ],
+              "observation": "На четырех кадрах представлен панорамный вид на зеленые горные склоны, окутанные легким туманом и облаками. Композиция статична, фокус распределен по всему ландшафту, резкость объектов (растительность, участки земли) сохраняется на протяжении всех кадров. Видимых логотипов, водяных знаков или интерфейсов камеры не обнаружено. Визуальный ряд полностью соответствует эмоциональной теме спокойствия, тишины и созерцания природы, выполняя роль resolution (завершающего спокойного кадра).",
+              "source_sha256": "bb934a7f639a7f091d491263e75ff01ebccf7950f568560138c2be9767449ce0",
+              "source_url": "https://mixkit.co/free-stock-video/lush-green-mountains-under-cloudy-skies-100415/",
+              "reviewer_ref": "chatcmpl-b8916c1c-875c-4b9a-ad5c-58bce6af78b4",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1593,
+                "completion_tokens": 160,
+                "total_tokens": 1753,
+                "neurons": 18.845455169677734
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "roles": [
+                "transition",
+                "resolution"
+              ],
+              "observation": "На четырех кадрах запечатлено движение синей чернильной или красящей жидкости в светлой среде (эффект макро-съемки в воде). Кадр 1-2: формирование облаков и струй жидкости. Кадр 3: появление более плотного, темного сгустка вещества в центре. Кадр 4: рассеивание и заполнение пространства текстурными разводами. Резкость сохранена на движущихся элементах, посторонних логотипов, интерфейсов или лиц не обнаружено. Визуальный ряд идеально соответствует эмоциональной теме «перехода к тишине» и «смены состояния» через абстрактную, медитативную динамику.",
+              "source_sha256": "736b4b6196b91038c637e65c449d0e0f4fad9e5f57da0601f125b5d48fb96239",
+              "source_url": "https://pixabay.com/videos/id-27915/",
+              "reviewer_ref": "chatcmpl-9978035a-7871-45ab-bfe5-0d0cdcd441aa",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1593,
+                "completion_tokens": 185,
+                "total_tokens": 1778,
+                "neurons": 19.527273178100586
+              }
+            },
+            {
+              "inspected": true,
+              "usable": true,
+              "real_camera": true,
+              "third_party_rights_risk": false,
+              "roles": [
+                "hook",
+                "transition"
+              ],
+              "observation": "На четырех кадрах запечатлена женщина в терракотовой кофте на фоне деревьев без листвы и желтого здания. Кадр 1: профиль женщины, она смотрит в сторону. Кадр 2: она слегка поворачивает голову. Кадр 3: она поднимает руку к лицу/волосам, создавая динамику. Кадр 4: она снова смотрит в сторону, завершая движение. Фокус на объекте (лицо, одежда) стабилен, резкость сохранена. Видимых логотипов, водяных знаков или интерфейсов камеры не обнаружено. Композиция позволяет кадрировать под вертикальный формат Instagram. Видео подходит как hook (за счет появления человека и движения) или transition (через изменение положения тела и взгляда).",
+              "source_sha256": "ff835f296ad0b8f73d3b4437f5c95e9e423b062fa2c65321198691ef0c0c2d6d",
+              "source_url": "https://coverr.co/videos/contemplative-woman-in-the-park",
+              "reviewer_ref": "8949931922c24ff5b5d02d5731554caf",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1593,
+                "completion_tokens": 207,
+                "total_tokens": 1800,
+                "neurons": 20.127273559570312
+              }
+            }
+          ],
+          "completed_before_export": true,
+          "new_interface_capture": false,
+          "interface_mode": "not_shown",
+          "composition_mode": "brand_story_no_screen",
+          "brand_connection": "Продукт позиционируется как инструмент для переключения внимания с внешнего шума на внутреннюю тишину через визуальные образы.",
+          "reviewer_ref": "83f9c3817e4c4e529681bb2f8827bce1",
+          "plan_preview": {
+            "storyboard_sha256": "6a4d141facef62b9dffa2f3f926804bc615cdb4b23a0b2863e39d904b322db28",
+            "title_sha256": null,
+            "plan_sha256": "b44a82f4fbad26acfc723e9240e8eea36a7a525701ab3f3abbc366872b361b28"
+          },
+          "status": "pass",
+          "evidence": "Начинаем с динамичного хука (I) с жестом женщины, переходим через макро-абстракцию чернил (H) для смены состояния и завершаем статичным, глубоким панорамным видом гор (G).",
+          "quality_rejections": [
+            {
+              "inspected": false,
+              "usable": false,
+              "real_camera": false,
+              "third_party_rights_risk": false,
+              "quality_rejected": true,
+              "kind": "video",
+              "quality_failures": [
+                "разрешение 854×480; короткая сторона < 540"
+              ],
+              "quality_condition": "разрешение 854×480; короткая сторона < 540",
+              "provider": "nps",
+              "source_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+              "download_url": "https://www.nps.gov/nps-audiovideo/audiovideo/443b4b70-db8c-4b76-be67-917fbcd28cc2480p.mp4",
+              "source_sha256": "897337bfc9c595c03ad13b88aae48e9663afdd2748f040c330d2798ee9cc0ae5",
+              "width": 854,
+              "height": 480,
+              "duration": 1394.101042,
+              "orientation": "landscape",
+              "ai_generated": false,
+              "observation": "Технический брак клипа: разрешение 854×480; короткая сторона < 540; провайдер=nps; URL=https://www.nps.gov/yose/learn/photosmultimedia/videos.htm; 854×480; длительность 1394.10 с"
+            }
+          ],
+          "source_first_plan": {
+            "sequence_id": "S37",
+            "concept": "Переход от человеческого присутствия к абстрактной медитации и завершение масштабным спокойствием природы.",
+            "edit_plan": [
+              {
+                "id": "I",
+                "weight": 2,
+                "start_fraction": 0,
+                "source_sha256": "ff835f296ad0b8f73d3b4437f5c95e9e423b062fa2c65321198691ef0c0c2d6d"
+              },
+              {
+                "id": "H",
+                "weight": 3,
+                "start_fraction": 0.2,
+                "source_sha256": "736b4b6196b91038c637e65c449d0e0f4fad9e5f57da0601f125b5d48fb96239"
+              },
+              {
+                "id": "G",
+                "weight": 5,
+                "start_fraction": 0.35,
+                "source_sha256": "bb934a7f639a7f091d491263e75ff01ebccf7950f568560138c2be9767449ce0"
+              }
+            ]
+          }
+        },
+        "catalog_uniqueness": {
+          "catalog_id": "d318525818_bccaa077",
+          "catalog_checked_before_production": true,
+          "cross_format_compared": true,
+          "no_duplicate_story_or_scene": true,
+          "same_artistic_language": true,
+          "comparison_observation": "новый уникальный сюжет не дублирует существующие в каталоге",
+          "status": "pass",
+          "evidence": "В отличие от истории с птицами, здесь акцент сделан на переходе от живого движения к абстрактной текстуре и природному безмолвию.; новый уникальный сюжет не дублирует существующие в каталоге"
+        },
+        "owner_benchmark": {
+          "reference_account": "goodmorning_helen",
+          "reference_url": "https://www.instagram.com/reel/C-5fOmECJ_7/",
+          "reference_observed_on": "2026-12-17",
+          "reference_metrics": {
+            "dimensions": [
+              1080,
+              1920
+            ],
+            "luma_p10_p50_p90": [
+              5,
+              22,
+              94
+            ],
+            "title_bbox_pct": [
+              21.4,
+              32.8,
+              57,
+              16
+            ]
+          },
+          "reference_timed_observations": [
+            {
+              "seconds": 1,
+              "observation": "Женщина идет к открытому виду моря, спокойное движение камеры, короткая белая строка на небе."
+            },
+            {
+              "seconds": 4.5,
+              "observation": "Переход к пене воды и природным деталям, текст в центре."
+            },
+            {
+              "seconds": 5.5,
+              "observation": "Темно-зеленые мокрые листья, белая антиква и компактный набор."
+            }
+          ],
+          "reference_media_kind": "video",
+          "reference_measurement_basis": "verified_dated_measurement",
+          "reference_inspected": true,
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "mobile_comparison": true,
+          "export_metrics": {
+            "dimensions": [
+              1080,
+              1920
+            ],
+            "luma_p10_p50_p90": [
+              37,
+              86,
+              171
+            ],
+            "title_bbox_pct": null,
+            "no_title_reason": "Экспорт намеренно без титра; независимый рецензент подтвердил отсутствие видимого текста."
+          },
+          "composition_observation": "Логичная последовательность от профиля к макро и панораме",
+          "typography_observation": "typography=null так как текст в раскадровке не предусмотрен",
+          "originality_observation": "Использование чернил как метафоры смены состояния сознания",
+          "adaptation_reason": "эстетика Cinematic Realism через созерцание природы",
+          "motion_observation": "Четкий ритм от динамичного лица к медитативному пейзажу",
+          "status": "pass",
+          "evidence": "Датированный проверенный замер из receipt 318525769 и фактическое измерение нового экспорта; отличается от референса отсутствием морской тематики и акцентом на горы"
+        },
+        "reference_calibration": {
+          "reference_url": "https://www.instagram.com/reel/C-5fOmECJ_7/",
+          "status": "pass",
+          "evidence": "отличается от референса отсутствием морской тематики и акцентом на горы"
+        },
+        "independent_art_review": {
+          "design_verdict": "pass",
+          "artifact_inspected": true,
+          "passed": true,
+          "critical_defects": 0,
+          "issues": [],
+          "text_visible": false,
+          "artistic_scores": {
+            "meaning": 9,
+            "composition": 8,
+            "typography": null,
+            "realism": 9,
+            "color": 8,
+            "originality": 8,
+            "dramaturgy": 9,
+            "ending": 8
+          },
+          "individual_observations": {
+            "meaning": "Переход от личного присутствия к абстракции и масштабу природы",
+            "composition": "Логичная последовательность от профиля к макро и панораме",
+            "typography": "typography=null так как текст в раскадровке не предусмотрен",
+            "realism": "Естественные текстуры кожи и природного ландшафта",
+            "color": "Сдержанная палитра с мягким переходом от теплого к холодному",
+            "originality": "Использование чернил как метафоры смены состояния сознания",
+            "dramaturgy": "Четкий ритм от динамичного лица к медитативному пейзажу",
+            "ending": "Завершение масштабным видом гор создает ощущение свободы",
+            "style": "Переход от теплого оттенка одежды к глубокому синему цвету чернил"
+          },
+          "story_key": "переход от человеческого присутствия к абстрактной медитации и природному спокойствию",
+          "scene_key": "профиль женщины, макро чернил и панорама зеленых гор",
+          "public_name_visible": false,
+          "public_name": "",
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "people_visible": true,
+          "hands_visible": false,
+          "fingers_visible": false,
+          "object_contact_visible": false,
+          "anatomy_observation": "анатомия лица и шеи передана корректно",
+          "brand_observation": "Visuals support the transition from noise to silence.",
+          "reference_comparison": "отличается от референса отсутствием морской тематики и акцентом на горы",
+          "catalog_comparison": "новый уникальный сюжет не дублирует существующие в каталоге",
+          "adaptation_reason": "эстетика Cinematic Realism через созерцание природы",
+          "reviewer_ref": "acc7511445fd4b0e82b8923bad978223",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 2794,
+            "completion_tokens": 445,
+            "total_tokens": 3239,
+            "neurons": 37.53636169433594
+          },
+          "stage": "plan_art",
+          "attempt": 1,
+          "reviewer_kind": "separate_agent",
+          "weighted_score": 8.555555555555555,
+          "decision_stage": "plan",
+          "reviewed_plan_sha256": "b44a82f4fbad26acfc723e9240e8eea36a7a525701ab3f3abbc366872b361b28",
+          "plan_preview": {
+            "storyboard_sha256": "6a4d141facef62b9dffa2f3f926804bc615cdb4b23a0b2863e39d904b322db28",
+            "title_sha256": null,
+            "plan_sha256": "b44a82f4fbad26acfc723e9240e8eea36a7a525701ab3f3abbc366872b361b28"
+          },
+          "plan_compliance": true,
+          "plan_deviation": "",
+          "visible_title": "",
+          "visible_subtitle": "",
+          "typography_execution": "No text elements present in the provided frames.",
+          "execution_observation": "The sequence follows the intended emotional arc.",
+          "sequence_execution": "Order follows the plan: woman, ink, then mountains.",
+          "ending_execution": "The final shots provide a stable, calm landscape.",
+          "color_execution": "Colors transition naturally from warm to cool to green.",
+          "realism_execution": "All subjects and environments appear realistic.",
+          "composition_execution": "Framing is consistent with a professional reel.",
+          "focus_execution": "Main subjects are sharp and well-defined.",
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "plan_reviewer_ref": "acc7511445fd4b0e82b8923bad978223",
+          "execution_reviewer_ref": "chatcmpl-7d483b83-ba6a-4baf-870e-72f13a5d418c",
+          "execution_model": "@cf/google/gemma-4-26b-a4b-it",
+          "execution_usage": {
+            "prompt_tokens": 1993,
+            "completion_tokens": 215,
+            "total_tokens": 2208,
+            "neurons": 23.9818172454834
+          },
+          "execution_stage": "final_execution",
+          "plan_preview_sha256": "b44a82f4fbad26acfc723e9240e8eea36a7a525701ab3f3abbc366872b361b28",
+          "decoded_all_frames": true,
+          "sample_gap_seconds": 0.5,
+          "duration_seconds": 12.0,
+          "audio_streams": 0,
+          "frame_groups": [
+            {
+              "inspected_frames": 5,
+              "passed": true,
+              "issues": [],
+              "observation": "1: технических дефектов, посторонних логотипов или искажений не обнаружено; 2: изображение чистое, анатомия и фон без видимых сбоев; 3: визуальных артефактов, черных кадров или водяных знаков нет; 4: кадр без резких вспышек, потери резкости или дефектов лица; 5: технических ошибок, выдуманного интерфейса или искажений не выявлено",
+              "frames": [
+                {
+                  "frame": 1,
+                  "status": "clear",
+                  "observation": "технических дефектов, посторонних логотипов или искажений не обнаружено"
+                },
+                {
+                  "frame": 2,
+                  "status": "clear",
+                  "observation": "изображение чистое, анатомия и фон без видимых сбоев"
+                },
+                {
+                  "frame": 3,
+                  "status": "clear",
+                  "observation": "визуальных артефактов, черных кадров или водяных знаков нет"
+                },
+                {
+                  "frame": 4,
+                  "status": "clear",
+                  "observation": "кадр без резких вспышек, потери резкости или дефектов лица"
+                },
+                {
+                  "frame": 5,
+                  "status": "clear",
+                  "observation": "технических ошибок, выдуманного интерфейса или искажений не выявлено"
+                }
+              ],
+              "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 146,
+                "total_tokens": 1961,
+                "neurons": 20.48181915283203
+              },
+              "stage": "final_frames",
+              "attempt": 1,
+              "packet_sha256": "c1d3058a1572edcff2f9dbf897da0bbb58f469bd9b4b918c74e0b800a2797a38",
+              "packet_attempt": 1,
+              "frame_proofs": [
+                {
+                  "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1815,
+                    "completion_tokens": 146,
+                    "total_tokens": 1961,
+                    "neurons": 20.48181915283203
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1815,
+                    "completion_tokens": 146,
+                    "total_tokens": 1961,
+                    "neurons": 20.48181915283203
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1815,
+                    "completion_tokens": 146,
+                    "total_tokens": 1961,
+                    "neurons": 20.48181915283203
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1815,
+                    "completion_tokens": 146,
+                    "total_tokens": 1961,
+                    "neurons": 20.48181915283203
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1815,
+                    "completion_tokens": 146,
+                    "total_tokens": 1961,
+                    "neurons": 20.48181915283203
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                }
+              ]
+            },
+            {
+              "inspected_frames": 5,
+              "passed": true,
+              "issues": [],
+              "observation": "1: визуальных дефектов, логотипов или артефактов не обнаружено; 2: изображение чистое, посторонних элементов нет; 3: технических сбоев или искажений не выявлено; 4: кадр отображает абстрактные формы без дефектов; 5: визуальный ряд соответствует норме, дефектов нет",
+              "frames": [
+                {
+                  "frame": 1,
+                  "status": "clear",
+                  "observation": "визуальных дефектов, логотипов или артефактов не обнаружено"
+                },
+                {
+                  "frame": 2,
+                  "status": "clear",
+                  "observation": "изображение чистое, посторонних элементов нет"
+                },
+                {
+                  "frame": 3,
+                  "status": "clear",
+                  "observation": "технических сбоев или искажений не выявлено"
+                },
+                {
+                  "frame": 4,
+                  "status": "clear",
+                  "observation": "кадр отображает абстрактные формы без дефектов"
+                },
+                {
+                  "frame": 5,
+                  "status": "clear",
+                  "observation": "визуальный ряд соответствует норме, дефектов нет"
+                }
+              ],
+              "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1819,
+                "completion_tokens": 124,
+                "total_tokens": 1943,
+                "neurons": 19.918182373046875
+              },
+              "stage": "final_frames",
+              "attempt": 1,
+              "packet_sha256": "7946f55adcb79dfd385758288f00720b15815a53a74758161ae7e042fb74a8e8",
+              "packet_attempt": 1,
+              "frame_proofs": [
+                {
+                  "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1819,
+                    "completion_tokens": 124,
+                    "total_tokens": 1943,
+                    "neurons": 19.918182373046875
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1819,
+                    "completion_tokens": 124,
+                    "total_tokens": 1943,
+                    "neurons": 19.918182373046875
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1819,
+                    "completion_tokens": 124,
+                    "total_tokens": 1943,
+                    "neurons": 19.918182373046875
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1819,
+                    "completion_tokens": 124,
+                    "total_tokens": 1943,
+                    "neurons": 19.918182373046875
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1819,
+                    "completion_tokens": 124,
+                    "total_tokens": 1943,
+                    "neurons": 19.918182373046875
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                }
+              ]
+            },
+            {
+              "inspected_frames": 5,
+              "passed": true,
+              "issues": [],
+              "observation": "1: абстрактные синие разводы без видимых дефектов; 2: абстрактные синие разводы без видимых дефектов; 3: зеленый горный пейзаж без технических сбоев; 4: зеленый горный пейзаж без технических сбоев; 5: зеленый горный пейзаж без технических сбоев",
+              "frames": [
+                {
+                  "frame": 1,
+                  "status": "clear",
+                  "observation": "абстрактные синие разводы без видимых дефектов"
+                },
+                {
+                  "frame": 2,
+                  "status": "clear",
+                  "observation": "абстрактные синие разводы без видимых дефектов"
+                },
+                {
+                  "frame": 3,
+                  "status": "clear",
+                  "observation": "зеленый горный пейзаж без технических сбоев"
+                },
+                {
+                  "frame": 4,
+                  "status": "clear",
+                  "observation": "зеленый горный пейзаж без технических сбоев"
+                },
+                {
+                  "frame": 5,
+                  "status": "clear",
+                  "observation": "зеленый горный пейзаж без технических сбоев"
+                }
+              ],
+              "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 127,
+                "total_tokens": 1948,
+                "neurons": 20.01818084716797
+              },
+              "stage": "final_frames",
+              "attempt": 1,
+              "packet_sha256": "43f6fe123f3083d597a7bf89d08b1e41c230cf528e3c30c4f76081e05fa07f6c",
+              "packet_attempt": 1,
+              "frame_proofs": [
+                {
+                  "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 127,
+                    "total_tokens": 1948,
+                    "neurons": 20.01818084716797
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 127,
+                    "total_tokens": 1948,
+                    "neurons": 20.01818084716797
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 127,
+                    "total_tokens": 1948,
+                    "neurons": 20.01818084716797
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 127,
+                    "total_tokens": 1948,
+                    "neurons": 20.01818084716797
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 127,
+                    "total_tokens": 1948,
+                    "neurons": 20.01818084716797
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                }
+              ]
+            },
+            {
+              "inspected_frames": 5,
+              "passed": true,
+              "issues": [],
+              "observation": "1: визуальных дефектов, логотипов или искажений не обнаружено; 2: изображение чистое, посторонних элементов не выявлено; 3: технических сбоев, вспышек или артефактов нет; 4: кадр соответствует норме, дефектов не обнаружено; 5: визуальных артефактов и посторонних знаков не найдено",
+              "frames": [
+                {
+                  "frame": 1,
+                  "status": "clear",
+                  "observation": "визуальных дефектов, логотипов или искажений не обнаружено"
+                },
+                {
+                  "frame": 2,
+                  "status": "clear",
+                  "observation": "изображение чистое, посторонних элементов не выявлено"
+                },
+                {
+                  "frame": 3,
+                  "status": "clear",
+                  "observation": "технических сбоев, вспышек или артефактов нет"
+                },
+                {
+                  "frame": 4,
+                  "status": "clear",
+                  "observation": "кадр соответствует норме, дефектов не обнаружено"
+                },
+                {
+                  "frame": 5,
+                  "status": "clear",
+                  "observation": "визуальных артефактов и посторонних знаков не найдено"
+                }
+              ],
+              "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 132,
+                "total_tokens": 1953,
+                "neurons": 20.154544830322266
+              },
+              "stage": "final_frames",
+              "attempt": 1,
+              "packet_sha256": "0be555e8a65a2eed5b29b4f394f2c8635d046dc7bb860f8daa4f51ccf2c92e5b",
+              "packet_attempt": 1,
+              "frame_proofs": [
+                {
+                  "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 132,
+                    "total_tokens": 1953,
+                    "neurons": 20.154544830322266
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 132,
+                    "total_tokens": 1953,
+                    "neurons": 20.154544830322266
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 132,
+                    "total_tokens": 1953,
+                    "neurons": 20.154544830322266
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 132,
+                    "total_tokens": 1953,
+                    "neurons": 20.154544830322266
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 132,
+                    "total_tokens": 1953,
+                    "neurons": 20.154544830322266
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                }
+              ]
+            },
+            {
+              "inspected_frames": 5,
+              "passed": true,
+              "issues": [],
+              "observation": "1: зеленый горный пейзаж без видимых дефектов; 2: зеленый горный пейзаж без видимых дефектов; 3: зеленый горный пейзаж без видимых дефектов; 4: зеленый горный пейзаж без видимых дефектов; 5: зеленый горный пейзаж без видимых дефектов",
+              "frames": [
+                {
+                  "frame": 1,
+                  "status": "clear",
+                  "observation": "зеленый горный пейзаж без видимых дефектов"
+                },
+                {
+                  "frame": 2,
+                  "status": "clear",
+                  "observation": "зеленый горный пейзаж без видимых дефектов"
+                },
+                {
+                  "frame": 3,
+                  "status": "clear",
+                  "observation": "зеленый горный пейзаж без видимых дефектов"
+                },
+                {
+                  "frame": 4,
+                  "status": "clear",
+                  "observation": "зеленый горный пейзаж без видимых дефектов"
+                },
+                {
+                  "frame": 5,
+                  "status": "clear",
+                  "observation": "зеленый горный пейзаж без видимых дефектов"
+                }
+              ],
+              "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 130,
+                "total_tokens": 1951,
+                "neurons": 20.099998474121094
+              },
+              "stage": "final_frames",
+              "attempt": 1,
+              "packet_sha256": "f8263828c0caccdc9606cff639841b03dca5c8a2fb1e65637f30410c5ca259b5",
+              "packet_attempt": 1,
+              "frame_proofs": [
+                {
+                  "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 130,
+                    "total_tokens": 1951,
+                    "neurons": 20.099998474121094
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 130,
+                    "total_tokens": 1951,
+                    "neurons": 20.099998474121094
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 130,
+                    "total_tokens": 1951,
+                    "neurons": 20.099998474121094
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 130,
+                    "total_tokens": 1951,
+                    "neurons": 20.099998474121094
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1821,
+                    "completion_tokens": 130,
+                    "total_tokens": 1951,
+                    "neurons": 20.099998474121094
+                  },
+                  "stage": "final_frames",
+                  "attempt": 1
+                }
+              ]
+            }
+          ],
+          "critical_transition_review": [
+            {
+              "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 146,
+                "total_tokens": 1961,
+                "neurons": 20.48181915283203
+              },
+              "stage": "final_frames",
+              "attempt": 1,
+              "frame_numbers": [
+                0
+              ],
+              "reused_exact_sample": true
+            },
+            {
+              "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 127,
+                "total_tokens": 1948,
+                "neurons": 20.01818084716797
+              },
+              "stage": "final_frames",
+              "attempt": 1,
+              "frame_numbers": [
+                180
+              ],
+              "reused_exact_sample": true
+            },
+            {
+              "inspected_frames": 5,
+              "passed": true,
+              "issues": [],
+              "observation": "1: визуальных дефектов, текста или водяных знаков не обнаружено; 2: лицо и одежда отображаются корректно без артефактов; 3: дефектов лица, рук или резких скачков света не выявлено; 4: изображение представляет собой абстрактный дым без видимых ошибок; 5: визуальных дефектов, текста или артефактов не обнаружено",
+              "frames": [
+                {
+                  "frame": 1,
+                  "status": "clear",
+                  "observation": "визуальных дефектов, текста или водяных знаков не обнаружено"
+                },
+                {
+                  "frame": 2,
+                  "status": "clear",
+                  "observation": "лицо и одежда отображаются корректно без артефактов"
+                },
+                {
+                  "frame": 3,
+                  "status": "clear",
+                  "observation": "дефектов лица, рук или резких скачков света не выявлено"
+                },
+                {
+                  "frame": 4,
+                  "status": "clear",
+                  "observation": "изображение представляет собой абстрактный дым без видимых ошибок"
+                },
+                {
+                  "frame": 5,
+                  "status": "clear",
+                  "observation": "визуальных дефектов, текста или артефактов не обнаружено"
+                }
+              ],
+              "reviewer_ref": "b2e5146ee0934355b3a1d32d8e60c2c2",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 534,
+                "completion_tokens": 32,
+                "total_tokens": 566,
+                "neurons": 5.7272725105285645
+              },
+              "stage": "final_critical",
+              "attempt": 1,
+              "packet_sha256": "1177b5483dfe59b3c59342efc10077a3bdcbdc46165a2368d5db6a17db2e4074",
+              "packet_attempt": 2,
+              "frame_proofs": [
+                {
+                  "reviewer_ref": "c4d9e403632e4cfcbc78c5b23072e278",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1725,
+                    "completion_tokens": 135,
+                    "total_tokens": 1860,
+                    "neurons": 19.363636016845703
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "c4d9e403632e4cfcbc78c5b23072e278",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1725,
+                    "completion_tokens": 135,
+                    "total_tokens": 1860,
+                    "neurons": 19.363636016845703
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "c4d9e403632e4cfcbc78c5b23072e278",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1725,
+                    "completion_tokens": 135,
+                    "total_tokens": 1860,
+                    "neurons": 19.363636016845703
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "c4d9e403632e4cfcbc78c5b23072e278",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1725,
+                    "completion_tokens": 135,
+                    "total_tokens": 1860,
+                    "neurons": 19.363636016845703
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "b2e5146ee0934355b3a1d32d8e60c2c2",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 534,
+                    "completion_tokens": 32,
+                    "total_tokens": 566,
+                    "neurons": 5.7272725105285645
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                }
+              ],
+              "frame_numbers": [
+                1,
+                2,
+                70,
+                71,
+                72
+              ]
+            },
+            {
+              "inspected_frames": 5,
+              "passed": true,
+              "issues": [],
+              "observation": "1: Абстрактные сине-фиолетовые разводы без видимых дефектов; 2: визуальных дефектов, текста или водяных знаков не обнаружено; 3: отсутствуют визуальные дефекты, текст или артефакты; 4: визуальных дефектов, текста или водяных знаков не обнаружено; 5: визуальных дефектов, текста или артефактов не обнаружено",
+              "frames": [
+                {
+                  "frame": 1,
+                  "status": "clear",
+                  "observation": "Абстрактные сине-фиолетовые разводы без видимых дефектов"
+                },
+                {
+                  "frame": 2,
+                  "status": "clear",
+                  "observation": "визуальных дефектов, текста или водяных знаков не обнаружено"
+                },
+                {
+                  "frame": 3,
+                  "status": "clear",
+                  "observation": "отсутствуют визуальные дефекты, текст или артефакты"
+                },
+                {
+                  "frame": 4,
+                  "status": "clear",
+                  "observation": "визуальных дефектов, текста или водяных знаков не обнаружено"
+                },
+                {
+                  "frame": 5,
+                  "status": "clear",
+                  "observation": "визуальных дефектов, текста или артефактов не обнаружено"
+                }
+              ],
+              "reviewer_ref": "5c41bfc93f2e47e08c163c774ee04b59",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 539,
+                "completion_tokens": 32,
+                "total_tokens": 571,
+                "neurons": 5.772727012634277
+              },
+              "stage": "final_critical",
+              "attempt": 1,
+              "packet_sha256": "5408b8448ce291d2cbdd9200b06816d5431937c9b010d053208a8a0db4d3d49b",
+              "packet_attempt": 2,
+              "frame_proofs": [
+                {
+                  "reviewer_ref": "chatcmpl-36b58bc0-d76b-4442-8939-ee200b6f0d7a",
+                  "model": "@cf/google/gemma-4-26b-a4b-it",
+                  "usage": {
+                    "prompt_tokens": 1730,
+                    "completion_tokens": 36,
+                    "total_tokens": 1766,
+                    "neurons": 16.709091186523438
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "b7f13ec127104f29863a9c12c51c2959",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 539,
+                    "completion_tokens": 33,
+                    "total_tokens": 572,
+                    "neurons": 5.799999713897705
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "f8d023e8d0204eb9b7116fcaaeac6910",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 539,
+                    "completion_tokens": 31,
+                    "total_tokens": 570,
+                    "neurons": 5.74545431137085
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "11003a9c54cc4169897e97650512f986",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 539,
+                    "completion_tokens": 33,
+                    "total_tokens": 572,
+                    "neurons": 5.799999713897705
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "5c41bfc93f2e47e08c163c774ee04b59",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 539,
+                    "completion_tokens": 32,
+                    "total_tokens": 571,
+                    "neurons": 5.772727012634277
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                }
+              ],
+              "frame_numbers": [
+                73,
+                74,
+                178,
+                179,
+                181
+              ]
+            },
+            {
+              "inspected_frames": 4,
+              "passed": true,
+              "issues": [],
+              "observation": "1: визуальных дефектов, текста или артефактов не обнаружено; 2: изображение чистое, посторонних объектов нет; 3: дефектов изображения и водяных знаков не выявлено; 4: кадр без видимых технических ошибок и искажений",
+              "frames": [
+                {
+                  "frame": 1,
+                  "status": "clear",
+                  "observation": "визуальных дефектов, текста или артефактов не обнаружено"
+                },
+                {
+                  "frame": 2,
+                  "status": "clear",
+                  "observation": "изображение чистое, посторонних объектов нет"
+                },
+                {
+                  "frame": 3,
+                  "status": "clear",
+                  "observation": "дефектов изображения и водяных знаков не выявлено"
+                },
+                {
+                  "frame": 4,
+                  "status": "clear",
+                  "observation": "кадр без видимых технических ошибок и искажений"
+                }
+              ],
+              "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1458,
+                "completion_tokens": 99,
+                "total_tokens": 1557,
+                "neurons": 15.954545021057129
+              },
+              "stage": "final_critical",
+              "attempt": 1,
+              "packet_sha256": "51888d1c7548f389a261100c2cef673d18de97357e0f576608dd0103c81a57e2",
+              "packet_attempt": 1,
+              "frame_proofs": [
+                {
+                  "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1458,
+                    "completion_tokens": 99,
+                    "total_tokens": 1557,
+                    "neurons": 15.954545021057129
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1458,
+                    "completion_tokens": 99,
+                    "total_tokens": 1557,
+                    "neurons": 15.954545021057129
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1458,
+                    "completion_tokens": 99,
+                    "total_tokens": 1557,
+                    "neurons": 15.954545021057129
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                },
+                {
+                  "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+                  "model": "@cf/google/gemma-4-26b-a4b-it-external",
+                  "usage": {
+                    "prompt_tokens": 1458,
+                    "completion_tokens": 99,
+                    "total_tokens": 1557,
+                    "neurons": 15.954545021057129
+                  },
+                  "stage": "final_critical",
+                  "attempt": 1
+                }
+              ],
+              "frame_numbers": [
+                182,
+                357,
+                358,
+                359
+              ]
+            }
+          ],
+          "critical_frames_inspected": true,
+          "critical_frame_numbers": [
+            0,
+            1,
+            2,
+            70,
+            71,
+            72,
+            73,
+            74,
+            178,
+            179,
+            180,
+            181,
+            182,
+            357,
+            358,
+            359
+          ],
+          "status": "pass",
+          "evidence": "Переход от теплого оттенка одежды к глубокому синему цвету чернил",
+          "design": {
+            "version": "3.0",
+            "standard_sha256": "f3286e1cb948528218bae6fd23d0b8e2d92630f655807c80006cc60ae17a18d7",
+            "purpose": "organic",
+            "artifact_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+            "kind": "video_review",
+            "layout": "sequence",
+            "shots": 3,
+            "cuts": [
+              2.4,
+              6.0
+            ],
+            "contrast": []
+          }
+        },
+        "brand_and_readability": {
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "forbidden_slogan_absent": true,
+          "legacy_logo_absent": true,
+          "public_name_visible": false,
+          "public_name": "",
+          "observation": "Visuals support the transition from noise to silence.",
+          "status": "pass",
+          "evidence": "Visuals support the transition from noise to silence."
+        },
+        "typography_mobile": {
+          "text_visible": false,
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "status": "pass",
+          "evidence": "No text elements present in the provided frames.",
+          "authored_lines": {
+            "visible_title": "",
+            "visible_subtitle": "",
+            "public_name": ""
+          }
+        },
+        "video_source_policy": {
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "source_clips": [
+            {
+              "sha256": "ff835f296ad0b8f73d3b4437f5c95e9e423b062fa2c65321198691ef0c0c2d6d",
+              "source_url": "https://coverr.co/videos/contemplative-woman-in-the-park",
+              "license_url": "https://coverr.co/license",
+              "author": "Coverr",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "736b4b6196b91038c637e65c449d0e0f4fad9e5f57da0601f125b5d48fb96239",
+              "source_url": "https://pixabay.com/videos/id-27915/",
+              "license_url": "https://pixabay.com/service/license-summary/",
+              "author": "12995263",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "bb934a7f639a7f091d491263e75ff01ebccf7950f568560138c2be9767449ce0",
+              "source_url": "https://mixkit.co/free-stock-video/lush-green-mountains-under-cloudy-skies-100415/",
+              "license_url": "https://mixkit.co/license/#videoFree",
+              "author": "mixkit",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            }
+          ],
+          "ai_generated": false,
+          "animated_photo": false,
+          "no_added_music": true,
+          "no_added_audio": true,
+          "audio_checked": true,
+          "audio_mode": "silent",
+          "audio_streams": 0,
+          "status": "pass",
+          "evidence": "Официальные лицензии и независимый предварительный визуальный осмотр; экспорт без аудиопотока."
+        },
+        "temporal_review": {
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "decoded_all_frames": true,
+          "duration_seconds": 12.0,
+          "covered_from": 0,
+          "covered_to": 12.0,
+          "method": "ordered_frame_review",
+          "max_sample_gap_seconds": 0.5,
+          "critical_windows": "[0, 1, 2, 70, 71, 72, 73, 74, 178, 179, 180, 181, 182, 357, 358, 359]",
+          "critical_frames_inspected": true,
+          "status": "pass",
+          "evidence": "Декодирован весь точный MP4, осмотрены последовательные кадры и каждый кадр критических окон."
+        },
+        "exact_file_and_full_review": {
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "status": "pass",
+          "evidence": "Полное декодирование MP4 и независимый осмотр временного ряда."
+        },
+        "technical_format_and_audio": {
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "status": "pass",
+          "evidence": "Точный H.264 1080×1920, 30 fps, ноль аудиопотоков."
+        },
+        "final_execution_review": {
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "plan_compliance": true,
+          "plan_preview_sha256": "b44a82f4fbad26acfc723e9240e8eea36a7a525701ab3f3abbc366872b361b28",
+          "critical_defects": 0,
+          "issues": [],
+          "plan_deviation": "",
+          "reviewer_kind": "separate_agent",
+          "reviewer_ref": "chatcmpl-7d483b83-ba6a-4baf-870e-72f13a5d418c",
+          "artifact_inspected": true,
+          "status": "pass",
+          "evidence": "The sequence follows the intended emotional arc."
+        },
+        "dramaturgy_and_editing": {
+          "status": "pass",
+          "evidence": "Order follows the plan: woman, ink, then mountains.; The final shots provide a stable, calm landscape."
+        },
+        "color_and_realism": {
+          "status": "pass",
+          "evidence": "Colors transition naturally from warm to cool to green.; All subjects and environments appear realistic."
+        },
+        "screen_continuity_and_compositing": {
+          "status": "pass",
+          "evidence": "Независимый осмотр без показа интерфейса: Framing is consistent with a professional reel.; Main subjects are sharp and well-defined."
+        },
+        "rights_and_sources": {
+          "source_clips": [
+            {
+              "sha256": "ff835f296ad0b8f73d3b4437f5c95e9e423b062fa2c65321198691ef0c0c2d6d",
+              "source_url": "https://coverr.co/videos/contemplative-woman-in-the-park",
+              "license_url": "https://coverr.co/license",
+              "author": "Coverr",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "736b4b6196b91038c637e65c449d0e0f4fad9e5f57da0601f125b5d48fb96239",
+              "source_url": "https://pixabay.com/videos/id-27915/",
+              "license_url": "https://pixabay.com/service/license-summary/",
+              "author": "12995263",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            },
+            {
+              "sha256": "bb934a7f639a7f091d491263e75ff01ebccf7950f568560138c2be9767449ce0",
+              "source_url": "https://mixkit.co/free-stock-video/lush-green-mountains-under-cloudy-skies-100415/",
+              "license_url": "https://mixkit.co/license/#videoFree",
+              "author": "mixkit",
+              "real_camera": true,
+              "commercial_and_adaptation_allowed": true,
+              "inspected": true
+            }
+          ],
+          "status": "pass",
+          "evidence": "Официальные страницы, лицензии, авторы и SHA всех клипов."
+        }
+      }
+    },
+    {
+      "id": "handoff",
+      "attempts": 0,
+      "artifact_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+      "delivery_url": "telegram-private-document:sha256:2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+      "checks": {
+        "exact_file_and_version": {
+          "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+          "status": "pass",
+          "evidence": "Проверен SHA точного финального MP4."
+        },
+        "access_and_private_link": {
+          "technical_probe": {
+            "run_id": 50015449367,
+            "job_id": 154175326292,
+            "message_id": 240,
+            "verified_bytes": 380
+          },
+          "status": "pass",
+          "evidence": "Доказана поддержка приватной отправки оригинала; доставка текущего файла ещё не выполнена."
+        }
+      }
+    }
+  ],
+  "production_stages": {
+    "stock_search_rounds": 2,
+    "export_attempts": 1,
+    "recovery": [
+      {
+        "stage": "source_search",
+        "action": "new_batch",
+        "round": 1
+      }
+    ]
+  },
+  "reel_signals": {
+    "status": "insufficient_sample",
+    "external_market_trends": "unverified",
+    "observations": [],
+    "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+    "observed_as_of": "2026-12-18T05:12:12.512016+00:00"
+  },
+  "editorial_timeline": [
+    {
+      "start": 0.0,
+      "frames": 72,
+      "duration": 2.4,
+      "role": "hook",
+      "motion_adjustment_seconds": 0,
+      "source_clean_window": [
+        0.0,
+        15.88
+      ],
+      "source_black_intervals": [],
+      "mean_luma": 83.0,
+      "brightness": -0.02
+    },
+    {
+      "start": 7.916,
+      "frames": 108,
+      "duration": 3.6,
+      "role": "transition",
+      "source_clean_window": [
+        0.0,
+        43.28
+      ],
+      "source_black_intervals": [],
+      "mean_luma": 167.7,
+      "brightness": -0.055
+    },
+    {
+      "start": 5.076,
+      "frames": 180,
+      "duration": 6.0,
+      "role": "resolution",
+      "source_clean_window": [
+        0.0,
+        20.604
+      ],
+      "source_black_intervals": [],
+      "mean_luma": 109.9,
+      "brightness": -0.0464
+    }
+  ],
+  "verified_story_roles": [
+    {
+      "source_sha256": "ff835f296ad0b8f73d3b4437f5c95e9e423b062fa2c65321198691ef0c0c2d6d",
+      "roles": [
+        "hook",
+        "transition"
+      ]
+    },
+    {
+      "source_sha256": "736b4b6196b91038c637e65c449d0e0f4fad9e5f57da0601f125b5d48fb96239",
+      "roles": [
+        "transition",
+        "resolution"
+      ]
+    },
+    {
+      "source_sha256": "bb934a7f639a7f091d491263e75ff01ebccf7950f568560138c2be9767449ce0",
+      "roles": [
+        "resolution"
+      ]
+    }
+  ],
+  "video_continuity": {
+    "scan_seconds": 12.0,
+    "black_intervals": [],
+    "threshold_pct": 98,
+    "normalized_pixel_threshold": 0.05
+  }
+}
