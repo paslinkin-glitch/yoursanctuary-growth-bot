@@ -151,6 +151,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     gate_assert(not (re.search(r"(?i)\bкарусел[ьияею]\b",prompt) and not re.search(r"(?i)без карусели",prompt)),
                 "Карусель требует отдельного конвейера")
     kind=route["kind"]
+    rev=route.get("_revision")
+    from reel_edits import choose,plan,restore
     gate_assert(kind in {"photo","video"},"Недопустимый тип медиа")
     if kind=="video":
         gate_assert(not re.search(r"(?i)(добавь музыку|с музыкой|озвучь|добавь звук)",prompt),
@@ -159,13 +161,26 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
         seconds=int(m[1]) if m else 10
         count=shot_count(prompt) or 2
         gate_assert(8<=seconds<=18 and 2<=count<=8,"Допустимо 8–18 секунд и 2–8 планов")
-        title,subtitle,policy=resolve_video_typography(runner,prompt,route)
+        if rev:
+            parent=rev["parent"]
+            previous=parent["render_meta"]
+            seconds=previous["duration"]
+            count=len(parent["sources"])
+            title,subtitle=rev["title"],rev["subtitle"]
+            policy={"required":bool(title or subtitle or rev["brand"])}
+            card={"id":rev["template"],"style":rev["style"]}
+        else:
+            card=route.get("_card") or choose(prompt,route,REPORTS)
+            if not m:seconds=12
+            if not shot_count(prompt):count=max(2,min(8,len(card.get("beats",[]))))
+            title,subtitle,policy=resolve_video_typography(runner,prompt,route)
     else:
         title,subtitle,policy=resolve_photo_typography(runner,prompt,route)
         count=1
     gate_assert(not re.search(r"(?i)смени мир свайпом|yoursanctuary",title+" "+subtitle),
                 "Устаревший бренд в титре")
     brand="Твое пространство" if policy["required"] and re.search(r"(?i)реклам|баннер|промо",prompt) else ""
+    if rev:brand=rev["brand"]
     run_cli(["agent/material-catalog.mjs",CAT])
     catalog=json.loads(CAT.read_text(encoding="utf-8"))
     excluded=set(excluded_hashes)|set(OWNER_REJECTED_SHA256)
@@ -191,15 +206,21 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     selected=None
     with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
         work=Path(tmp)
-        for round_no in range(3):
+        for round_no in range(1 if rev else 3):
             checkpoint(runner)
             batch=work/f"batch-{round_no}"
-            try:
-                fresh,logs=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],round_no),
-                    kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,
-                    search_round=round_no,video_limit=min(8,max(5,count)))
-            except SourceExhausted as exc:
-                fresh,logs=exc.candidates,exc.searches
+            if rev:
+                try:
+                    fresh,logs=restore(runner,rev,work,checkpoint),[]
+                except Exception as error:
+                    raise RuntimeError("Не удалось подтвердить исходные клипы. Новый ролик не создавался.") from None
+            else:
+                try:
+                    fresh,logs=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],round_no),
+                        kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,
+                        search_round=round_no,video_limit=min(8,max(5,count)))
+                except SourceExhausted as exc:
+                    fresh,logs=exc.candidates,exc.searches
             searches.extend(logs)
             completed.update(r["provider"] for r in logs if r.get("completed"))
             for c in fresh:
@@ -218,6 +239,12 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 continue
             choices = (_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt,history)
                        if kind=="video" else ((pair,None) for pair in itertools.combinations(candidates,count)))
+            if rev:
+                gate_assert([c.sha256 for c in candidates]==[v["sha256"] for v in parent["sources"]],"Не удалось восстановить исходники")
+                choices=[(tuple(candidates),None)]
+            elif kind=="video" and round_no==2 and not shot_count(prompt) and 2<=len(candidates)<count:
+                count=len(candidates)
+                choices=_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt,history)
             for choice,rank_score in choices:
                 key=tuple(sorted(c.sha256 for c in choice))
                 if key in tried:continue
@@ -234,18 +261,25 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                         tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     else:
                         edit=work/f"edit-{attempts}"
-                        from design_reference import select_reel_template
-                        card=select_reel_template("ad" if re.search(r"(?i)реклам|баннер|промо",prompt) else "organic",
-                            prompt,[c.title for c in choice],template_id=route.get("template_id")) or {}
                         style=card.get("style") or {}
-                        profile=style.get("profile") or ("literary" if len(title)<=20 else "diary")
+                        profile=style.get("profile") if rev else style.get("profile") or ("literary" if len(title)<=20 else "diary")
                         portrait=any(re.search(r"(?i)\b(portrait|face|woman|man|selfie)\b",f"{c.title} {c.tags}") for c in choice)
                         meta=build_video_reel([c.local_path for c in choice],path,edit,
                             title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,
                             title_profile=profile,color_look=style.get("grade"),
-                            text_position=62 if portrait else None)
-                        meta["selection"]={"method":"metadata_and_sample_luma","score":rank_score,
-                            "candidate_count":len(candidates),"template":card.get("id"),"title":title,
+                            text_position=style.get("y") if rev or not portrait or "y" in card.get("learned",{}) else 62,text_ink=style.get("ink"),
+                            edit_plan=None if rev else plan(card,count),
+                            locked_timeline=previous["editorial_timeline"] if rev else None,
+                            size_factor=style.get("size_factor",1),exposure=style.get("exposure",0))
+                        if rev:
+                            gate_assert(meta["cut_times"]==previous["cut_times"],"Изменились точки монтажа")
+                            meta["parent_draft"]=parent["draft_id"]
+                            meta["parent_sha256"]=parent["artifact_sha256"]
+                            meta["template_feedback"]=rev["feedback"]
+                        meta["template_preferences"]=card.get("learned",{})
+                        meta["selection"]={"method":"locked_revision" if rev else "template_and_sample_luma","score":rank_score,
+                            "candidate_count":len(candidates),"template":card.get("id"),"title":title,"subtitle":subtitle,"brand":brand,
+                            "size_factor":style.get("size_factor",1),"exposure":style.get("exposure",0),
                             "ordered_sha256":[c.sha256 for c in choice]}
                         info=probe_video(path)
                         gate_assert((info["width"],info["height"],info["codec"])==(1080,1920,"h264")
@@ -281,7 +315,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                  "draft_id":draft_id,"kind":kind,"caption":caption,"technical_checks":technical,
                  "render_meta":meta,"searches":searches,"attempts":attempts,
                  "sources":[{"provider":c.provider,"page_url":c.page_url,"download_url":c.download_url,
-                             "license_url":c.license_url,"author":c.author,"sha256":c.sha256}
+                             "license_url":c.license_url,"license_name":c.license_name,"author":c.author,"sha256":c.sha256}
                             for c in selected]}
         receipt_path=REPORTS/f"task-{uid}-{draft_id}.manual-review.json"
         checkpoint(runner)
