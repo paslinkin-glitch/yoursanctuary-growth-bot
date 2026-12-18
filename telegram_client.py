@@ -16,6 +16,20 @@ log = logging.getLogger(__name__)
 class TelegramError(RuntimeError):
     """Ошибка Telegram без утечки токена в текст исключения."""
 
+    def __init__(self, message, *, code="telegram_error", http_status=None, api_code=None, network_type=None):
+        super().__init__(message)
+        self.diagnostic = {"code": code, "http_status": http_status, "api_code": api_code, "network_type": network_type}
+
+
+def delivery_diagnostic(exc, stage):
+    """Only controlled labels and numeric codes; never exception text, URLs or payloads."""
+    result = {"stage": stage, "error_type": type(exc).__name__}
+    if isinstance(exc, TelegramError):
+        result.update({k: v for k, v in exc.diagnostic.items() if v is not None})
+        if getattr(exc, "delivery_stage", None):
+            result["stage"] = exc.delivery_stage
+    return result
+
 
 class TelegramAPI:
     def __init__(self, token: str, channel_id: str, admin_chat_id: str):
@@ -67,14 +81,14 @@ class TelegramAPI:
                 if attempt + 1 < attempts:
                     time.sleep(2 + attempt * 2)
                     continue
-                raise TelegramError(f"Сеть Telegram недоступна: {last_error}") from None
+                raise TelegramError(f"Сеть Telegram недоступна: {last_error}", code="network_error", network_type=type(exc).__name__) from None
 
             try:
                 data = response.json()
             except ValueError:
                 snippet = response.text[:200].replace("\n", " ")
                 raise TelegramError(
-                    f"Telegram вернул не-JSON (HTTP {response.status_code}): {snippet}"
+                    f"Telegram вернул не-JSON (HTTP {response.status_code}): {snippet}", code="non_json_response", http_status=response.status_code
                 ) from None
 
             if data.get("ok"):
@@ -89,7 +103,7 @@ class TelegramAPI:
             if response.status_code >= 500 and attempt + 1 < attempts:
                 time.sleep(3 + attempt * 2)
                 continue
-            raise TelegramError(f"{method}: {description}")
+            raise TelegramError(f"{method}: {description}", code="api_rejected", http_status=response.status_code, api_code=data.get("error_code") if type(data.get("error_code")) is int else None)
 
         raise TelegramError(f"{method}: {last_error or 'не удалось выполнить запрос'}")
 
@@ -297,42 +311,62 @@ class TelegramAPI:
         from urllib.parse import quote
         p=Path(path)
         if self.api_base != "https://api.telegram.org" or not self.admin_chat_id or not self.admin_chat_id.lstrip("-").isdigit():
-            raise TelegramError("Оригинал разрешено отправлять только в известный личный Telegram")
-        chat=self.get_chat(self.admin_chat_id)
+            raise TelegramError("Оригинал разрешено отправлять только в известный личный Telegram", code="invalid_private_destination")
+        try:
+            chat=self.get_chat(self.admin_chat_id)
+        except Exception as exc:
+            if isinstance(exc, TelegramError): exc.delivery_stage = "verify_private_chat"
+            log.error("TELEGRAM_DELIVERY_FAILURE %s", delivery_diagnostic(exc, "verify_private_chat"))
+            raise
         if chat.get("type") != "private" or str(chat.get("id")) != self.admin_chat_id:
-            raise TelegramError("Получатель не является личным чатом владельца")
+            raise TelegramError("Получатель не является личным чатом владельца", code="private_chat_mismatch")
         data=p.read_bytes()
         if not data or len(data)>19_000_000 or hashlib.sha256(data).hexdigest()!=expected_sha256:
-            raise TelegramError("Файл изменился или превышает проверяемый лимит")
+            raise TelegramError("Файл изменился или превышает проверяемый лимит", code="local_hash_or_size_mismatch")
         if len(caption.encode("utf-16-le"))//2 > 600:
-            raise TelegramError("Подпись не соответствует манифесту")
+            raise TelegramError("Подпись не соответствует манифесту", code="caption_size_limit")
         payload={"chat_id":self.admin_chat_id,"caption":caption,"disable_content_type_detection":"true"}
         if reply_markup is not None:
             payload["reply_markup"]=json.dumps(reply_markup,ensure_ascii=False)
         # Must be invoked only after the full gate; sendDocument preserves the original.
-        res=self.api_call("sendDocument",payload,files={"document":(p.name,data,"application/octet-stream")},timeout=100)
+        try:
+            res=self.api_call("sendDocument",payload,files={"document":(p.name,data,"application/octet-stream")},timeout=100)
+        except Exception as exc:
+            if isinstance(exc, TelegramError): exc.delivery_stage = "send_document"
+            log.error("TELEGRAM_DELIVERY_FAILURE %s", delivery_diagnostic(exc, "send_document"))
+            raise
         obj=res.get("document") or {}
         mid=res.get("message_id")
         if not isinstance(mid,int) or not obj.get("file_id"):
-            raise TelegramError("Отправка не подтверждена; не повторять")
+            exc = TelegramError("Отправка не подтверждена; не повторять", code="missing_message_or_file_id")
+            exc.delivery_stage = "upload_receipt"
+            raise exc
+        stage = "get_file_metadata"
         try:
             meta=self.api_call("getFile",{"file_id":obj["file_id"]},timeout=30)
             fp=meta.get("file_path") or ""
             if not fp or fp.startswith("/") or ".." in fp.split("/") or any(c in fp for c in "\\?#"):
-                raise TelegramError("Не удалось подтвердить оригинал")
+                raise TelegramError("Не удалось подтвердить оригинал", code="invalid_file_path")
             url="https://api.telegram.org/file/bot"+self.token+"/"+quote(fp,safe="/")
+            stage = "download_original"
             downloaded=self.session.get(url,timeout=(10,60),allow_redirects=False,stream=True)
             with downloaded:
-                if downloaded.status_code!=200:raise TelegramError("Не удалось прочитать оригинал")
+                if downloaded.status_code!=200:raise TelegramError("Не удалось прочитать оригинал", code="download_http_error", http_status=downloaded.status_code)
                 digest=hashlib.sha256(); count=0
                 for chunk in downloaded.iter_content(chunk_size=131072):
                     count+=len(chunk)
-                    if count>19_000_000:raise TelegramError("Проверяемый файл слишком большой")
+                    if count>19_000_000:raise TelegramError("Проверяемый файл слишком большой", code="download_size_limit")
                     digest.update(chunk)
+            stage = "verify_original_hash"
             if count!=len(data) or digest.hexdigest()!=expected_sha256:
-                raise TelegramError("Контрольная сумма не совпала")
-        except Exception:
-            raise TelegramError(f"Сообщение №{mid} принято Telegram, оригинал не подтверждён; не повторять") from None
+                raise TelegramError("Контрольная сумма не совпала", code="hash_or_size_mismatch")
+        except Exception as exc:
+            diagnostic = delivery_diagnostic(exc, stage)
+            log.error("TELEGRAM_DELIVERY_FAILURE %s", diagnostic)
+            wrapped = TelegramError(f"Сообщение №{mid} принято Telegram, оригинал не подтверждён; не повторять")
+            wrapped.diagnostic = {k: v for k, v in diagnostic.items() if k != "stage"}
+            wrapped.delivery_stage = stage
+            raise wrapped from None
         return {"message_id":mid,"file_id":obj["file_id"],"file_unique_id":obj.get("file_unique_id"),
                 "sha256":expected_sha256,"verified_bytes":count,"private_chat_verified":True}
 
