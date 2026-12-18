@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 import design_reference as dr
 import media_pipeline as mp
 import media_production as prod
-from cloud_visual_qa import exact_hash
+from cloud_visual_qa import exact_hash, image_uri
 from stock_media import StockCandidate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -165,6 +165,38 @@ class ReelIntegrationTests(unittest.TestCase):
         self.assertIn("Владелец явно просит окно", reviewer.prompts[0])
         self.assertIn("Справочная карта MDS 3.0", reviewer.prompts[0])
         self.assertEqual(len(result["edit_plan"]), 2)
+
+    def test_planner_prompt_fits_visual_worker_limit(self):
+        by = {
+            index: {"observation": "Длинное видимое наблюдение " * 80,
+                    "roles": ["hook", "transition", "resolution"]}
+            for index in range(6)
+        }
+        selectable = list(range(6))
+        feasible = [(0, 5), (0, 1, 5), (0, 2, 5), (0, 3, 5), (0, 4, 5)]
+        uri = image_uri(Image.new("RGB", (16, 16), (40, 40, 40)), (16, 16))
+        images = [uri] * 6
+        task = "Обязательное поручение владельца: " + ("Длинный бриф " * 300)
+        history = "H" * 5000
+        ref = "R" * 5000
+        card = dr.select_reel_template("ad", "До следующего звонка, рабочая пауза")
+
+        class Capture:
+            def request(self, prompt, images):
+                self.prompt = prompt
+                raise RuntimeError("STOP")
+
+        reviewer = Capture()
+        with self.assertRaisesRegex(RuntimeError, "STOP"):
+            prod.choose_video_plan(
+                reviewer, [], by, selectable, feasible, images, task, history, ref, "ad",
+                plan_title="Тихий вечер", plan_subtitle="Длинный подзаголовок " * 50,
+                plan_brand="Твое пространство", planning_feedback="Длинный отзыв " * 200,
+                advisory_template=card,
+            )
+        self.assertLessEqual(len(reviewer.prompt), 13900)
+        self.assertIn("Справочная карта MDS 3.0", reviewer.prompt)
+        self.assertIn("Длинный бриф", reviewer.prompt)
 
     def test_incomplete_plan_retry_keeps_same_packet_and_card(self):
         class Review:

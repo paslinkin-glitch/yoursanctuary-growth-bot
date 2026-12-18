@@ -235,11 +235,6 @@ def prompt_reference(template: Optional[Dict[str, Any]], kind: str) -> str:
             "name": template.get("name"),
             "arc": template.get("arc"),
             "beats": beats,
-            "join": template.get("join"),
-            "look": template.get("look"),
-            "alt": template.get("alt"),
-            "test": template.get("test"),
-            "text_position_hint": template.get("text_position_hint"),
             "style": template.get("style") or {},
         }
         return (
