@@ -1,0 +1,205 @@
+{
+  "update_id": 318525822,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Ролик №318525822 не получился.\nОстановился: недоступна независимая проверка.\nПопробовал: поисковых циклов 2, планов 3, сборок 0.\nПоследняя ошибка: Попытка 2, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый.\nИспользовал атмосферный монтаж как fallback.\nНужно повторить запуск, когда независимая проверка будет доступна.",
+  "tokens_used": 30420,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1493,
+      "completion_tokens": 184,
+      "total_tokens": 1677,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1059,
+      "completion_tokens": 93,
+      "total_tokens": 1152,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1803,
+      "completion_tokens": 114,
+      "total_tokens": 1917,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1803,
+      "completion_tokens": 194,
+      "total_tokens": 1997,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1803,
+      "completion_tokens": 199,
+      "total_tokens": 2002,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1803,
+      "completion_tokens": 139,
+      "total_tokens": 1942,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1803,
+      "completion_tokens": 238,
+      "total_tokens": 2041,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1803,
+      "completion_tokens": 145,
+      "total_tokens": 1948,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1803,
+      "completion_tokens": 166,
+      "total_tokens": 1969,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1803,
+      "completion_tokens": 153,
+      "total_tokens": 1956,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 5548,
+      "completion_tokens": 342,
+      "total_tokens": 5890,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 5602,
+      "completion_tokens": 327,
+      "total_tokens": 5929,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_review",
+      "attempt": 1
+    }
+  ],
+  "stage_totals": {
+    "route": 1677,
+    "qa_text": 1152,
+    "source_inspection": 15772,
+    "plan_review": 11819
+  },
+  "run_tokens_used": 30420,
+  "token_budget": 80000,
+  "remaining_run_tokens": 49580,
+  "daily_tokens_used": 200840,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 99160,
+  "kind": "video",
+  "blocker": {
+    "uid": 318525822,
+    "stop_reason": "review_unavailable",
+    "reason": "Неполный независимый сценарный допуск (causality_links); новый поиск/монтаж не обоснован",
+    "mode": "montage",
+    "limits": {
+      "search_rounds": 3,
+      "assembly_attempts": 2
+    },
+    "attempts": {
+      "search_rounds": 2,
+      "plan_attempts": 3,
+      "assembly_attempts": 0,
+      "inspected": 9,
+      "usable": 5,
+      "queries": [
+        "train window countryside passing",
+        "moving water nature",
+        "wide nature landscape",
+        "commuter phone rear view",
+        "wind in trees",
+        "hands home detail"
+      ]
+    },
+    "plan_rejections": [],
+    "recovery": [
+      {
+        "stage": "source_search",
+        "action": "new_batch",
+        "round": 1
+      },
+      {
+        "stage": "source_search",
+        "action": "montage_fallback",
+        "round": 2,
+        "reason": "Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый",
+        "usable": 5
+      }
+    ],
+    "rejected": [
+      "Попытка 1, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый",
+      "Попытка 2, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый"
+    ],
+    "title_required": true,
+    "owner_message": "Ролик №318525822 не получился.\nОстановился: недоступна независимая проверка.\nПопробовал: поисковых циклов 2, планов 3, сборок 0.\nПоследняя ошибка: Попытка 2, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый.\nИспользовал атмосферный монтаж как fallback.\nНужно повторить запуск, когда независимая проверка будет доступна."
+  },
+  "causes": [
+    "story",
+    "source",
+    "transport"
+  ]
+}
