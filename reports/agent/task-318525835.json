@@ -1,0 +1,40 @@
+{
+  "update_id": 318525835,
+  "status": "delivery_unconfirmed",
+  "tokens_used": 3040,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1247,
+      "completion_tokens": 168,
+      "total_tokens": 1415,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 748,
+      "completion_tokens": 37,
+      "total_tokens": 785,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 813,
+      "completion_tokens": 27,
+      "total_tokens": 840,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ]
+}
