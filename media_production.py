@@ -273,6 +273,8 @@ def inspect_source(reviewer,candidate,image,task,kind,history=''):
         # Source review is deliberately role-local. A single real shot need
         # not depict the full transition; only the ordered edit must do so.
         base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии после обрезки до 9:16. Отклони клип, если обрезка лишила сцену смысла или отсекла важную часть объекта. Проверь каждый, включая резкость главного объекта и мелкие логотипы на обуви, одежде и в углах. Если виден знак или потерян фокус всего изображения, usable=false. Боке фона допустимо. Поручение владельца и эмоциональная тема (не готовый сценарий): {task[:1300]}. Это НЕ ролик целиком. Финальный сценарий ещё не существует и будет построен после осмотра исходников. Не объявляй придуманный предмет или сцену обязательными. Проверяй соответствие теме и только явным требованиям владельца; обязательный объект/событие, относящийся к целому ролику, может быть в другом клипе. Оцени потенциальные роли видимого материала: hook — выразительное визуальное событие, движение или сильное открытие; transition — видимое изменение или визуальный мост; resolution — выразительный самостоятельный итог, простор, покой или разрешение эмоции. Один клип может подходить для нескольких ролей. Не требуй комнату, героиню, окно или другую конкретную сцену, если владелец не заказал её прямо. Если точного совпадения буквального сюжета нет, допустим комплементарный кадр по теме и эмоции; отказ только по явному обязательному объекту, отсутствию роли или дефекту. Не приписывай движение, которого не видно. Проверь признаки реальной камеры, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции или видимом риске. Лицензия и происхождение проверяются программой, не ищи EXIF в кадрах. Опиши конкретные наблюдаемые объекты, изменение положения/света и композицию. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["<фактическая роль>"],"observation":"конкретные наблюдения"}}. roles — только фактически пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
+    if kind=="video":
+        base+=" В первых 220 знаках observation укажи, куда падает взгляд, что меняется и что мешает (фон, свет, кроп, место под текст). Различай слабость и технический дефект. Не требуй эффектной картинки от связующего плана."
     generated=candidate.provider=="chatgpt_imagegen"
     if not generated and candidate.origin_verified is True:
         base+="\nПроисхождение исходника дополнительно подтверждено на уровне официального поставщика; при визуальном отсутствии признаков генерации не отклоняй только потому, что EXIF не показан в картинке."
@@ -442,6 +444,14 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
     observed=[{"id":ids[i],"observation":_clip_for_prompt(by[i]["observation"],220),"roles":by[i]["roles"]} for i in selectable]
     options={k:["".join(ids[i] for i in seq),CUT_PROFILES[len(seq)].index(profile)+1] for k,(seq,profile) in plans.items()}
     prompt=f"""Ты независимый арт-директор: подбери окончательный сценарий ПОСЛЕ фактического осмотра реальных исходников, не восстанавливай заранее выдуманный сценарий. Бриф владельца и эмоциональная тема: {task[:1600]}. Цель: {purpose}. Входные изображения соответствуют ID в порядке {[ids[i] for i in selectable]}; каждый исходник уже независимо осмотрен: {json.dumps(observed,ensure_ascii=False)}. Варианты [буквы клипов по порядку, номер профиля]. Профили по количеству планов, нумерация с 1: {json.dumps({n:CUT_PROFILES[n] for n in sorted(set(map(len,feasible)))})}. Каждая пара чисел задаёт относительный вес длительности и долю смещения внутри доступного запаса клипа. Выбери ритм и точки входа по видимому действию, обоснуй стыки в feasible_plan. Если монтаж не подходит, отклони. Список ID: {json.dumps(options)}. Из них выбери одну с выразительной завязкой, изменением состояния и самостоятельным финалом. Прямой переход двух клипов допустим, если смысловая драматургия убедительна. Явно обязательные элементы поручения (формат, титр, продукт, эмоция, самостоятельный финал) должны быть выполнены всем сценарием. Буквальные детали сюжета — желательный ориентир: если точного совпадения нет, допустима комплементарная последовательность по теме и эмоции; не требуй отсутствующий предмет и не отклоняй план только из-за него. Не добавляй отсутствующие предметы как обязательные. Проверь единство художественного языка, вертикальную композицию, отсутствие повтора сюжета и смысловую связь с продуктом. История: {history_text}. Датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Не принимай случайный набор красивых кадров. Только JSON со следующими точными ключами: decision (accept/reject/unknown); при accept: sequence_id (один существующий ID из списка), concept (конкретная эмоция, фактически видимое событие и финал), brand_connection (конкретная связь с продуктом), feasible_plan (видимая композиция и мотивированное соединение кадров), catalog_comparison (конкретное отличие от истории); каждое из этих четырёх наблюдений — не менее 25 символов; same_artistic_language (true), no_duplicate_story_or_scene (true), causality_links (массив объектов {{"link":"конкретный видимый переход","strength":"strong|weak"}} по одному на каждый переход; в montage-режиме это эмоциональный или визуальный переход). Верни только перечисленные поля. Выбранный sequence_id уже определяет все параметры нарезки; не добавляй segments/edit_plan. При reject верни только decision и reason с конкретным художественным/сюжетным несоответствием всех доступных вариантов; при unknown только decision и reason, если не можешь проверить. Не подделывай осмотр и не выдавай неполноту ответа за брак исходников."""
+    prompt+=(
+        "\nОт детали к простору. До выбора сравни разные допустимые последовательности, если есть выбор. "
+        "Мысленно убери титр. По какой детали зритель узнаёт ситуацию, что удерживает внимание и как меняется кадр? "
+        "При равной связности выбери вариант с ясным центром внимания и менее отвлекающим фоном. "
+        "В feasible_plan назови конкретную деталь, её развитие и вклад финала. Для каждого link укажи, "
+        "что взгляд подхватывает по обе стороны стыка. Учитывай режим ниже. Не выдумывай сходства. "
+        "Если варианты не выполняют бриф, в reason укажи, какую роль и видимое действие искать взамен."
+    )
     if plan_title or plan_subtitle or plan_brand:
         prompt+=("\nУтверждаемые строки для будущего ролика: "+json.dumps(
             {"титр":plan_title,"подзаголовок":plan_subtitle,"название":plan_brand},ensure_ascii=False)+
@@ -496,13 +506,13 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
         correction="\nПовтори проверку того же пакета. Для монтажа верни только один sequence_id из списка без параметров нарезки. Сохрани все обязательные художественные поля. Исправь поля: "+", ".join(errors)+". Не угадывай."
     raise ReviewServiceUnavailable("Неполный независимый сценарный допуск ("+", ".join(errors)+"); новый поиск/монтаж не обоснован")
 
-def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,history,reference,title,subtitle,brand,*,planning_feedback="",title_required=True,plan_mode="story"):
+def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,history,reference,title,subtitle,brand,*,planning_feedback="",title_required=True,plan_mode="story",seconds=12):
     """Full artistic decision on the storyboard/title proof, before any assembly."""
     if title_required and not str(title or "").strip():
         raise RuntimeError("План без обязательного титра не допускается к арт-рецензии")
     style=_advisory_style(pre)
     preview=reel_plan_preview([candidates[i].local_path for i in selected],pre["edit_plan"],
-                              Path(work)/"plan-preview",title=title,subtitle=subtitle,brand_line=brand,
+                              Path(work)/"plan-preview",total_seconds=seconds,title=title,subtitle=subtitle,brand_line=brand,
                               title_profile=style.get("profile"),color_look=style.get("grade"),
                               text_position=style.get("y"),text_ink=style.get("ink"))
     paths=[preview["storyboard"]]+([preview["title"]] if preview.get("title") else [])
@@ -511,9 +521,9 @@ def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,hist
         with Image.open(path) as im:
             images.append(image_uri(im.convert("RGB"),(1000,1600)))
     prompt=artistic_prompt("video",task,caption,history,reference)
-    prompt+="\n\nЭто предварительная раскадровка ДО сборки, а не готовый ролик. Вход 1 — кадры выбранных планов в порядке монтажа. "
+    prompt+="\n\nЭто предварительная раскадровка ДО сборки, а не готовый ролик. Вход 1 — по строке на план сверху вниз, слева направо начало, середина, конец предполагаемой вырезки. Проверь, что без текста видна перемена. Сравни конец каждой строки с началом следующей. Укажи в style конкретную деталь и перемену. При видимом дефекте укажи в issues номер плана, наблюдение и способ исправления. Не требуй единого фильтра или конкретной оптики. "
     if preview.get("title"):
-        prompt+="Вход 2 — реальный макет титра на одном из кадров. "
+        prompt+="Вход 2 — проба общей вёрстки на середине каждого плана по порядку слева направо, затем вниз. Проверь фон и перекрытие действия на всех пробах. Это не тайминг появления текста. "
     prompt+="Утверждаемый план: "+json.dumps({
         "concept":str(pre.get("concept") or "")[:700],
         "brand_connection":str(pre.get("brand_connection") or "")[:500],
@@ -1228,7 +1238,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         art_evidence=review_reel_plan_art(reviewer,pre,candidates,selected,work,prompt,caption,
                                                          old_context,ref,title,subtitle,brand,
                                                          planning_feedback=planning_feedback,
-                                                         title_required=title_required,plan_mode=plan_mode)
+                                                         title_required=title_required,plan_mode=plan_mode,seconds=seconds)
                         pre["plan_art_review"],pre["plan_preview"]=art_evidence
                         retained_plan=(pre,pre_ref,by,usable,selected)
                     gate_assert(pre["plan_art_review"].get("design_verdict")=="pass" and
@@ -1262,7 +1272,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         gate_assert(exact_hash(path)==resume["sha"],"Оригинал изменён")
                         meta["continuity"]=verify_video_continuity(path)
                     else:
-                        seconds=reel_control.choose_duration(reel_control.available(tracker),fixed,bool(title or brand),len(stock),
+                        seconds=reel_control.choose_duration(reel_control.available(tracker),seconds,bool(title or brand),len(stock),
                                                             overhead=reel_control.repair_reserve())
                         if not seconds:raise TokenBudgetExceeded("План не помещается в остаток бюджета проверки")
                         tracker.ensure_available(reel_control.reserve(seconds,bool(title or brand),len(stock))+reel_control.repair_reserve())
