@@ -1,0 +1,388 @@
+{
+  "update_id": 318525832,
+  "draft_id": "d318525832_57d719cc",
+  "prompt": "Подготовь рилс для инстаграмм",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "slow motion hand opening curtain light",
+      "quiet morning room window nature",
+      "calm breath evening atmosphere"
+    ],
+    "visual_title": "Тихий переход",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "Спокойное облегчение и ощущение внутреннего простора: показать смену состояния через движение и атмосферу, без сценария и персонажей до отбора кадров.",
+    "brand_connection": "Мягко связать ощущение простора и паузы с идеей личного пространства «Твое пространство».",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-18T12:19:00.580567+00:00"
+    }
+  },
+  "tokens_used": 3017,
+  "run_tokens_used": 3017,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1389,
+    "draft": 782,
+    "qa_text": 846
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1247,
+      "completion_tokens": 142,
+      "total_tokens": 1389,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 739,
+      "completion_tokens": 43,
+      "total_tokens": 782,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 819,
+      "completion_tokens": 27,
+      "total_tokens": 846,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "6c3ecad35e67237ca4c48a24678265e5325a9b20f154de7986e513babf70e080",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 134
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "deepseek-chat",
+        "provider": "deepseek",
+        "score": 9,
+        "issues": [],
+        "tokens": 846,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 5259682
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 5259682,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-c6r0njaq/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          41,
+          57,
+          108
+        ],
+        "edge_energy": 3.69,
+        "bytes": 184054
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "a53edf3cdc8fc718a34d2b18f3a76b3c763047c253419eecd13fc1d0104bfac1",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-213423/",
+      "license": "Pixabay Content License",
+      "author": "TungArt7",
+      "sha256": "f0304ef9c61070cd57028c63cbf17c6a11e0e253cdcf942903e8af160082e4db"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/contemplative-woman-enjoying-the-sun",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "39f4d69a609b6c47c8a2dfcf70ee7df69b0ad603eb622d71cf8f1d184e43e3f7"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion hand opening curtain light"
+    },
+    {
+      "provider": "mixkit",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://mixkit.co/free-stock-video/motion/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://pixabay.com/videos/search/?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 17 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-213423/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "f0304ef9c61070cd57028c63cbf17c6a11e0e253cdcf942903e8af160082e4db"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://coverr.co/s?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://dareful.com/?s=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion hand opening curtain light"
+    },
+    {
+      "provider": "beachfront",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://www.beachfrontbroll.com/search?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "quiet morning room window nature",
+      "search_url": "https://coverr.co/s?q=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/contemplative-woman-enjoying-the-sun",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "39f4d69a609b6c47c8a2dfcf70ee7df69b0ad603eb622d71cf8f1d184e43e3f7"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet morning room window nature",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "quiet morning room window nature",
+      "search_url": "https://dareful.com/?s=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet morning room window nature"
+    },
+    {
+      "provider": "beachfront",
+      "query": "quiet morning room window nature",
+      "search_url": "https://www.beachfrontbroll.com/search?q=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "quiet morning room window nature",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet morning room window nature"
+    },
+    {
+      "provider": "mixkit",
+      "query": "quiet morning room window nature",
+      "search_url": "https://mixkit.co/free-stock-video/morning/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet morning room window nature",
+      "search_url": "https://pixabay.com/videos/search/?q=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm breath evening atmosphere"
+    },
+    {
+      "provider": "beachfront",
+      "query": "calm breath evening atmosphere",
+      "search_url": "https://www.beachfrontbroll.com/search?q=calm+breath+evening+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 377
+}
