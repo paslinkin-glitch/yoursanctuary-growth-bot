@@ -22,7 +22,57 @@ from stock_media import OWNER_REJECTED_SHA256
 
 
 
-def _rank_reels(candidates, count, queries, seconds, work, prompt):
+
+# Measured on the delivered exports. These are observations, not owner votes.
+_BASELINE = {
+    318525826: ("Тише, чем кажется", ["light_jump"]),
+    318525832: ("Тихий переход", ["portrait_overlap"]),
+    318525837: ("Тишина перед началом", ["dark_end", "still_end"]),
+}
+
+def _recent_reels():
+    rows = []
+    for path in sorted(REPORTS.glob("task-*-*.manual-review.json"), reverse=True):
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+            if row.get("kind") != "video" or row.get("delivery_status") != "verified":
+                continue
+            uid = int(row["update_id"])
+            title, flags = _BASELINE.get(uid, ("", []))
+            meta = row.get("render_meta", {})
+            rows.append((uid, meta.get("selection", {}).get("title", title),
+                         row.get("caption",""), meta.get("art_signals", {}).get("flags", flags)))
+            if len(rows) == 8:
+                break
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return rows
+
+def _weights(rows):
+    return {key:sum(key in flags for _,_,_,flags in rows[:5])
+            for key in ("light_jump","dark_end","still_end","portrait_overlap")}
+
+def _art_signals(path, cuts):
+    # Estimate tonal discontinuity and motion on the exact final export.
+    raw = subprocess.check_output(["ffmpeg","-nostdin","-v","error","-i",str(path),
+        "-vf","scale=54:96,format=gray","-f","rawvideo","-"],timeout=45)
+    size = 54*96
+    frames = [raw[i:i+size] for i in range(0,len(raw)-size+1,size)]
+    indices = [round(t*30) for t in cuts if 0 < round(t*30) < len(frames)]
+    end = frames[indices[-1] if indices else len(frames)//2:]
+    if len(end)<2:
+        return {"flags":[], "measured":False}
+    jump = max((abs(sum(frames[i])-sum(frames[i-1]))/size for i in indices),default=0)
+    dark = sum(v<32 for frame in end for v in frame)/(size*len(end))
+    motion = sum(abs(a-b) for x,y in zip(end,end[1:]) for a,b in zip(x,y))/(size*(len(end)-1))
+    flags = []
+    if jump>70: flags.append("light_jump")
+    if dark>.60: flags.append("dark_end")
+    if motion<.30 and len(end)>=120: flags.append("still_end")
+    return {"measured":True,"flags":flags,"max_cut_luma_delta":round(jump,2),
+            "end_dark_fraction":round(dark,3),"end_motion":round(motion,3)}
+
+def _rank_reels(candidates, count, queries, seconds, work, prompt, history=()):
     """Bounded ranking using stock labels and existing 9:16 samples, never a visual verdict."""
     if len(candidates) < count:
         return
@@ -30,6 +80,7 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt):
     def words(value):
         return set(re.findall(r"[a-zа-яё]{3,}", str(value).lower())) - {
             "the","and","with","slow","motion","video","beautiful","calm","quiet","atmosphere"}
+    weights = _weights(history)
     topics = [words(q) for q in queries]
     nature = words("sea ocean forest mountain mountains hills lake sunrise sunset field meadow sky beach landscape coast valley horizon woodland waterfall path river")
     detail = words("hand hands curtain curtains window coffee book cup closeup macro droplets detail ripples")
@@ -39,23 +90,27 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt):
     for c in candidates:
         tags = words(f"{c.title} {c.tags} {c.page_url.split('/')[-1]}")
         levels = []
+        pixels = []
         for index in (1, 2, 3):
             frame = work / f"source-{c.sha256[:10]}-{index}.jpg"
             if frame.is_file():
                 with Image.open(frame) as im:
-                    levels.append(ImageStat.Stat(im.convert("L").resize((36,64))).mean[0])
+                    sample = im.convert("L").resize((36,64))
+                    pixels.append(sample.tobytes())
+                    levels.append(ImageStat.Stat(sample).mean[0])
         match = [min(3,len(tags & q)) for q in topics]
         base = 3 * max(match,default=0)
         if tags & portrait and not requested_person:
-            base -= 6
+            base -= 6 + min(3,weights["portrait_overlap"])
         if levels and max(levels) < 32:
             base -= 4
-        rows.append((tags, levels, match, base))
+        still = len(pixels)>1 and all(sum(abs(a-b) for a,b in zip(x,y))/len(x)<3 for x,y in zip(pixels,pixels[1:]))
+        rows.append((tags, levels, match, base, still))
     beam = [(0, ())]
     for pos in range(count):
         pool = []
         for score, seq in beam:
-            for j, (tags, levels, match, base) in enumerate(rows):
+            for j, (tags, levels, match, base, still) in enumerate(rows):
                 if j in seq:
                     continue
                 value = score + base
@@ -65,11 +120,16 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt):
                     value += 3
                 if pos == count-1 and tags & nature:
                     value += 4
+                if pos == count-1 and levels:
+                    if not re.search(r"темн|тёмн|ночн|силуэт",prompt,re.I) and sum(levels)/len(levels)<45:
+                        value -= 2 * weights["dark_end"]
+                    if still and not re.search(r"статич|неподвиж",prompt,re.I):
+                        value -= weights["still_end"]
                 if seq:
-                    previous, light, _, _ = rows[seq[-1]]
+                    previous, light, _, _, _ = rows[seq[-1]]
                     value += min(3, len(tags & previous))
                     if light and levels:
-                        value -= abs(light[-1]-levels[0])/30
+                        value -= abs(light[-1]-levels[0])/30 * (1 + .4*weights["light_jump"])
                 pool.append((value,seq+(j,)))
         beam = sorted(pool,key=lambda item:-item[0])[:64]
     # Preserve a duration-feasible fallback if the top sequences are too short.
@@ -127,6 +187,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     searches=[]; candidates=[]; completed=set(); tried=set(); attempts=0; failures=[]
     attempted_hashes=set(excluded); attempted_refs=list(refs)
     limit=2 if kind=="video" else 3
+    history = _recent_reels() if kind=="video" else []
     selected=None
     with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
         work=Path(tmp)
@@ -155,7 +216,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     failures.append(str(exc)[:180])
             if kind=="photo" and len(completed)<2:
                 continue
-            choices = (_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt)
+            choices = (_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt,history)
                        if kind=="video" else ((pair,None) for pair in itertools.combinations(candidates,count)))
             for choice,rank_score in choices:
                 key=tuple(sorted(c.sha256 for c in choice))
@@ -200,6 +261,12 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     gate_assert(tech.passed,"Технический брак: "+"; ".join(tech.issues))
                     gate_assert(path.stat().st_size<=19_000_000 and exact_hash(path)==tech.artifact_sha256,
                                 "Лимит Telegram или SHA файла не подтверждён")
+                    if kind=="video":
+                        try:
+                            meta["art_signals"]=_art_signals(path,meta.get("cut_times",[]))
+                        except (OSError,subprocess.SubprocessError,ValueError,TypeError):
+                            meta["art_signals"]={"measured":False,"flags":[]}
+                        meta["history_weights"]=_weights(history)
                     selected=list(choice)
                     break
                 except Exception as exc:
