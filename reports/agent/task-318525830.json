@@ -1,0 +1,332 @@
+{
+  "update_id": 318525830,
+  "draft_id": "d318525830_3bede502",
+  "prompt": "Подготовь изображение для публикации в инстаграмм",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "calm morning light window interior",
+      "quiet nature water surface reflection",
+      "soft atmospheric minimal landscape"
+    ],
+    "visual_title": "Тихое утро",
+    "visual_subtitle": "свет входит первым",
+    "needs_text_caption": true,
+    "concept": "Спокойный кадр с мягким естественным светом и ощущением паузы перед началом дня: пространство, в котором легко дышится.",
+    "brand_connection": "«Твое пространство» — про личное место тишины и перехода, где свет и природа возвращают внимание к себе без лишних слов."
+  },
+  "tokens_used": 2959,
+  "run_tokens_used": 2959,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1264,
+    "draft": 786,
+    "qa_text": 909
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1115,
+      "completion_tokens": 149,
+      "total_tokens": 1264,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 731,
+      "completion_tokens": 55,
+      "total_tokens": 786,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 834,
+      "completion_tokens": 75,
+      "total_tokens": 909,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "6c3ecad35e67237ca4c48a24678265e5325a9b20f154de7986e513babf70e080",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 177
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "deepseek-chat",
+        "provider": "deepseek",
+        "score": 9,
+        "issues": [],
+        "tokens": 909,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          44,
+          128,
+          240
+        ],
+        "edge_energy": 7.33,
+        "bytes": 1549114
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "f968657f1a2d9365f6192418dd68e368c0dd59016f80110f63f0c8964ac02f8e",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/shadow-morning-window-187753/",
+      "license": "Pixabay Content License",
+      "author": "40799",
+      "sha256": "3d1d80e08a69f16707fa3e793417c7eb80672aaca01b7f740d66b701089be9c8"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "calm morning light window interior",
+      "search_url": "https://pixabay.com/images/search/?q=calm+morning+light+window+interior",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/shadow-morning-window-187753/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "3d1d80e08a69f16707fa3e793417c7eb80672aaca01b7f740d66b701089be9c8"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm morning light window interior"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm morning light window interior"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm morning light window interior"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm morning light window interior"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm morning light window interior",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+morning+light+window+interior",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm morning light window interior"
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet nature water surface reflection",
+      "search_url": "https://pixabay.com/images/search/?q=quiet+nature+water+surface+reflection",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/leaf-nature-leaves-plant-fall-10098317/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "5e18c60999660417ad8409c1520ba8c0ae31bd020dda150655e05715eaae55aa"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet nature water surface reflection"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet nature water surface reflection"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet nature water surface reflection"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet nature water surface reflection"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet nature water surface reflection",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+nature+water+surface+reflection",
+      "completed": true,
+      "observation": "Official API returned 11 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Forest_Waterfall_and_Reflections_%5Eexplore_-_Flickr_-_Carlos_Eduardo_Joos.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Moonlit_Reflections.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Barn_swallow_Reflection.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Elegance_in_Motion_Black-winged_Stilts_on_Emerald_Waters_(53124366091).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Elegance_in_Motion_Black-winged_Stilts_on_Emerald_Waters_(53124852088).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Echoes_Beneath_the_Rain-Stained_Stone.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Rzeka_Brynica_na_wysoko%C5%9Bci_osiedla_Piast%C3%B3w,_Sosnowiec,_2024_KsP_083.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Georgia,_Abkhasia,_Gagra_-_%D0%A2%D1%80%D0%B5%D1%82%D1%8C%D1%8F,_%D0%9E%D1%87%D0%B5%D0%BD%D1%8C_%D0%BC%D0%B0%D0%BB%D0%B5%D0%BD%D1%8C%D0%BA%D0%B0%D1%8F_%D0%A0%D0%B8%D1%86%D0%B0_WMID4203492.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Ukraine,_Poltavska,_Myrhorod,_vulytsia_Ukrainska_-_Health_centre_Myrhorod_(Myrhorod)_WMID2610866.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Lake_with_forest_landscape.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Golden_whispers_over_the_Buriganga_%E2%80%94_where_the_sun_kisses_the_river,_and_the_boats_sail_through_liquid_gold.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet nature water surface reflection"
+    },
+    {
+      "provider": "pixabay",
+      "query": "soft atmospheric minimal landscape",
+      "search_url": "https://pixabay.com/images/search/?q=soft+atmospheric+minimal+landscape",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/fog-tree-cloudy-foggy-mist-nature-240075/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "6da876444b4eeb6af96f04348864e351a2f233ee078657e535798825e9e5180a"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "soft atmospheric minimal landscape"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "soft atmospheric minimal landscape"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "soft atmospheric minimal landscape"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "soft atmospheric minimal landscape"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "soft atmospheric minimal landscape",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=soft+atmospheric+minimal+landscape",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 371
+}
