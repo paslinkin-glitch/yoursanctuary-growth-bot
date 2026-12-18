@@ -296,13 +296,34 @@ def fallback_route_prompt(prompt: str) -> Dict[str, Any]:
     }
 
 
+
+def _reel_editorial_hint():
+    """Use only repeated vocabulary, never inject prior prompts or captions."""
+    from collections import Counter
+    try:
+        from manual_media_preview import _recent_reels
+        rows = _recent_reels()
+        counts = Counter()
+        for _, title, caption, _ in rows:
+            tokens = re.findall(r"[а-яё]{4,}", (title+" "+caption).casefold())
+            counts.update(sorted({"тишина/тише/тихий" if re.match("тих|тиш",w) else w
+                            for w in tokens if w not in {"когда","только","этот","тебя","если","чтобы","которой"}}))
+        repeated = [word for word,n in counts.most_common(8) if n>=2]
+        if not repeated:
+            return ""
+        return ("\nВ недавних Reels повторяются слова «"+", ".join(repeated)+"». "
+                "Избегай их в авторском титре и подписи. Дай одну конкретную, естественную фразу. "
+                "Сохраняй заданные владельцем слова и смысл.\n")
+    except (ImportError, OSError, ValueError, TypeError, AttributeError):
+        return ""
+
 def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     base = fallback_route_prompt(prompt)
     signals = reel_signal_context() if base["kind"]=="video" else None
     if not router.has_text_model:
         return base
     try:
-        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM, "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=750 if base["kind"] in {"photo","video"} else None)
+        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM + (_reel_editorial_hint() if base["kind"]=="video" else ""), "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=750 if base["kind"] in {"photo","video"} else None)
         parsed = extract_json_object(res.text)
         kind = str(parsed.get("kind") or base["kind"]).lower()
         if kind not in {"text", "photo", "video"}:
@@ -371,6 +392,7 @@ def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> 
     user_msg = (
         f"Поручение владельца: {prompt}\n"
         f"Формат: {route_info['kind']} ({limit_hint}).\n"+
+        (_reel_editorial_hint() if route_info["kind"]=="video" else "")+
         (("Эмоциональная тема до отбора клипов: " if route_info["kind"]=="video" else "Замысел медиа: ")+str(route_info.get("concept") or "")+"\n" if route_info["kind"] in {"photo","video"} else "")+
         ("Напиши ТОЛЬКО короткую подпись к будущему медиаматериалу, не описание задания и не план. Сам визуал будет подготовлен отдельно. Для видео не описывай конкретный кадр или событие, если это не прямо потребовал владелец. Не более 350 символов. Законченная мысль, без служебных пояснений. "+caption_policy_instruction(policy) if is_media else "Напиши готовый текст (без пояснений и без кавычек).")
     )
