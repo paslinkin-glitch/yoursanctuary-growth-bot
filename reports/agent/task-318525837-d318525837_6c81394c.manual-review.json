@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -472,5 +472,11 @@
       "author": "Coverr",
       "sha256": "835d04a5382131b7ea94789af849b60f6f60e270b4fa11402c5627725c6a4a1d"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 387,
+    "sha256": "a721a28c8b3a9b40b8546e8444c5eca04b000f851e0996da3e0995ef76103348",
+    "verified_bytes": 8106851,
+    "private_chat_verified": true
+  }
 }
