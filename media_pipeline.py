@@ -351,6 +351,7 @@ def _render_title_overlay_png(
     samples=(),
     typography_revision=0,
     title_profile=None,
+    size_factor=1.0,
     text_position=None,
     text_ink=None,
 ) -> Path:
@@ -366,6 +367,7 @@ def _render_title_overlay_png(
     def fit_rows(text, font_key, sizes, limit, *, tracking_em=0.0):
         if not text.strip():
             return []
+        sizes=[round(v*size_factor) for v in sizes] if text==title else sizes
         for size in range(sizes[0], sizes[1]-1, -4):
             font = _load_font(FONTS[font_key], size)
             tracking = tracking_em * size
@@ -649,6 +651,9 @@ def build_video_reel(
     brand_line: str = "Твое пространство",
     total_seconds: float = 10.0,
     edit_plan=None,
+    locked_timeline=None,
+    size_factor=1.0,
+    exposure=0.0,
     edit_revision=0,
     typography_revision=0,
     cache_dir: Path | str | None = None,
@@ -681,32 +686,40 @@ def build_video_reel(
 
     if len(valid_clips)!=len(clip_paths):raise RuntimeError("Утрачен один из проверенных исходников")
     grade,look_name=_reel_look(color_look)
-    scans=[black_intervals(p,source=True,duration=duration,look=color_look) for p,duration in valid_clips]
-    windows=[longest_clean_window(scan) for scan in scans]
-    clean_clips=[(p,b-a) for (p,_),(a,b) in zip(valid_clips,windows)]
-    if edit_revision and edit_plan:
-        edit_plan=[{**r,"start_fraction":1-float(r["start_fraction"])} for r in edit_plan]
-    timeline=reel_timeline(clean_clips,total_seconds,edit_plan)
-    # Probe only the opening around the approved in-point, without audio or synthesis.
-    from reel_control import best_opening
-    opening=timeline[0]
-    start,end=windows[0]
-    left=max(0,opening["start"]-1.25)
-    span=min(end-start-left,opening["duration"]+2.5)
-    raw=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-ss",str(start+left),
-        "-i",str(valid_clips[0][0]),"-t",str(span),"-an","-vf",
-        "fps=4,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
-        "-f","rawvideo","-"],timeout=45)
-    samples=[raw[i:i+2304] for i in range(0,len(raw)-2303,2304)]
-    proposed=opening["start"]
-    offset=left+best_opening(samples,opening["duration"],proposed-left)
-    if abs(offset-proposed)<=1 and offset+opening["duration"]+.1<=end-start:
-        opening["start"]=offset
-    opening["motion_adjustment_seconds"]=round(opening["start"]-proposed,3)
-    for row,(a,b),scan in zip(timeline,windows,scans):
-        row["start"]=round(row["start"]+a,3)
-        row["source_clean_window"]=[round(a,3),round(b,3)]
-        row["source_black_intervals"]=scan["black_intervals"]
+    if locked_timeline is not None:
+        timeline=[dict(row) for row in locked_timeline]
+        if len(timeline)!=len(valid_clips) or sum(row["frames"] for row in timeline)!=round(total_seconds*30):
+            raise RuntimeError("Не удалось сохранить исходный монтаж")
+        for row,(_,length) in zip(timeline,valid_clips):
+            if row["start"]<0 or row["start"]+row["duration"]>length+.05 or abs(row["duration"]*30-row["frames"])>.05:
+                raise RuntimeError("Исходная точка монтажа недоступна")
+    else:
+        scans=[black_intervals(p,source=True,duration=duration,look=color_look) for p,duration in valid_clips]
+        windows=[longest_clean_window(scan) for scan in scans]
+        clean_clips=[(p,b-a) for (p,_),(a,b) in zip(valid_clips,windows)]
+        if edit_revision and edit_plan:
+            edit_plan=[{**r,"start_fraction":1-float(r["start_fraction"])} for r in edit_plan]
+        timeline=reel_timeline(clean_clips,total_seconds,edit_plan)
+        # Probe only the opening around the approved in-point, without audio or synthesis.
+        from reel_control import best_opening
+        opening=timeline[0]
+        start,end=windows[0]
+        left=max(0,opening["start"]-1.25)
+        span=min(end-start-left,opening["duration"]+2.5)
+        raw=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-ss",str(start+left),
+            "-i",str(valid_clips[0][0]),"-t",str(span),"-an","-vf",
+            "fps=4,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
+            "-f","rawvideo","-"],timeout=45)
+        samples=[raw[i:i+2304] for i in range(0,len(raw)-2303,2304)]
+        proposed=opening["start"]
+        offset=left+best_opening(samples,opening["duration"],proposed-left)
+        if abs(offset-proposed)<=1 and offset+opening["duration"]+.1<=end-start:
+            opening["start"]=offset
+        opening["motion_adjustment_seconds"]=round(opening["start"]-proposed,3)
+        for row,(a,b),scan in zip(timeline,windows,scans):
+            row["start"]=round(row["start"]+a,3)
+            row["source_clean_window"]=[round(a,3),round(b,3)]
+            row["source_black_intervals"]=scan["black_intervals"]
     segments: List[Path] = []
     boundaries: List[float] = []
     cache_hits = 0
@@ -722,6 +735,7 @@ def build_video_reel(
         light=sum(raw_luma)/len(raw_luma)
         if not idx:anchor_light=light
         shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None else 0.0
+        shift+=exposure
         timeline[idx].update(mean_luma=round(light,1),brightness=round(shift,4))
         # A byte-identical render recipe has the same segment; reuse it across
         # a title-only or one-shot repair instead of re-encoding every clip.
@@ -737,7 +751,7 @@ def build_video_reel(
         seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
             REEL_CROP + ",fps=30,"
-            + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None else "")
+            + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None or exposure else "")
             + "format=yuv420p"
         )
         if cache and seg_path.is_file():
@@ -812,7 +826,7 @@ def build_video_reel(
             "-vf","fps=2,scale=90:160,format=gray","-f","rawvideo","-"],timeout=90)
         samples=[Image.frombytes("L",(90,160),raw[i:i+14400]) for i in range(0,len(raw),14400)]
         if not samples:raise RuntimeError("Нет кадров для компоновки")
-        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line,samples=samples,
+        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line,samples=samples,size_factor=size_factor,
                                                 typography_revision=typography_revision,title_profile=title_profile,
                                                 text_position=text_position,text_ink=text_ink)
         with Image.open(overlay_png) as overlay:
