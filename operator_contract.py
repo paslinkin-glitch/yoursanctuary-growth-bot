@@ -11,7 +11,7 @@ MANIFEST_PATH = Path(__file__).resolve().parent / "agent" / "OPERATOR.md"
 # Only the owner's newer explicit architectural choices override the old runtime references.
 RUNTIME_NOTE = (
     "Актуальное техническое решение владельца: запуск по команде Telegram без "
-    "часового расписания; существующий DeepSeek и независимый Cloudflare-осмотр. Не подключать "
+    "часового расписания; существующий DeepSeek и временный режим ручной визуальной оценки согласно §6 при отключённом Cloudflare. Не подключать "
     "новые платные API. Художественные требования, запреты и правила допуска "
     "OPERATOR.md сохраняются. Недоступную функцию не имитировать."
 )

@@ -81,9 +81,9 @@ REWRITE_SYSTEM = (
 
 
 DEFAULT_REVIEW_WEBHOOK_URL = "https://telegram-review.yoursanctuary-growth.workers.dev"
-# Temporary owner-requested pause of Cloudflare visual inference; not a QA pass.
-CLOUDFLARE_VISION_ENABLED = True
-CLOUDFLARE_VISION_PAUSE_REASON = "Независимая визуальная проверка Cloudflare временно отключена владельцем; допуск медиа невозможен до её восстановления или подключения другого рецензента."
+# Owner-authorized temporary manual visual review mode; no automatic artistic acceptance.
+CLOUDFLARE_VISION_ENABLED = False
+CLOUDFLARE_VISION_PAUSE_REASON = "Независимая визуальная проверка Cloudflare временно отключена владельцем."
 
 
 def _is_valid_worker_url(raw_url: str) -> bool:
@@ -604,10 +604,10 @@ class InstantAgentRunner:
         if short_brief and kind != "video":
             raise RuntimeError("Шаблон короткого поручения Reels требует видеомаршрут")
         draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"
-        if kind in {"photo","video"} and not CLOUDFLARE_VISION_ENABLED:
-            if kind == "video":
-                raise build_reel_blocker(update_id, stop_reason="review_unavailable", reason=CLOUDFLARE_VISION_PAUSE_REASON)
-            raise RuntimeError(CLOUDFLARE_VISION_PAUSE_REASON)
+        if kind in {"photo","video"} and list(REPORTS_DIR.glob(f"task-{update_id}-*.manual-review.json")):
+            raise RuntimeError("Черновик этого поручения уже сохранён; повторное производство запрещено")
+        if resume and not CLOUDFLARE_VISION_ENABLED:
+            raise RuntimeError("Возобновление независимой проверки временно отключено; для нового черновика отправьте новое поручение")
         if kind in {"photo","video"} and not env_bool("YS_MEDIA_PRODUCTION_ENABLED",False):
             raise RuntimeError("Медиаконвейер проходит техническую проверку; выдача ещё не разрешена")
         if kind in {"photo","video"} and (re.search(r"(?i)(фото|картин|изображ|облож)[^.!?]{0,65}(и|\+)\s*(?:ролик|видео|рилс)|(?:ролик|видео|рилс)[^.!?]{0,65}(и|\+)\s*(?:фото|картин|изображ)",prompt)):
@@ -637,7 +637,45 @@ class InstantAgentRunner:
 
         used_hashes = set(extra_used_hashes or set())
 
-        if kind in {"photo","video"}:
+        if kind in {"photo","video"} and not CLOUDFLARE_VISION_ENABLED:
+            from manual_media_preview import prepare_manual_preview
+            artifact_path,media_meta,stock_used,stock_logs,quality_path,prepared_commit,technical=prepare_manual_preview(
+                self,update_id,draft_id,effective_prompt,route_info,caption,text_qa,DRAFTS_MEDIA_DIR,used_hashes)
+            sha=exact_hash(artifact_path)
+            receipt=json.loads(quality_path.read_text(encoding="utf-8"))
+            if receipt["artifact_sha256"]!=sha or receipt["technical_passed"] is not True:
+                raise RuntimeError("Технический допуск точного файла не подтверждён")
+            try:
+                self.d1.finish_task(update_id,"drafted",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=prepared_commit)
+                media_checkpoint(self)
+                notice="Черновик • художественная проверка вручную\n\n"
+                owner_caption=notice+caption
+                while len(owner_caption.encode("utf-16-le"))//2>600:
+                    owner_caption=owner_caption[:-1]
+                proof=self.telegram.send_exact_private_document(artifact_path,sha,owner_caption)
+                if proof["sha256"]!=sha or proof["private_chat_verified"] is not True:
+                    raise RuntimeError("Приватная доставка не подтверждена")
+                receipt["delivery_status"]="verified"
+                receipt["delivery_proof"]={k:proof[k] for k in ("message_id","sha256","verified_bytes","private_chat_verified")}
+                media_dump(quality_path,receipt)
+                media_git("add","-f",str(quality_path))
+                media_git("-c","user.name=sanctuary-bot","-c","user.email=sanctuary-bot@users.noreply.github.com","commit","-m",f"Verify manual preview delivery {draft_id} [skip ci]")
+                media_git("pull","--rebase","--autostash","origin","main")
+                media_git("push","origin","HEAD:main")
+                delivery_commit=media_git("rev-parse","HEAD")
+                admin_msg_id=proof["message_id"]
+                tg_file_id=None
+                self.d1.save_draft(draft_id=draft_id,task_update_id=update_id,kind=kind,caption=caption,
+                    artifact_path=str(quality_path.relative_to(BASE_DIR)),admin_message_id=admin_msg_id,
+                    telegram_file_id=None,status="pending")
+                self.d1.finish_task(update_id,"delivered",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=delivery_commit)
+                qa_report=QAResult(passed=False,kind=kind,artifact_sha256=sha,checks={
+                    "caption":text_qa.checks,"technical":technical,
+                    "visual_independent":{"status":"skipped_owner_override","reason":CLOUDFLARE_VISION_PAUSE_REASON},
+                    "publication":{"status":"not_authorized","reason":"Нужна ручная художественная оценка"} })
+            except Exception as exc:
+                raise MediaDeliveryUncertain("Черновик сохранён; при неопределённой отправке не повторять") from exc
+        elif kind in {"photo","video"}:
             artifact_path,media_meta,stock_used,stock_logs,visual_evidence,quality_path,prepared_commit=prepare_media(
                 self,update_id,draft_id,effective_prompt,route_info,caption,text_qa,DRAFTS_MEDIA_DIR,used_hashes,**({"resume":resume} if resume else {}))
             media_checkpoint(self)
@@ -802,6 +840,9 @@ class InstantAgentRunner:
         file_id = draft.get("telegram_file_id")
         admin_msg_id = draft.get("admin_message_id")
         art_rel = str(draft.get("artifact_path") or "")
+        if art_rel.endswith(".manual-review.json"):
+            self.telegram.send_message(admin,"Публикация не разрешена: черновик ожидает ручного художественного решения владельца.")
+            return {"ok":False,"reason":"manual_review_pending","draft_id":resolved_id}
         art_file = (BASE_DIR / art_rel) if art_rel and not art_rel.endswith(".json") else None
 
         # No verified write-scoped PostZen adapter exists in this repository.
@@ -838,7 +879,7 @@ class InstantAgentRunner:
                 if self.telegram and self.telegram.admin_chat_id:
                     self.telegram.send_message(self.telegram.admin_chat_id, "Не найден черновик для переделки.")
                 return 1
-            if str(draft.get("artifact_path") or "").endswith(".quality.json"):
+            if str(draft.get("artifact_path") or "").endswith((".quality.json",".manual-review.json")):
                 self.telegram.send_message(self.telegram.admin_chat_id,"Чтобы переделать этот оригинал, отправьте новое поручение с нужными изменениями.")
                 return 0
             orig_id = int(draft.get("task_update_id") or payload.get("update_id") or int(time.time()))
@@ -913,7 +954,7 @@ class InstantAgentRunner:
                 seconds=int(match.group(1)) if match else 12
                 title=bool(re.search(r"(?i)реклам|баннер|промо|титр|надпись|заголовок|текст на",admission_prompt))
                 shots=reel_control.shot_count(admission_prompt)
-                required=reel_control.admission(seconds,title,shots) if 8<=seconds<=18 and (shots is None or 2<=shots<=8) else 600
+                required=(reel_control.admission(seconds,title,shots) if CLOUDFLARE_VISION_ENABLED else 4000) if 8<=seconds<=18 and (shots is None or 2<=shots<=8) else 600
                 if reel_resume.requested(raw_prompt):required=4500
                 available=reel_control.available(self.router.tracker)
                 if available<required:

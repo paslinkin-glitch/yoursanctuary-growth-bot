@@ -1,0 +1,154 @@
+"""Owner-authorized technical-only private drafts. No visual verdict or publication."""
+from __future__ import annotations
+
+import itertools
+import json
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+from config import BASE_DIR, env
+from licensed_media import acquire_verified, SourceExhausted
+from media_pipeline import build_video_reel, render_editorial_photo, probe_video
+from media_production import (CAT, REPORTS, checkpoint, dump, gate_assert, git_run,
+    run_cli, forbidden_capture_request, resolve_photo_typography, resolve_video_typography,
+    source_view, retry_stock_queries)
+from cloud_visual_qa import exact_hash
+from operator_contract import text_gate_passed
+from qa_gate import audit_photo, audit_video
+from reel_control import shot_count
+from stock_media import OWNER_REJECTED_SHA256
+
+
+def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_qa,
+                           directory, excluded_hashes=()):
+    gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main",
+                "Черновики только в штатном GitHub исполнителе")
+    gate_assert(text_gate_passed(text_qa) and len(caption.encode("utf-16-le"))//2<=600,
+                "Подпись не прошла контроль")
+    gate_assert(not forbidden_capture_request(prompt), "Захват интерфейса/новый логотип запрещён")
+    gate_assert(not (re.search(r"(?i)\bкарусел[ьияею]\b",prompt) and not re.search(r"(?i)без карусели",prompt)),
+                "Карусель требует отдельного конвейера")
+    kind=route["kind"]
+    gate_assert(kind in {"photo","video"},"Недопустимый тип медиа")
+    if kind=="video":
+        gate_assert(not re.search(r"(?i)(добавь музыку|с музыкой|озвучь|добавь звук)",prompt),
+                    "Добавленное аудио запрещено")
+        m=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
+        seconds=int(m[1]) if m else 10
+        count=shot_count(prompt) or 2
+        gate_assert(8<=seconds<=18 and 2<=count<=8,"Допустимо 8–18 секунд и 2–8 планов")
+        title,subtitle,policy=resolve_video_typography(runner,prompt,route)
+    else:
+        title,subtitle,policy=resolve_photo_typography(runner,prompt,route)
+        count=1
+    gate_assert(not re.search(r"(?i)смени мир свайпом|yoursanctuary",title+" "+subtitle),
+                "Устаревший бренд в титре")
+    brand="Твое пространство" if policy["required"] and re.search(r"(?i)реклам|баннер|промо",prompt) else ""
+    run_cli(["agent/material-catalog.mjs",CAT])
+    catalog=json.loads(CAT.read_text(encoding="utf-8"))
+    excluded=set(excluded_hashes)|set(OWNER_REJECTED_SHA256)
+    refs=[]
+    for entry in catalog["entries"]:
+        excluded.update([entry["artifact_sha256"],*entry["source_sha256s"]])
+        refs.extend(entry["source_refs"])
+    gate_assert(not list(REPORTS.glob(f"task-{uid}-*.quality.json")) and
+                not list(REPORTS.glob(f"task-{uid}-*.manual-review.json")),
+                "Материал уже сохранён; повторное производство запрещено")
+    for old in REPORTS.glob("task-*-*.manual-review.json"):
+        row=json.loads(old.read_text(encoding="utf-8"))
+        excluded.add(row["artifact_sha256"])
+        for item in row["sources"]:
+            excluded.add(item["sha256"])
+            refs.extend([item["page_url"],item["download_url"]])
+    directory.mkdir(parents=True,exist_ok=True)
+    path=directory/(draft_id+(".png" if kind=="photo" else ".mp4"))
+    searches=[]; candidates=[]; completed=set(); tried=set(); attempts=0; failures=[]
+    attempted_hashes=set(excluded); attempted_refs=list(refs)
+    limit=2 if kind=="video" else 3
+    selected=None
+    with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
+        work=Path(tmp)
+        for round_no in range(3):
+            checkpoint(runner)
+            batch=work/f"batch-{round_no}"
+            try:
+                fresh,logs=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],round_no),
+                    kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,
+                    search_round=round_no,video_limit=min(8,max(5,count)))
+            except SourceExhausted as exc:
+                fresh,logs=exc.candidates,exc.searches
+            searches.extend(logs)
+            completed.update(r["provider"] for r in logs if r.get("completed"))
+            for c in fresh:
+                attempted_hashes.add(c.sha256)
+                attempted_refs.extend([c.page_url,c.download_url])
+                try:
+                    gate_assert(c.license_url and c.author and exact_hash(c.local_path)==c.sha256,
+                                "Не подтверждены права или точный исходник")
+                    if kind=="video":
+                        gate_assert(c.origin_verified is True and not c.ai_generated,"Камерное происхождение не подтверждено")
+                    source_view(c,work)  # only real decoding/metrics; no inference
+                    candidates.append(c)
+                except Exception as exc:
+                    failures.append(str(exc)[:180])
+            if kind=="photo" and len(completed)<2:
+                continue
+            for choice in itertools.combinations(candidates,count):
+                key=tuple(c.sha256 for c in choice)
+                if key in tried:continue
+                if kind=="video" and sum(max(0,c.duration-.12) for c in choice)<seconds:
+                    continue
+                if attempts>=limit:break
+                tried.add(key);attempts+=1
+                checkpoint(runner)
+                try:
+                    if kind=="photo":
+                        size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
+                        meta=render_editorial_photo(choice[0].local_path,path,size=size,title=title,
+                                                   subtitle=subtitle,brand_line=brand)
+                        tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
+                    else:
+                        edit=work/f"edit-{attempts}"
+                        meta=build_video_reel([c.local_path for c in choice],path,edit,
+                            title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds)
+                        info=probe_video(path)
+                        gate_assert((info["width"],info["height"],info["codec"])==(1080,1920,"h264")
+                                    and abs(info["duration"]-seconds)<=.25 and meta["clips_used"]==count,
+                                    "Неверный формат, длительность или число планов")
+                        audio=subprocess.check_output(["ffprobe","-v","error","-select_streams","a",
+                            "-show_entries","stream=index","-of","csv=p=0",str(path)],timeout=30)
+                        gate_assert(not audio.strip(),"Найден запрещённый аудиопоток")
+                        gate_assert(not meta["continuity"]["black_intervals"],"Чёрные кадры")
+                        tech=audit_video(path,prompt,caption,None,workdir=edit,used_hashes=excluded)
+                    gate_assert(bool(meta.get("title_bbox_pct"))==bool(policy["required"]),
+                                "Обязательная типографика не отрисована")
+                    gate_assert(tech.passed,"Технический брак: "+"; ".join(tech.issues))
+                    gate_assert(path.stat().st_size<=19_000_000 and exact_hash(path)==tech.artifact_sha256,
+                                "Лимит Telegram или SHA файла не подтверждён")
+                    selected=list(choice)
+                    break
+                except Exception as exc:
+                    path.unlink(missing_ok=True)
+                    failures.append(str(exc)[:180])
+            if selected or attempts>=limit:break
+        gate_assert(selected is not None,"Не удалось собрать технически пригодный черновик: "+"; ".join(failures[-3:]))
+        technical={k:v for k,v in tech.checks.items() if k!="vision_qa"}
+        receipt={"mode":"manual_visual_review","status":"pending_owner_review",
+                 "delivery_status":"prepared","technical_passed":True,"visual_review":"not_performed",
+                 "publication_authorized":False,"artifact_sha256":exact_hash(path),"update_id":uid,
+                 "draft_id":draft_id,"kind":kind,"caption":caption,"technical_checks":technical,
+                 "render_meta":meta,"searches":searches,"attempts":attempts,
+                 "sources":[{"provider":c.provider,"page_url":c.page_url,"download_url":c.download_url,
+                             "license_url":c.license_url,"author":c.author,"sha256":c.sha256}
+                            for c in selected]}
+        receipt_path=REPORTS/f"task-{uid}-{draft_id}.manual-review.json"
+        checkpoint(runner)
+        dump(receipt_path,receipt)
+        git_run("add","-f",str(receipt_path))
+        git_run("-c","user.name=sanctuary-bot","-c","user.email=sanctuary-bot@users.noreply.github.com",
+                "commit","-m",f"Prepare private manual review {draft_id} [skip ci]")
+        git_run("pull","--rebase","--autostash","origin","main")
+        git_run("push","origin","HEAD:main")
+        return path,meta,selected,searches,receipt_path,git_run("rev-parse","HEAD"),technical
