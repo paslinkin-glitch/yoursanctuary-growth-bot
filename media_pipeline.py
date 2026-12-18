@@ -11,16 +11,88 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
 from config import BASE_DIR
+from design_reference import REEL_STYLE_PATH
 
 FONTS_DIR = BASE_DIR / "assets" / "fonts"
 DESIGN = json.loads((BASE_DIR / "agent/design-system/v3/tokens.json").read_text(encoding="utf-8"))
 PHOTO = DESIGN["photo"]
 REEL = DESIGN["reel"]
 FONTS = DESIGN["fonts"]
+try:
+    REEL_STYLE = json.loads(REEL_STYLE_PATH.read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    REEL_STYLE = {}
 REEL_W = 1080
 REEL_H = 1920
 POST_W = 1080
 POST_H = 1350
+_FONT_FOR_FAMILY = {"Inter": "action", "Cormorant": "display", "Cormorant Garamond": "display",
+                    "Manrope": "support", "Manrope Light": "support"}
+
+
+def _reel_look(name=None):
+    """Return (contrast/saturation/brightness or None, resolved name).
+
+    The legacy path stays with REEL["grade"]. "original" skips eq and the
+    automatic brightness correction entirely.
+    """
+    looks = REEL_STYLE.get("looks") if isinstance(REEL_STYLE, dict) else None
+    if name and isinstance(looks, dict) and name in looks:
+        values = looks[name]
+        if isinstance(values, list) and len(values) == 3 and all(isinstance(v, (int, float)) for v in values):
+            if name == "original":
+                return None, name
+            return tuple(float(v) for v in values), name
+    return tuple(REEL["grade"]), "mds"
+
+
+def _reel_profile(name):
+    profiles = REEL_STYLE.get("profiles") if isinstance(REEL_STYLE, dict) else None
+    if not name or not isinstance(profiles, dict) or name not in profiles:
+        return None
+    spec = profiles[name]
+    if not isinstance(spec, list) or len(spec) != 4:
+        return None
+    family, size, line_height, tracking = spec
+    font_key = _FONT_FOR_FAMILY.get(str(family))
+    if not font_key:
+        return None
+    try:
+        return {"name": name, "font_key": font_key, "size": int(size),
+                "line_height": float(line_height), "tracking_em": float(tracking)}
+    except (TypeError, ValueError):
+        return None
+
+
+def _text_width(draw, text, font, tracking=0.0):
+    if not text:
+        return 0.0
+    return draw.textlength(text, font=font) + max(0, len(text) - 1) * tracking
+
+
+def _text_bbox(draw, text, font, tracking=0.0):
+    if not text:
+        return (0, 0, 0, 0)
+    if not tracking:
+        return draw.textbbox((0, 0), text, font=font)
+    boxes = []
+    for index, char in enumerate(text):
+        x = draw.textlength(text[:index], font=font) + index * tracking
+        boxes.append(draw.textbbox((x, 0), char, font=font))
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes),
+            max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def _draw_text(draw, origin, text, font, fill, *, tracking=0.0, stroke_width=0, stroke_fill=None):
+    if not text:
+        return
+    if not tracking:
+        draw.text(origin, text, font=font, fill=fill, stroke_width=stroke_width, stroke_fill=stroke_fill)
+        return
+    x, y = origin
+    for index, char in enumerate(text):
+        offset = draw.textlength(text[:index], font=font) + index * tracking
+        draw.text((x + offset, y), char, font=font, fill=fill, stroke_width=stroke_width, stroke_fill=stroke_fill)
 
 
 def file_sha256(path: Path) -> str:
@@ -53,7 +125,7 @@ def _load_font(preferred: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.
     return ImageFont.load_default()
 
 
-def _wrap_lines(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int) -> List[str]:
+def _wrap_lines(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int, tracking: float = 0.0) -> List[str]:
     words = (text or "").split()
     if not words:
         return []
@@ -61,7 +133,7 @@ def _wrap_lines(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int)
     cur = words[0]
     for w in words[1:]:
         cand = f"{cur} {w}"
-        if draw.textlength(cand, font=font) <= max_width:
+        if _text_width(draw, cand, font, tracking) <= max_width:
             cur = cand
         else:
             lines.append(cur)
@@ -152,6 +224,7 @@ def render_editorial_photo(
     crop_anchor: str = "center",
     color_grade: str = "muted",
     layout_revision: int = 0,
+    layout_hints: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     """Готовит фото 1080x1350 (4:5) или 1080x1920 (9:16) с аккуратной типографикой."""
     src = Path(source_path)
@@ -215,7 +288,9 @@ def render_editorial_photo(
                 texture=ImageStat.Stat(edge.crop(region)).mean[0]
                 options.append((texture+stat.stddev[0]*.17,name,x,y,stat.mean[0]))
             if not options:raise RuntimeError("Нет безопасной композиционной зоны для титра")
-            options.sort(key=lambda row:row[0])
+            preferred={str(name) for name in (layout_hints or []) if str(name)}
+            options.sort(key=lambda row:(row[0]*(.92 if row[1] in preferred else 1.0),
+                                         0 if row[1] in preferred else 1))
             _,layout_name,x,y,_=options[min(layout_revision,len(options)-1)]
             cursor=y
             placed=[]
@@ -273,30 +348,62 @@ def _render_title_overlay_png(
     *,
     samples=(),
     typography_revision=0,
+    title_profile=None,
+    text_position=None,
+    text_ink=None,
 ) -> Path:
     canvas = Image.new("RGBA", (REEL_W, REEL_H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
     x = REEL["left"]
     width = REEL_W - 2*max(x, REEL["right"])
-    ink = tuple(DESIGN["ink"]["paper"]) + (255,)
+    dark_ink = str(text_ink or "").strip().lower() in ("dark", "graphite")
+    ink_rgb = tuple(DESIGN["ink"]["graphite" if dark_ink else "paper"])
+    ink = ink_rgb + (255,)
+    profile = _reel_profile(title_profile)
 
-    def fit(text, family, sizes, limit):
+    def fit_rows(text, font_key, sizes, limit, *, tracking_em=0.0):
         if not text.strip():
             return []
         for size in range(sizes[0], sizes[1]-1, -4):
-            font = _load_font(FONTS[family], size)
-            lines = _wrap_lines(draw, text, font, width)
-            rows = [(s, font, draw.textbbox((0,0),s,font=font)) for s in lines]
-            if len(rows) <= limit and all(b[2]-b[0] <= width for _,_,b in rows):
+            font = _load_font(FONTS[font_key], size)
+            tracking = tracking_em * size
+            lines = _wrap_lines(draw, text, font, width, tracking)
+            rows = []
+            for line in lines:
+                box = _text_bbox(draw, line, font, tracking)
+                rows.append({"text": line, "font": font, "bbox": box, "tracking": tracking, "size": size})
+            if len(rows) <= limit and all(r["bbox"][2]-r["bbox"][0] <= width for r in rows):
                 return rows
         raise RuntimeError("Текст Reels не помещается в безопасную зону без сокращения")
 
-    body = fit(title, "action", REEL["title"], 3)
-    body += fit(subtitle, "support", [REEL["subtitle"]]*2, 2)
+    title_rows = []
+    title_line_height = None
+    if profile and title.strip():
+        try:
+            title_rows = fit_rows(title, profile["font_key"],
+                                  [profile["size"], min(REEL["title"][1], profile["size"])], 3,
+                                  tracking_em=profile["tracking_em"])
+            title_line_height = profile["line_height"]
+        except RuntimeError:
+            title_rows = []
+    if not title_rows and title.strip():
+        title_rows = fit_rows(title, "action", REEL["title"], 3)
+    subtitle_rows = fit_rows(subtitle, "support", [REEL["subtitle"]]*2, 2)
+    body = []
+    for index, row in enumerate(title_rows):
+        if title_line_height is None:
+            gap = 22
+        else:
+            gap = max(0, round(row["size"] * title_line_height) - (row["bbox"][3] - row["bbox"][1]))
+        if index == len(title_rows) - 1 and subtitle_rows:
+            gap = 22
+        body.append({**row, "gap": gap})
+    for row in subtitle_rows:
+        body.append({**row, "gap": 22})
     # Stay inside the same MDS safe area, strengthening the signature only
     # when the previous version failed mobile readability.
     brand_size=REEL["brand"]+min(2,max(0,typography_revision))*8
-    brand = fit(brand_line, "action" if typography_revision else "signature", [brand_size]*2, 1)
+    brand = fit_rows(brand_line, "action" if typography_revision else "signature", [brand_size]*2, 1)
     def quiet(center):
         costs=[]
         for sample in samples:
@@ -305,39 +412,72 @@ def _render_title_overlay_png(
             stats=ImageStat.Stat(region)
             costs.append(stats.stddev[0]+stats.mean[0]*.16)
         return max(costs,default=0),abs(center-.5)
-    center=min(REEL["centers"],key=quiet)
-    height=sum(b[3]-b[1]+22 for _,_,b in body)-22
+    center=None
+    if text_position is not None:
+        try:
+            hint=float(text_position)
+        except (TypeError, ValueError):
+            hint=None
+        if hint is not None:
+            if hint>1:hint/=100.0
+            if any(abs(hint-c)<1e-6 for c in REEL["centers"]):center=hint
+    if center is None:
+        center=min(REEL["centers"],key=quiet)
+    height=sum((row["bbox"][3]-row["bbox"][1])+row["gap"] for row in body)-(body[-1]["gap"] if body else 0)
     bottom_limit=min(REEL["bodyBottom"],round(center*REEL_H+height/2))
     placements = []
     for rows, bottom in ((brand, REEL["brandBottom"]), (body, bottom_limit)):
         if bottom > REEL_H - REEL["bottom"]:
             raise RuntimeError("Нарушено нижнее поле Reels")
-        for line, font, b in reversed(rows):
-            y = bottom - (b[3]-b[1])
-            if y < REEL["top"] or any(bottom > r[3] for r in placements):
+        for row in reversed(rows):
+            height_px = row["bbox"][3]-row["bbox"][1]
+            y = bottom - height_px
+            if y < REEL["top"] or any(bottom > placed["y"] for placed in placements):
                 raise RuntimeError("Пересечение строк или выход за границу Reels")
-            placements.append((line, font, ((REEL_W-b[2]+b[0])//2-b[0], bottom-b[3]), y))
-            bottom = y - 22
+            origin = ((REEL_W-row["bbox"][2]+row["bbox"][0])//2-row["bbox"][0], bottom-row["bbox"][3])
+            placements.append({**row, "origin": origin, "y": y})
+            bottom = y - row.get("gap", 22)
     if placements:
-        top = min(r[3] for r in placements)
+        top = min(row["y"] for row in placements)
         # Keep the feather below the alpha threshold used to measure the title.
         shade = Image.new("L",(1,REEL_H))
         # Fade only around actual type. Preserve blacks on already dark frames.
-        lower=max(origin[1]+draw.textbbox((0,0),line,font=font)[3] for line,font,origin,_ in placements)
-        peak=0
-        for frame in samples:
-            w,h=frame.size
-            hist=frame.crop((w//7,int(h*top/REEL_H),w-w//7,round(h*lower/REEL_H)+1)).histogram()
-            peak=max(peak,next(i for i in range(256) if sum(hist[:i+1])>=.95*sum(hist)))
-        strength=min(154,max(0,round(255*(1-101/max(1,peak))))) if samples else 148
+        lower=max(row["origin"][1]+row["bbox"][3] for row in placements)
+        if dark_ink:
+            strength=0
+            for frame in samples:
+                w,h=frame.size
+                hist=frame.crop((w//7,int(h*top/REEL_H),w-w//7,round(h*lower/REEL_H)+1)).convert("L").histogram()
+                total=sum(hist)
+                running=0
+                low=255
+                for value,count in enumerate(hist):
+                    running+=count
+                    if running>=.05*total:
+                        low=value
+                        break
+                strength=max(strength,min(154,max(0,round(150-low))))
+            if not samples:strength=60
+            veil_rgb=(248,245,238)
+        else:
+            peak=0
+            for frame in samples:
+                w,h=frame.size
+                hist=frame.crop((w//7,int(h*top/REEL_H),w-w//7,round(h*lower/REEL_H)+1)).convert("L").histogram()
+                peak=max(peak,next(i for i in range(256) if sum(hist[:i+1])>=.95*sum(hist)))
+            strength=min(154,max(0,round(255*(1-101/max(1,peak))))) if samples else 148
+            veil_rgb=(0,0,0)
         if typography_revision:strength=max(strength,148)
         shade.putdata([round(strength*max(0,min(1,(y-top+250)/250,(lower+250-y)/250))) for y in range(REEL_H)])
-        canvas.putalpha(shade.resize(canvas.size))
+        veil=Image.new("RGBA",canvas.size,(*veil_rgb,255))
+        veil.putalpha(shade.resize(canvas.size))
+        canvas=Image.alpha_composite(canvas,veil)
         draw = ImageDraw.Draw(canvas)
-        for line,font,origin,_ in placements:
-            draw.text(origin,line,font=font,fill=ink,stroke_width=min(2,typography_revision),
-                      stroke_fill=tuple(DESIGN["ink"]["graphite"])+(255,))
- 
+        for row in placements:
+            _draw_text(draw,row["origin"],row["text"],row["font"],ink,tracking=row["tracking"],
+                       stroke_width=min(2,typography_revision),
+                       stroke_fill=tuple(DESIGN["ink"]["paper" if dark_ink else "graphite"])+(255,))
+
     canvas.save(output_png, format="PNG")
     return output_png
 
@@ -422,7 +562,7 @@ def sharpness_metrics_from_frames(paths: Sequence[Path | str]) -> Dict[str, Any]
     }
 
 
-def black_intervals(path, *, source=False, duration=None):
+def black_intervals(path, *, source=False, duration=None, look=None):
     """Decode real frames, flag near-black full screens, never interpret lighting as a story.
 
     98% of the image below the normalized 5% luminance threshold; minimum
@@ -430,8 +570,11 @@ def black_intervals(path, *, source=False, duration=None):
     """
     limit=float(duration or probe_video(path)["duration"])
     if source:limit=min(limit,60.0)
+    grade,_=_reel_look(look)
+    eq=(f"eq=contrast={grade[0]}:saturation={grade[1]}:brightness={grade[2]},"
+        if grade is not None else "")
     vf=("fps=30,scale=90:160:force_original_aspect_ratio=increase:force_divisible_by=2,"
-        "crop=90:160,eq=contrast=1.04:saturation=0.92:brightness=-0.02,"
+        "crop=90:160,"+eq
         if source else "scale=90:160,")+ "blackdetect=d=0:pix_th=0.05:pic_th=0.98"
     p=subprocess.run(["ffmpeg","-nostdin","-v","info","-xerror","-i",str(path),"-t",f"{limit:.6f}",
                       "-map","0:v:0","-an","-vf",vf,"-f","null","-"],capture_output=True,text=True,timeout=100)
@@ -507,6 +650,10 @@ def build_video_reel(
     edit_revision=0,
     typography_revision=0,
     cache_dir: Path | str | None = None,
+    title_profile=None,
+    color_look=None,
+    text_position=None,
+    text_ink=None,
 ) -> Dict[str, Any]:
     """Монтирует вертикальный 1080x1920 30fps H.264 без аудиопотока (OPERATOR §4–5)."""
     if not clip_paths:
@@ -531,7 +678,8 @@ def build_video_reel(
         raise RuntimeError("Ни один из клипов не прошёл базовую проверку ffprobe")
 
     if len(valid_clips)!=len(clip_paths):raise RuntimeError("Утрачен один из проверенных исходников")
-    scans=[black_intervals(p,source=True,duration=duration) for p,duration in valid_clips]
+    grade,look_name=_reel_look(color_look)
+    scans=[black_intervals(p,source=True,duration=duration,look=color_look) for p,duration in valid_clips]
     windows=[longest_clean_window(scan) for scan in scans]
     clean_clips=[(p,b-a) for (p,_),(a,b) in zip(valid_clips,windows)]
     if edit_revision and edit_plan:
@@ -561,7 +709,7 @@ def build_video_reel(
     boundaries: List[float] = []
     cache_hits = 0
 
-    contrast,saturation,brightness = REEL["grade"]
+    contrast,saturation,brightness = grade if grade is not None else (1.0,1.0,0.0)
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
         seg_len = timeline[idx]["duration"]
         # Match nearby exposures gently, preserving deliberate night/day differences.
@@ -571,7 +719,7 @@ def build_video_reel(
         if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
         light=sum(raw_luma)/len(raw_luma)
         if not idx:anchor_light=light
-        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020))
+        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None else 0.0
         timeline[idx].update(mean_luma=round(light,1),brightness=round(shift,4))
         # A byte-identical render recipe has the same segment; reuse it across
         # a title-only or one-shot repair instead of re-encoding every clip.
@@ -581,14 +729,15 @@ def build_video_reel(
             "frames": int(timeline[idx]["frames"]),
             "duration": round(seg_len, 6),
             "width": REEL_W, "height": REEL_H, "fps": 30,
-            "grade": list(REEL["grade"]), "brightness": round(shift, 4),
+            "grade": list(grade) if grade is not None else None,
+            "look": look_name, "brightness": round(shift, 4),
         }, sort_keys=True).encode()).hexdigest()
         seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
             f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
             f"crop={REEL_W}:{REEL_H},setsar=1,fps=30,"
-            f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f},"
-            "format=yuv420p"
+            + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None else "")
+            + "format=yuv420p"
         )
         if cache and seg_path.is_file():
             cache_hits += 1
@@ -662,7 +811,9 @@ def build_video_reel(
             "-vf","fps=2,scale=90:160,format=gray","-f","rawvideo","-"],timeout=90)
         samples=[Image.frombytes("L",(90,160),raw[i:i+14400]) for i in range(0,len(raw),14400)]
         if not samples:raise RuntimeError("Нет кадров для компоновки")
-        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line,samples=samples,typography_revision=typography_revision)
+        overlay_png = _render_title_overlay_png(work / "title_overlay.png", title, subtitle, brand_line,samples=samples,
+                                                typography_revision=typography_revision,title_profile=title_profile,
+                                                text_position=text_position,text_ink=text_ink)
         with Image.open(overlay_png) as overlay:
             bbox=overlay.getchannel("A").point(lambda a:255 if a>160 else 0).getbbox()
             title_bbox=_bbox_pct([bbox] if bbox else [],REEL_W,REEL_H)
@@ -740,6 +891,7 @@ def build_video_reel(
 
     final_meta = probe_video(out)
     continuity=verify_video_continuity(out)
+    profile = _reel_profile(title_profile)
     return {
         "design_version": DESIGN["version"],
         "path": str(out),
@@ -755,6 +907,10 @@ def build_video_reel(
         "cut_times": boundaries[:-1],
         "title_start": t_start if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip() else None,
         "render_cache": {"segment_hits": cache_hits, "merged_hit": merged_hit},
+        "style_recipe": {"look": look_name, "grade": list(grade) if grade is not None else None,
+                         "title_profile": profile["name"] if profile else None,
+                         "font": FONTS[profile["font_key"]] if profile else FONTS["action"],
+                         "text_position": text_position, "text_ink": text_ink},
     }
 
 
@@ -766,24 +922,30 @@ def reel_plan_preview(
     title: str = "",
     subtitle: str = "",
     brand_line: str = "",
+    title_profile=None,
+    color_look=None,
+    text_position=None,
+    text_ink=None,
 ) -> Dict[str, Any]:
     """Pre-build storyboard plus a real title-overlay proof, not a finished reel."""
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     frames = []
+    grade,look_name=_reel_look(color_look)
     for index, raw_clip in enumerate(clip_paths):
         meta = probe_video(raw_clip)
         fraction = float(plan[index].get("start_fraction", .15)) if plan else .15
         usable = max(.2, meta["duration"] - 1.2)
         at = max(.15, min(meta["duration"] - .15, .15 + fraction * usable))
         dest = out / f"plan-shot-{index + 1}.jpg"
-        contrast, saturation, brightness = REEL["grade"]
+        contrast, saturation, brightness = grade if grade is not None else (1.0,1.0,0.0)
         _run_ffmpeg([
             "-ss", f"{at:.3f}", "-i", str(raw_clip), "-frames:v", "1",
             "-vf", (
                 f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
                 f"crop={REEL_W}:{REEL_H},setsar=1,"
-                f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness},format=yuv420p"
+                + (f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness}," if grade is not None else "")
+                + "format=yuv420p"
             ),
             "-q:v", "2", str(dest),
         ])
@@ -814,13 +976,19 @@ def reel_plan_preview(
             with Image.open(frame_path) as im:
                 samples.append(ImageOps.fit(im.convert("RGB"), (90, 160), method=Image.Resampling.LANCZOS))
         overlay = _render_title_overlay_png(out / "plan-title-overlay.png", title, subtitle, brand_line,
-                                            samples=samples, typography_revision=0)
+                                            samples=samples, typography_revision=0, title_profile=title_profile,
+                                            text_position=text_position, text_ink=text_ink)
         with Image.open(frames[min(1, len(frames) - 1)]) as bg, Image.open(overlay) as layer:
             composed = Image.alpha_composite(bg.convert("RGBA"), layer.convert("RGBA"))
             composed = composed.convert("RGB").resize((540, 960), Image.Resampling.LANCZOS)
             title_preview = out / "plan-title.jpg"
             composed.save(title_preview, format="JPEG", quality=88, optimize=True)
-    return {"storyboard": str(storyboard), "title": str(title_preview) if title_preview else None, "frames": [str(x) for x in frames]}
+    profile = _reel_profile(title_profile)
+    return {"storyboard": str(storyboard), "title": str(title_preview) if title_preview else None, "frames": [str(x) for x in frames],
+            "style_recipe": {"look": look_name, "grade": list(grade) if grade is not None else None,
+                             "title_profile": profile["name"] if profile else None,
+                             "font": FONTS[profile["font_key"]] if profile else FONTS["action"],
+                             "text_position": text_position, "text_ink": text_ink}}
 
 
 def extract_contact_sheet(
