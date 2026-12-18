@@ -1,0 +1,447 @@
+{
+  "update_id": 318525825,
+  "draft_id": "d318525825_54d0efea",
+  "prompt": "Не согласовано. Необходимо доработать: 1. сделать переход между видео более плавным 2. Усилить сюжет 3. Разнообразить текст и типографику",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "slow motion water surface ripples",
+      "calm forest light through trees",
+      "quiet morning atmosphere window"
+    ],
+    "visual_title": "Тише, чем кажется",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "Спокойное, но живое переживание перехода: от напряжения к облегчению, с ощущением пространства и воздуха; цель — удержать внимание выразительным началом и дать самостоятельный финал.",
+    "brand_connection": "Показать «Твое пространство» как место, где можно выдохнуть и переключиться, без обещаний и терапии.",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-18T12:08:38.019960+00:00"
+    }
+  },
+  "tokens_used": 3253,
+  "run_tokens_used": 3253,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1437,
+    "draft": 841,
+    "qa_text": 975
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1282,
+      "completion_tokens": 155,
+      "total_tokens": 1437,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 781,
+      "completion_tokens": 60,
+      "total_tokens": 841,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 871,
+      "completion_tokens": 104,
+      "total_tokens": 975,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "6c3ecad35e67237ca4c48a24678265e5325a9b20f154de7986e513babf70e080",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 172
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "deepseek-chat",
+        "provider": "deepseek",
+        "score": 8,
+        "issues": [],
+        "tokens": 975,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 5087270
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 5087270,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-omryea7j/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          27,
+          113,
+          191
+        ],
+        "edge_energy": 3.78,
+        "bytes": 170550
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "1616557c9133a9ea5ae27526a2fa5cb36b2218d90ae3ae64814cc8a000ed3a2b",
+  "stock_sources": [
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/slow-motion-rippling-water-wgvpkoddwh",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "cd3444a16a24b91543fec803ac5948fcb65571dd6812f21474dd492d0451ce6e"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/inspiring-outdoor-journaling-session",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "2b07a6af3688db5d3ac7ec4242749480c1fe5cf1e65fc32c418860e59a6cd7b7"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion water surface ripples"
+    },
+    {
+      "provider": "mixkit",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://mixkit.co/free-stock-video/motion/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://pixabay.com/videos/search/?q=slow+motion+water+surface+ripples",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-209131/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-230029/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-224809/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-226231/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-226545/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-27900/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-21247/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-223060/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-244839/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-27285/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-212320/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-181916/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://coverr.co/s?q=slow+motion+water+surface+ripples",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/slow-motion-rippling-water-wgvpkoddwh",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "cd3444a16a24b91543fec803ac5948fcb65571dd6812f21474dd492d0451ce6e"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=slow+motion+water+surface+ripples",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://dareful.com/?s=slow+motion+water+surface+ripples",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion water surface ripples"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion water surface ripples"
+    },
+    {
+      "provider": "nps",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "calm forest light through trees",
+      "search_url": "https://coverr.co/s?q=calm+forest+light+through+trees",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/inspiring-outdoor-journaling-session",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "2b07a6af3688db5d3ac7ec4242749480c1fe5cf1e65fc32c418860e59a6cd7b7"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm forest light through trees",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+forest+light+through+trees",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "calm forest light through trees",
+      "search_url": "https://dareful.com/?s=calm+forest+light+through+trees",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm forest light through trees"
+    },
+    {
+      "provider": "beachfront",
+      "query": "calm forest light through trees",
+      "search_url": "https://www.beachfrontbroll.com/search?q=calm+forest+light+through+trees",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "calm forest light through trees",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm forest light through trees"
+    },
+    {
+      "provider": "mixkit",
+      "query": "calm forest light through trees",
+      "search_url": "https://mixkit.co/free-stock-video/forest/",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm forest light through trees",
+      "search_url": "https://pixabay.com/videos/search/?q=calm+forest+light+through+trees",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet morning atmosphere window"
+    },
+    {
+      "provider": "beachfront",
+      "query": "quiet morning atmosphere window",
+      "search_url": "https://www.beachfrontbroll.com/search?q=quiet+morning+atmosphere+window",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 362
+}
