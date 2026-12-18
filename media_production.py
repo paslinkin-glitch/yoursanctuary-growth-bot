@@ -14,6 +14,7 @@ from PIL import Image, ImageOps
 from config import BASE_DIR,env
 from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,VideoReviewRejected,VideoTypographyRejected,ReviewServiceUnavailable,design_issue,set_reviewer_stage,artistic_prompt,final_reel_review
 from licensed_media import acquire_verified,SourceExhausted
+from stock_media import video_file_quality_issues, video_orientation
 from imagegen_bridge import request_imagegen
 from media_pipeline import DESIGN,render_editorial_photo,build_video_reel,probe_video,VideoContinuityError,sharpness_metrics,sharpness_metrics_from_frames,reel_plan_preview
 from qa_gate import audit_photo
@@ -32,6 +33,22 @@ VIDEO_COMPLEMENTARY_RULE=("Буквальный сюжет — источник 
     "Не требуй отсутствующий предмет.")
 class PlanReviewRejected(RuntimeError):
     """The storyboard/title proof was rejected before expensive assembly."""
+class SourceQualityRejected(RuntimeError):
+    """One downloaded source failed a technical quality gate before visual review."""
+    def __init__(self,candidate,meta,issues):
+        self.candidate=candidate
+        self.meta=dict(meta)
+        self.issues=list(issues)
+        super().__init__(clip_quality_message(candidate,meta,issues))
+
+
+def clip_quality_message(candidate,meta,issues):
+    width=int(meta.get("width") or 0)
+    height=int(meta.get("height") or 0)
+    fields=[f"провайдер={candidate.provider}",f"URL={candidate.page_url}",f"{width}×{height}"]
+    if getattr(candidate,"kind","")=="video":
+        fields.append(f"длительность {float(meta.get('duration') or 0):.2f} с")
+    return "Технический брак клипа: "+"; ".join(issues)+"; "+"; ".join(fields)
 
 
 def gate_assert(cond,msg):
@@ -89,7 +106,13 @@ def source_view(c,work):
     if exact_hash(c.local_path)!=c.sha256:raise RuntimeError("Изменился исходный файл")
     if cache.is_file():return cache.read_text()
     meta=probe_video(c.local_path)
-    gate_assert(meta["duration"]>=3 and min(meta["width"],meta["height"])>=540,"Недостаточное качество клипа")
+    c.width,c.height=int(meta.get("width") or 0),int(meta.get("height") or 0)
+    c.duration=float(meta.get("duration") or 0)
+    issues=video_file_quality_issues(meta)
+    if issues:
+        log.warning("SOURCE_QUALITY_REJECTED provider=%s url=%s sha=%s width=%s height=%s duration=%s issues=%s",
+                    c.provider,c.page_url,c.sha256[:12],c.width,c.height,c.duration,"; ".join(issues))
+        raise SourceQualityRejected(c,meta,issues)
     sheet=Image.new("RGB",(1280,480))
     sample_paths=[]
     for i,t in enumerate((.1,min(.8,meta["duration"]*.25),meta["duration"]*.5,max(.1,meta["duration"]-.15))):
@@ -308,23 +331,74 @@ def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,hist
     return art,preview_evidence
 
 
+def quality_rejection_row(candidate,exc):
+    meta=exc.meta or {}
+    width=int(meta.get("width") or getattr(candidate,"width",0) or 0)
+    height=int(meta.get("height") or getattr(candidate,"height",0) or 0)
+    duration=float(meta.get("duration") or getattr(candidate,"duration",0) or 0)
+    issues="; ".join(exc.issues)
+    observation=str(exc)
+    return {
+        "inspected":False,
+        "usable":False,
+        "real_camera":False,
+        "third_party_rights_risk":False,
+        "quality_rejected":True,
+        "kind":candidate.kind,
+        "quality_failures":list(exc.issues),
+        "quality_condition":issues,
+        "provider":candidate.provider,
+        "source_url":candidate.page_url,
+        "download_url":candidate.download_url,
+        "source_sha256":candidate.sha256,
+        "width":width,
+        "height":height,
+        "duration":duration,
+        "orientation":getattr(candidate,"orientation","") or video_orientation(width,height),
+        "ai_generated":bool(getattr(candidate,"ai_generated",False)),
+        "observation":observation,
+    }
+
+
 def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None,review_budget=None,explicit_shots=None,plan_title="",plan_subtitle="",plan_brand=""):
     minimum=1 if kind=="photo" and all(c.provider!="chatgpt_imagegen" for c in candidates) else 2
     if not minimum<=len(candidates)<=(5 if kind=="photo" else 9):
         raise SourceExhausted("Недостаточно разных исходников для предварительной проверки",candidates,inspections=cached_inspections)
-    images=[source_view(c,work) for c in candidates]
+    images=[None]*len(candidates)
     by=dict(cached_inspections or {})
     gate_assert(set(by)<=set(range(len(candidates))) and all(by[i].get("source_sha256")==exact_hash(candidates[i].local_path)==candidates[i].sha256 for i in by),"Изменился уже осмотренный оригинал")
-    for i,(c,img) in enumerate(zip(candidates,images)):
-        if i not in by:
-            by[i]=inspect_source(reviewer,c,img,task,kind,history)
-            if memory and not by[i]["usable"]:
-                memory.record(by[i]["observation"],"source_inspection",source=c.sha256,
-                              exclude=by[i].get("third_party_rights_risk") is True)
+    for i,c in enumerate(candidates):
+        if i in by and by[i].get("quality_rejected"):
+            continue
+        try:
+            img=source_view(c,work)
+        except SourceQualityRejected as exc:
+            if i in by:
+                raise
+            by[i]=quality_rejection_row(c,exc)
+            log.warning("SOURCE_REJECTED_WITHOUT_VISION index=%s %s",i,str(exc)[:500])
+            continue
+        images[i]=img
+        if i in by:
+            continue
+        by[i]=inspect_source(reviewer,c,img,task,kind,history)
+        if memory and not by[i]["usable"]:
+            memory.record(by[i]["observation"],"source_inspection",source=c.sha256,
+                          exclude=by[i].get("third_party_rights_risk") is True)
     usable=[i for i,row in by.items() if row["usable"] and not row["third_party_rights_risk"] and (
         (row.get("generated_source") is True and row.get("photo_realism") is True and row["real_camera"] is False)
         if candidates[i].provider=="chatgpt_imagegen" else row["real_camera"])]
     if len(usable)<(1 if kind=="photo" else 2):
+        quality_rows=[row for row in by.values() if row.get("quality_rejected")]
+        if quality_rows:
+            details=[]
+            for row in quality_rows[:4]:
+                tail=f"{row.get('width')}×{row.get('height')}"
+                if row.get("kind")=="video":
+                    tail+=f", {float(row.get('duration') or 0):.2f} с"
+                details.append(f"{row.get('provider')} {row.get('source_url')} ({tail}): {row.get('quality_condition')}")
+            raise SourceExhausted("Технический брак клипов до визуального осмотра: "+"; ".join(details)+
+                                  "; пригодных исходников меньше требуемого",candidates,inspections=by)
         raise SourceExhausted("После независимого осмотра не осталось достаточного числа пригодных исходников",candidates,inspections=by)
     ids=list("ABCDEFGHI")
     selectable=[i for i in usable if kind!="photo" or [i] not in excluded_sequences]
@@ -422,8 +496,14 @@ def construct_receipt(kind,uid,draft_id,caption,path,candidates,source_searches,
     gate_assert(len(caption.encode("utf-16-le"))//2<=600,"Подпись превышает 600 UTF-16 единиц")
     checks={}
     refs=[candidates[i].page_url for i in by]
+    quality_rejections=[by[i] for i in sorted(by) if by[i].get("quality_rejected")]
     checks["production_preflight"]=check(pre["feasible_plan"],purpose=purpose,candidate_refs=refs,selected_source_ref=stock[0].page_url,
-        feasible_plan=pre["feasible_plan"],crop_anchor=meta.get("crop_anchor"),color_grade=meta.get("color_grade"),source_inspections=[by[i] for i in sorted(by)],completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"],plan_preview=pre.get("plan_preview"))
+        feasible_plan=pre["feasible_plan"],crop_anchor=meta.get("crop_anchor"),color_grade=meta.get("color_grade"),
+        source_inspections=[by[i] for i in sorted(by) if not by[i].get("quality_rejected")],
+        completed_before_export=True,new_interface_capture=False,interface_mode="not_shown",composition_mode="brand_story_no_screen",
+        brand_connection=pre["brand_connection"],reviewer_ref=pre_ref["reviewer_ref"],plan_preview=pre.get("plan_preview"))
+    if quality_rejections:
+        checks["production_preflight"]["quality_rejections"]=quality_rejections
     if kind=="video" and pre.get("sequence_id"):
         checks["production_preflight"]["source_first_plan"]={"sequence_id":pre["sequence_id"],"concept":pre["concept"],"edit_plan":[{**segment,"source_sha256":candidates[i].sha256} for segment,i in zip(pre["edit_plan"],selected)]}
     checks["catalog_uniqueness"]=check(pre["catalog_comparison"]+"; "+review["catalog_comparison"],catalog_id=draft_id,catalog_checked_before_production=True,cross_format_compared=True,no_duplicate_story_or_scene=True,same_artistic_language=True,comparison_observation=review["catalog_comparison"])
@@ -571,9 +651,13 @@ _VIDEO_THEME_CUES={
     "travel":re.compile(r"(?i)дорог|путь|поезд|путешеств|travel|road|journey|train|trip"),
 }
 _VIDEO_THEME_QUERIES={
-    "hook":("person walking briskly city","woman walking street morning","busy sidewalk commuter","silhouette walking city"),
-    "transition":("city street movement","urban commute morning","rushing feet city"),
-    "resolution":("morning city light wide","city skyline morning","soft morning street","urban morning atmosphere"),
+    "hook":("person walking briskly city","woman walking street morning","busy sidewalk commuter","silhouette walking city",
+            "hurried commuter morning city","person rushing to work street","walking fast motion blur city",
+            "vertical portrait walking city","morning rush hour sidewalk","fast footsteps city pavement"),
+    "transition":("city street movement","urban commute morning","rushing feet city","hurried footsteps pavement",
+                  "commuter crowd crossing","motion blur pedestrians walking","walking fast city street"),
+    "resolution":("morning city light wide","city skyline morning","soft morning street","urban morning atmosphere",
+                  "quiet pause morning city","standing still morning street","calm city morning light"),
 }
 _VIDEO_THEME_EXTRAS={
     "nature":{"hook":("moving water nature","wind in trees"),"transition":("natural light movement",),
@@ -643,7 +727,17 @@ def video_search_blocker(candidates,inspections,requested_count,searches,search_
             f"роли hook={roles['hook']}, transition={roles['transition']}, resolution={roles['resolution']}; "
             f"нужно планов: {need}; не хватает: {', '.join(missing) if missing else 'совместимой последовательности'}")
     if queries:detail+="; темы: "+"; ".join(queries[-4:])
-    return detail
+    quality=[row for row in by.values() if row.get("quality_rejected")]
+    quality_text=""
+    if quality:
+        rows=[]
+        for row in quality[-3:]:
+            tail=f"{row.get('width')}×{row.get('height')}"
+            if row.get("kind")=="video":
+                tail+=f", {float(row.get('duration') or 0):.2f} с"
+            rows.append(f"{row.get('provider')} {row.get('source_url')} ({tail}): {row.get('quality_condition')}")
+        quality_text="брак до осмотра: "+"; ".join(rows)
+    return (quality_text+"; " if quality_text else "")+detail
 
 def exhaustion_receipt(records,candidates,inspections):
     """Every downloaded candidate must be inspected independently, not presumed rejected."""
@@ -787,7 +881,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     raise TokenBudgetExceeded("Нет резерва на полную проверку Reels с заданными параметрами")
                 required=planning+reel_control.reserve(seconds,bool(title or brand),shots)+reel_control.repair_reserve()
                 if need_sources:
-                    batch_limit=min(9-len(candidates),max(shots,3),(available-required)//1700)
+                    batch_limit=min(9-len(candidates),max(shots,5),(available-required)//1700)
                     gate_assert(batch_limit>=minimum,"Нет резерва на дополнительный осмотр")
                     required+=1700*batch_limit
                 tracker.ensure_available(required)

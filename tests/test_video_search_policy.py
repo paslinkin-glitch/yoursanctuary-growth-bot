@@ -1,5 +1,7 @@
+import json
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from agent_runner import ROUTER_SYSTEM
 from licensed_media import VIDEO_PROVIDERS, SourceExhausted, select_license
@@ -7,7 +9,8 @@ from media_production import (VIDEO_COMPLEMENTARY_RULE, choose_video_plan, next_
                               source_batch_key, video_search_blocker, video_search_themes)
 from operator_contract import load_contract
 from reel_control import shot_count
-from stock_media import PUBLIC_VIDEO_PROVIDERS, StockCandidate
+from stock_media import (PUBLIC_VIDEO_PROVIDERS, StockAggregator, StockCandidate,
+                         enrich_video_candidate, video_pre_download_issues)
 
 
 BRIEF = (
@@ -58,6 +61,23 @@ class SemanticVideoSearchTests(unittest.TestCase):
         self.assertIn("water", joined)
         self.assertIn("light", joined)
 
+    def test_rush_query_pool_is_expanded_for_motion(self):
+        themes = video_search_themes(BRIEF, "спешка")
+        self.assertIn("hurried commuter morning city", themes["hook"])
+        self.assertIn("motion blur pedestrians walking", themes["transition"])
+        self.assertIn("quiet pause morning city", themes["resolution"])
+
+    def test_blocker_reports_the_failed_quality_condition(self):
+        inspections = {
+            0: {"quality_rejected": True, "kind": "video", "provider": "coverr",
+                "source_url": "https://coverr.co/videos/walk", "width": 640, "height": 360,
+                "duration": 6.0, "quality_condition": "разрешение 640×360; короткая сторона < 540"},
+        }
+        detail = video_search_blocker([SimpleNamespace()], inspections, 2, [{"query": "walk"}])
+        self.assertIn("брак до осмотра", detail)
+        self.assertIn("разрешение", detail)
+        self.assertIn("640×360", detail)
+
     def test_router_requires_semantic_themes_for_all_reels(self):
         for phrase in ("смысловых запроса", "комплементарные кадры", "Не зацикливайся"):
             self.assertIn(phrase, ROUTER_SYSTEM)
@@ -105,6 +125,128 @@ class SemanticVideoSearchTests(unittest.TestCase):
         self.assertIn("resolution=0", detail)
         self.assertIn("нужно планов: 8", detail)
         self.assertIn("morning city light wide", detail)
+
+
+class ProviderVariantTests(unittest.TestCase):
+    def aggregator(self, text):
+        session = Mock()
+        session.get.return_value = Mock(status_code=200, text=text)
+        return StockAggregator(session=session, pixabay_key="", pexels_key="", unsplash_key="")
+
+    def test_coverr_uses_mp4download_instead_of_preview_and_filters_ai(self):
+        hits = [
+            {"slug": "real-walk", "title": "Morning walk", "isAiGenerated": False,
+             "isVertical": False, "duration": "12.4", "aspectRatio": "16:9",
+             "maxWidth": 1920, "maxHeight": 1080, "tags": ["walking", "city"],
+             "urls": {"mp4Download": "https://cdn.coverr.co/videos/real-walk/1080p.mp4?download=true",
+                      "mp4": "https://cdn.coverr.co/videos/real-walk/1080p.mp4",
+                      "mp4Preview": "https://cdn.coverr.co/videos/real-walk/360p.mp4"}},
+            {"slug": "ai-walk", "title": "AI walk", "isAiGenerated": True,
+             "maxWidth": 1080, "maxHeight": 1920,
+             "urls": {"mp4Download": "https://cdn.coverr.co/videos/ai-walk/1080p.mp4",
+                      "mp4Preview": "https://cdn.coverr.co/videos/ai-walk/360p.mp4"}},
+            {"slug": "user-ai-generation-abc", "title": "AI slug", "isAiGenerated": False,
+             "maxWidth": 1080, "maxHeight": 1920,
+             "urls": {"mp4Download": "https://cdn.coverr.co/videos/user-ai-generation-abc/1080p.mp4"}},
+            {"slug": "preview-only", "title": "Preview only", "isAiGenerated": False,
+             "maxWidth": 1920, "maxHeight": 1080,
+             "urls": {"mp4Preview": "https://cdn.coverr.co/videos/preview-only/360p.mp4"}},
+        ]
+        state = {"search_coverr_videos": {"hits": hits}}
+        html = '<html><script id="ng-state" type="application/json">' + json.dumps(state) + '</script></html>'
+        stock = self.aggregator(html)
+        found = stock._search_coverr("morning walk", "video")
+        self.assertEqual(len(found), 1)
+        candidate = found[0]
+        self.assertEqual(candidate.download_url, "https://cdn.coverr.co/videos/real-walk/1080p.mp4?download=true")
+        self.assertNotIn("360p", candidate.download_url)
+        self.assertEqual((candidate.width, candidate.height), (1920, 1080))
+        self.assertEqual(candidate.duration, 12.4)
+        self.assertEqual(candidate.orientation, "landscape")
+        self.assertEqual(candidate.page_url, "https://coverr.co/videos/real-walk")
+        self.assertTrue(candidate.origin_verified)
+        self.assertFalse(candidate.ai_generated)
+
+    def test_mixkit_uses_high_resolution_free_item_and_skips_restricted(self):
+        videos = [
+            {"@type": "VideoObject", "@id": "https://mixkit.co/free-stock-video/walk-111/#video",
+             "name": "City walk", "copyrightNotice": "Free", "isAccessibleForFree": True,
+             "license": "https://mixkit.co/license/#videoFree", "encodingFormat": "video/mp4",
+             "contentUrl": "https://assets.mixkit.co/videos/111/111-1080.mp4", "duration": "PT0M12S"},
+            {"@type": "VideoObject", "@id": "https://mixkit.co/free-stock-video/restricted-222/#video",
+             "name": "Restricted", "copyrightNotice": "Mixkit Restricted License",
+             "isAccessibleForFree": True, "license": "https://mixkit.co/license/#videoFree",
+             "encodingFormat": "video/mp4", "contentUrl": "https://assets.mixkit.co/videos/222/222-720.mp4",
+             "duration": "PT0M10S"},
+        ]
+        html = (
+            '<script type="application/ld+json">' + json.dumps({"@graph": videos}) + '</script>'
+            '<div class="item-grid-card" data-algolia-analytics-object-id="video-111">'
+            '<img src="x" width="460" height="259">'
+            '<a href="/free-stock-video/walk-111/">City walk</a></div>'
+            '<video src="https://assets.mixkit.co/videos/111/111-360.mp4"></video>'
+        )
+        stock = self.aggregator(html)
+        found = stock._search_mixkit("city walk", "video")
+        self.assertEqual(len(found), 1)
+        candidate = found[0]
+        self.assertTrue(candidate.download_url.endswith("/111-1080.mp4"))
+        self.assertNotIn("360", candidate.download_url)
+        self.assertGreaterEqual(min(candidate.width, candidate.height), 540)
+        self.assertEqual(candidate.orientation, "landscape")
+        self.assertEqual(candidate.duration, 12.0)
+        self.assertEqual(candidate.page_url, "https://mixkit.co/free-stock-video/walk-111/")
+        self.assertTrue(candidate.origin_verified)
+
+    def test_mixkit_detail_metadata_is_read_before_download(self):
+        detail = (
+            '<script type="application/ld+json">' + json.dumps({"@type": "VideoObject",
+            "@id": "https://mixkit.co/free-stock-video/walk-111/#video", "name": "City walk",
+            "copyrightNotice": "Free", "isAccessibleForFree": True,
+            "contentUrl": "https://assets.mixkit.co/videos/111/111-1080.mp4",
+            "duration": "PT0M11S"}) + '</script>'
+        )
+        session = Mock()
+        session.get.return_value = Mock(status_code=200, text=detail)
+        candidate = StockCandidate(
+            "mixkit", "video", "City walk", "https://mixkit.co/free-stock-video/walk-111/",
+            "https://assets.mixkit.co/videos/111/111-1080.mp4", "Mixkit Stock Video Free License",
+            "mixkit", width=1920, height=1080, origin_verified=True,
+        )
+        enrich_video_candidate(candidate, session)
+        self.assertEqual(candidate.duration, 11.0)
+
+    def test_pre_download_rejects_ai_and_360p(self):
+        candidate = StockCandidate(
+            "coverr", "video", "Morning walk", "https://coverr.co/videos/walk",
+            "https://cdn.coverr.co/videos/walk/1080p.mp4", "Coverr Free License", "Coverr",
+            width=1920, height=1080, duration=5.0, origin_verified=True,
+        )
+        self.assertEqual(video_pre_download_issues(candidate), [])
+        candidate.ai_generated = True
+        self.assertTrue(any("AI" in issue for issue in video_pre_download_issues(candidate)))
+        candidate.ai_generated = False
+        candidate.download_url = "https://cdn.coverr.co/videos/walk/360p.mp4"
+        self.assertTrue(any("разрешение" in issue for issue in video_pre_download_issues(candidate)))
+        candidate.download_url = "https://cdn.coverr.co/videos/user-ai-generation-abc/1080p.mp4"
+        self.assertTrue(any("AI" in issue for issue in video_pre_download_issues(candidate)))
+
+    def test_pexels_requests_portrait_orientation(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"videos": [{
+            "duration": 8, "url": "https://www.pexels.com/video/walk-1/",
+            "user": {"name": "Fixture Author"},
+            "video_files": [{"file_type": "video/mp4", "width": 720, "height": 1280,
+                             "link": "https://videos.pexels.com/video-files/1/1-720x1280.mp4"}],
+        }]}
+        session.get.return_value = response
+        stock = StockAggregator(session=session, pixabay_key="", pexels_key="key", unsplash_key="")
+        found = stock._search_pexels("walking", "video")
+        self.assertEqual(session.get.call_args.kwargs["params"]["orientation"], "portrait")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].orientation, "portrait")
+        self.assertEqual((found[0].width, found[0].height), (720, 1280))
 
 
 class OpenVideoSourceTests(unittest.TestCase):

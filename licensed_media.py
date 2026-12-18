@@ -7,7 +7,8 @@ from pathlib import Path
 from html.parser import HTMLParser
 from PIL import Image,ImageOps
 from urllib.parse import urlsplit,quote_plus,urlencode,urljoin
-from stock_media import StockCandidate, download_stock_file, USER_AGENT, PUBLIC_VIDEO_PROVIDERS
+from stock_media import (StockCandidate, download_stock_file, USER_AGENT, PUBLIC_VIDEO_PROVIDERS,
+                         enrich_video_candidate, video_pre_download_issues)
 from config import BASE_DIR
 
 LICENSES={"pixabay":"https://pixabay.com/service/license-summary/",
@@ -179,7 +180,7 @@ def rank_video_candidates(found,query):
         return relevant,crop
     return sorted(found,key=score,reverse=True)
 
-def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=3):
+def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5):
     """At most 3 owner-derived queries; require one licensed photo or at least two clips."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
@@ -242,6 +243,17 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                         reason_row["reason"]="Камерное происхождение не подтверждено.";continue
                     if kind=="video" and (cand.provider not in VIDEO_PROVIDERS or cand.origin_verified is not True):
                         reason_row["reason"]="Камерное происхождение видеозаписи не подтверждено.";continue
+                    if kind=="video":
+                        if cand.provider=="mixkit" and float(getattr(cand,"duration",0) or 0)<=0:
+                            try:
+                                enrich_video_candidate(cand,stock.session)
+                            except Exception as exc:
+                                reason_row["reason"]="Метаданные клипа до загрузки не подтверждены: "+str(exc)[:180]
+                                continue
+                        pre_issues=video_pre_download_issues(cand)
+                        if pre_issues:
+                            reason_row["reason"]="Отбраковано до загрузки: "+"; ".join(pre_issues)
+                            continue
                     path,sha,size=download_stock_file(cand.download_url,kind,Path(workdir),"source-"+str(len(candidates)+1),session=stock.session,allowed_hosts=HOSTS[provider])
                     if sha in excluded_h or sha in downloaded_hashes:
                         reason_row["reason"]="SHA уже использован или ранее осмотрен.";path.unlink(missing_ok=True);continue

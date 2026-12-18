@@ -1,5 +1,5 @@
 """Local regression fixtures only; no production, no Telegram and no AI calls."""
-import json,tempfile,subprocess,unittest
+import hashlib,json,tempfile,subprocess,unittest
 from pathlib import Path
 from types import SimpleNamespace
 from PIL import Image
@@ -7,9 +7,9 @@ from config import BASE_DIR
 from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash,review_temporal_packet,ReviewServiceUnavailable,VideoReviewRejected
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
-from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source,next_video_queries,video_plan_result,choose_video_plan,review_reel_plan_art,PlanReviewRejected
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source,next_video_queries,video_plan_result,choose_video_plan,review_reel_plan_art,PlanReviewRejected,source_view,SourceQualityRejected,quality_rejection_row
 from operator_contract import photo_no_text_exception
-from licensed_media import select_license, SourceExhausted
+from licensed_media import select_license, SourceExhausted, acquire_verified
 
 OBS="Concrete test fixture observation of different geometry and natural light."
 PLAN_HASH="c"*64
@@ -499,5 +499,104 @@ class PhotoSourceTests(unittest.TestCase):
         self.run_retry(False)
     def test_missing_sources_get_three_bounded_attempts(self):
         self.run_retry(True)
+
+class QualityGateDiagnosticsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.work=Path(self.tmp.name)
+    def tearDown(self):
+        self.tmp.cleanup()
+    def video_candidate(self,name):
+        path=self.work/(name+".mp4");path.write_bytes(name.encode())
+        return StockCandidate("coverr","video","Morning walk",f"https://coverr.co/videos/{name}",
+            f"https://cdn.coverr.co/videos/{name}/1080p.mp4","Coverr Free License","Coverr",
+            local_path=str(path),sha256=exact_hash(path),origin_verified=True)
+
+    def test_source_view_reports_resolution_and_duration_separately(self):
+        candidate=self.video_candidate("bad")
+        with patch("media_production.probe_video",return_value={"duration":2.5,"width":640,"height":360}):
+            with self.assertRaises(SourceQualityRejected) as err:
+                source_view(candidate,self.work)
+        message=str(err.exception)
+        self.assertIn("разрешение 640×360",message)
+        self.assertIn("длительность 2.50 с",message)
+        self.assertIn("провайдер=coverr",message)
+        self.assertIn("https://coverr.co/videos/bad",message)
+        self.assertEqual((candidate.width,candidate.height),(640,360))
+        self.assertAlmostEqual(candidate.duration,2.5)
+
+    def test_preflight_marks_quality_rejection_and_continues(self):
+        candidates=[self.video_candidate("one"),self.video_candidate("two"),self.video_candidate("three")]
+        cached={
+            0:{"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["hook"],"source_sha256":candidates[0].sha256,"observation":OBS},
+            1:{"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"],"source_sha256":candidates[1].sha256,"observation":OBS},
+        }
+        class PlanReviewer:
+            def request(self,prompt,images):
+                return {"decision":"accept","sequence_id":"S1","concept":OBS,"brand_connection":OBS,
+                        "feasible_plan":OBS,"catalog_comparison":OBS,"same_artistic_language":True,
+                        "no_duplicate_story_or_scene":True},{"reviewer_ref":"fixture","model":"mock","usage":{}}
+        def fake_source_view(candidate,work):
+            if candidate is candidates[2]:
+                raise SourceQualityRejected(candidate,{"duration":2.0,"width":640,"height":360},
+                                            ["длительность 2.00 с < 3 с","разрешение 640×360; короткая сторона < 540"])
+            return "fixture-image"
+        with patch("media_production.source_view",side_effect=fake_source_view):
+            _,_,rows,usable,selected=preflight(PlanReviewer(),candidates,"brief","history","ref",self.work,
+                                               "video","organic",cached_inspections=cached)
+        self.assertEqual(usable,[0,1])
+        self.assertEqual(selected,[0,1])
+        self.assertTrue(rows[2]["quality_rejected"])
+        self.assertIn("разрешение",rows[2]["quality_condition"])
+        self.assertIn("длительность",rows[2]["quality_condition"])
+
+    def test_too_few_good_clips_raise_source_exhausted_with_details(self):
+        candidates=[self.video_candidate("keep"),self.video_candidate("drop")]
+        cached={0:{"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["hook"],
+                   "source_sha256":candidates[0].sha256,"observation":OBS}}
+        def fake_source_view(candidate,work):
+            if candidate is candidates[1]:
+                raise SourceQualityRejected(candidate,{"duration":5.0,"width":640,"height":360},
+                                            ["разрешение 640×360; короткая сторона < 540"])
+            return "fixture-image"
+        with patch("media_production.source_view",side_effect=fake_source_view):
+            with self.assertRaises(SourceExhausted) as err:
+                preflight(object(),candidates,"brief","history","ref",self.work,"video","organic",
+                         cached_inspections=cached)
+        self.assertIn("Технический брак клипов",str(err.exception))
+        self.assertIn("разрешение",str(err.exception))
+        self.assertTrue(err.exception.inspections[1]["quality_rejected"])
+
+
+class PreDownloadFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.work=Path(self.tmp.name)
+    def tearDown(self):
+        self.tmp.cleanup()
+    def test_acquire_verified_skips_low_resolution_before_download(self):
+        bad=StockCandidate("pixabay","video","Morning walk","https://pixabay.com/videos/id-3/",
+            "https://cdn.pixabay.com/video/2020/01/01/3-1_medium.mp4","Pixabay Content License","Fixture",
+            width=640,height=360,duration=5.0,origin_verified=True)
+        pexels=StockCandidate("pexels","video","Person walking","https://www.pexels.com/video/good-1/",
+            "https://videos.pexels.com/video-files/1/1.mp4","Pexels License","Fixture",width=720,height=1280,
+            duration=8.0,origin_verified=True)
+        mixkit=StockCandidate("mixkit","video","City walk","https://mixkit.co/free-stock-video/good-2/",
+            "https://assets.mixkit.co/videos/2/2-1080.mp4","Mixkit Stock Video Free License","mixkit",
+            width=1920,height=1080,duration=8.0,origin_verified=True)
+        session=Mock()
+        stock=StockAggregator(session=session,pixabay_key="key",pexels_key="key",unsplash_key="")
+        def cache(st,provider,q,kind):
+            return {"pixabay":[bad],"pexels":[pexels],"mixkit":[mixkit]}.get(provider,[]),False
+        downloaded=[]
+        def download(url,kind,dest_dir,stem,**kwargs):
+            path=Path(dest_dir)/(stem+".mp4");path.write_bytes(url.encode());downloaded.append(url)
+            return path,hashlib.sha256(url.encode()).hexdigest(),path.stat().st_size
+        with patch("licensed_media._cache_api",side_effect=cache),patch("licensed_media.download_stock_file",side_effect=download):
+            found,records=acquire_verified(stock,["morning walk"],"video",self.work,lambda:None,video_limit=5)
+        self.assertEqual({candidate.provider for candidate in found},{"pexels","mixkit"})
+        self.assertEqual(len(downloaded),2)
+        self.assertNotIn(bad.download_url,downloaded)
+        reasons=[row["reason"] for rec in records if rec["provider"]=="pixabay" for row in rec["candidates"]]
+        self.assertTrue(any("Отбраковано до загрузки" in reason and "разрешение" in reason for reason in reasons))
+
 
 if __name__=="__main__":unittest.main()

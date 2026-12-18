@@ -8,10 +8,12 @@ National Park Service), проверку лицензий, magic bytes и защ
 from __future__ import annotations
 
 import hashlib
+import html
 import ipaddress
 import json
 import logging
 import re
+from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
@@ -60,6 +62,9 @@ OWNER_REJECTED_SHA256 = {
 MAX_BYTES = {"photo": 35 * 1024 * 1024, "video": 180 * 1024 * 1024}
 USER_AGENT = "YoursanctuaryGrowth/2.0 (+https://yoursanctuary.ru)"
 BAD_LICENSE_MARKERS = ("noncommercial", "non-commercial", "-nc", "fair use", "all rights reserved", "restricted", "editorial")
+MIN_VIDEO_DURATION = 3.0
+MIN_VIDEO_SHORT_SIDE = 540
+AI_GENERATION_MARKERS = ("user-ai-generation",)
 
 
 @dataclass
@@ -80,12 +85,322 @@ class StockCandidate:
     bytes_size: int = 0
     license_url: str = ""
     origin_verified: bool = False
+    orientation: str = ""
+    ai_generated: bool = False
 
 
 @dataclass
 class StockSearchResult:
     candidates: List[StockCandidate] = field(default_factory=list)
     search_log: List[Dict[str, Any]] = field(default_factory=list)
+
+
+def video_orientation(width: int, height: int) -> str:
+    w, h = int(width or 0), int(height or 0)
+    if w <= 0 or h <= 0:
+        return ""
+    return "portrait" if h > w else "landscape" if w > h else "square"
+
+
+def parse_video_duration(value: Any) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value or "").strip()
+    if not text:
+        return 0.0
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    match = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?", text, re.I)
+    if not match:
+        return 0.0
+    hours, minutes, seconds = (float(part) if part else 0.0 for part in match.groups())
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def _ai_generation_marker(*values: Any) -> bool:
+    text = " ".join(str(value or "") for value in values).casefold()
+    return any(marker in text for marker in AI_GENERATION_MARKERS)
+
+
+def _url_quality(url: str, provider: str) -> int:
+    path = urlsplit(str(url or "")).path.casefold()
+    if provider == "coverr":
+        match = re.search(r"/(\d{3,4})p\.mp4$", path)
+    elif provider == "mixkit":
+        match = re.search(r"-(\d{3,4})\.mp4$", path)
+    else:
+        return 0
+    return int(match.group(1)) if match else 0
+
+
+def _quality_dimensions(quality: int, width_hint: int = 0, height_hint: int = 0) -> tuple[int, int]:
+    side = int(quality or 0)
+    aw, ah = int(width_hint or 0), int(height_hint or 0)
+    if side <= 0:
+        return 0, 0
+    if aw <= 0 or ah <= 0:
+        return side, side
+    if ah > aw:
+        return side, round(side * ah / aw)
+    if aw > ah:
+        return round(side * aw / ah), side
+    return side, side
+
+
+def video_file_quality_issues(meta: Dict[str, Any]) -> List[str]:
+    issues: List[str] = []
+    duration = float(meta.get("duration") or 0)
+    width = int(meta.get("width") or 0)
+    height = int(meta.get("height") or 0)
+    if duration < MIN_VIDEO_DURATION:
+        issues.append(f"длительность {duration:.2f} с < {MIN_VIDEO_DURATION:g} с")
+    if min(width, height) < MIN_VIDEO_SHORT_SIDE:
+        issues.append(f"разрешение {width}×{height}; короткая сторона < {MIN_VIDEO_SHORT_SIDE}")
+    return issues
+
+
+def video_pre_download_issues(candidate: StockCandidate) -> List[str]:
+    """Reject known-bad clip metadata before spending bandwidth on the file."""
+    issues: List[str] = []
+    if getattr(candidate, "ai_generated", False) or _ai_generation_marker(
+        candidate.page_url, candidate.download_url, candidate.title
+    ):
+        issues.append("AI-исходник (isAiGenerated или slug user-ai-generation)")
+    duration = float(getattr(candidate, "duration", 0) or 0)
+    if duration > 0 and duration < MIN_VIDEO_DURATION:
+        issues.append(f"длительность {duration:.2f} с < {MIN_VIDEO_DURATION:g} с")
+    width = int(getattr(candidate, "width", 0) or 0)
+    height = int(getattr(candidate, "height", 0) or 0)
+    if width > 0 and height > 0 and min(width, height) < MIN_VIDEO_SHORT_SIDE:
+        issues.append(f"разрешение {width}×{height}; короткая сторона < {MIN_VIDEO_SHORT_SIDE}")
+    quality = _url_quality(candidate.download_url, candidate.provider)
+    if quality and quality < MIN_VIDEO_SHORT_SIDE:
+        issues.append(f"разрешение варианта {quality}p < {MIN_VIDEO_SHORT_SIDE}")
+    return issues
+
+
+def _json_ld_videos(html_text: str) -> List[Dict[str, Any]]:
+    videos: List[Dict[str, Any]] = []
+    for match in re.finditer(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html_text, re.S | re.I):
+        try:
+            data = json.loads(html.unescape(match.group(1)))
+        except (ValueError, TypeError):
+            continue
+        def walk(node: Any) -> None:
+            if isinstance(node, dict):
+                if node.get("@type") == "VideoObject":
+                    videos.append(node)
+                for value in node.values():
+                    if isinstance(value, (dict, list)):
+                        walk(value)
+            elif isinstance(node, list):
+                for value in node:
+                    walk(value)
+        walk(data)
+    return videos
+
+
+def _mixkit_id_from_url(url: str) -> str:
+    text = str(url or "").split("#", 1)[0].split("?", 1)[0]
+    match = re.search(r"/videos/(\d+)/", text) or re.search(r"-(\d+)/?$", text)
+    return match.group(1) if match else ""
+
+
+def _mixkit_cards(html_text: str) -> Dict[str, Dict[str, Any]]:
+    cards: Dict[str, Dict[str, Any]] = {}
+    markers = list(re.finditer(r'data-algolia-analytics-object-id="video-(\d+)"', html_text))
+    for index, marker in enumerate(markers):
+        end = markers[index + 1].start() if index + 1 < len(markers) else min(len(html_text), marker.start() + 12000)
+        block = html_text[marker.start():end]
+        item_id = marker.group(1)
+        image = re.search(r"<img\b[^>]*>", block, re.S)
+        width = height = 0
+        if image:
+            width_match = re.search(r'\bwidth="(\d+)"', image.group(0), re.I)
+            height_match = re.search(r'\bheight="(\d+)"', image.group(0), re.I)
+            width = int(width_match.group(1)) if width_match else 0
+            height = int(height_match.group(1)) if height_match else 0
+        page_path = ""
+        for href in re.findall(r'href="(/free-stock-video/[^"?#]+)"', block):
+            if href.rstrip("/").split("/")[-1].endswith("-" + item_id):
+                page_path = href
+                break
+        title_match = re.search(r'class="item-grid-video-player__overlay-video-title">(.*?)</span>', block, re.S)
+        title = ""
+        if title_match:
+            title = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", title_match.group(1)))).strip()
+        cards[item_id] = {
+            "title": title,
+            "page_url": urljoin("https://mixkit.co", page_path) if page_path else "",
+            "width": width,
+            "height": height,
+        }
+    return cards
+
+
+def _mixkit_variants(html_text: str) -> Dict[str, Dict[int, str]]:
+    variants: Dict[str, Dict[int, str]] = defaultdict(dict)
+    for match in re.finditer(r"https://assets\.mixkit\.co/videos/(\d+)/\1-(\d+)\.mp4", html_text):
+        variants[match.group(1)][int(match.group(2))] = html.unescape(match.group(0))
+    return variants
+
+
+def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) -> List[StockCandidate]:
+    cards = _mixkit_cards(html_text)
+    variants = _mixkit_variants(html_text)
+    out: List[StockCandidate] = []
+    seen: set[str] = set()
+    for video in _json_ld_videos(html_text):
+        if video.get("encodingFormat") not in (None, "video/mp4"):
+            continue
+        notice = str(video.get("copyrightNotice") or "")
+        if "restricted" in notice.casefold() or video.get("isAccessibleForFree") is not True:
+            continue
+        if "free" not in notice.casefold() and "videofree" not in str(video.get("license") or "").casefold():
+            continue
+        content_url = str(video.get("contentUrl") or "")
+        page_url = str(video.get("@id") or "").split("#", 1)[0]
+        item_id = _mixkit_id_from_url(content_url) or _mixkit_id_from_url(page_url)
+        if not item_id or item_id in seen:
+            continue
+        candidate_urls = [content_url, *variants.get(item_id, {}).values()]
+        high_res = [url for url in candidate_urls if _url_quality(url, "mixkit") >= MIN_VIDEO_SHORT_SIDE]
+        if not high_res:
+            continue
+        download_url = max(high_res, key=lambda url: _url_quality(url, "mixkit"))
+        card = cards.get(item_id, {})
+        title = str(video.get("name") or card.get("title") or query)
+        page_url = str(card.get("page_url") or page_url)
+        quality = _url_quality(download_url, "mixkit")
+        width, height = _quality_dimensions(quality, card.get("width", 0), card.get("height", 0))
+        duration = parse_video_duration(video.get("duration"))
+        out.append(
+            StockCandidate(
+                provider="mixkit",
+                kind="video",
+                title=title,
+                page_url=page_url,
+                download_url=download_url,
+                license_name=license_name,
+                author="mixkit",
+                width=width,
+                height=height,
+                duration=duration,
+                tags=str(query),
+                origin_verified=True,
+                orientation=video_orientation(width, height),
+                ai_generated=False,
+            )
+        )
+        seen.add(item_id)
+        if len(out) >= 8:
+            break
+    return out
+
+
+def _coverr_candidates_from_html(html_text: str, query: str, license_name: str) -> List[StockCandidate]:
+    match = re.search(r'<script[^>]*id=["\']ng-state["\'][^>]*>(.*?)</script>', html_text, re.S | re.I)
+    if not match:
+        return []
+    try:
+        state = json.loads(match.group(1))
+    except (ValueError, TypeError):
+        return []
+    hits = ((state.get("search_coverr_videos") or {}).get("hits") or [])
+    out: List[StockCandidate] = []
+    for hit in hits:
+        if not isinstance(hit, dict):
+            continue
+        urls = hit.get("urls") if isinstance(hit.get("urls"), dict) else {}
+        slug = str(hit.get("slug") or "")
+        if not slug:
+            continue
+        raw_urls = []
+        for key in ("mp4Download", "mp4"):
+            url = str(urls.get(key) or "")
+            quality = _url_quality(url, "coverr")
+            if url and (quality == 0 or quality >= MIN_VIDEO_SHORT_SIDE):
+                raw_urls.append((key, url, quality))
+        if not raw_urls:
+            # mp4Preview is intentionally never used as a source.
+            continue
+        _, download_url, quality = max(raw_urls, key=lambda row: (row[2], row[0] == "mp4Download"))
+        page_url = f"https://coverr.co/videos/{slug}"
+        if hit.get("isAiGenerated") is True or hit.get("isPremium") is True or _ai_generation_marker(
+            slug, hit.get("baseFilename", ""), download_url, page_url
+        ):
+            continue
+        width = int(hit.get("maxWidth") or 0)
+        height = int(hit.get("maxHeight") or 0)
+        if width and height and min(width, height) < MIN_VIDEO_SHORT_SIDE:
+            continue
+        if not (width and height):
+            aspect = str(hit.get("aspectRatio") or "")
+            aw = ah = 0
+            if re.fullmatch(r"\d+:\d+", aspect):
+                aw, ah = (int(part) for part in aspect.split(":", 1))
+            width, height = _quality_dimensions(quality, aw, ah)
+        duration = parse_video_duration(hit.get("duration"))
+        orientation = "portrait" if hit.get("isVertical") is True else video_orientation(width, height)
+        out.append(
+            StockCandidate(
+                provider="coverr",
+                kind="video",
+                title=str(hit.get("title") or query),
+                page_url=page_url,
+                download_url=download_url,
+                license_name=license_name,
+                author="Coverr",
+                width=width,
+                height=height,
+                duration=duration,
+                tags=" ".join(str(tag) for tag in (hit.get("tags") or []) if tag),
+                origin_verified=hit.get("isAiGenerated") is False,
+                orientation=orientation,
+                ai_generated=False,
+            )
+        )
+        if len(out) >= 8:
+            break
+    return out
+
+
+def enrich_video_candidate(candidate: StockCandidate, session: Any, timeout: tuple[int, int] = (6, 15)) -> StockCandidate:
+    """Read the official Mixkit clip card before any file is downloaded."""
+    if candidate.provider != "mixkit" or float(candidate.duration or 0) > 0:
+        return candidate
+    if not candidate.page_url:
+        raise RuntimeError("У клипа Mixkit нет официальной страницы для проверки метаданных")
+    response = session.get(
+        candidate.page_url,
+        headers={"User-Agent": "Mozilla/5.0 (compatible; YoursanctuaryBot/2.0)"},
+        timeout=timeout,
+    )
+    if response.status_code != 200:
+        raise RuntimeError(f"Mixkit detail HTTP {response.status_code}")
+    item_id = _mixkit_id_from_url(candidate.page_url)
+    videos = _json_ld_videos(response.text)
+    video = next(
+        (row for row in videos if item_id and (
+            _mixkit_id_from_url(str(row.get("@id") or "")) == item_id
+            or _mixkit_id_from_url(str(row.get("contentUrl") or "")) == item_id
+        )),
+        None,
+    )
+    if video is None and len(videos) == 1:
+        video = videos[0]
+    if video is None:
+        raise RuntimeError("Карточка Mixkit не содержит подтверждённой длительности")
+    notice = str(video.get("copyrightNotice") or "")
+    if "restricted" in notice.casefold():
+        raise RuntimeError("Mixkit Restricted License не допускается")
+    duration = parse_video_duration(video.get("duration"))
+    if duration <= 0:
+        raise RuntimeError("Карточка Mixkit не содержит подтверждённой длительности")
+    candidate.duration = duration
+    return candidate
 
 
 def is_safe_public_https_url(raw_url: str) -> bool:
@@ -297,7 +612,8 @@ class StockAggregator:
             origin_url=str(hit.get("previewURL") or dl) if kind=="photo" else dl
             historical=bool(re.search(r"cdn\.pixabay\.com/(?:photo|video)/(?:19[0-9]{2}|20(?:0[0-9]|1[0-9]|20|21))/",origin_url))
             flags=[hit[k] for k in ("ai_generated","aiGenerated","isAiGenerated") if k in hit]
-            origin_verified=not any(v is True for v in flags) and (historical or (bool(flags) and all(v is False for v in flags)))
+            ai_generated=any(v is True for v in flags)
+            origin_verified=not ai_generated and (historical or (bool(flags) and all(v is False for v in flags)))
             out.append(
                 StockCandidate(
                     provider="pixabay",
@@ -312,6 +628,8 @@ class StockAggregator:
                     duration=dur,
                     tags=str(hit.get("tags") or ""),
                     origin_verified=origin_verified,
+                    orientation=video_orientation(w,h) if kind=="video" else "",
+                    ai_generated=ai_generated,
                 )
             )
         return out
@@ -322,7 +640,7 @@ class StockAggregator:
         endpoint = "https://api.pexels.com/v1/search" if kind == "photo" else "https://api.pexels.com/videos/search"
         resp = self.session.get(
             endpoint,
-            params={"query": query, "per_page": 30 if kind=="photo" else 15},
+            params={"query": query, "per_page": 30 if kind=="photo" else 15, "orientation": "portrait"},
             headers={"Authorization": self.pexels_key, "User-Agent": USER_AGENT},
             timeout=(8, 25),
         )
@@ -336,7 +654,8 @@ class StockAggregator:
                 dl = str(src.get("large2x") or src.get("large") or src.get("original") or "")
                 page_url = str(item.get("url") or "")
                 w, h = int(item.get("width") or 0), int(item.get("height") or 0)
-                if not dl or min(w, h) < 700 or self._is_excluded(page_url, dl):
+                ai_generated = any(item.get(key) is True for key in ("is_ai_generated", "isAiGenerated", "ai_generated"))
+                if ai_generated or not dl or min(w, h) < 700 or self._is_excluded(page_url, dl):
                     continue
                 out.append(
                     StockCandidate(
@@ -350,16 +669,20 @@ class StockAggregator:
                         origin_verified=True,
                         width=w,
                         height=h,
+                        orientation=video_orientation(w,h),
+                        ai_generated=False,
                     )
                 )
         else:
             for item in data.get("videos") or []:
                 dur = float(item.get("duration") or 0)
-                if dur < 3.0:
+                ai_generated = any(item.get(key) is True for key in ("is_ai_generated", "isAiGenerated", "ai_generated"))
+                if ai_generated or dur < MIN_VIDEO_DURATION:
                     continue
                 files = [f for f in (item.get("video_files") or []) if f.get("file_type") == "video/mp4" and f.get("link")]
                 files.sort(key=lambda f: (abs(int(f.get("height") or 0) - 1920), -int(f.get("width") or 0)))
-                picked = next((f for f in files if max(int(f.get("width") or 0), int(f.get("height") or 0)) >= 720), None)
+                picked = next((f for f in files if max(int(f.get("width") or 0), int(f.get("height") or 0)) >= 720
+                               and min(int(f.get("width") or 0), int(f.get("height") or 0)) >= MIN_VIDEO_SHORT_SIDE), None)
                 if not picked:
                     continue
                 page_url = str(item.get("url") or "")
@@ -367,6 +690,7 @@ class StockAggregator:
                 if self._is_excluded(page_url, dl):
                     continue
                 user = item.get("user") or {}
+                w, h = int(picked.get("width") or 0), int(picked.get("height") or 0)
                 out.append(
                     StockCandidate(
                         provider="pexels",
@@ -377,9 +701,11 @@ class StockAggregator:
                         license_name="Pexels License",
                         author=str(user.get("name") or ""),
                         origin_verified=True,
-                        width=int(picked.get("width") or 0),
-                        height=int(picked.get("height") or 0),
+                        width=w,
+                        height=h,
                         duration=dur,
+                        orientation=video_orientation(w,h),
+                        ai_generated=False,
                     )
                 )
         return out
@@ -592,11 +918,19 @@ class StockAggregator:
         )
         if resp.status_code != 200:
             raise RuntimeError(f"{provider_id} HTTP {resp.status_code}")
+        if provider_id == "coverr":
+            found = _coverr_candidates_from_html(resp.text, query, cfg["license"])
+            return [cand for cand in found if not self._is_excluded(cand.page_url, cand.download_url)]
+        if provider_id == "mixkit":
+            found = _mixkit_candidates_from_html(resp.text, query, cfg["license"])
+            return [cand for cand in found if not self._is_excluded(cand.page_url, cand.download_url)]
         urls = list(dict.fromkeys(re.findall(cfg["pattern"], resp.text)))
         out: List[StockCandidate] = []
         for mp4_url in urls[:8]:
             full_url = urljoin(cfg["url"], mp4_url)
             if not is_safe_public_https_url(full_url) or self._is_excluded(cfg["url"], full_url):
+                continue
+            if _ai_generation_marker(mp4_url, full_url, cfg["url"]):
                 continue
             out.append(
                 StockCandidate(
@@ -608,6 +942,7 @@ class StockAggregator:
                     license_name=cfg["license"],
                     author=provider_id,
                     origin_verified=True,
+                    ai_generated=False,
                 )
             )
         return out
