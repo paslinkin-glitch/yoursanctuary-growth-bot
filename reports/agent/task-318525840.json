@@ -1,0 +1,394 @@
+{
+  "update_id": 318525840,
+  "draft_id": "d318525840_db2a2436",
+  "prompt": "Подготовь атмосферный рилс для публикации в инстаграмм",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "morning table sunlight",
+      "leaf shadows fabric",
+      "sunlit branches breeze"
+    ],
+    "visual_title": "Вдох на рассвете",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "От неподвижного утра к первому движению Эмоция облегчения и свежести; тематическая цель — показать переход от собранности к спокойной ясности через движение и природную атмосферу.",
+    "brand_connection": "Мягко связывает ролик с идеей личного пространства для перезагрузки: короткая пауза, после которой возвращается ясность.",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-18T13:05:29.546641+00:00"
+    },
+    "template_id": "R07"
+  },
+  "tokens_used": 3220,
+  "run_tokens_used": 3220,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1487,
+    "draft": 882,
+    "qa_text": 851
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1338,
+      "completion_tokens": 149,
+      "total_tokens": 1487,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 841,
+      "completion_tokens": 41,
+      "total_tokens": 882,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 824,
+      "completion_tokens": 27,
+      "total_tokens": 851,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "6c3ecad35e67237ca4c48a24678265e5325a9b20f154de7986e513babf70e080",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 115
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "deepseek-chat",
+        "provider": "deepseek",
+        "score": 9,
+        "issues": [],
+        "tokens": 851,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 7545222
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 7545222,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-xia_fifv/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          60,
+          127,
+          232
+        ],
+        "edge_energy": 4.79,
+        "bytes": 227175
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "111cb42d7e5b07f28f22e40015ef90fa40b2fdefc2958d3be91ffdac86d3583b",
+  "stock_sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/silhouette-of-a-lighthouse-during-sunset-3981/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "268163a2e7d01b02aadc3f752c00c243aa1f0133a7b2ab46bc9bd24e2a022e1b"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/banana-leaves-iomizqhayw",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "5c5419dda47deaa7575b47398810430b45577ebd05f18f79323dc94db96c5d03"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-192882/",
+      "license": "Pixabay Content License",
+      "author": "Kmeel_com",
+      "sha256": "09340ed5f3e0ebfe734ede52b4d3bdf0932d427d3f493cf2abedcec3edb72714"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "morning table sunlight"
+    },
+    {
+      "provider": "mixkit",
+      "query": "morning table sunlight",
+      "search_url": "https://mixkit.co/free-stock-video/morning/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/silhouette-of-a-lighthouse-during-sunset-3981/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "268163a2e7d01b02aadc3f752c00c243aa1f0133a7b2ab46bc9bd24e2a022e1b"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "morning table sunlight",
+      "search_url": "https://pixabay.com/videos/search/?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "morning table sunlight",
+      "search_url": "https://coverr.co/s?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "morning table sunlight",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "morning table sunlight",
+      "search_url": "https://dareful.com/?s=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "morning table sunlight"
+    },
+    {
+      "provider": "beachfront",
+      "query": "morning table sunlight",
+      "search_url": "https://www.beachfrontbroll.com/search?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "morning table sunlight",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "leaf shadows fabric",
+      "search_url": "https://coverr.co/s?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/dried-leaf-urqodulopv",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "a0090427ee9999a250f3272ba56b7491f5e0c416d4d7c92cf1d8089799d3ee01"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "leaf shadows fabric",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "leaf shadows fabric",
+      "search_url": "https://dareful.com/?s=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "leaf shadows fabric"
+    },
+    {
+      "provider": "beachfront",
+      "query": "leaf shadows fabric",
+      "search_url": "https://www.beachfrontbroll.com/search?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "leaf shadows fabric",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "leaf shadows fabric"
+    },
+    {
+      "provider": "mixkit",
+      "query": "leaf shadows fabric",
+      "search_url": "https://mixkit.co/free-stock-video/leaf/",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "leaf shadows fabric",
+      "search_url": "https://pixabay.com/videos/search/?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sunlit branches breeze"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sunlit branches breeze"
+    }
+  ],
+  "telegram_message_id": 394
+}
