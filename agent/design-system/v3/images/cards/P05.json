@@ -1,0 +1,25 @@
+{
+  "id": "P05",
+  "name": "Первый мороз",
+  "kind": "Атмосфера",
+  "mode": "organic",
+  "advisory_only": true,
+  "event": "В узоре на стекле открывается маленький просвет на знакомую крышу",
+  "queries": [
+    "frost patterns window rooftop",
+    "ice crystals glass city"
+  ],
+  "crop_anchor": "top",
+  "frame": "Сместить просвет к верхней трети, сохранить крупные кристаллы по краю",
+  "vertical": "Удержать один луч узора и узнаваемый фрагмент крыши",
+  "layout_hints": [
+    "lower_left",
+    "middle_left"
+  ],
+  "color_grade": "neutral",
+  "title": "Ночной узор",
+  "subtitle": "",
+  "brand_line": "",
+  "alternative": "Кружево изморози вокруг уличного фонаря",
+  "repair": "Если буквы дробятся на льду, перенести их на полосу неба"
+}

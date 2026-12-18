@@ -1,0 +1,25 @@
+{
+  "id": "P09",
+  "name": "Конец дня",
+  "kind": "Эмоциональный сюжет",
+  "mode": "organic",
+  "advisory_only": true,
+  "event": "Рядом с закрытым ноутбуком на столе лежит вытянутая тень ветки",
+  "queries": [
+    "closed laptop window leaf shadow",
+    "desk evening shadow"
+  ],
+  "crop_anchor": "left",
+  "frame": "Левый нижний угол отдать предмету, оставить видимым конец тени",
+  "vertical": "Сохранить боковую кромку крышки и диагональ тени",
+  "layout_hints": [
+    "upper_right",
+    "lower_right"
+  ],
+  "color_grade": "muted",
+  "title": "Письмо подождёт",
+  "subtitle": "",
+  "brand_line": "",
+  "alternative": "Закрытая тетрадь с ручкой поперёк страниц",
+  "repair": "Если техника стала главным объектом рекламы, убрать маркировку кадрированием или сменить фото"
+}

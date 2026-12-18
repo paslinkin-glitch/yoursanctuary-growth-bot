@@ -1,0 +1,25 @@
+{
+  "id": "P04",
+  "name": "Дальний берег",
+  "kind": "Атмосфера",
+  "mode": "organic",
+  "advisory_only": true,
+  "event": "Нос лодки задаёт направление взгляда к едва заметной линии суши",
+  "queries": [
+    "boat bow fog shore",
+    "pier mist distant trees"
+  ],
+  "crop_anchor": "center",
+  "frame": "Не разрывать ось лодки и берега. Использовать пустоту над горизонтом",
+  "vertical": "Оставить нос снизу и берег над ним",
+  "layout_hints": [
+    "upper_center",
+    "upper_left"
+  ],
+  "color_grade": "soft",
+  "title": "За полосой тумана",
+  "subtitle": "",
+  "brand_line": "",
+  "alternative": "Край мостков, уходящих к камышам",
+  "repair": "Если даль исчезает, сначала вернуть neutral, затем выбрать кадр с более явным контуром"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "P08",
+  "name": "Рядом",
+  "kind": "Эмоциональный сюжет",
+  "mode": "organic",
+  "advisory_only": true,
+  "event": "На столе две чашки, у дальней чуть отодвинут стул",
+  "queries": [
+    "two cups empty chair cafe",
+    "breakfast table two mugs"
+  ],
+  "crop_anchor": "center",
+  "frame": "Удержать в кадре обе ручки и край стула. Текст выше спинок",
+  "vertical": "Искать диагональное расположение чашек вместо потери одной",
+  "layout_hints": [
+    "upper_center",
+    "upper_right"
+  ],
+  "color_grade": "soft",
+  "title": "Вторая чашка",
+  "subtitle": "",
+  "brand_line": "",
+  "alternative": "Две пары обуви у порога с соответствующей заменой фразы",
+  "repair": "Если предметы выглядят как витрина, подобрать ракурс со следом использования"
+}

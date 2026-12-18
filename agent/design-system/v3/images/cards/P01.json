@@ -1,0 +1,25 @@
+{
+  "id": "P01",
+  "name": "Свет на лестнице",
+  "kind": "Атмосфера",
+  "mode": "organic",
+  "advisory_only": true,
+  "event": "Полоса утреннего света пересекает последнюю ступень и упирается в порог",
+  "queries": [
+    "staircase sunlight door shadow",
+    "hallway morning light"
+  ],
+  "crop_anchor": "right",
+  "frame": "Сохранить место встречи света и порога справа внизу",
+  "vertical": "В узком кадре оставить две ступени и основание двери",
+  "layout_hints": [
+    "upper_left",
+    "middle_left"
+  ],
+  "color_grade": "clear",
+  "title": "Свет у порога",
+  "subtitle": "",
+  "brand_line": "",
+  "alternative": "Полоса на стене доходит до выключателя",
+  "repair": "Если белый порог слился со светом, попробовать neutral и вернуть контур"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "P03",
+  "name": "Тёплая кухня",
+  "kind": "Атмосфера",
+  "mode": "organic",
+  "advisory_only": true,
+  "event": "В просвете запотевшего окна виден зелёный лист, за ним снег",
+  "queries": [
+    "condensation window houseplant winter",
+    "frosted glass green leaf"
+  ],
+  "crop_anchor": "left",
+  "frame": "Удержать лист на левой трети, титр поставить на ровный пар",
+  "vertical": "Оставить кончик листа и часть зимнего фона",
+  "layout_hints": [
+    "lower_right",
+    "upper_right"
+  ],
+  "color_grade": "soft",
+  "title": "Лето за стеклом",
+  "subtitle": "",
+  "brand_line": "",
+  "alternative": "Иней на раме и живой росток. Если сезон свободен, изменить титр под сцену",
+  "repair": "Если зелень выглядит пластиковой, сравнить с neutral и проверить края листа"
+}

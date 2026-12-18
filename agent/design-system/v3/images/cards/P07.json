@@ -1,0 +1,25 @@
+{
+  "id": "P07",
+  "name": "Возвращение",
+  "kind": "Эмоциональный сюжет",
+  "mode": "organic",
+  "advisory_only": true,
+  "event": "Единственное тёплое окно выделяется среди холодных фасадов в сумерках",
+  "queries": [
+    "single lit window apartment dusk",
+    "blue hour home warm light"
+  ],
+  "crop_anchor": "right",
+  "frame": "Окно справа, несколько тёмных окон вокруг для сравнения",
+  "vertical": "Сохранить вертикальный ряд окон и пустую стену",
+  "layout_hints": [
+    "middle_left",
+    "upper_left"
+  ],
+  "color_grade": "neutral",
+  "title": "Кто-то уже дома",
+  "subtitle": "",
+  "brand_line": "",
+  "alternative": "Полоса света из-под входной двери",
+  "repair": "Если свет превратился в пятно, сохранить видимую раму или заменить участок кадра"
+}

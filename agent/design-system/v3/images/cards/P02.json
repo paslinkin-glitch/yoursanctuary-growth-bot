@@ -1,0 +1,25 @@
+{
+  "id": "P02",
+  "name": "После дождя",
+  "kind": "Атмосфера",
+  "mode": "organic",
+  "advisory_only": true,
+  "event": "В луже виден перевёрнутый дом, а расходящиеся круги ломают одну линию окон",
+  "queries": [
+    "puddle building reflection ripples",
+    "wet street upside down"
+  ],
+  "crop_anchor": "bottom",
+  "frame": "Оставить границу асфальта и отражения в нижней половине",
+  "vertical": "Сохранить одно отражённое окно целиком",
+  "layout_hints": [
+    "upper_right",
+    "upper_left"
+  ],
+  "color_grade": "neutral",
+  "title": "Двор в луже",
+  "subtitle": "",
+  "brand_line": "",
+  "alternative": "Отражение фонаря в мокрой брусчатке",
+  "repair": "Если непонятно, где поверхность воды, расширить видимый край лужи"
+}
