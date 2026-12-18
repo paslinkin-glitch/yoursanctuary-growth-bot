@@ -1,0 +1,1555 @@
+{
+  "update_id": 318525818,
+  "draft_id": "d318525818_bccaa077",
+  "prompt": "Подготовь атмосферный рилс для публикации в инстаграмм",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "slow motion water surface ripples",
+      "misty forest morning light",
+      "calm breathing close up nature"
+    ],
+    "visual_title": "Тихое утро",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "Спокойствие и ощущение перехода к тишине; тематическая цель — атмосферный ролик о смене состояния через природу и движение.",
+    "brand_connection": "Показать «Твое пространство» как место внутренней тишины и переключения, без обещаний и терапии.",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-18T05:12:12.512016+00:00"
+    }
+  },
+  "tokens_used": 45089,
+  "run_tokens_used": 45089,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1283,
+    "draft": 774,
+    "qa_text": 843,
+    "source_inspection": 14151,
+    "plan_review": 4801,
+    "plan_art": 3239,
+    "final_frames": 9756,
+    "final_critical": 8034,
+    "final_execution": 2208
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1144,
+      "completion_tokens": 139,
+      "total_tokens": 1283,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 728,
+      "completion_tokens": 46,
+      "total_tokens": 774,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 816,
+      "completion_tokens": 27,
+      "total_tokens": 843,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1593,
+      "completion_tokens": 164,
+      "total_tokens": 1757,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1593,
+      "completion_tokens": 190,
+      "total_tokens": 1783,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1593,
+      "completion_tokens": 197,
+      "total_tokens": 1790,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1593,
+      "completion_tokens": 172,
+      "total_tokens": 1765,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1593,
+      "completion_tokens": 132,
+      "total_tokens": 1725,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1593,
+      "completion_tokens": 160,
+      "total_tokens": 1753,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1593,
+      "completion_tokens": 185,
+      "total_tokens": 1778,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1593,
+      "completion_tokens": 207,
+      "total_tokens": 1800,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 4583,
+      "completion_tokens": 218,
+      "total_tokens": 4801,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 2794,
+      "completion_tokens": 445,
+      "total_tokens": 3239,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_art",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1815,
+      "completion_tokens": 146,
+      "total_tokens": 1961,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1819,
+      "completion_tokens": 124,
+      "total_tokens": 1943,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1821,
+      "completion_tokens": 127,
+      "total_tokens": 1948,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1821,
+      "completion_tokens": 132,
+      "total_tokens": 1953,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1821,
+      "completion_tokens": 130,
+      "total_tokens": 1951,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_frames",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1725,
+      "completion_tokens": 135,
+      "total_tokens": 1860,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 534,
+      "completion_tokens": 32,
+      "total_tokens": 566,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1730,
+      "completion_tokens": 36,
+      "total_tokens": 1766,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 539,
+      "completion_tokens": 33,
+      "total_tokens": 572,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 539,
+      "completion_tokens": 31,
+      "total_tokens": 570,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 539,
+      "completion_tokens": 33,
+      "total_tokens": 572,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 539,
+      "completion_tokens": 32,
+      "total_tokens": 571,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1458,
+      "completion_tokens": 99,
+      "total_tokens": 1557,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_critical",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1993,
+      "completion_tokens": 215,
+      "total_tokens": 2208,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "final_execution",
+      "attempt": 1
+    }
+  ],
+  "operator_manifest_sha256": "2cbb2cf86bcf5cfa56dd394943bb454e9b6e9bbbd7b851fb14ab8be32507ae1c",
+  "qa_passed": true,
+  "qa_checks": {
+    "deterministic": {
+      "passed": true,
+      "issues": [],
+      "chars": 152
+    },
+    "ai_qa": {
+      "status": "pass",
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "score": 8,
+      "issues": [],
+      "tokens": 843,
+      "review_scope": "media_caption"
+    },
+    "visual_independent": {
+      "design_verdict": "pass",
+      "artifact_inspected": true,
+      "passed": true,
+      "critical_defects": 0,
+      "issues": [],
+      "text_visible": false,
+      "artistic_scores": {
+        "meaning": 9,
+        "composition": 8,
+        "typography": null,
+        "realism": 9,
+        "color": 8,
+        "originality": 8,
+        "dramaturgy": 9,
+        "ending": 8
+      },
+      "individual_observations": {
+        "meaning": "Переход от личного присутствия к абстракции и масштабу природы",
+        "composition": "Логичная последовательность от профиля к макро и панораме",
+        "typography": "typography=null так как текст в раскадровке не предусмотрен",
+        "realism": "Естественные текстуры кожи и природного ландшафта",
+        "color": "Сдержанная палитра с мягким переходом от теплого к холодному",
+        "originality": "Использование чернил как метафоры смены состояния сознания",
+        "dramaturgy": "Четкий ритм от динамичного лица к медитативному пейзажу",
+        "ending": "Завершение масштабным видом гор создает ощущение свободы",
+        "style": "Переход от теплого оттенка одежды к глубокому синему цвету чернил"
+      },
+      "story_key": "переход от человеческого присутствия к абстрактной медитации и природному спокойствию",
+      "scene_key": "профиль женщины, макро чернил и панорама зеленых гор",
+      "public_name_visible": false,
+      "public_name": "",
+      "forbidden_slogan_absent": true,
+      "legacy_logo_absent": true,
+      "people_visible": true,
+      "hands_visible": false,
+      "fingers_visible": false,
+      "object_contact_visible": false,
+      "anatomy_observation": "анатомия лица и шеи передана корректно",
+      "brand_observation": "Visuals support the transition from noise to silence.",
+      "reference_comparison": "отличается от референса отсутствием морской тематики и акцентом на горы",
+      "catalog_comparison": "новый уникальный сюжет не дублирует существующие в каталоге",
+      "adaptation_reason": "эстетика Cinematic Realism через созерцание природы",
+      "reviewer_ref": "acc7511445fd4b0e82b8923bad978223",
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "usage": {
+        "prompt_tokens": 2794,
+        "completion_tokens": 445,
+        "total_tokens": 3239,
+        "neurons": 37.53636169433594
+      },
+      "stage": "plan_art",
+      "attempt": 1,
+      "reviewer_kind": "separate_agent",
+      "weighted_score": 8.555555555555555,
+      "status": "pass",
+      "decision_stage": "plan",
+      "reviewed_plan_sha256": "b44a82f4fbad26acfc723e9240e8eea36a7a525701ab3f3abbc366872b361b28",
+      "plan_preview": {
+        "storyboard_sha256": "6a4d141facef62b9dffa2f3f926804bc615cdb4b23a0b2863e39d904b322db28",
+        "title_sha256": null,
+        "plan_sha256": "b44a82f4fbad26acfc723e9240e8eea36a7a525701ab3f3abbc366872b361b28"
+      },
+      "plan_compliance": true,
+      "plan_deviation": "",
+      "visible_title": "",
+      "visible_subtitle": "",
+      "typography_execution": "No text elements present in the provided frames.",
+      "execution_observation": "The sequence follows the intended emotional arc.",
+      "sequence_execution": "Order follows the plan: woman, ink, then mountains.",
+      "ending_execution": "The final shots provide a stable, calm landscape.",
+      "color_execution": "Colors transition naturally from warm to cool to green.",
+      "realism_execution": "All subjects and environments appear realistic.",
+      "composition_execution": "Framing is consistent with a professional reel.",
+      "focus_execution": "Main subjects are sharp and well-defined.",
+      "reviewed_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+      "plan_reviewer_ref": "acc7511445fd4b0e82b8923bad978223",
+      "execution_reviewer_ref": "chatcmpl-7d483b83-ba6a-4baf-870e-72f13a5d418c",
+      "execution_model": "@cf/google/gemma-4-26b-a4b-it",
+      "execution_usage": {
+        "prompt_tokens": 1993,
+        "completion_tokens": 215,
+        "total_tokens": 2208,
+        "neurons": 23.9818172454834
+      },
+      "execution_stage": "final_execution",
+      "plan_preview_sha256": "b44a82f4fbad26acfc723e9240e8eea36a7a525701ab3f3abbc366872b361b28",
+      "decoded_all_frames": true,
+      "sample_gap_seconds": 0.5,
+      "duration_seconds": 12.0,
+      "audio_streams": 0,
+      "frame_groups": [
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: технических дефектов, посторонних логотипов или искажений не обнаружено; 2: изображение чистое, анатомия и фон без видимых сбоев; 3: визуальных артефактов, черных кадров или водяных знаков нет; 4: кадр без резких вспышек, потери резкости или дефектов лица; 5: технических ошибок, выдуманного интерфейса или искажений не выявлено",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "технических дефектов, посторонних логотипов или искажений не обнаружено"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "изображение чистое, анатомия и фон без видимых сбоев"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "визуальных артефактов, черных кадров или водяных знаков нет"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "кадр без резких вспышек, потери резкости или дефектов лица"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "технических ошибок, выдуманного интерфейса или искажений не выявлено"
+            }
+          ],
+          "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 1815,
+            "completion_tokens": 146,
+            "total_tokens": 1961,
+            "neurons": 20.48181915283203
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "c1d3058a1572edcff2f9dbf897da0bbb58f469bd9b4b918c74e0b800a2797a38",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 146,
+                "total_tokens": 1961,
+                "neurons": 20.48181915283203
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 146,
+                "total_tokens": 1961,
+                "neurons": 20.48181915283203
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 146,
+                "total_tokens": 1961,
+                "neurons": 20.48181915283203
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 146,
+                "total_tokens": 1961,
+                "neurons": 20.48181915283203
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1815,
+                "completion_tokens": 146,
+                "total_tokens": 1961,
+                "neurons": 20.48181915283203
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: визуальных дефектов, логотипов или артефактов не обнаружено; 2: изображение чистое, посторонних элементов нет; 3: технических сбоев или искажений не выявлено; 4: кадр отображает абстрактные формы без дефектов; 5: визуальный ряд соответствует норме, дефектов нет",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "визуальных дефектов, логотипов или артефактов не обнаружено"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "изображение чистое, посторонних элементов нет"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "технических сбоев или искажений не выявлено"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "кадр отображает абстрактные формы без дефектов"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "визуальный ряд соответствует норме, дефектов нет"
+            }
+          ],
+          "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 1819,
+            "completion_tokens": 124,
+            "total_tokens": 1943,
+            "neurons": 19.918182373046875
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "7946f55adcb79dfd385758288f00720b15815a53a74758161ae7e042fb74a8e8",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1819,
+                "completion_tokens": 124,
+                "total_tokens": 1943,
+                "neurons": 19.918182373046875
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1819,
+                "completion_tokens": 124,
+                "total_tokens": 1943,
+                "neurons": 19.918182373046875
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1819,
+                "completion_tokens": 124,
+                "total_tokens": 1943,
+                "neurons": 19.918182373046875
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1819,
+                "completion_tokens": 124,
+                "total_tokens": 1943,
+                "neurons": 19.918182373046875
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "bc31ac2a591f496cacdce4fa067d60e6",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1819,
+                "completion_tokens": 124,
+                "total_tokens": 1943,
+                "neurons": 19.918182373046875
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: абстрактные синие разводы без видимых дефектов; 2: абстрактные синие разводы без видимых дефектов; 3: зеленый горный пейзаж без технических сбоев; 4: зеленый горный пейзаж без технических сбоев; 5: зеленый горный пейзаж без технических сбоев",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "абстрактные синие разводы без видимых дефектов"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "абстрактные синие разводы без видимых дефектов"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "зеленый горный пейзаж без технических сбоев"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "зеленый горный пейзаж без технических сбоев"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "зеленый горный пейзаж без технических сбоев"
+            }
+          ],
+          "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 1821,
+            "completion_tokens": 127,
+            "total_tokens": 1948,
+            "neurons": 20.01818084716797
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "43f6fe123f3083d597a7bf89d08b1e41c230cf528e3c30c4f76081e05fa07f6c",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 127,
+                "total_tokens": 1948,
+                "neurons": 20.01818084716797
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 127,
+                "total_tokens": 1948,
+                "neurons": 20.01818084716797
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 127,
+                "total_tokens": 1948,
+                "neurons": 20.01818084716797
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 127,
+                "total_tokens": 1948,
+                "neurons": 20.01818084716797
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 127,
+                "total_tokens": 1948,
+                "neurons": 20.01818084716797
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: визуальных дефектов, логотипов или искажений не обнаружено; 2: изображение чистое, посторонних элементов не выявлено; 3: технических сбоев, вспышек или артефактов нет; 4: кадр соответствует норме, дефектов не обнаружено; 5: визуальных артефактов и посторонних знаков не найдено",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "визуальных дефектов, логотипов или искажений не обнаружено"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "изображение чистое, посторонних элементов не выявлено"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "технических сбоев, вспышек или артефактов нет"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "кадр соответствует норме, дефектов не обнаружено"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "визуальных артефактов и посторонних знаков не найдено"
+            }
+          ],
+          "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 1821,
+            "completion_tokens": 132,
+            "total_tokens": 1953,
+            "neurons": 20.154544830322266
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "0be555e8a65a2eed5b29b4f394f2c8635d046dc7bb860f8daa4f51ccf2c92e5b",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 132,
+                "total_tokens": 1953,
+                "neurons": 20.154544830322266
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 132,
+                "total_tokens": 1953,
+                "neurons": 20.154544830322266
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 132,
+                "total_tokens": 1953,
+                "neurons": 20.154544830322266
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 132,
+                "total_tokens": 1953,
+                "neurons": 20.154544830322266
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "chatcmpl-ba01bcfd-530b-4bf1-bf30-36e3dde2b180",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 132,
+                "total_tokens": 1953,
+                "neurons": 20.154544830322266
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: зеленый горный пейзаж без видимых дефектов; 2: зеленый горный пейзаж без видимых дефектов; 3: зеленый горный пейзаж без видимых дефектов; 4: зеленый горный пейзаж без видимых дефектов; 5: зеленый горный пейзаж без видимых дефектов",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "зеленый горный пейзаж без видимых дефектов"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "зеленый горный пейзаж без видимых дефектов"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "зеленый горный пейзаж без видимых дефектов"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "зеленый горный пейзаж без видимых дефектов"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "зеленый горный пейзаж без видимых дефектов"
+            }
+          ],
+          "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 1821,
+            "completion_tokens": 130,
+            "total_tokens": 1951,
+            "neurons": 20.099998474121094
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "packet_sha256": "f8263828c0caccdc9606cff639841b03dca5c8a2fb1e65637f30410c5ca259b5",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 130,
+                "total_tokens": 1951,
+                "neurons": 20.099998474121094
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 130,
+                "total_tokens": 1951,
+                "neurons": 20.099998474121094
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 130,
+                "total_tokens": 1951,
+                "neurons": 20.099998474121094
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 130,
+                "total_tokens": 1951,
+                "neurons": 20.099998474121094
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "327d2c8a2aa04b33bc5ab5ffcefc01d2",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1821,
+                "completion_tokens": 130,
+                "total_tokens": 1951,
+                "neurons": 20.099998474121094
+              },
+              "stage": "final_frames",
+              "attempt": 1
+            }
+          ]
+        }
+      ],
+      "critical_transition_review": [
+        {
+          "reviewer_ref": "chatcmpl-e8678478-11fd-4275-b8dc-b1fc7bcfbf07",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 1815,
+            "completion_tokens": 146,
+            "total_tokens": 1961,
+            "neurons": 20.48181915283203
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "frame_numbers": [
+            0
+          ],
+          "reused_exact_sample": true
+        },
+        {
+          "reviewer_ref": "chatcmpl-f22b07ea-de9d-4281-8a22-190e9c627450",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "usage": {
+            "prompt_tokens": 1821,
+            "completion_tokens": 127,
+            "total_tokens": 1948,
+            "neurons": 20.01818084716797
+          },
+          "stage": "final_frames",
+          "attempt": 1,
+          "frame_numbers": [
+            180
+          ],
+          "reused_exact_sample": true
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: визуальных дефектов, текста или водяных знаков не обнаружено; 2: лицо и одежда отображаются корректно без артефактов; 3: дефектов лица, рук или резких скачков света не выявлено; 4: изображение представляет собой абстрактный дым без видимых ошибок; 5: визуальных дефектов, текста или артефактов не обнаружено",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "визуальных дефектов, текста или водяных знаков не обнаружено"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "лицо и одежда отображаются корректно без артефактов"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "дефектов лица, рук или резких скачков света не выявлено"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "изображение представляет собой абстрактный дым без видимых ошибок"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "визуальных дефектов, текста или артефактов не обнаружено"
+            }
+          ],
+          "reviewer_ref": "b2e5146ee0934355b3a1d32d8e60c2c2",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 534,
+            "completion_tokens": 32,
+            "total_tokens": 566,
+            "neurons": 5.7272725105285645
+          },
+          "stage": "final_critical",
+          "attempt": 1,
+          "packet_sha256": "1177b5483dfe59b3c59342efc10077a3bdcbdc46165a2368d5db6a17db2e4074",
+          "packet_attempt": 2,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "c4d9e403632e4cfcbc78c5b23072e278",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1725,
+                "completion_tokens": 135,
+                "total_tokens": 1860,
+                "neurons": 19.363636016845703
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "c4d9e403632e4cfcbc78c5b23072e278",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1725,
+                "completion_tokens": 135,
+                "total_tokens": 1860,
+                "neurons": 19.363636016845703
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "c4d9e403632e4cfcbc78c5b23072e278",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1725,
+                "completion_tokens": 135,
+                "total_tokens": 1860,
+                "neurons": 19.363636016845703
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "c4d9e403632e4cfcbc78c5b23072e278",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1725,
+                "completion_tokens": 135,
+                "total_tokens": 1860,
+                "neurons": 19.363636016845703
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "b2e5146ee0934355b3a1d32d8e60c2c2",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 534,
+                "completion_tokens": 32,
+                "total_tokens": 566,
+                "neurons": 5.7272725105285645
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            }
+          ],
+          "frame_numbers": [
+            1,
+            2,
+            70,
+            71,
+            72
+          ]
+        },
+        {
+          "inspected_frames": 5,
+          "passed": true,
+          "issues": [],
+          "observation": "1: Абстрактные сине-фиолетовые разводы без видимых дефектов; 2: визуальных дефектов, текста или водяных знаков не обнаружено; 3: отсутствуют визуальные дефекты, текст или артефакты; 4: визуальных дефектов, текста или водяных знаков не обнаружено; 5: визуальных дефектов, текста или артефактов не обнаружено",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "Абстрактные сине-фиолетовые разводы без видимых дефектов"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "визуальных дефектов, текста или водяных знаков не обнаружено"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "отсутствуют визуальные дефекты, текст или артефакты"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "визуальных дефектов, текста или водяных знаков не обнаружено"
+            },
+            {
+              "frame": 5,
+              "status": "clear",
+              "observation": "визуальных дефектов, текста или артефактов не обнаружено"
+            }
+          ],
+          "reviewer_ref": "5c41bfc93f2e47e08c163c774ee04b59",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 539,
+            "completion_tokens": 32,
+            "total_tokens": 571,
+            "neurons": 5.772727012634277
+          },
+          "stage": "final_critical",
+          "attempt": 1,
+          "packet_sha256": "5408b8448ce291d2cbdd9200b06816d5431937c9b010d053208a8a0db4d3d49b",
+          "packet_attempt": 2,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "chatcmpl-36b58bc0-d76b-4442-8939-ee200b6f0d7a",
+              "model": "@cf/google/gemma-4-26b-a4b-it",
+              "usage": {
+                "prompt_tokens": 1730,
+                "completion_tokens": 36,
+                "total_tokens": 1766,
+                "neurons": 16.709091186523438
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "b7f13ec127104f29863a9c12c51c2959",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 539,
+                "completion_tokens": 33,
+                "total_tokens": 572,
+                "neurons": 5.799999713897705
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "f8d023e8d0204eb9b7116fcaaeac6910",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 539,
+                "completion_tokens": 31,
+                "total_tokens": 570,
+                "neurons": 5.74545431137085
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "11003a9c54cc4169897e97650512f986",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 539,
+                "completion_tokens": 33,
+                "total_tokens": 572,
+                "neurons": 5.799999713897705
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "5c41bfc93f2e47e08c163c774ee04b59",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 539,
+                "completion_tokens": 32,
+                "total_tokens": 571,
+                "neurons": 5.772727012634277
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            }
+          ],
+          "frame_numbers": [
+            73,
+            74,
+            178,
+            179,
+            181
+          ]
+        },
+        {
+          "inspected_frames": 4,
+          "passed": true,
+          "issues": [],
+          "observation": "1: визуальных дефектов, текста или артефактов не обнаружено; 2: изображение чистое, посторонних объектов нет; 3: дефектов изображения и водяных знаков не выявлено; 4: кадр без видимых технических ошибок и искажений",
+          "frames": [
+            {
+              "frame": 1,
+              "status": "clear",
+              "observation": "визуальных дефектов, текста или артефактов не обнаружено"
+            },
+            {
+              "frame": 2,
+              "status": "clear",
+              "observation": "изображение чистое, посторонних объектов нет"
+            },
+            {
+              "frame": 3,
+              "status": "clear",
+              "observation": "дефектов изображения и водяных знаков не выявлено"
+            },
+            {
+              "frame": 4,
+              "status": "clear",
+              "observation": "кадр без видимых технических ошибок и искажений"
+            }
+          ],
+          "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 1458,
+            "completion_tokens": 99,
+            "total_tokens": 1557,
+            "neurons": 15.954545021057129
+          },
+          "stage": "final_critical",
+          "attempt": 1,
+          "packet_sha256": "51888d1c7548f389a261100c2cef673d18de97357e0f576608dd0103c81a57e2",
+          "packet_attempt": 1,
+          "frame_proofs": [
+            {
+              "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1458,
+                "completion_tokens": 99,
+                "total_tokens": 1557,
+                "neurons": 15.954545021057129
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1458,
+                "completion_tokens": 99,
+                "total_tokens": 1557,
+                "neurons": 15.954545021057129
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1458,
+                "completion_tokens": 99,
+                "total_tokens": 1557,
+                "neurons": 15.954545021057129
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            },
+            {
+              "reviewer_ref": "5bb2e213d44b48baabf0312f830c81fb",
+              "model": "@cf/google/gemma-4-26b-a4b-it-external",
+              "usage": {
+                "prompt_tokens": 1458,
+                "completion_tokens": 99,
+                "total_tokens": 1557,
+                "neurons": 15.954545021057129
+              },
+              "stage": "final_critical",
+              "attempt": 1
+            }
+          ],
+          "frame_numbers": [
+            182,
+            357,
+            358,
+            359
+          ]
+        }
+      ],
+      "critical_frames_inspected": true,
+      "critical_frame_numbers": [
+        0,
+        1,
+        2,
+        70,
+        71,
+        72,
+        73,
+        74,
+        178,
+        179,
+        180,
+        181,
+        182,
+        357,
+        358,
+        359
+      ]
+    }
+  },
+  "artifact_sha256": "2478f19e11d73966b3bf3a4bbc1f9a72858c51ba420e477e16000f061bfc00ea",
+  "stock_sources": [
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/contemplative-woman-in-the-park",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "ff835f296ad0b8f73d3b4437f5c95e9e423b062fa2c65321198691ef0c0c2d6d"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-27915/",
+      "license": "Pixabay Content License",
+      "author": "12995263",
+      "sha256": "736b4b6196b91038c637e65c449d0e0f4fad9e5f57da0601f125b5d48fb96239"
+    },
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/lush-green-mountains-under-cloudy-skies-100415/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "bb934a7f639a7f091d491263e75ff01ebccf7950f568560138c2be9767449ce0"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion water surface ripples"
+    },
+    {
+      "provider": "mixkit",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://mixkit.co/free-stock-video/motion/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://pixabay.com/videos/search/?q=slow+motion+water+surface+ripples",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-209131/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "98f0d124efe3a2da68130f4db94c0a47a494cc27c861f8bc0f6aab2b4d427eb7"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://coverr.co/s?q=slow+motion+water+surface+ripples",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=slow+motion+water+surface+ripples",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://dareful.com/?s=slow+motion+water+surface+ripples",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion water surface ripples"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion water surface ripples"
+    },
+    {
+      "provider": "nps",
+      "query": "slow motion water surface ripples",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "moving water nature",
+      "search_url": "https://coverr.co/s?q=moving+water+nature",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/the-incoming-waves-of-the-ocean-gently-splash-onto-the-shore-k2svtxnlhx",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "d2c5f006985ade26d6e2b81d957c0ded4da1e0d2c9806879a9c8f1e8b42590a8"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "moving water nature",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=moving+water+nature",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "moving water nature",
+      "search_url": "https://dareful.com/?s=moving+water+nature",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "moving water nature"
+    },
+    {
+      "provider": "beachfront",
+      "query": "moving water nature",
+      "search_url": "https://www.beachfrontbroll.com/search?q=moving+water+nature",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "moving water nature",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "moving water nature"
+    },
+    {
+      "provider": "mixkit",
+      "query": "moving water nature",
+      "search_url": "https://mixkit.co/free-stock-video/moving/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "moving water nature",
+      "search_url": "https://pixabay.com/videos/search/?q=moving+water+nature",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "wide nature landscape"
+    },
+    {
+      "provider": "beachfront",
+      "query": "wide nature landscape",
+      "search_url": "https://www.beachfrontbroll.com/search?q=wide+nature+landscape",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 341
+}
