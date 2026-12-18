@@ -82,7 +82,7 @@ REWRITE_SYSTEM = (
 
 DEFAULT_REVIEW_WEBHOOK_URL = "https://telegram-review.yoursanctuary-growth.workers.dev"
 # Temporary owner-requested pause of Cloudflare visual inference; not a QA pass.
-CLOUDFLARE_VISION_ENABLED = False
+CLOUDFLARE_VISION_ENABLED = True
 CLOUDFLARE_VISION_PAUSE_REASON = "Независимая визуальная проверка Cloudflare временно отключена владельцем; допуск медиа невозможен до её восстановления или подключения другого рецензента."
 
 
