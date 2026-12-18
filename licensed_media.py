@@ -7,7 +7,7 @@ from pathlib import Path
 from html.parser import HTMLParser
 from PIL import Image,ImageOps
 from urllib.parse import urlsplit,quote_plus,urlencode,urljoin
-from stock_media import (StockCandidate, download_stock_file, USER_AGENT, PUBLIC_VIDEO_PROVIDERS,
+from stock_media import (reel_pixels, StockCandidate, download_stock_file, USER_AGENT, PUBLIC_VIDEO_PROVIDERS,
                          enrich_video_candidate, video_pre_download_issues)
 from config import BASE_DIR
 
@@ -177,7 +177,7 @@ def rank_video_candidates(found,query):
         relevant=sum(any(w==q or (min(len(w),len(q))>=4 and (w.startswith(q) or q.startswith(w))) for w in tagged) for q in wanted)
         ratio=c.width/c.height if c.width>0 and c.height>0 else 1.0
         crop=min(ratio/(9/16),(9/16)/ratio)
-        return relevant,crop
+        return relevant,min(reel_pixels(c.width,c.height),1080),crop
     return sorted(found,key=score,reverse=True)
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5):

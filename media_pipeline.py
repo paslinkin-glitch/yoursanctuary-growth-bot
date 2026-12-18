@@ -24,6 +24,8 @@ except (OSError, ValueError):
     REEL_STYLE = {}
 REEL_W = 1080
 REEL_H = 1920
+REEL_CROP = (f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+             f"crop={REEL_W}:{REEL_H},setsar=1")
 POST_W = 1080
 POST_H = 1350
 _FONT_FOR_FAMILY = {"Inter": "action", "Cormorant": "display", "Cormorant Garamond": "display",
@@ -734,8 +736,7 @@ def build_video_reel(
         }, sort_keys=True).encode()).hexdigest()
         seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
-            f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
-            f"crop={REEL_W}:{REEL_H},setsar=1,fps=30,"
+            REEL_CROP + ",fps=30,"
             + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None else "")
             + "format=yuv420p"
         )
@@ -942,8 +943,7 @@ def reel_plan_preview(
         _run_ffmpeg([
             "-ss", f"{at:.3f}", "-i", str(raw_clip), "-frames:v", "1",
             "-vf", (
-                f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
-                f"crop={REEL_W}:{REEL_H},setsar=1,"
+                REEL_CROP + ","
                 + (f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness}," if grade is not None else "")
                 + "format=yuv420p"
             ),

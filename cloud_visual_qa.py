@@ -217,6 +217,49 @@ def artistic_prompt(kind, task, caption, history, reference):
 Критерии: {criteria}. Веса: {weight_text}; если typography=null, её вес исключается из знаменателя. Не добавляй художественный недостаток в critical_defects, если это не фактический критический брак из перечня; оцени его числом и конкретным наблюдением в соответствующем критерии. Стилевое отклонение, которое делает весь материал явно мимо задания, по-прежнему блокирует. Ключи внутри artistic_scores строго {score_keys} (английские; каждый ключ присутствует, целые числа 1–10, только typography=null при отсутствии текста). Ключи внутри individual_observations строго {observation_keys} (каждый — конкретная строка на русском от 12 символов). Не переводить ключи. Не использовать многоточия. Для каждого критерия и style напиши конкретное наблюдение по видимому файлу. critical_defects — именно целое число, issues — настоящий массив.
 Верни только JSON: {{"design_verdict":"pass|fail|unknown","artifact_inspected":true,"passed":true,"critical_defects":0,"issues":[],"text_visible":false,"artistic_scores":{{...}},"individual_observations":{{...}},"story_key":"описание события","scene_key":"описание композиции","public_name_visible":false,"public_name":null,"forbidden_slogan_absent":true,"legacy_logo_absent":true,"people_visible":false,"hands_visible":false,"fingers_visible":false,"object_contact_visible":false,"anatomy_observation":"конкретное наблюдение","brand_observation":"конкретное наблюдение","reference_comparison":"конкретное сопоставление с датированным эталоном","catalog_comparison":"конкретное сравнение с историей","adaptation_reason":"обоснование выбранной эстетики"}}. passed=false при дефекте или неизвестности. Без обещания, что материал объективно идеален."""
 
+def photo_region_reviews(reviewer, task, regions, full_size):
+    """Inspect uncached detail crops together. Incomplete rows get one targeted retry."""
+    cache=getattr(reviewer,"photo_details",{})
+    prompt=("Проверь фрагменты одного фото. Ищи анатомические дефекты, хват и контакт, чужие надписи, "
+            "логотипы, артефакты, выдуманный экран, размытый главный объект и водяные знаки. "
+            "Учитывай границы полного кадра. Срез внутри фрагмента и нерезкий фон допустимы. "
+            "Читаемость титра проверяется на мобильном виде. Поручение: "+task[:400]+
+            '. Верни строго {"frames":[{"frame":1,"status":"clear|defect|unknown","observation":"видимый факт минимум 25 символов"}]} '
+            'по строке на каждый вход, номера с 1. Полный размер '+str(full_size))
+    done={}; pending=[]
+    for name,view,bounds in regions:
+        key=hashlib.sha256(json.dumps([DESIGN_HASH,MODEL,prompt,name,bounds,view]).encode()).hexdigest()
+        if key in cache:
+            done[name]=cache[key]
+        else:
+            pending.append((name,view,bounds,key))
+    original=pending.copy()
+    for _ in range(2):
+        while pending:
+            chunk=[]
+            while pending and sum(len(r[1]) for r in chunk)+len(pending[0][1])<=2050000:
+                chunk.append(pending.pop(0))
+            if not chunk:raise ReviewServiceUnavailable("Слишком большой фрагмент")
+            packet=prompt+" Границы по порядку: "+str([(r[0],r[2]) for r in chunk])
+            data,proof=reviewer.request(packet,[r[1] for r in chunk])
+            rows=data.get("frames") if isinstance(data,dict) else None
+            if not isinstance(rows,list):continue
+            for row in rows:
+                if isinstance(row,dict) and row.get("status")=="defect":
+                    raise PhotoReviewRejected("Дефект фото: "+str(row.get("observation"))[:300])
+            ids=[r.get("frame") for r in rows if isinstance(r,dict)]
+            if len(ids)!=len(rows) or any(type(n)!=int or not 1<=n<=len(chunk) for n in ids) or len(set(ids))!=len(ids):
+                continue
+            for row in rows:
+                name,_,bounds,key=chunk[row["frame"]-1]
+                obs=row.get("observation")
+                if row.get("status")=="clear" and isinstance(obs,str) and len(obs.strip())>=25:
+                    done[name]=cache[key]={"view":name,"observation":obs,"bounds_px":list(bounds),**proof}
+        if len(done)==len(regions):return [done[r[0]] for r in regions]
+        pending=[r for r in original if r[0] not in done]
+    raise ReviewServiceUnavailable("Не подтверждены все фрагменты фото")
+
+
 def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=None,expected_title=None,expected_subtitle="",expected_brand="",text_boxes=(),accepted_catalog=()):
     sha=exact_hash(path)
     views,view_bounds,full_size=image_views(path,text_boxes,with_bounds=True)
@@ -249,7 +292,7 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
             raise PhotoReviewRejected(str(exc),design=design_issue(str(exc)) or (isinstance(data,dict) and isinstance(data.get("artistic_scores"),dict) and data["artistic_scores"].get("typography") in (1,2,3,4))) from exc
     if title_expected is not None and data["text_visible"]!=title_expected:
         raise PhotoReviewRejected("Видимый текст не соответствует программному плану",design=True)
-    # Reject exact storyboard/composition collisions before spending five detail-review calls.
+    # Check collisions before mobile and region review.
     def norm(s):
         return " ".join("".join(" " if c.isspace() or unicodedata.category(c)[0] in "PS" else c for c in unicodedata.normalize("NFKC",str(s or "")).lower()).split())
     for old in accepted_catalog:
@@ -260,62 +303,56 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
     details=[]; mobile_title_transcription='';mobile_title_readable=False;mobile_brand_transcription=""
     names=["полный мобильный вид","верхний левый","верхний правый","нижний левый","нижний правый"]
     set_reviewer_stage(reviewer,"photo_detail")
-    for index,(name,view,bounds) in enumerate(zip(names,views,view_bounds)):
-        detail_prompt=f"""Ты независимый проверяющий точного финального изображения. Сейчас вход ровно один: {name}. Поручение {task[:400]}. Осмотри реальные детали: отсутствие чужой надписи, водяного знака, дефектов лица/тела/рук/контакта, выдуманного экрана, явного артефакта и нечитаемого обязательного текста. Не считай намеренное отсутствие текста дефектом. Для отдельного фрагмента допустим естественно нерезкий фон, если он часть одобренной полной композиции; не требуй, чтобы каждый угол содержал резкий объект. Если размытый главный объект, заметный дефект или невозможно проверить нужную деталь, отклони. Если виден титр, проверь читаемость на полном мобильном виде; фрагмент может содержать лишь часть титра. При неизвестности или дефекте отказ. Ответ строго JSON: {{"inspected":true,"passed":true,"critical_defects":0,"issues":[],"observation":"конкретный видимый факт минимум 25 символов"}}. Ничего не выдумывай."""
-        if name=="полный мобильный вид" and expected_title:
-            # Independent transcription from actual pixels: do not give the expected words.
-            detail_prompt="""Ты независимый визуальный рецензент. На входе ровно один мобильный вид финального изображения. Проверь читаемость дизайнерского титра, иерархию, контраст, отсутствие чужого логотипа, водяного знака и критических визуальных дефектов. Перепиши дословно главный крупный титр, без подзаголовка и отдельной подписи бренда. Не угадывай невидимые буквы. Верни только JSON: {"inspected":true,"passed":true,"critical_defects":0,"issues":[],"observation":"конкретное наблюдение минимум 25 символов","visible_title":"фактически прочитанный титр","title_readable":true}. Если текст нечитаем или отсутствует, title_readable=false, passed=false."""
-            if expected_subtitle:detail_prompt+=' Дополнительно верни visible_subtitle: дословно прочитанный отдельный подзаголовок; если не читается, отклони.'
-            if expected_brand:detail_prompt+=' Дополнительно верни visible_brand: дословно прочитанная отдельная фирменная строка; если не читается, отклони.'
-        if index:
-            w,h=full_size;x0,y0,x1,y1=bounds
-            edges=[edge for edge,match in (("верхний",y0==0),("нижний",y1==h),("левый",x0==0),("правый",x1==w)) if match]
-            real=" и ".join(edges)
-            detail_prompt+=f"\nВАЖНО: это увеличенный фрагмент точного финального изображения, координаты {list(bounds)} из {w}×{h}. Только {real} края фрагмента совпадают с реальными краями финального холста. Остальные края — искусственная граница увеличения. Фрагмент программно расширен так, чтобы каждая пересекающаяся авторская строка входила целиком. Предмет за внутренней границей не обрезан в финальном файле. Целостность и читаемость также проверяются отдельно по полному виду. Реальные края, водяной знак, локальный дефект анатомии, искажение глифов внутри фрагмента или действительно нечитаемый участок остаются основанием для отказа. При дефекте укажи точное видимое нарушение."
-        cache=getattr(reviewer,"photo_details",{})
-        key=hashlib.sha256(json.dumps([DESIGN_HASH,MODEL,detail_prompt,bounds,view]).encode()).hexdigest()
-        for attempt in range(2):
-            detail,proof=cache[key] if key in cache else reviewer.request(detail_prompt,[view])
-            if not isinstance(detail,dict):raise ReviewServiceUnavailable("Нет результата осмотра "+name)
-            if detail.get("issues") or detail.get("critical_defects"):
-                if detail.get("inspected") is not True:raise ReviewServiceUnavailable("Нет подтверждения осмотра "+name)
-                break
-            readable=(name!="полный мобильный вид" or not expected_title or
-                      (type(detail.get("title_readable")) is bool and all(
-                          not expected or isinstance(detail.get(key),str)
-                          for key,expected in (("visible_title",expected_title),("visible_subtitle",expected_subtitle),("visible_brand",expected_brand)))))
-            if (detail.get("inspected") is True and type(detail.get("passed")) is bool and
-                    type(detail.get("critical_defects")) is int and detail["critical_defects"]==0 and
-                    detail.get("issues")==[] and isinstance(detail.get("observation"),str) and len(detail["observation"].strip())>=25 and readable):
-                break
-            if attempt or detail.get("passed") is False:
-                raise ReviewServiceUnavailable("Неполное подтверждение осмотра "+name)
-            detail_prompt+="\nВерни все требуемые поля осмотра этого же изображения."
-        if not (detail.get("inspected") is True and detail.get("passed") is True and type(detail.get("critical_defects")) is int and detail["critical_defects"]==0 and detail.get("issues")==[] and isinstance(detail.get("observation"),str) and len(detail["observation"].strip())>=25):
-            raise PhotoReviewRejected("Отдельный осмотр "+name+" не пройден: "+str(detail.get("issues",[]))[:150],design=design_issue(detail.get("issues")))
-        if name=="полный мобильный вид" and expected_title:
-            mobile_title_transcription=str(detail.get("visible_title") or "").strip()
-            def title_norm(s):return " ".join(unicodedata.normalize("NFKC",str(s)).casefold().split())
-            if detail.get("title_readable") is not True or title_norm(mobile_title_transcription)!=title_norm(expected_title):
-                raise PhotoReviewRejected("Авторский титр не прочитан дословно на мобильном кадре",design=True)
-            for key,expected in (("visible_subtitle",expected_subtitle),("visible_brand",expected_brand)):
-                if expected and title_norm(detail.get(key,""))!=title_norm(expected):
-                    raise PhotoReviewRejected("Подзаголовок или фирменная строка не прочитаны дословно на мобильном кадре",design=True)
-            mobile_title_readable=True
-            if expected_brand:
-                mobile_brand_transcription=str(detail.get("visible_brand") or "").strip()
-                # The same actual export was already independently read at mobile scale.
-                # Do not reject an otherwise accepted artwork twice because the general
-                # art review misclassified a separately transcribed small brand line.
-                if data.get("public_name_visible") is False and not data.get("public_name"):
-                    data={**data,"public_name_visible":True,"public_name":expected_brand,
-                          "brand_observation":str(data.get("brand_observation") or "")+
-                              "; отдельный независимый мобильный осмотр прочитал фирменную строку: "+mobile_brand_transcription}
-                elif data.get("public_name_visible") is not True or data.get("public_name")!=expected_brand:
-                    raise PhotoReviewRejected("Несогласованные наблюдения фактически видимого названия",design=True)
-        if index and not attempt:
-            cache[key]=(detail,proof)
-        details.append({"view":name,"observation":detail["observation"],"bounds_px":list(bounds),**proof})
+    regions=list(zip(names,views,view_bounds))
+    if len(regions)!=5:raise ReviewServiceUnavailable("Нужен мобильный вид и четыре фрагмента")
+    name,view,bounds=regions[0]
+    detail_prompt=f"""Ты независимый проверяющий точного финального изображения. Сейчас вход ровно один: {name}. Поручение {task[:400]}. Осмотри реальные детали: отсутствие чужой надписи, водяного знака, дефектов лица/тела/рук/контакта, выдуманного экрана, явного артефакта и нечитаемого обязательного текста. Не считай намеренное отсутствие текста дефектом. Для отдельного фрагмента допустим естественно нерезкий фон, если он часть одобренной полной композиции; не требуй, чтобы каждый угол содержал резкий объект. Если размытый главный объект, заметный дефект или невозможно проверить нужную деталь, отклони. Если виден титр, проверь читаемость на полном мобильном виде; фрагмент может содержать лишь часть титра. При неизвестности или дефекте отказ. Ответ строго JSON: {{"inspected":true,"passed":true,"critical_defects":0,"issues":[],"observation":"конкретный видимый факт минимум 25 символов"}}. Ничего не выдумывай."""
+    if expected_title:
+        # Independent transcription from actual pixels: do not give the expected words.
+        detail_prompt="""Ты независимый визуальный рецензент. На входе ровно один мобильный вид финального изображения. Проверь читаемость дизайнерского титра, иерархию, контраст, отсутствие чужого логотипа, водяного знака и критических визуальных дефектов. Перепиши дословно главный крупный титр, без подзаголовка и отдельной подписи бренда. Не угадывай невидимые буквы. Верни только JSON: {"inspected":true,"passed":true,"critical_defects":0,"issues":[],"observation":"конкретное наблюдение минимум 25 символов","visible_title":"фактически прочитанный титр","title_readable":true}. Если текст нечитаем или отсутствует, title_readable=false, passed=false."""
+        if expected_subtitle:detail_prompt+=' Дополнительно верни visible_subtitle: дословно прочитанный отдельный подзаголовок; если не читается, отклони.'
+        if expected_brand:detail_prompt+=' Дополнительно верни visible_brand: дословно прочитанная отдельная фирменная строка; если не читается, отклони.'
+    for attempt in range(2):
+        detail,proof=reviewer.request(detail_prompt,[view])
+        if not isinstance(detail,dict):raise ReviewServiceUnavailable("Нет результата осмотра "+name)
+        if detail.get("issues") or detail.get("critical_defects"):
+            if detail.get("inspected") is not True:raise ReviewServiceUnavailable("Нет подтверждения осмотра "+name)
+            break
+        readable=(not expected_title or
+                  (type(detail.get("title_readable")) is bool and all(
+                      not expected or isinstance(detail.get(key),str)
+                      for key,expected in (("visible_title",expected_title),("visible_subtitle",expected_subtitle),("visible_brand",expected_brand)))))
+        if (detail.get("inspected") is True and type(detail.get("passed")) is bool and
+                type(detail.get("critical_defects")) is int and detail["critical_defects"]==0 and
+                detail.get("issues")==[] and isinstance(detail.get("observation"),str) and len(detail["observation"].strip())>=25 and readable):
+            break
+        if attempt or detail.get("passed") is False:
+            raise ReviewServiceUnavailable("Неполное подтверждение осмотра "+name)
+        detail_prompt+="\nВерни все требуемые поля осмотра этого же изображения."
+    if not (detail.get("inspected") is True and detail.get("passed") is True and type(detail.get("critical_defects")) is int and detail["critical_defects"]==0 and detail.get("issues")==[] and isinstance(detail.get("observation"),str) and len(detail["observation"].strip())>=25):
+        raise PhotoReviewRejected("Отдельный осмотр "+name+" не пройден: "+str(detail.get("issues",[]))[:150],design=design_issue(detail.get("issues")))
+    if expected_title:
+        mobile_title_transcription=str(detail.get("visible_title") or "").strip()
+        def title_norm(s):return " ".join(unicodedata.normalize("NFKC",str(s)).casefold().split())
+        if detail.get("title_readable") is not True or title_norm(mobile_title_transcription)!=title_norm(expected_title):
+            raise PhotoReviewRejected("Авторский титр не прочитан дословно на мобильном кадре",design=True)
+        for key,expected in (("visible_subtitle",expected_subtitle),("visible_brand",expected_brand)):
+            if expected and title_norm(detail.get(key,""))!=title_norm(expected):
+                raise PhotoReviewRejected("Подзаголовок или фирменная строка не прочитаны дословно на мобильном кадре",design=True)
+        mobile_title_readable=True
+        if expected_brand:
+            mobile_brand_transcription=str(detail.get("visible_brand") or "").strip()
+            # The same actual export was already independently read at mobile scale.
+            # Do not reject an otherwise accepted artwork twice because the general
+            # art review misclassified a separately transcribed small brand line.
+            if data.get("public_name_visible") is False and not data.get("public_name"):
+                data={**data,"public_name_visible":True,"public_name":expected_brand,
+                      "brand_observation":str(data.get("brand_observation") or "")+
+                          "; отдельный независимый мобильный осмотр прочитал фирменную строку: "+mobile_brand_transcription}
+            elif data.get("public_name_visible") is not True or data.get("public_name")!=expected_brand:
+                raise PhotoReviewRejected("Несогласованные наблюдения фактически видимого названия",design=True)
+    details.append({"view":name,"observation":detail["observation"],"bounds_px":list(bounds),**proof})
+    details.extend(photo_region_reviews(reviewer,task,regions[1:],full_size))
     if not all(type(data.get(x)) is bool for x in ("public_name_visible","people_visible","hands_visible","fingers_visible","object_contact_visible")):
         raise RuntimeError("Нет полной проверки деталей и бренда")
     if data.get("forbidden_slogan_absent") is not True or data.get("legacy_logo_absent") is not True:
@@ -333,7 +370,7 @@ def review_photo(path,reviewer,task,caption,history,reference,*,title_expected=N
     return {**data,**evidence,"status":"pass","reviewed_sha256":sha,"reviewer_kind":"separate_agent","weighted_score":score,
             "full_and_detail_inspected":True,"detail_inspections":details,"mobile_title_transcription":mobile_title_transcription,"mobile_title_readable":mobile_title_readable,"mobile_title_matches":bool(expected_title and mobile_title_readable),"mobile_brand_transcription":mobile_brand_transcription}
 
-def video_frames(path,workdir):
+def video_frames(path,workdir,critical_times=()):
     p=Path(path);workdir=Path(workdir);workdir.mkdir(parents=True,exist_ok=True)
     meta=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(p)],timeout=30))
     v=[s for s in meta.get("streams",[]) if s.get("codec_type")=="video"]
@@ -342,16 +379,28 @@ def video_frames(path,workdir):
         raise RuntimeError("Видео не соответствует 1080×1920 H.264 30fps без аудио")
     duration=float(meta.get("format",{}).get("duration") or 0)
     if not 8<=duration<=18:raise RuntimeError("Недопустимая длительность для текущего QA")
-    subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(p),"-f","null","-"],check=True,timeout=120,capture_output=True)
-    # Sample actual frame 0 and every 15th frame, plus last actual frame.
-    pattern=workdir/"frame-%04d.jpg"
-    subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-y","-i",str(p),"-vf","select='not(mod(n,15))',scale=540:960","-fps_mode","vfr","-q:v","3",str(pattern)],check=True,timeout=120,capture_output=True)
-    frames=sorted(workdir.glob("frame-*.jpg"))
-    if len(frames)<math.ceil(duration*2)-1:raise RuntimeError("Неполный временной ряд")
-    last=workdir/"last.jpg"
-    subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-y","-ss",f"{max(0,duration-1/30-0.01):.4f}","-i",str(p),"-frames:v","1","-vf","scale=540:960","-q:v","3",str(last)],check=True,timeout=45,capture_output=True)
-    if not last.is_file():raise RuntimeError("Последний кадр не найден")
-    return frames+[last],duration
+    # One full decode. Read each requested frame once, including the actual last frame.
+    count=int(v[0].get("nb_frames") or round(duration*30))
+    if abs(count-duration*30)>1:
+        raise RuntimeError("Длительность расходится с числом кадров")
+    regular=sorted(set(range(0,count,15)) | {count-1})
+    if any(not isinstance(t,(int,float)) or not 0<t<duration for t in critical_times):
+        raise RuntimeError("Некорректная граница монтажа")
+    critical=sorted({n for t in (0,*critical_times,(count-1)/30)
+                     for n in range(round(t*30)-2,round(t*30)+3) if 0<=n<count})
+    numbers=sorted(set(regular+critical))
+    expr="+".join(f"eq(n\\,{n})" for n in numbers)
+    import tempfile
+    directory=Path(tempfile.mkdtemp(prefix="samples-",dir=workdir))
+    subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(p),
+                    "-vf","select="+expr+",scale=540:960","-fps_mode","vfr","-q:v","3",
+                    str(directory/"frame-%04d.jpg")],check=True,timeout=120,capture_output=True)
+    files=sorted(directory.glob("frame-*.jpg"))
+    if len(files)!=len(numbers):
+        raise RuntimeError("Не все требуемые кадры извлечены")
+    samples=dict(zip(numbers,files))
+    frames=[samples[n] for n in regular]
+    return (frames,duration,samples,critical) if critical_times else (frames,duration)
 
 def contact_sheet(paths):
     n=len(paths); im=Image.new("RGB",(360*n,640),(0,0,0))
@@ -654,28 +703,39 @@ def validate_reel_review(data,evidence,expected_title,expected_subtitle,expected
 
 def review_video(path,workdir,reviewer,task,caption,history,reference,critical_times=(),continuity=None,edit_cuts=(),expected_title="",expected_subtitle="",expected_brand="",title_start=None,plan_art_review=None):
     sha=exact_hash(path)
-    frames,duration=video_frames(path,workdir)
+    if not critical_times or not isinstance(plan_art_review,dict) or plan_art_review.get("decision_stage")!="plan":
+        raise RuntimeError("Нужны утверждённый план и границы монтажа")
+    frames,duration,samples,critical_numbers=video_frames(path,workdir,critical_times)
     context=(f" Границы планов на 30 fps {list(round(t*30) for t in edit_cuts)}. "
              "Смена сцены на границе сама по себе допустима. Проверяй реальный сбой, вспышку, потерю резкости или чужой логотип. "
              "Не сравнивай несоседние кадры как непрерывное движение.")
-    frame_cache_question="reel-final-frame-tech-v1|"+DESIGN_HASH+"|"+hashlib.sha256(context.encode()).hexdigest()
-    critical_cache_question="reel-final-critical-tech-v1|"+DESIGN_HASH+"|"+hashlib.sha256(context.encode()).hexdigest()
-    groups=[frames[i:i+5] for i in range(0,len(frames),5)]
-    if len(groups)>8:raise RuntimeError("Видеоряд слишком длинный для полной визуальной проверки")
-    overview=[]; batch_evidence=[]; inspected_by_number={}
+    batch_evidence=[]; critical_evidence=[]
     set_reviewer_stage(reviewer,"final_frames")
-    for i,group in enumerate(groups):
+    prompt=("Проверь каждый кадр на технические дефекты, чёрный экран, нечитаемый текст, обрезку важных объектов, "
+            "вспышки, дефекты анатомии и контакта, водяные знаки, выдуманный интерфейс и чужие логотипы. "
+            "Интервалы неравномерны. Не оценивай сюжет по группе."+context)
+    numbers=list(samples)
+    start=0
+    while start<len(numbers):
         images=[]
-        for p in group:
-            with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
-        prompt=f"""Проверь последовательные кадры реального финального видео, группа {i+1}/{len(groups)}, интервал 0,5 сек, последний кадр может идти раньше. Это только группа кадров, НЕ весь ролик. Проверь исключительно технические/видимые дефекты этой группы, не требуй завязки, перехода, финала, конкретного события или полного сюжета в каждой группе. Драматургия целого ролика проверяется отдельно по всем группам. Проверить все кадры: отсутствие черного кадра, нечитаемого титра, дефектов рук/анатомии, выдуманного интерфейса, водяного знака, резкого визуального сбоя, чужого логотипа. Не угадывай. Для каждого входного изображения соблюдай контракт ответа ниже."""
-        nums=[min((i*5+j)*15,round(duration*30)-1) for j in range(len(group))]
-        data,evidence=review_temporal_packet(reviewer,prompt+context+f" Кадры {nums}.",images,numbers=nums,label="Временная проверка группы "+str(i+1),continuity=continuity,cache_question=frame_cache_question)
-        batch_evidence.append({**data,**evidence})
-        for j,p in enumerate(group):
-            index=i*5+j
-            if index<len(frames)-1:
-                inspected_by_number[index*15]=(exact_hash(p),evidence["frame_proofs"][j])
+        for n in numbers[start:start+5]:
+            with Image.open(samples[n]) as im:
+                view=image_uri(im.copy(),(540,960))
+            if sum(map(len,images))+len(view)>2050000:break
+            images.append(view)
+        if not images:raise ReviewServiceUnavailable("Слишком большой кадр")
+        nums=numbers[start:start+len(images)]
+        start+=len(images)
+        data,proof=review_temporal_packet(reviewer,prompt+f" Кадры {nums}.",images,
+            numbers=nums,label="Кадры "+str(nums),continuity=continuity,
+            cache_question="reel-local-v2|"+DESIGN_HASH+"|"+prompt)
+        batch_evidence.append({**data,**proof,"frame_numbers":nums})
+        for j,n in enumerate(nums):
+            if n in critical_numbers:
+                critical_evidence.append({**proof["frame_proofs"][j],"frame_numbers":[n],
+                                          "observation":data["frames"][j]["observation"]})
+    if [r["frame_numbers"][0] for r in critical_evidence]!=critical_numbers:
+        raise RuntimeError("Неполное покрытие критических окон")
     # Keep all frames, even at 18s, within the five-image API limit.
     has_type=bool(expected_title or expected_subtitle or expected_brand)
     stride=max(5,math.ceil(len(frames)/(4 if has_type else 5)))
@@ -686,42 +746,6 @@ def review_video(path,workdir,reviewer,task,caption,history,reference,critical_t
         index=min(len(frames)-1,max(0,math.ceil(float(title_start or 0)*2)+1))
         with Image.open(frames[index]) as im:
             overview.append(image_uri(im.copy(),(540,960)))
-    # Inspect every adjacent frame in the editor's critical windows.
-    total_frames=round(duration*30)
-    if not total_frames or not critical_times or any(not isinstance(t,(int,float)) or t<=0 or t>=duration for t in critical_times):
-        raise RuntimeError("Нет точных границ монтажа для критического обзора")
-    critical_numbers=sorted({j for t in (0,*critical_times,duration-1/30)
-                                for j in range(round(t*30)-2,round(t*30)+3)
-                                if 0<=j<total_frames})
-    criticaldir=Path(workdir)/"critical"; criticaldir.mkdir(exist_ok=True)
-    select="+".join("eq(n\\,"+str(j)+")" for j in critical_numbers)
-    subprocess.run(["ffmpeg","-v","error","-nostdin","-xerror","-y","-i",str(path),
-                     "-vf","select="+select+",scale=540:960","-fps_mode","vfr","-q:v","3",
-                     str(criticaldir/"critical-%04d.jpg")],check=True,timeout=120,capture_output=True)
-    critical_files=sorted(criticaldir.glob("critical-*.jpg"))
-    if len(critical_files)!=len(critical_numbers):raise RuntimeError("Извлечены не все критические кадры")
-    critical_evidence=[];additional=[]
-    set_reviewer_stage(reviewer,"final_critical")
-    for num,frame_path in zip(critical_numbers,critical_files):
-        old=inspected_by_number.get(num)
-        if old and old[0]==exact_hash(frame_path):
-            critical_evidence.append({**old[1],"frame_numbers":[num],"reused_exact_sample":True})
-        else:additional.append((num,frame_path))
-    # Each required frame appears in at least one independent review; a
-    # byte-identical chronological sample is not sent to the model again.
-    for start in range(0,len(additional),5):
-        chunk=additional[start:start+5]
-        nums=[n for n,_ in chunk];images=[]
-        for _,p in chunk:
-            with Image.open(p) as f:images.append(image_uri(f.copy(),(540,960)))
-        data,evidence=review_temporal_packet(reviewer,
-            "Проверь каждый фактический кадр критических окон монтажа (номера кадров "+str(nums)+
-            "). Проверь весь видимый текст, резкие чёрные кадры, дефекты лица/рук/контакта, водяные знаки, скачки света и обрезание объектов. Не требуй весь сюжет в каждом окне. Не угадывай. Для каждого входного изображения соблюдай контракт ответа ниже."+context,images,numbers=nums,label="Критические окна "+str(nums),continuity=continuity,cache_question=critical_cache_question)
-        critical_evidence.append({**data,**evidence,"frame_numbers":nums})
-    if sorted(n for row in critical_evidence for n in row["frame_numbers"])!=critical_numbers:
-        raise RuntimeError("Неполное покрытие критических окон")
-    if not isinstance(plan_art_review,dict) or plan_art_review.get("decision_stage")!="plan":
-        raise RuntimeError("Финальная проверка требует утверждённый художественный план")
     # The final reviewer verifies execution of the approved plan, never re-scores art.
     execution_prompt=f"""Ты проверяешь ТОЛЬКО исполнение уже утверждённого плана и критические дефекты финального файла.
 Утверждённый план и поручение: {task[:2200]}

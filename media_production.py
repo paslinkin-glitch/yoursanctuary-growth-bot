@@ -6,7 +6,7 @@ import reel_learning
 import reel_calibration
 import reel_control, reel_resume, shutil
 from ai_client import TokenBudgetExceeded
-from media_pipeline import verify_video_continuity
+from media_pipeline import REEL_CROP, verify_video_continuity
 import base64, io
 from cloud_visual_qa import MODEL, DESIGN_HASH
 import copy,hashlib,json,re,subprocess,tempfile,logging,itertools
@@ -252,13 +252,13 @@ def source_view(c,work):
         log.warning("SOURCE_QUALITY_REJECTED provider=%s url=%s sha=%s width=%s height=%s duration=%s issues=%s",
                     c.provider,c.page_url,c.sha256[:12],c.width,c.height,c.duration,"; ".join(issues))
         raise SourceQualityRejected(c,meta,issues)
-    sheet=Image.new("RGB",(1280,480))
+    sheet=Image.new("RGB",(1080,480))
     sample_paths=[]
     for i,t in enumerate((.1,min(.8,meta["duration"]*.25),meta["duration"]*.5,max(.1,meta["duration"]-.15))):
         dest=work/f"source-{c.sha256[:10]}-{i}.jpg"
-        subprocess.run(["ffmpeg","-v","error","-nostdin","-xerror","-y","-ss",str(t),"-i",c.local_path,"-frames:v","1",str(dest)],check=True,timeout=40,capture_output=True)
+        subprocess.run(["ffmpeg","-v","error","-nostdin","-xerror","-y","-ss",str(t),"-i",c.local_path,"-vf",REEL_CROP,"-frames:v","1",str(dest)],check=True,timeout=40,capture_output=True)
         sample_paths.append(dest)
-        with Image.open(dest) as im: sheet.paste(ImageOps.contain(im.convert("RGB"),(320,480)),(i*320,0))
+        with Image.open(dest) as im: sheet.paste(ImageOps.contain(im.convert("RGB"),(270,480)),(i*270,0))
     metrics=sharpness_metrics_from_frames(sample_paths)
     (work/f"sharpness-{c.sha256}.json").write_text(json.dumps(metrics,ensure_ascii=False),encoding="utf-8")
     log.info("SOURCE_SHARPNESS kind=video sha=%s best=%s center=%s global=%s",c.sha256[:12],
@@ -272,7 +272,7 @@ def inspect_source(reviewer,candidate,image,task,kind,history=''):
     if kind=="video":
         # Source review is deliberately role-local. A single real shot need
         # not depict the full transition; only the ordered edit must do so.
-        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии. Проверь каждый, включая резкость главного объекта и мелкие логотипы на обуви, одежде и в углах. Если виден знак или потерян фокус всего изображения, usable=false. Боке фона допустимо. Поручение владельца и эмоциональная тема (не готовый сценарий): {task[:1300]}. Это НЕ ролик целиком. Финальный сценарий ещё не существует и будет построен после осмотра исходников. Не объявляй придуманный предмет или сцену обязательными. Проверяй соответствие теме и только явным требованиям владельца; обязательный объект/событие, относящийся к целому ролику, может быть в другом клипе. Оцени потенциальные роли видимого материала: hook — выразительное визуальное событие, движение или сильное открытие; transition — видимое изменение или визуальный мост; resolution — выразительный самостоятельный итог, простор, покой или разрешение эмоции. Один клип может подходить для нескольких ролей. Не требуй комнату, героиню, окно или другую конкретную сцену, если владелец не заказал её прямо. Если точного совпадения буквального сюжета нет, допустим комплементарный кадр по теме и эмоции; отказ только по явному обязательному объекту, отсутствию роли или дефекту. Не приписывай движение, которого не видно. Проверь признаки реальной камеры, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции или видимом риске. Лицензия и происхождение проверяются программой, не ищи EXIF в кадрах. Опиши конкретные наблюдаемые объекты, изменение положения/света и композицию. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["<фактическая роль>"],"observation":"конкретные наблюдения"}}. roles — только фактически пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
+        base=f"""Независимо осмотри ОДИН реальный сырой видеоклип: 4 фактических кадра по хронологии после обрезки до 9:16. Отклони клип, если обрезка лишила сцену смысла или отсекла важную часть объекта. Проверь каждый, включая резкость главного объекта и мелкие логотипы на обуви, одежде и в углах. Если виден знак или потерян фокус всего изображения, usable=false. Боке фона допустимо. Поручение владельца и эмоциональная тема (не готовый сценарий): {task[:1300]}. Это НЕ ролик целиком. Финальный сценарий ещё не существует и будет построен после осмотра исходников. Не объявляй придуманный предмет или сцену обязательными. Проверяй соответствие теме и только явным требованиям владельца; обязательный объект/событие, относящийся к целому ролику, может быть в другом клипе. Оцени потенциальные роли видимого материала: hook — выразительное визуальное событие, движение или сильное открытие; transition — видимое изменение или визуальный мост; resolution — выразительный самостоятельный итог, простор, покой или разрешение эмоции. Один клип может подходить для нескольких ролей. Не требуй комнату, героиню, окно или другую конкретную сцену, если владелец не заказал её прямо. Если точного совпадения буквального сюжета нет, допустим комплементарный кадр по теме и эмоции; отказ только по явному обязательному объекту, отсутствию роли или дефекту. Не приписывай движение, которого не видно. Проверь признаки реальной камеры, чужие логотипы, водяные знаки, интерфейс, распознаваемые лица, дефекты и пригодность вертикального кадрирования. История: {history[:1600]}. Откажи при конкретном повторе ранее использованной композиции или видимом риске. Лицензия и происхождение проверяются программой, не ищи EXIF в кадрах. Опиши конкретные наблюдаемые объекты, изменение положения/света и композицию. Строго JSON: {{"inspected":true,"usable":true,"real_camera":true,"third_party_rights_risk":false,"roles":["<фактическая роль>"],"observation":"конкретные наблюдения"}}. roles — только фактически пригодные значения hook, transition, resolution; usable=true только при непустом roles, usable=false при отсутствии роли либо дефекте. Не выдумывай. При сомнении в камере real_camera=false, сомнении в правах third_party_rights_risk=true."""
     generated=candidate.provider=="chatgpt_imagegen"
     if not generated and candidate.origin_verified is True:
         base+="\nПроисхождение исходника дополнительно подтверждено на уровне официального поставщика; при визуальном отсутствии признаков генерации не отклоняй только потому, что EXIF не показан в картинке."
@@ -929,7 +929,7 @@ _VIDEO_THEME_CUES={
 _VIDEO_THEME_QUERIES={
     "hook":("person walking briskly city","woman walking street morning","busy sidewalk commuter","silhouette walking city",
             "hurried commuter morning city","person rushing to work street","walking fast motion blur city",
-            "vertical portrait walking city","morning rush hour sidewalk","fast footsteps city pavement"),
+            "person walking city","morning rush hour sidewalk","fast footsteps city pavement"),
     "transition":("city street movement","urban commute morning","rushing feet city","hurried footsteps pavement",
                   "commuter crowd crossing","motion blur pedestrians walking","walking fast city street"),
     "resolution":("morning city light wide","city skyline morning","soft morning street","urban morning atmosphere",

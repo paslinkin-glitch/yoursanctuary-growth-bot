@@ -149,6 +149,11 @@ def _quality_dimensions(quality: int, width_hint: int = 0, height_hint: int = 0)
     return side, side
 
 
+def reel_pixels(width, height):
+    """Native detail retained by the 9:16 cover crop before upscaling."""
+    return min(width, height * 9 // 16)
+
+
 def video_file_quality_issues(meta: Dict[str, Any]) -> List[str]:
     issues: List[str] = []
     duration = float(meta.get("duration") or 0)
@@ -158,6 +163,8 @@ def video_file_quality_issues(meta: Dict[str, Any]) -> List[str]:
         issues.append(f"длительность {duration:.2f} с < {MIN_VIDEO_DURATION:g} с")
     if min(width, height) < MIN_VIDEO_SHORT_SIDE:
         issues.append(f"разрешение {width}×{height}; короткая сторона < {MIN_VIDEO_SHORT_SIDE}")
+    elif width > height and reel_pixels(width,height) < MIN_VIDEO_SHORT_SIDE:
+        issues.append(f"После кадрирования 9:16 остаётся менее {MIN_VIDEO_SHORT_SIDE} пикселей по ширине")
     return issues
 
 
@@ -176,6 +183,8 @@ def video_pre_download_issues(candidate: StockCandidate) -> List[str]:
     if width > 0 and height > 0 and min(width, height) < MIN_VIDEO_SHORT_SIDE:
         issues.append(f"разрешение {width}×{height}; короткая сторона < {MIN_VIDEO_SHORT_SIDE}")
     quality = _url_quality(candidate.download_url, candidate.provider)
+    if width > height > 0 and reel_pixels(width,height) < MIN_VIDEO_SHORT_SIDE:
+        issues.append("Недостаточная ширина после кадрирования 9:16")
     if quality and quality < MIN_VIDEO_SHORT_SIDE:
         issues.append(f"разрешение варианта {quality}p < {MIN_VIDEO_SHORT_SIDE}")
     return issues
@@ -640,7 +649,7 @@ class StockAggregator:
         endpoint = "https://api.pexels.com/v1/search" if kind == "photo" else "https://api.pexels.com/videos/search"
         resp = self.session.get(
             endpoint,
-            params={"query": query, "per_page": 30 if kind=="photo" else 15, "orientation": "portrait"},
+            params={"query": query, "per_page": 30, **({"orientation":"portrait"} if kind=="photo" else {})},
             headers={"Authorization": self.pexels_key, "User-Agent": USER_AGENT},
             timeout=(8, 25),
         )
@@ -682,7 +691,7 @@ class StockAggregator:
                 files = [f for f in (item.get("video_files") or []) if f.get("file_type") == "video/mp4" and f.get("link")]
                 files.sort(key=lambda f: (abs(int(f.get("height") or 0) - 1920), -int(f.get("width") or 0)))
                 picked = next((f for f in files if max(int(f.get("width") or 0), int(f.get("height") or 0)) >= 720
-                               and min(int(f.get("width") or 0), int(f.get("height") or 0)) >= MIN_VIDEO_SHORT_SIDE), None)
+                               and reel_pixels(int(f.get("width") or 0), int(f.get("height") or 0)) >= MIN_VIDEO_SHORT_SIDE), None)
                 if not picked:
                     continue
                 page_url = str(item.get("url") or "")
