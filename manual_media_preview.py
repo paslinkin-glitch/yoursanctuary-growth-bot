@@ -21,6 +21,66 @@ from reel_control import shot_count
 from stock_media import OWNER_REJECTED_SHA256
 
 
+
+def _rank_reels(candidates, count, queries, seconds, work, prompt):
+    """Bounded ranking using stock labels and existing 9:16 samples, never a visual verdict."""
+    if len(candidates) < count:
+        return
+    from PIL import Image, ImageStat
+    def words(value):
+        return set(re.findall(r"[a-zа-яё]{3,}", str(value).lower())) - {
+            "the","and","with","slow","motion","video","beautiful","calm","quiet","atmosphere"}
+    topics = [words(q) for q in queries]
+    nature = words("sea ocean forest mountain mountains hills lake sunrise sunset field meadow sky beach landscape coast valley horizon woodland waterfall path river")
+    detail = words("hand hands curtain curtains window coffee book cup closeup macro droplets detail ripples")
+    portrait = words("portrait face selfie woman man girl boy model people iphone smartphone")
+    requested_person = bool(re.search(r"человек|женщин|мужчин|портрет|лицо|люди|телефон|смартфон|person|portrait", prompt, re.I))
+    rows = []
+    for c in candidates:
+        tags = words(f"{c.title} {c.tags} {c.page_url.split('/')[-1]}")
+        levels = []
+        for index in (1, 2, 3):
+            frame = work / f"source-{c.sha256[:10]}-{index}.jpg"
+            if frame.is_file():
+                with Image.open(frame) as im:
+                    levels.append(ImageStat.Stat(im.convert("L").resize((36,64))).mean[0])
+        match = [min(3,len(tags & q)) for q in topics]
+        base = 3 * max(match,default=0)
+        if tags & portrait and not requested_person:
+            base -= 6
+        if levels and max(levels) < 32:
+            base -= 4
+        rows.append((tags, levels, match, base))
+    beam = [(0, ())]
+    for pos in range(count):
+        pool = []
+        for score, seq in beam:
+            for j, (tags, levels, match, base) in enumerate(rows):
+                if j in seq:
+                    continue
+                value = score + base
+                if match:
+                    value += 2 * match[round(pos*(len(match)-1)/(count-1))]
+                if pos == 0 and tags & detail:
+                    value += 3
+                if pos == count-1 and tags & nature:
+                    value += 4
+                if seq:
+                    previous, light, _, _ = rows[seq[-1]]
+                    value += min(3, len(tags & previous))
+                    if light and levels:
+                        value -= abs(light[-1]-levels[0])/30
+                pool.append((value,seq+(j,)))
+        beam = sorted(pool,key=lambda item:-item[0])[:64]
+    # Preserve a duration-feasible fallback if the top sequences are too short.
+    longest = tuple(sorted(range(len(candidates)),key=lambda j:-candidates[j].duration)[:count])
+    if not any(set(seq)==set(longest) for _,seq in beam):
+        beam.append((None,longest))
+    for score, seq in beam:
+        clips = tuple(candidates[j] for j in seq)
+        if sum(max(0,c.duration-.12) for c in clips) >= seconds:
+            yield clips, round(score,2) if score is not None else None
+
 def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_qa,
                            directory, excluded_hashes=()):
     gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main",
@@ -95,8 +155,10 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     failures.append(str(exc)[:180])
             if kind=="photo" and len(completed)<2:
                 continue
-            for choice in itertools.combinations(candidates,count):
-                key=tuple(c.sha256 for c in choice)
+            choices = (_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt)
+                       if kind=="video" else ((pair,None) for pair in itertools.combinations(candidates,count)))
+            for choice,rank_score in choices:
+                key=tuple(sorted(c.sha256 for c in choice))
                 if key in tried:continue
                 if kind=="video" and sum(max(0,c.duration-.12) for c in choice)<seconds:
                     continue
@@ -111,8 +173,19 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                         tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     else:
                         edit=work/f"edit-{attempts}"
+                        from design_reference import select_reel_template
+                        card=select_reel_template("ad" if re.search(r"(?i)реклам|баннер|промо",prompt) else "organic",
+                            prompt,[c.title for c in choice],template_id=route.get("template_id")) or {}
+                        style=card.get("style") or {}
+                        profile=style.get("profile") or ("literary" if len(title)<=20 else "diary")
+                        portrait=any(re.search(r"(?i)\b(portrait|face|woman|man|selfie)\b",f"{c.title} {c.tags}") for c in choice)
                         meta=build_video_reel([c.local_path for c in choice],path,edit,
-                            title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds)
+                            title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,
+                            title_profile=profile,color_look=style.get("grade"),
+                            text_position=62 if portrait else None)
+                        meta["selection"]={"method":"metadata_and_sample_luma","score":rank_score,
+                            "candidate_count":len(candidates),"template":card.get("id"),"title":title,
+                            "ordered_sha256":[c.sha256 for c in choice]}
                         info=probe_video(path)
                         gate_assert((info["width"],info["height"],info["codec"])==(1080,1920,"h264")
                                     and abs(info["duration"]-seconds)<=.25 and meta["clips_used"]==count,
