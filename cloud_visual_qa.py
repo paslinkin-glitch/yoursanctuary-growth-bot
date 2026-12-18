@@ -25,9 +25,14 @@ class ReviewServiceUnavailable(RuntimeError):
 
 class VideoReviewRejected(RuntimeError):
     """A concrete independently observed defect, not response failure."""
-    def __init__(self,message,frame_number=None):
+    def __init__(self,message,frame_number=None,*,review=None,evidence=None,low=None,stage=None,scope=None):
         super().__init__(message)
         self.frame_number=frame_number
+        self.review=review
+        self.evidence=evidence
+        self.low=list(low or [])
+        self.stage=stage
+        self.scope=scope
 
 class VideoTypographyRejected(VideoReviewRejected):
     """Confirmed title or name defect; same footage can be re-rendered."""
@@ -439,8 +444,10 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None,number
                 continue
             if all(re.search(r"(?i)титр|подзаголов|надпис|шрифт",str(r.get("observation"))) and
                    not re.search(r"(?i)чужо|логотип|водян|анатом|монтаж|переход|скачок",str(r.get("observation"))) for r in defects):
-                raise VideoTypographyRejected(label+": "+str(defects)[:400],locate(defects[0].get("frame")))
-            raise VideoReviewRejected(label+": "+str(defects)[:400],locate(defects[0].get("frame")))
+                raise VideoTypographyRejected(label+": "+str(defects)[:400],locate(defects[0].get("frame")),
+                    review=data,evidence=evidence,low=[],stage="final_frames",scope="local")
+            raise VideoReviewRejected(label+": "+str(defects)[:400],locate(defects[0].get("frame")),
+                review=data,evidence=evidence,low=[],stage="final_frames",scope="local")
         if errors:
             reported={r.get("frame") for r in rows if isinstance(r,dict) and type(r.get("frame")) is int} if isinstance(rows,list) else set()
             logging.getLogger("cloud_visual_qa").warning("VISION_TEMPORAL_INVALID packet=%s attempt=%s expected=%s codes=%s missing=%s",
@@ -473,7 +480,8 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None,number
                 data,proof=cached["data"],cached["proof"]
                 if isinstance(data.get("frames"),list) and any(
                         isinstance(r,dict) and r.get("status")=="defect" for r in data["frames"]):
-                    raise VideoReviewRejected(f"{label}, кадр {index}: "+str(data["frames"])[:160],locate(index))
+                    raise VideoReviewRejected(f"{label}, кадр {index}: "+str(data["frames"])[:160],locate(index),
+                        review=data,evidence=proof,low=[],stage="final_frames",scope="local")
                 single,_=temporal_packet_result(data,1)
                 if single and single["passed"]:
                     entries[str(index)]={"row":{**single["frames"][0],"frame":index},"proof":proof}
@@ -485,7 +493,8 @@ def review_temporal_packet(reviewer,prompt,images,*,label,continuity=None,number
             single,errors=temporal_packet_result(data,1)
             if isinstance(data,dict) and isinstance(data.get("frames"),list) and any(
                     isinstance(r,dict) and r.get("status")=="defect" for r in data["frames"]):
-                raise VideoReviewRejected(f"{label}, кадр {index}: "+str(data["frames"])[:160],locate(index))
+                raise VideoReviewRejected(f"{label}, кадр {index}: "+str(data["frames"])[:160],locate(index),
+                    review=data,evidence=proof,low=[],stage="final_frames",scope="local")
             if single and single["passed"]:
                 entries[str(index)]={"row":{**single["frames"][0],"frame":index},"proof":proof}
                 if cache_key and isinstance(proof,dict) and proof.get("model")==MODEL:
@@ -507,7 +516,10 @@ EXECUTION_FIELDS=frozenset({
 EXECUTION_FORBIDDEN=frozenset({"artistic_scores","individual_observations","design_verdict","weighted_score"})
 
 
-def validate_execution_review(data,evidence,expected_title,expected_subtitle,expected_brand):
+def validate_execution_review(data,evidence,expected_title,expected_subtitle,expected_brand,stage="final_execution"):
+    def rejected(cls,message,scope="local"):
+        return cls(message,review=data if isinstance(data,dict) else None,evidence=evidence,
+                   low=[],stage=stage,scope=scope)
     if not isinstance(data,dict) or set(data)!=EXECUTION_FIELDS:
         if isinstance(data,dict) and (EXECUTION_FORBIDDEN & set(data)):
             raise ReviewServiceUnavailable("Финальная проверка не должна выставлять художественные оценки")
@@ -535,19 +547,21 @@ def validate_execution_review(data,evidence,expected_title,expected_subtitle,exp
     if data["artifact_inspected"] is not True:
         raise ReviewServiceUnavailable("Финальный файл не осмотрен")
     if not data["plan_compliance"] or data["plan_deviation"].strip():
-        raise VideoReviewRejected("Финальный файл расходится с утверждённым планом: "+data["plan_deviation"][:250])
+        raise rejected(VideoReviewRejected,"Финальный файл расходится с утверждённым планом: "+data["plan_deviation"][:250],"global")
     if data["issues"] or data["critical_defects"] or data["passed"] is not True:
-        raise VideoReviewRejected("Финальная проверка исполнения: "+str(data["issues"])[:300])
+        raise rejected(VideoReviewRejected,"Финальная проверка исполнения: "+str(data["issues"])[:300])
     has_type=bool(expected_title or expected_subtitle or expected_brand)
     if data["forbidden_slogan_absent"] is not True or data["legacy_logo_absent"] is not True:
         if data["forbidden_slogan_absent"] is False or data["legacy_logo_absent"] is False:
-            raise VideoReviewRejected("Визуальное нарушение бренда в финальном файле")
+            raise rejected(VideoReviewRejected,"Визуальное нарушение бренда в финальном файле")
         raise ReviewServiceUnavailable("Нет подтверждения отсутствия старого бренда")
     if expected_brand and data["public_name_visible"] is not True:
-        raise VideoTypographyRejected("Требуемое название бренда не видно в финальном файле")
+        raise rejected(VideoTypographyRejected,"Требуемое название бренда не видно в финальном файле")
     if has_type and data["text_visible"] is not True:
-        raise VideoTypographyRejected("Обязательный титр не виден в финальном файле")
-    check_reel_text(data,expected_title,expected_subtitle,expected_brand)
+        raise rejected(VideoTypographyRejected,"Обязательный титр не виден в финальном файле")
+    try:check_reel_text(data,expected_title,expected_subtitle,expected_brand)
+    except VideoTypographyRejected as exc:
+        raise rejected(VideoTypographyRejected,str(exc)) from exc
     return data,evidence
 
 
@@ -587,7 +601,7 @@ def final_reel_review(reviewer,prompt,overview,title,subtitle,brand,stage="final
     for attempt in range(2):
         data,evidence=reviewer.request(prompt+correction,overview)
         try:
-            return validate_reel_review(data,evidence,title,subtitle,brand)
+            return validate_reel_review(data,evidence,title,subtitle,brand,stage=stage)
         except ReviewServiceUnavailable:
             # Never use a format retry to erase a negative decision.
             if (attempt or not isinstance(data,dict) or data.get("issues") or
@@ -598,15 +612,18 @@ def final_reel_review(reviewer,prompt,overview,title,subtitle,brand,stage="final
             correction="\nПовторно проверь тот же экспорт. Заполни недостающие поля без догадок. Проверь design_verdict, баллы, наблюдения и транскрипцию мобильного кадра."
 
 
-def validate_reel_review(data,evidence,expected_title,expected_subtitle,expected_brand):
+def validate_reel_review(data,evidence,expected_title,expected_subtitle,expected_brand,stage=None):
     has_type=bool(expected_title or expected_subtitle or expected_brand)
     scores=data.get("artistic_scores") if isinstance(data,dict) else None
+    def rejected(cls,message,low=None):
+        return cls(message,review=data if isinstance(data,dict) else None,evidence=evidence,
+                   low=low,stage=stage,scope="plan_art" if stage=="plan_art" else "review")
     if isinstance(scores,dict) and data.get("artifact_inspected") is True:
         low=[k for k,v in scores.items() if k in WEIGHTS["video"] and type(v) is int and 1<=v<=4]
         if low:
             if low==["typography"] and has_type and not data.get("critical_defects") and not data.get("issues"):
-                raise VideoTypographyRejected("Оценка типографики 1–4")
-            raise VideoReviewRejected("Художественная оценка 1–4: "+", ".join(low))
+                raise rejected(VideoTypographyRejected,"Оценка типографики 1–4",low)
+            raise rejected(VideoReviewRejected,"Художественная оценка 1–4: "+", ".join(low),low)
     try:score=weighted_review(data,"video")
     except RuntimeError as exc:
         if (isinstance(data,dict) and data.get("artifact_inspected") is True and
@@ -616,20 +633,22 @@ def validate_reel_review(data,evidence,expected_title,expected_subtitle,expected
             issues=data.get("issues") or []
             if has_type and issues and all(design_issue(i) and not re.search(
                     r"(?i)сюжет|сценари|связ[ьи] с продукт|композиц|чужо|логотип|водян|анатом|монтаж",str(i)) for i in issues):
-                raise VideoTypographyRejected(str(exc)) from exc
-            raise VideoReviewRejected(str(exc)) from exc
+                raise rejected(VideoTypographyRejected,str(exc)) from exc
+            raise rejected(VideoReviewRejected,str(exc)) from exc
         raise ReviewServiceUnavailable("Не получена полная независимая художественная оценка: "+str(exc)) from exc
     for key in ("story_key","scene_key","brand_observation","anatomy_observation"):
         if not isinstance(data.get(key),str) or len(data[key].strip())<12:raise ReviewServiceUnavailable("Нет наблюдения: "+key)
     if data.get("forbidden_slogan_absent") is not True or data.get("legacy_logo_absent") is not True:
-        raise VideoReviewRejected("Визуальное нарушение бренда") if data.get("forbidden_slogan_absent") is False or data.get("legacy_logo_absent") is False else ReviewServiceUnavailable("Нет подтверждения брендинга")
+        raise rejected(VideoReviewRejected,"Визуальное нарушение бренда") if data.get("forbidden_slogan_absent") is False or data.get("legacy_logo_absent") is False else ReviewServiceUnavailable("Нет подтверждения брендинга")
     if type(data.get("public_name_visible")) is not bool:
         raise ReviewServiceUnavailable("Нет подтверждения видимости названия")
     if expected_brand and data["public_name_visible"] is not True:
-        raise VideoTypographyRejected("Требуемое название бренда не видно или не читается дословно")
+        raise rejected(VideoTypographyRejected,"Требуемое название бренда не видно или не читается дословно")
     if has_type and data.get("text_visible") is not True:
-        raise VideoTypographyRejected("Обязательный титр не виден")
-    check_reel_text(data,expected_title,expected_subtitle,expected_brand)
+        raise rejected(VideoTypographyRejected,"Обязательный титр не виден")
+    try:check_reel_text(data,expected_title,expected_subtitle,expected_brand)
+    except VideoTypographyRejected as exc:
+        raise rejected(VideoTypographyRejected,str(exc)) from exc
     return data,evidence,score
 
 

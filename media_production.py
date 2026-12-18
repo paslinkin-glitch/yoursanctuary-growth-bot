@@ -31,8 +31,59 @@ VIDEO_COMPLEMENTARY_RULE=("Буквальный сюжет — источник 
     "Если точного совпадения нет, допустима комплементарная последовательность по теме и эмоции; "
     "сохраняй одну ясную эмоцию, самостоятельный финал и явно обязательные формат, титр и продукт. "
     "Не требуй отсутствующий предмет.")
+def plan_rejection_details(exc):
+    """Human-readable, bounded feedback for the next planning attempt."""
+    low=list(getattr(exc,"low",[]) or [])
+    review=getattr(exc,"review",None)
+    bits=[]
+    if low: bits.append("оценки 1–4: "+", ".join(low))
+    if isinstance(review,dict):
+        obs=review.get("individual_observations")
+        if isinstance(obs,dict):
+            for key in low:
+                value=obs.get(key)
+                if isinstance(value,str) and value.strip(): bits.append(f"{key}: {value.strip()}")
+        issues=review.get("issues")
+        if isinstance(issues,list) and issues:
+            bits.append("замечания: "+"; ".join(str(x) for x in issues[:4]))
+        reason=review.get("reason")
+        if isinstance(reason,str) and reason.strip(): bits.append("причина: "+reason.strip())
+    return " | ".join(bits)[:1200] or str(exc)[:400]
+
+def compact_plan_rejection(exc, search_round, plan_attempt):
+    plan=getattr(exc,"plan",None) or {}
+    review=getattr(exc,"review",None) or {}
+    evidence=getattr(exc,"evidence",None) or {}
+    keep_plan=("sequence_id","concept","brand_connection","feasible_plan","edit_plan","selected_source_ids")
+    keep_review=("artistic_scores","individual_observations","issues","critical_defects","design_verdict",
+                 "passed","decision","reason","story_key","scene_key")
+    keep_evidence=("reviewer_ref","model","usage","stage","attempt")
+    return {
+        "stage":getattr(exc,"stage","plan_art"),
+        "reason":str(exc)[:500],
+        "details":plan_rejection_details(exc),
+        "low":list(getattr(exc,"low",[]) or []),
+        "selected":list(getattr(exc,"selected",[]) or []),
+        "plan":{k:plan[k] for k in keep_plan if isinstance(plan,dict) and k in plan},
+        "review":{k:review[k] for k in keep_review if isinstance(review,dict) and k in review},
+        "evidence":{k:evidence[k] for k in keep_evidence if isinstance(evidence,dict) and k in evidence},
+        "plan_preview":getattr(exc,"plan_preview",None),
+        "search_round":search_round,
+        "plan_attempt":plan_attempt,
+    }
+
 class PlanReviewRejected(RuntimeError):
     """The storyboard/title proof was rejected before expensive assembly."""
+    def __init__(self,message,*,stage="plan_art",plan=None,selected=None,review=None,evidence=None,low=None,plan_preview=None,inspections=None):
+        super().__init__(message)
+        self.stage=stage
+        self.plan=plan
+        self.selected=list(selected or [])
+        self.review=review
+        self.evidence=evidence
+        self.low=list(low or [])
+        self.plan_preview=plan_preview
+        self.inspections=inspections
 class SourceQualityRejected(RuntimeError):
     """One downloaded source failed a technical quality gate before visual review."""
     def __init__(self,candidate,meta,issues):
@@ -251,7 +302,7 @@ def selected_cut(row, options):
     return video_plan_result({**row,"segments":segments},{key:seq})
 
 
-def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose,*,plan_title="",plan_subtitle="",plan_brand=""):
+def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose,*,plan_title="",plan_subtitle="",plan_brand="",planning_feedback=""):
     ids=list("ABCDEFGHI")
     plans=cut_options(feasible)
     observed=[{"id":ids[i],"observation":by[i]["observation"],"roles":by[i]["roles"]} for i in selectable]
@@ -261,6 +312,8 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
         prompt+=("\nУтверждаемые строки для будущего ролика: "+json.dumps(
             {"титр":plan_title,"подзаголовок":plan_subtitle,"название":plan_brand},ensure_ascii=False)+
             ". Они появятся поверх монтажа. Выбранная последовательность и ритм должны оставлять им читаемое место и не противоречить им. Если заданный титр несовместим с материалом, отклони план.")
+    if planning_feedback:
+        prompt+="\nПредыдущий отказ плана: "+str(planning_feedback)[:1200]+". Учти эти наблюдения и не повторяй отклонённую последовательность."
     correction=""
     packet=[images[i] for i in selectable]
     if len(packet)>5:
@@ -281,13 +334,14 @@ def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,his
         result,errors=selected_cut(row,plans)
         if result is not None:
             if "rejected" in result:
-                raise SourceExhausted("Предварительный художественный отбор: "+result["rejected"][:200],candidates,inspections=by)
+                raise PlanReviewRejected("Предварительный художественный отбор: "+result["rejected"][:200],
+                    stage="plan_review",review={"decision":"reject","reason":result["rejected"]},inspections=by)
             return result,evidence,list(plans[result["sequence_id"]][0])
         log.warning("VIDEO_PLAN_INCOMPLETE attempt=%s errors=%s",attempt+1,",".join(errors))
         correction="\nПовтори проверку того же пакета. Для монтажа верни только один sequence_id из списка без параметров нарезки. Сохрани все обязательные художественные поля. Исправь поля: "+", ".join(errors)+". Не угадывай."
     raise ReviewServiceUnavailable("Неполный независимый сценарный допуск ("+", ".join(errors)+"); новый поиск/монтаж не обоснован")
 
-def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,history,reference,title,subtitle,brand):
+def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,history,reference,title,subtitle,brand,*,planning_feedback=""):
     """Full artistic decision on the storyboard/title proof, before any assembly."""
     preview=reel_plan_preview([candidates[i].local_path for i in selected],pre["edit_plan"],
                               Path(work)/"plan-preview",title=title,subtitle=subtitle,brand_line=brand)
@@ -312,12 +366,8 @@ def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,hist
         prompt+="На последнем входе — макет титра. Дословно прочитай с него visible_title, visible_subtitle, public_name; для отсутствующих строк верни пустую строку. Не восстанавливай текст по подписи."
     else:
         prompt+="Титр не заказан; не требуй текста и верни text_visible=false, typography=null."
-    try:
-        data,evidence,score=final_reel_review(reviewer,prompt,images,title,subtitle,brand,stage="plan_art")
-    except VideoTypographyRejected as exc:
-        raise PlanReviewRejected("Титр плана отклонён до сборки: "+str(exc)[:500]) from exc
-    except VideoReviewRejected as exc:
-        raise PlanReviewRejected("План отклонён до сборки: "+str(exc)[:500]) from exc
+    if planning_feedback:
+        prompt+="\nПредыдущий план был отклонён: "+str(planning_feedback)[:1200]+". Проверь, что новая раскадровка исправляет эти наблюдения."
     plan_sha=hashlib.sha256((
         exact_hash(preview["storyboard"])+":"+(exact_hash(preview["title"]) if preview.get("title") else "")
     ).encode()).hexdigest()
@@ -326,6 +376,18 @@ def review_reel_plan_art(reviewer,pre,candidates,selected,work,task,caption,hist
         "title_sha256":exact_hash(preview["title"]) if preview.get("title") else None,
         "plan_sha256":plan_sha,
     }
+    try:
+        data,evidence,score=final_reel_review(reviewer,prompt,images,title,subtitle,brand,stage="plan_art")
+    except VideoTypographyRejected as exc:
+        raise PlanReviewRejected("Титр плана отклонён до сборки: "+str(exc)[:500],
+            stage="plan_art",plan=pre,selected=selected,
+            review=getattr(exc,"review",None),evidence=getattr(exc,"evidence",None),
+            low=getattr(exc,"low",None),plan_preview=preview_evidence) from exc
+    except VideoReviewRejected as exc:
+        raise PlanReviewRejected("План отклонён до сборки: "+str(exc)[:500],
+            stage="plan_art",plan=pre,selected=selected,
+            review=getattr(exc,"review",None),evidence=getattr(exc,"evidence",None),
+            low=getattr(exc,"low",None),plan_preview=preview_evidence) from exc
     art={**data,**evidence,"reviewer_kind":"separate_agent","weighted_score":score,"status":"pass",
          "decision_stage":"plan","reviewed_plan_sha256":plan_sha,"plan_preview":preview_evidence}
     return art,preview_evidence
@@ -360,7 +422,7 @@ def quality_rejection_row(candidate,exc):
     }
 
 
-def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None,review_budget=None,explicit_shots=None,plan_title="",plan_subtitle="",plan_brand=""):
+def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None,review_budget=None,explicit_shots=None,plan_title="",plan_subtitle="",plan_brand="",planning_feedback=""):
     minimum=1 if kind=="photo" and all(c.provider!="chatgpt_imagegen" for c in candidates) else 2
     if not minimum<=len(candidates)<=(5 if kind=="photo" else 9):
         raise SourceExhausted("Недостаточно разных исходников для предварительной проверки",candidates,inspections=cached_inspections)
@@ -435,7 +497,8 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
         if memory and memory.guidance():
             task=task[:1260]+"\nУчитывай предыдущие дефекты. "+memory.guidance()
         review,evidence,selected=choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose,
-                                                    plan_title=plan_title,plan_subtitle=plan_subtitle,plan_brand=plan_brand)
+                                                    plan_title=plan_title,plan_subtitle=plan_subtitle,plan_brand=plan_brand,
+                                                    planning_feedback=planning_feedback)
         return review,evidence,by,usable,selected
     choice={ids[i]:i for i in selectable}
     excluded_labels=[[ids[i] for i in seq] for seq in excluded_sequences]
@@ -846,6 +909,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
         # because a font, contrast or page layout failed. The catalog and exact
         # delivery gates remain downstream of the accepted final export.
         search_rounds=0; render_attempts=0; iteration=0; layout_revision=0; typography_revision=0; retained_plan=None; recovery=[]; need_video_batch=False
+        planning_feedback=""; plan_attempts=0; plan_rejections=[]
         if kind=="video":
             reviewer.temporal_journal=resume["journal"] if resume else {}
             requested=re.search(r"(?i)(\d+)\s*(?:секунд|сек\b|с\b)",prompt)
@@ -922,10 +986,12 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     if memory:
                         options=dict(memory=memory,anchor=anchor,explicit_shots=requested_count,
                                      review_budget=(tracker,fixed,bool(title or brand)))
+                    plan_attempts+=1
                     pre,pre_ref,by,usable,selected=preflight(
                         reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,
                         excluded_sequences=previous,cached_inspections=cached_by,
-                        plan_title=title,plan_subtitle=subtitle,plan_brand=brand,**options)
+                        plan_title=title,plan_subtitle=subtitle,plan_brand=brand,
+                        planning_feedback=planning_feedback,**options)
                     cached_by=by
                     if generation_auth is None and usable:had_eligible=True
                     gate_assert(selected not in previous,"Переделка повторила уже отклонённый выбор исходников")
@@ -935,7 +1001,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         if resume:
                             raise RuntimeError("В архивной проверке отсутствует художественный допуск плана по новым правилам")
                         art_evidence=review_reel_plan_art(reviewer,pre,candidates,selected,work,prompt,caption,
-                                                         old_context,ref,title,subtitle,brand)
+                                                         old_context,ref,title,subtitle,brand,
+                                                         planning_feedback=planning_feedback)
                         pre["plan_art_review"],pre["plan_preview"]=art_evidence
                         retained_plan=(pre,pre_ref,by,usable,selected)
                     gate_assert(pre["plan_art_review"].get("design_verdict")=="pass" and
@@ -996,7 +1063,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                 stage="проверка доказательств и финального файла"
                 metrics=luma_metrics(path,kind,meta,attempt_work)
                 report,entry,stock=construct_receipt(kind,uid,draft_id,caption,path,candidates,searches,by,usable,selected,pre,pre_ref,review,meta,metrics,bench,text_qa,purpose,render_attempts-1,generation_auth=generation_auth)
-                report["production_stages"]={"stock_search_rounds":search_rounds,"export_attempts":render_attempts,"recovery":recovery}
+                report["production_stages"]={"stock_search_rounds":search_rounds,"export_attempts":render_attempts,
+                                              "plan_attempts":plan_attempts,"plan_rejections":plan_rejections,"recovery":recovery}
                 if kind=="video":
                     report["reel_signals"]=route.get("reel_signals",{"status":"unavailable","external_market_trends":"unverified"})
                     report["editorial_timeline"]=meta["editorial_timeline"]
@@ -1042,7 +1110,39 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                     raise RuntimeError("Нет подтверждённого независимого визуального допуска: "+str(exc)+". Генерация и отправка приостановлены.") from exc
                 if isinstance(exc,TokenBudgetExceeded):raise
                 if isinstance(exc,PlanReviewRejected):
-                    raise RuntimeError("Раскадровка не утверждена до сборки: "+str(exc)[:500]+". Монтаж не запускался.") from exc
+                    plan_stage=getattr(exc,"stage","plan_art")
+                    details=plan_rejection_details(exc)
+                    planning_feedback=(details or str(exc)[:400])[:1200]
+                    record=compact_plan_rejection(exc,search_rounds,plan_attempts)
+                    plan_rejections.append(record)
+                    failed_selected=list(getattr(exc,"selected",[]) or [])
+                    if memory:
+                        preview=record.get("plan_preview")
+                        memory.record(failure,plan_stage,plan=record["plan"],selected=failed_selected,
+                                      review=record["review"],low=record["low"],details=details,
+                                      plan_sha=preview.get("plan_sha256") if isinstance(preview,dict) else None,
+                                      search_round=search_rounds,plan_attempt=plan_attempts)
+                    rejected.append(f"Попытка {plan_attempts}, {plan_stage}: {failure}"+(f" | {details}" if details else ""))
+                    log.warning("MEDIA_ATTEMPT_REJECTED %s",rejected[-1])
+                    if plan_stage=="plan_review":
+                        cached_by=getattr(exc,"inspections",None) or cached_by
+                        retained_plan=None;layout_revision=0
+                        recovery.append({"stage":"plan_review","action":"new_batch","reason":failure,
+                                         "details":details,"plan_attempt":plan_attempts})
+                        if search_rounds<3 and runner.router.tracker.remaining_run_tokens()>=4600:
+                            need_video_batch=True
+                            continue
+                        raise RuntimeError("Не утверждён сценарий после исчерпания поисковых циклов: "+failure) from exc
+                    if not failed_selected:
+                        failed_selected=list(selected)
+                    if failed_selected and failed_selected not in previous:
+                        previous.append(failed_selected)
+                    retained_plan=None;layout_revision=0
+                    recovery.append({"stage":"plan_art","action":"replan","reason":failure,"details":details,
+                                     "selected":failed_selected,"plan_attempt":plan_attempts})
+                    if render_attempts<limit and runner.router.tracker.remaining_run_tokens()>=4600:
+                        continue
+                    raise RuntimeError("Раскадровка не утверждена до сборки; лимит попыток исчерпан: "+failure) from exc
                 number=render_attempts if stage in ("техническая сборка","независимый визуальный допуск","проверка доказательств и финального файла") else search_rounds
                 rejected.append(f"Попытка {number}, {stage}: {failure}")
                 log.warning("MEDIA_ATTEMPT_REJECTED %s",rejected[-1])
@@ -1127,6 +1227,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                             retained_plan=(plan,pre_ref,by,usable,selected)
                             layout_revision=2
                         continue
+                    planning_feedback=(plan_rejection_details(exc) or failure)[:1200]
                     previous.append(selected)
                     anchor=selected if pos is not None else None
                     retained_plan=None
@@ -1140,6 +1241,7 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         log.info("STAGE_RECOVERY design same_source=%s render_attempt=%s",stock[0].sha256[:12],render_attempts+1)
                         continue
                     if artistic_rejection or repairable:
+                        planning_feedback=(plan_rejection_details(exc) or failure)[:1200]
                         previous.append(selected);retained_plan=None;layout_revision=0
                         recovery.append({"stage":"art_review","action":"choose_other_source","reason":failure})
                         continue

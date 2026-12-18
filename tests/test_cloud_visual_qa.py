@@ -219,7 +219,14 @@ class FinalReviewTests(unittest.TestCase):
         from cloud_visual_qa import validate_reel_review
         r=valid("video")
         r["artistic_scores"]["ending"]=4
-        with self.assertRaises(VideoReviewRejected):validate_reel_review(r,{},"","","")
+        with self.assertRaises(VideoReviewRejected) as ctx:
+            validate_reel_review(r,{"reviewer_ref":"fixture"},"","","",stage="plan_art")
+        exc=ctx.exception
+        self.assertIs(exc.review,r)
+        self.assertEqual(exc.evidence,{"reviewer_ref":"fixture"})
+        self.assertEqual(exc.low,["ending"])
+        self.assertEqual(exc.stage,"plan_art")
+        self.assertEqual(exc.scope,"plan_art")
 
     def test_unchanged_details_only(self):
         from unittest.mock import Mock

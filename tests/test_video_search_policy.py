@@ -4,8 +4,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from agent_runner import ROUTER_SYSTEM
-from licensed_media import VIDEO_PROVIDERS, SourceExhausted, select_license
-from media_production import (VIDEO_COMPLEMENTARY_RULE, choose_video_plan, next_video_queries,
+from licensed_media import VIDEO_PROVIDERS, select_license
+from media_production import (VIDEO_COMPLEMENTARY_RULE, PlanReviewRejected, choose_video_plan, next_video_queries,
                               source_batch_key, video_search_blocker, video_search_themes)
 from operator_contract import load_contract
 from reel_control import shot_count
@@ -93,10 +93,12 @@ class SemanticVideoSearchTests(unittest.TestCase):
             0: {"roles": ["hook"], "observation": "Visible movement fixture."},
             1: {"roles": ["resolution"], "observation": "Visible landscape fixture."},
         }
-        with self.assertRaises(SourceExhausted):
+        with self.assertRaises(PlanReviewRejected) as ctx:
             choose_video_plan(reviewer, [], rows, [0, 1], [(0, 1)],
                               ["frame-A", "frame-B"], "owner brief\n" + VIDEO_COMPLEMENTARY_RULE,
                               "history", "reference", "ad")
+        self.assertEqual(ctx.exception.stage, "plan_review")
+        self.assertEqual(ctx.exception.review["reason"], "fixture rejection")
         self.assertIn("комплементарная последовательность", reviewer.prompt)
         self.assertIn(VIDEO_COMPLEMENTARY_RULE, reviewer.prompt)
 

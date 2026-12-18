@@ -333,17 +333,26 @@ class ProductionTests(unittest.TestCase):
             def request(self,prompt,images):
                 return bad,{"reviewer_ref":"plan-no","model":"mock","usage":{}}
         with patch("media_production.reel_plan_preview",return_value={"storyboard":str(board),"title":str(title)}):
-            with self.assertRaises(PlanReviewRejected):
+            with self.assertRaises(PlanReviewRejected) as ctx:
                 review_reel_plan_art(Reject(),pre,candidates,[0,1],self.work,"brief",
                                      "caption","history","reference","Первый свет","","")
+        exc=ctx.exception
+        self.assertEqual(exc.stage,"plan_art")
+        self.assertEqual(exc.review,bad)
+        self.assertEqual(exc.selected,[0,1])
+        self.assertEqual(exc.plan,pre)
+        self.assertEqual(exc.evidence,{"reviewer_ref":"plan-no","model":"mock","usage":{}})
+        self.assertEqual(exc.plan_preview["plan_sha256"],preview["plan_sha256"])
 
-    def test_video_plan_actual_rejection_stops_before_export(self):
+    def test_video_plan_actual_rejection_is_artistic_not_source_exhaustion(self):
         class Review:
             def request(self,prompt,images):
                 return {"decision":"reject","reason":"Different lighting and no visual transition between scenes."},{"reviewer_ref":"fixture"}
         rows={0:{"roles":["hook"],"observation":OBS},1:{"roles":["resolution"],"observation":OBS}}
-        with self.assertRaises(SourceExhausted):
+        with self.assertRaises(PlanReviewRejected) as ctx:
             choose_video_plan(Review(),[],rows,[0,1],[(0,1)],["frame-A","frame-B"],"owner brief","history","ref","ad")
+        self.assertEqual(ctx.exception.stage,"plan_review")
+        self.assertEqual(ctx.exception.review["reason"],"Different lighting and no visual transition between scenes.")
 
     def test_each_source_is_inspected_separately_and_rejected_alternative_is_documented(self):
         candidates=self.sources("photo")

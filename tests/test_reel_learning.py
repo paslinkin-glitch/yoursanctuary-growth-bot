@@ -15,6 +15,24 @@ class Recovery(unittest.TestCase):
     def memory(self,i):
         return Memory(i,self.root/"lessons",self.root)
 
+    def _video_files(self,prefix,count):
+        files=[]
+        for i in range(count):
+            p=self.root/f"{prefix}{i}"
+            p.write_text(f"{prefix}-{i}")
+            files.append(Obj(local_path=p,sha256=exact_hash(p),page_url=f"https://example.com/{prefix}/{i}",
+                             download_url=f"https://example.com/download/{prefix}/{i}"))
+        return files
+
+    def _video_runner(self):
+        runner=Mock()
+        runner.d1.pause_state.return_value={"paused":0}
+        runner.started_at_ms=10**15
+        runner.router.tracker.remaining_run_tokens.return_value=100000
+        runner.router.tracker.remaining_daily_tokens.return_value=100000
+        runner.router.tracker.ensure_available.return_value=None
+        return runner
+
     def test_historical_multicause(self):
         (self.root/"task-11.json").write_text(json.dumps({"reason":"Попытка 1, логотип. Попытка 2, смена сцены и фокуса при монтаже"}))
         m=self.memory(12)
@@ -111,6 +129,100 @@ class Recovery(unittest.TestCase):
         self.assertEqual(paths,[paths[0]]*2)
         self.assertEqual(out["attempt"],1)
         self.assertEqual([r["action"] for r in out["production_stages"]["recovery"]],["strengthen_typography"])
+
+    def test_plan_art_rejection_replans_instead_of_stopping(self):
+        files=self._video_files("plan-art",4)
+        runner=self._video_runner()
+        plan_calls=[];art_calls=[]
+        def plan(*args,**kwargs):
+            plan_calls.append(kwargs)
+            selected=[0,1] if len(plan_calls)==1 else [2,3]
+            by={i:dict(source_sha256=files[i].sha256,roles=["hook","resolution"],
+                        observation="Visible action fixture.") for i in selected}
+            pre=dict(feasible_plan="Связная последовательность проверенных клипов для теста.",
+                     concept="Переход от действия к спокойному финалу в проверенном материале.",
+                     brand_connection="Связь с продуктом через ощущение тишины и остановки.",
+                     edit_plan=[dict(weight=3,start_fraction=0),dict(weight=7,start_fraction=.5)],
+                     sequence_id="S1")
+            return pre,{"reviewer_ref":"plan-fixture"},by,list(range(len(files))),selected
+        def art(*args,**kwargs):
+            art_calls.append(kwargs)
+            if len(art_calls)==1:
+                pre=args[1];selected=args[3]
+                raise mp.PlanReviewRejected("План отклонён до сборки: Художественная оценка 1–4: dramaturgy",
+                    stage="plan_art",plan=pre,selected=selected,
+                    review={"artistic_scores":{"dramaturgy":3},
+                            "individual_observations":{"dramaturgy":"Сцены не связаны общей причиной."},
+                            "issues":[]},
+                    evidence={"reviewer_ref":"art-fixture","model":"mock","usage":{}},low=["dramaturgy"],
+                    plan_preview={"plan_sha256":"a"*64})
+            return ({"design_verdict":"pass","passed":True,"decision_stage":"plan"},{"plan_sha256":"b"*64})
+        def render(clips,path,*args,**kwargs):
+            path.write_text("export")
+            return dict(cut_times=[4],continuity={},editorial_timeline=[])
+        with patch.dict(os.environ,GITHUB_ACTIONS="true",GITHUB_REF_NAME="main"),patch.multiple(mp,
+            acquire_verified=Mock(return_value=(files,[])),build_video_reel=render,
+            review_video=Mock(return_value={"status":"pass"}),review_reel_plan_art=art,
+            preflight=plan,luma_metrics=Mock(return_value={}),run_cli=Mock(),benchmark=Mock(return_value={}),
+            construct_receipt=Mock(return_value=({},{},files))):
+            out=mp.prepare_media(runner,900210,"fixture","Сделай рилс",dict(kind="video",
+                concept="Подробная концепция для проверки",brand_connection="Подробная связь с проектом",
+                stock_queries=["forest"]),"caption",{},self.root,validate_only=True)
+        self.assertEqual(len(plan_calls),2)
+        self.assertEqual(plan_calls[1]["excluded_sequences"],[[0,1]])
+        self.assertIn("dramaturgy",plan_calls[1]["planning_feedback"])
+        self.assertIn("Сцены не связаны",plan_calls[1]["planning_feedback"])
+        self.assertIn("dramaturgy",art_calls[1]["planning_feedback"])
+        self.assertEqual(out["production_stages"]["plan_attempts"],2)
+        self.assertEqual(out["production_stages"]["export_attempts"],1)
+        self.assertEqual(out["production_stages"]["plan_rejections"][0]["stage"],"plan_art")
+        self.assertEqual(out["production_stages"]["plan_rejections"][0]["low"],["dramaturgy"])
+
+    def test_plan_review_rejection_requests_new_search_instead_of_stopping(self):
+        first=self._video_files("plan-review-a",2)
+        second=self._video_files("plan-review-b",2)
+        runner=self._video_runner()
+        plan_calls=[];search_calls=[]
+        def acquire(*args,**kwargs):
+            search_calls.append(kwargs.get("search_round"))
+            return (first if len(search_calls)==1 else second),[]
+        def plan(*args,**kwargs):
+            plan_calls.append(kwargs)
+            if len(plan_calls)==1:
+                by={i:dict(source_sha256=c.sha256,roles=["hook","resolution"],
+                            observation="Visible action fixture.") for i,c in enumerate(args[1])}
+                raise mp.PlanReviewRejected("Предварительный художественный отбор: сцены не связаны",
+                    stage="plan_review",review={"decision":"reject","reason":"Сцены не связаны общей причиной."},
+                    inspections=by)
+            selected=[2,3]
+            by={i:dict(source_sha256=args[1][i].sha256,roles=["hook","resolution"],
+                        observation="Visible action fixture.") for i in selected}
+            pre=dict(feasible_plan="Связная последовательность проверенных клипов для теста.",
+                     concept="Переход от действия к спокойному финалу в проверенном материале.",
+                     brand_connection="Связь с продуктом через ощущение тишины и остановки.",
+                     edit_plan=[dict(weight=3,start_fraction=0),dict(weight=7,start_fraction=.5)],
+                     sequence_id="S1")
+            return pre,{"reviewer_ref":"plan-fixture"},by,list(range(len(args[1]))),selected
+        def render(clips,path,*args,**kwargs):
+            path.write_text("export")
+            return dict(cut_times=[4],continuity={},editorial_timeline=[])
+        with patch.dict(os.environ,GITHUB_ACTIONS="true",GITHUB_REF_NAME="main"),patch.multiple(mp,
+            acquire_verified=acquire,build_video_reel=render,
+            review_video=Mock(return_value={"status":"pass"}),
+            review_reel_plan_art=Mock(return_value=({"design_verdict":"pass","passed":True,
+                                                     "decision_stage":"plan"},{"plan_sha256":"c"*64})),
+            preflight=plan,luma_metrics=Mock(return_value={}),run_cli=Mock(),benchmark=Mock(return_value={}),
+            construct_receipt=Mock(return_value=({},{},first+second))):
+            out=mp.prepare_media(runner,900211,"fixture","Сделай рилс",dict(kind="video",
+                concept="Подробная концепция для проверки",brand_connection="Подробная связь с проектом",
+                stock_queries=["forest"]),"caption",{},self.root,validate_only=True)
+        self.assertEqual(search_calls,[0,1])
+        self.assertEqual(len(plan_calls),2)
+        self.assertEqual(set(plan_calls[1]["cached_inspections"]),{0,1})
+        self.assertIn("Сцены не связаны",plan_calls[1]["planning_feedback"])
+        self.assertEqual(out["production_stages"]["plan_attempts"],2)
+        self.assertEqual(out["production_stages"]["stock_search_rounds"],2)
+        self.assertEqual(out["production_stages"]["plan_rejections"][0]["stage"],"plan_review")
 
     def test_brand_repair_does_not_turn_corrupt_evidence_into_pass(self):
         from cloud_visual_qa import VideoTypographyRejected
