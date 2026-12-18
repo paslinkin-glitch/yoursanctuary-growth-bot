@@ -1,0 +1,411 @@
+{
+  "update_id": 318525837,
+  "draft_id": "d318525837_6c81394c",
+  "prompt": "Подготовь рилс для инстаграмм",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "slow motion hand opening curtain light",
+      "misty forest morning light",
+      "calm breathing silhouette window"
+    ],
+    "visual_title": "Тишина перед началом",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "Эмоция тихого перехода: от внутреннего напряжения к спокойной ясности; тематическая цель — показать момент, когда пространство вокруг становится опорой.",
+    "brand_connection": "«Твое пространство» — место, где можно выдохнуть и услышать себя; ролик передает это состояние через атмосферу, без обещаний и терапии.",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-18T12:41:31.382780+00:00"
+    }
+  },
+  "tokens_used": 3019,
+  "run_tokens_used": 3019,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1401,
+    "draft": 776,
+    "qa_text": 842
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1247,
+      "completion_tokens": 154,
+      "total_tokens": 1401,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 737,
+      "completion_tokens": 39,
+      "total_tokens": 776,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 815,
+      "completion_tokens": 27,
+      "total_tokens": 842,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "6c3ecad35e67237ca4c48a24678265e5325a9b20f154de7986e513babf70e080",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 160
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "deepseek-chat",
+        "provider": "deepseek",
+        "score": 8,
+        "issues": [],
+        "tokens": 842,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 8106851
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 8106851,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-o0y5b8nl/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          1,
+          11,
+          75
+        ],
+        "edge_energy": 6.35,
+        "bytes": 254882
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "a721a28c8b3a9b40b8546e8444c5eca04b000f851e0996da3e0995ef76103348",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-215484/",
+      "license": "Pixabay Content License",
+      "author": "xBriantcx",
+      "sha256": "b0b646e0eabecd1ffecc1de505f61f7e8f6a498e06c31e92fbc01cebc02a5d2a"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/tree-in-the-mist-jl07anu9ty",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "835d04a5382131b7ea94789af849b60f6f60e270b4fa11402c5627725c6a4a1d"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion hand opening curtain light"
+    },
+    {
+      "provider": "mixkit",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://mixkit.co/free-stock-video/motion/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://pixabay.com/videos/search/?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 17 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-213423/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-12205/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-144735/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-12659/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-230029/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-215484/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b0b646e0eabecd1ffecc1de505f61f7e8f6a498e06c31e92fbc01cebc02a5d2a"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://coverr.co/s?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://dareful.com/?s=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion hand opening curtain light"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion hand opening curtain light"
+    },
+    {
+      "provider": "nps",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "misty forest morning light",
+      "search_url": "https://coverr.co/s?q=misty+forest+morning+light",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/tree-in-the-mist-jl07anu9ty",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "835d04a5382131b7ea94789af849b60f6f60e270b4fa11402c5627725c6a4a1d"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "misty forest morning light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=misty+forest+morning+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "misty forest morning light",
+      "search_url": "https://dareful.com/?s=misty+forest+morning+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "misty forest morning light"
+    },
+    {
+      "provider": "beachfront",
+      "query": "misty forest morning light",
+      "search_url": "https://www.beachfrontbroll.com/search?q=misty+forest+morning+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "misty forest morning light",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "misty forest morning light"
+    },
+    {
+      "provider": "mixkit",
+      "query": "misty forest morning light",
+      "search_url": "https://mixkit.co/free-stock-video/forest/",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "misty forest morning light",
+      "search_url": "https://pixabay.com/videos/search/?q=misty+forest+morning+light",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm breathing silhouette window"
+    },
+    {
+      "provider": "beachfront",
+      "query": "calm breathing silhouette window",
+      "search_url": "https://www.beachfrontbroll.com/search?q=calm+breathing+silhouette+window",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 387
+}
