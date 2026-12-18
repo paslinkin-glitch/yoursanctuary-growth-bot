@@ -1,0 +1,99 @@
+{
+  "update_id": 318525842,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Текст не прошёл обязательную проверку по манифесту: Поручение — правка «цвет текста сделать белым», то есть изменение оформления. Черновик вместо правки описывает её словами («Цвет текста — белый. Всё остальное остаётся прежним...») и не содержит самого текста в белом цвете/разметки, которую можно применить.; Текст-заглушка не является готовым материалом: нет ни исходного текста с внесённой правкой, ни указания, к какому именно тексту/элементу применён белый цвет.",
+  "tokens_used": 5815,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1114,
+      "completion_tokens": 66,
+      "total_tokens": 1180,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 576,
+      "completion_tokens": 128,
+      "total_tokens": 704,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 751,
+      "completion_tokens": 217,
+      "total_tokens": 968,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 656,
+      "completion_tokens": 31,
+      "total_tokens": 687,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 654,
+      "completion_tokens": 146,
+      "total_tokens": 800,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 547,
+      "completion_tokens": 31,
+      "total_tokens": 578,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 654,
+      "completion_tokens": 244,
+      "total_tokens": 898,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 1180,
+    "draft": 704,
+    "qa_text": 2666,
+    "rewrite": 1265
+  },
+  "run_tokens_used": 5815,
+  "token_budget": 80000,
+  "remaining_run_tokens": 74185,
+  "daily_tokens_used": 253327,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 46673,
+  "telegram_message_id": 400
+}
