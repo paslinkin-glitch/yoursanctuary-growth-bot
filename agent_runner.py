@@ -578,9 +578,14 @@ class InstantAgentRunner:
         log.info("OPERATOR_MANIFEST_SHA256=%s", contract.sha256)
         tokens_before = self.router.tracker.used_tokens
         calls_before = len(self.router.tracker.history)
-        short_brief = parse_short_reel_brief(prompt)
+        from reel_edits import is_edit,revision,choose
+        editing=is_edit(prompt)
+        if editing and CLOUDFLARE_VISION_ENABLED:raise RuntimeError("Режим правки недоступен. Новый ролик не создавался.")
+        rev=revision(prompt,REPORTS_DIR,update_id) if editing else None
+        short_brief = None if editing else parse_short_reel_brief(prompt)
         source_prompt = short_brief.prompt if short_brief else prompt
         effective_prompt = source_prompt if not revision_context else f"{source_prompt}\n\n[Переделка]: {revision_context}"
+        if editing:effective_prompt="Доработка Reels по замечаниям владельца"
         if requested_kind(effective_prompt)=="decision":
             raise RuntimeError("Команда выбора по прежнему запросу не является текстовым поручением. Нет проверенного маршрута восстановления исходного запроса и claim в текущем исполнителе; повторное производство запрещено.")
         if requested_kind(effective_prompt)=="analytics":
@@ -614,7 +619,9 @@ class InstantAgentRunner:
             except Exception:log.warning("REELS_OBSERVATION_LEDGER_UNCONFIRMED")
         old=reel_resume.requested(effective_prompt)
         resume=None
-        if old:
+        if editing:
+            route_info={"kind":"video","stock_queries":[],"_revision":rev,"visual_title":rev["title"],"visual_subtitle":rev["subtitle"]}
+        elif old:
             media_checkpoint(self)
             resume=reel_resume.restore(old,update_id,reel_resume.ROOT.parent/"review-input"/str(update_id),self)
             effective_prompt=resume["prompt"]
@@ -626,6 +633,8 @@ class InstantAgentRunner:
             route_info["visual_subtitle"] = ""
             if short_brief.template_id:
                 route_info["template_id"] = short_brief.template_id
+        if not editing and re.search(r"(?i)\b[RР]\d{1,2}\b",prompt) and route_info["kind"]=="text" and re.search(r"(?i)шаблон|рилс|reels|ролик",prompt):
+            route_info.update(kind="video",aspect="9:16")
         kind = route_info["kind"]
         if short_brief and kind != "video":
             raise RuntimeError("Шаблон короткого поручения Reels требует видеомаршрут")
@@ -643,7 +652,20 @@ class InstantAgentRunner:
         if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
             raise RuntimeError("Пауза или состояние агента неизвестно")
 
-        if resume:
+        if kind=="video" and not editing and not CLOUDFLARE_VISION_ENABLED:
+            card=choose(prompt,route_info,REPORTS_DIR)
+            route_info["_card"]=card
+            route_info["template_id"]=card["id"]
+            queries=[b["query"] for b in card.get("beats",[]) if b.get("query")]
+            route_info["stock_queries"]=list(dict.fromkeys(queries+route_info["stock_queries"]))[:3]
+            route_info["concept"]=card.get("arc","")+" "+route_info.get("concept","")
+            if card.get("mode")=="ad" and not re.search(r"(?i)реклам|баннер|промо",effective_prompt):
+                effective_prompt+="\nРекламный шаблон "+card["id"]
+        if editing:
+            caption=rev["parent"]["caption"]
+            text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,media_policy=media_caption_policy("реклама" if rev["brand"] else effective_prompt,kind))
+            if not text_gate_passed(text_qa):raise RuntimeError("Исходная подпись не прошла проверку")
+        elif resume:
             caption=resume["caption"]
             text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,
                                media_policy=media_caption_policy(effective_prompt,kind))
@@ -796,7 +818,7 @@ class InstantAgentRunner:
             "prompt": prompt[:1500],
             "kind": kind,
             "status": "delivered" if admin_msg_id else "delivery_unconfirmed",
-            "route": route_info,
+            "route": {k:v for k,v in route_info.items() if not k.startswith("_")},
             "tokens_used": task_tokens_used,
             "run_tokens_used": budget_summary["tokens_used"],
             "token_budget": budget_summary["token_budget"],
@@ -1050,7 +1072,8 @@ class InstantAgentRunner:
                     "daily_tokens_used":summary["daily_tokens_used"],
                     "daily_token_budget":summary["daily_token_budget"],
                     "remaining_daily_tokens":max(0,summary["daily_token_budget"]-summary["daily_tokens_used"])}
-                is_reel=requested_kind(item["prompt"])=="video"
+                from reel_edits import is_edit
+                is_reel=not is_edit(item["prompt"]) and requested_kind(item["prompt"])=="video"
                 if is_reel:
                     if not isinstance(exc,ReelBlocked):
                         exc=build_reel_blocker(uid,stop_reason=("budget" if isinstance(exc,TokenBudgetExceeded) else "technical"),
