@@ -32,6 +32,34 @@ _FONT_FOR_FAMILY = {"Inter": "action", "Cormorant": "display", "Cormorant Garamo
                     "Manrope": "support", "Manrope Light": "support"}
 
 
+# RGB print curves at black, quarter tone, midtone, three quarters and white.
+# Explicit recipes only. Never interpolate arbitrary filter strings from a brief.
+_FILM = {
+    "coast": ((.025,.188,.480,.786,.975),(.046,.230,.499,.766,.944),(.060,.247,.489,.720,.870),.46,8,5),
+    "amber": ((.055,.266,.565,.831,.992),(.035,.215,.496,.753,.941),(.038,.173,.411,.663,.830),.52,8,6),
+    "fog": ((.073,.257,.501,.745,.938),(.083,.282,.529,.766,.950),(.089,.295,.545,.774,.940),.60,11,4),
+    "blue_hour": ((.022,.155,.414,.743,.960),(.033,.194,.446,.737,.921),(.079,.293,.550,.797,.945),.45,9,5),
+    "pine": ((.035,.217,.492,.779,.966),(.047,.244,.503,.764,.940),(.043,.207,.452,.712,.871),.48,9,5),
+}
+
+
+def _video_filters(grade, name, shift=None):
+    if grade is None and not shift:
+        return ""
+    contrast, saturation, base = grade or (1, 1, 0)
+    level = base if shift is None else shift
+    eq = f"eq=contrast={contrast}:saturation={saturation}:brightness={level:.4f},"
+    if name not in _FILM:
+        return eq
+    red, green, blue, sigma, falloff, grain = _FILM[name]
+    def channel(points):
+        return " ".join(f"{i/4:g}/{v:g}" for i, v in enumerate(points))
+    return (eq + f"gblur=sigma={sigma}:planes=1,"
+            f"curves=r='{channel(red)}':g='{channel(green)}':b='{channel(blue)}',"
+            f"format=yuv420p,vignette=angle=PI/{falloff}:dither=0,"
+            f"noise=c0s={grain}:c0f=t+u:c0_seed=1729,")
+
+
 def _reel_look(name=None):
     """Return (contrast/saturation/brightness or None, resolved name).
 
@@ -574,7 +602,8 @@ def black_intervals(path, *, source=False, duration=None, look=None):
     """
     limit=float(duration or probe_video(path)["duration"])
     if source:limit=min(limit,60.0)
-    grade,_=_reel_look(look)
+    # Inspect black frames before a film toe lifts their brightness.
+    grade,_=_reel_look("original" if look in _FILM else look)
     eq=(f"eq=contrast={grade[0]}:saturation={grade[1]}:brightness={grade[2]},"
         if grade is not None else "")
     vf=("fps=30,scale=90:160:force_original_aspect_ratio=increase:force_divisible_by=2,"
@@ -641,6 +670,37 @@ def reel_timeline(clips, seconds, plan=None):
     return rows
 
 
+def _planned_cuts(valid_clips, total_seconds, edit_plan, color_look, edit_revision=0):
+    """Keep preview and export on the same clean windows and opening."""
+    scans=[black_intervals(p,source=True,duration=duration,look=color_look) for p,duration in valid_clips]
+    windows=[longest_clean_window(scan) for scan in scans]
+    clean_clips=[(p,b-a) for (p,_),(a,b) in zip(valid_clips,windows)]
+    if edit_revision and edit_plan:
+        edit_plan=[{**r,"start_fraction":1-float(r["start_fraction"])} for r in edit_plan]
+    timeline=reel_timeline(clean_clips,total_seconds,edit_plan)
+    # Probe only the opening around the approved in-point, without audio or synthesis.
+    from reel_control import best_opening
+    opening=timeline[0]
+    start,end=windows[0]
+    left=max(0,opening["start"]-1.25)
+    span=min(end-start-left,opening["duration"]+2.5)
+    raw=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-ss",str(start+left),
+        "-i",str(valid_clips[0][0]),"-t",str(span),"-an","-vf",
+        "fps=4,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
+        "-f","rawvideo","-"],timeout=45)
+    samples=[raw[i:i+2304] for i in range(0,len(raw)-2303,2304)]
+    proposed=opening["start"]
+    offset=left+best_opening(samples,opening["duration"],proposed-left)
+    if abs(offset-proposed)<=1 and offset+opening["duration"]+.1<=end-start:
+        opening["start"]=offset
+    opening["motion_adjustment_seconds"]=round(opening["start"]-proposed,3)
+    for row,(a,b),scan in zip(timeline,windows,scans):
+        row["start"]=round(row["start"]+a,3)
+        row["source_clean_window"]=[round(a,3),round(b,3)]
+        row["source_black_intervals"]=scan["black_intervals"]
+    return timeline
+
+
 def build_video_reel(
     clip_paths: Sequence[Path | str],
     output_path: Path | str,
@@ -694,32 +754,7 @@ def build_video_reel(
             if row["start"]<0 or row["start"]+row["duration"]>length+.05 or abs(row["duration"]*30-row["frames"])>.05:
                 raise RuntimeError("Исходная точка монтажа недоступна")
     else:
-        scans=[black_intervals(p,source=True,duration=duration,look=color_look) for p,duration in valid_clips]
-        windows=[longest_clean_window(scan) for scan in scans]
-        clean_clips=[(p,b-a) for (p,_),(a,b) in zip(valid_clips,windows)]
-        if edit_revision and edit_plan:
-            edit_plan=[{**r,"start_fraction":1-float(r["start_fraction"])} for r in edit_plan]
-        timeline=reel_timeline(clean_clips,total_seconds,edit_plan)
-        # Probe only the opening around the approved in-point, without audio or synthesis.
-        from reel_control import best_opening
-        opening=timeline[0]
-        start,end=windows[0]
-        left=max(0,opening["start"]-1.25)
-        span=min(end-start-left,opening["duration"]+2.5)
-        raw=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-ss",str(start+left),
-            "-i",str(valid_clips[0][0]),"-t",str(span),"-an","-vf",
-            "fps=4,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
-            "-f","rawvideo","-"],timeout=45)
-        samples=[raw[i:i+2304] for i in range(0,len(raw)-2303,2304)]
-        proposed=opening["start"]
-        offset=left+best_opening(samples,opening["duration"],proposed-left)
-        if abs(offset-proposed)<=1 and offset+opening["duration"]+.1<=end-start:
-            opening["start"]=offset
-        opening["motion_adjustment_seconds"]=round(opening["start"]-proposed,3)
-        for row,(a,b),scan in zip(timeline,windows,scans):
-            row["start"]=round(row["start"]+a,3)
-            row["source_clean_window"]=[round(a,3),round(b,3)]
-            row["source_black_intervals"]=scan["black_intervals"]
+        timeline = _planned_cuts(valid_clips, total_seconds, edit_plan, color_look, edit_revision)
     segments: List[Path] = []
     boundaries: List[float] = []
     cache_hits = 0
@@ -734,7 +769,7 @@ def build_video_reel(
         if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
         light=sum(raw_luma)/len(raw_luma)
         if not idx:anchor_light=light
-        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None else 0.0
+        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None and look_name not in _FILM else brightness
         shift+=exposure
         timeline[idx].update(mean_luma=round(light,1),brightness=round(shift,4))
         # A byte-identical render recipe has the same segment; reuse it across
@@ -746,12 +781,13 @@ def build_video_reel(
             "duration": round(seg_len, 6),
             "width": REEL_W, "height": REEL_H, "fps": 30,
             "grade": list(grade) if grade is not None else None,
+            "filters": _video_filters(grade, look_name, shift),
             "look": look_name, "brightness": round(shift, 4),
         }, sort_keys=True).encode()).hexdigest()
         seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
             REEL_CROP + ",fps=30,"
-            + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None or exposure else "")
+            + _video_filters(grade, look_name, shift)
             + "format=yuv420p"
         )
         if cache and seg_path.is_file():
@@ -934,6 +970,7 @@ def reel_plan_preview(
     plan,
     output_dir: Path | str,
     *,
+    total_seconds=12,
     title: str = "",
     subtitle: str = "",
     brand_line: str = "",
@@ -947,39 +984,22 @@ def reel_plan_preview(
     out.mkdir(parents=True, exist_ok=True)
     frames = []
     grade,look_name=_reel_look(color_look)
-    for index, raw_clip in enumerate(clip_paths):
-        meta = probe_video(raw_clip)
-        fraction = float(plan[index].get("start_fraction", .15)) if plan else .15
-        usable = max(.2, meta["duration"] - 1.2)
-        at = max(.15, min(meta["duration"] - .15, .15 + fraction * usable))
-        dest = out / f"plan-shot-{index + 1}.jpg"
-        contrast, saturation, brightness = grade if grade is not None else (1.0,1.0,0.0)
-        _run_ffmpeg([
-            "-ss", f"{at:.3f}", "-i", str(raw_clip), "-frames:v", "1",
-            "-vf", (
-                REEL_CROP + ","
-                + (f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness}," if grade is not None else "")
-                + "format=yuv420p"
-            ),
-            "-q:v", "2", str(dest),
-        ])
-        frames.append(dest)
-    if not frames:
-        raise RuntimeError("Нет кадров для раскадровки")
-
-    thumb_w, thumb_h = 270, 480
-    columns = min(3, max(1, len(frames)))
-    rows = max(1, (len(frames) + columns - 1) // columns)
-    board = Image.new("RGB", (columns * thumb_w, rows * thumb_h), (7, 7, 9))
-    draw = ImageDraw.Draw(board)
-    label_font = _load_font("Manrope-Light.ttf", 26)
-    for index, frame_path in enumerate(frames):
-        with Image.open(frame_path) as im:
-            board.paste(ImageOps.fit(im.convert("RGB"), (thumb_w, thumb_h), method=Image.Resampling.LANCZOS),
-                        ((index % columns) * thumb_w, (index // columns) * thumb_h))
-        x, y = (index % columns) * thumb_w, (index // columns) * thumb_h
-        draw.rectangle((x + 8, y + 8, x + 74, y + 48), fill=(7, 7, 9))
-        draw.text((x + 20, y + 12), str(index + 1), font=label_font, fill=(245, 245, 240))
+    clips = [(path, probe_video(path)["duration"]) for path in clip_paths]
+    timeline = _planned_cuts(clips, total_seconds, plan, color_look)
+    board = Image.new("RGB", (810, 480 * len(clips)))
+    filters = REEL_CROP + "," + _video_filters(grade, look_name)
+    for index, ((path, _), row) in enumerate(zip(clips, timeline)):
+        for col, offset in enumerate((0, row["frames"] // 2, row["frames"] - 1)):
+            at = row["start"] + offset / 30
+            dest = out / f"plan-shot-{index + 1}-{col}.jpg"
+            _run_ffmpeg([
+                "-ss", f"{at:.3f}", "-i", str(path), "-frames:v", "1",
+                "-vf", filters + "format=yuv420p", "-q:v", "2", str(dest),
+            ])
+            with Image.open(dest) as im:
+                board.paste(im.convert("RGB").resize((270, 480), Image.Resampling.LANCZOS),
+                            (col * 270, index * 480))
+            frames.append(dest)
     storyboard = out / "plan-storyboard.jpg"
     board.save(storyboard, format="JPEG", quality=88, optimize=True)
 
@@ -992,11 +1012,18 @@ def reel_plan_preview(
         overlay = _render_title_overlay_png(out / "plan-title-overlay.png", title, subtitle, brand_line,
                                             samples=samples, typography_revision=0, title_profile=title_profile,
                                             text_position=text_position, text_ink=text_ink)
-        with Image.open(frames[min(1, len(frames) - 1)]) as bg, Image.open(overlay) as layer:
-            composed = Image.alpha_composite(bg.convert("RGBA"), layer.convert("RGBA"))
-            composed = composed.convert("RGB").resize((540, 960), Image.Resampling.LANCZOS)
-            title_preview = out / "plan-title.jpg"
-            composed.save(title_preview, format="JPEG", quality=88, optimize=True)
+        cols = 2 if len(clips) <= 4 else 3
+        rows = (len(clips) + cols - 1) // cols
+        proof = Image.new("RGB", (cols * 360, rows * 640), (7, 7, 9))
+        with Image.open(overlay) as layer:
+            ink = layer.convert("RGBA")
+            for i, frame in enumerate(frames[1::3]):
+                with Image.open(frame) as bg:
+                    composed = Image.alpha_composite(bg.convert("RGBA"), ink)
+                    proof.paste(composed.convert("RGB").resize((360, 640), Image.Resampling.LANCZOS),
+                                ((i % cols) * 360, (i // cols) * 640))
+        title_preview = out / "plan-title.jpg"
+        proof.save(title_preview, format="JPEG", quality=90, optimize=True)
     profile = _reel_profile(title_profile)
     return {"storyboard": str(storyboard), "title": str(title_preview) if title_preview else None, "frames": [str(x) for x in frames],
             "style_recipe": {"look": look_name, "grade": list(grade) if grade is not None else None,

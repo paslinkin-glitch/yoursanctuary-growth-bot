@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "advisory_only": true,
   "organic_default": "no_text",
   "looks": {
@@ -37,6 +37,31 @@
       1,
       0.96,
       -0.006
+    ],
+    "coast": [
+      1.06,
+      0.74,
+      -0.018
+    ],
+    "amber": [
+      1.03,
+      0.79,
+      -0.012
+    ],
+    "fog": [
+      0.99,
+      0.63,
+      0.012
+    ],
+    "blue_hour": [
+      1.06,
+      0.72,
+      -0.025
+    ],
+    "pine": [
+      1.04,
+      0.69,
+      -0.018
     ]
   },
   "order": [
@@ -82,7 +107,7 @@
       "name": "Убежище",
       "mode": "organic",
       "profile": "literary",
-      "grade": "mist",
+      "grade": "fog",
       "y": 37,
       "ink": "dark",
       "title": "За стеклом",
@@ -93,7 +118,7 @@
       "name": "Другой мир",
       "mode": "organic",
       "profile": "quiet",
-      "grade": "mist",
+      "grade": "fog",
       "y": 62,
       "ink": "light",
       "title": "За ближним склоном",
@@ -104,7 +129,7 @@
       "name": "Замедление",
       "mode": "organic",
       "profile": "quiet",
-      "grade": "original",
+      "grade": "coast",
       "y": 37,
       "ink": "dark",
       "title": "Дождь стихает",
@@ -115,7 +140,7 @@
       "name": "До следующего звонка",
       "mode": "ad",
       "profile": "direct",
-      "grade": "sun",
+      "grade": "coast",
       "y": 50,
       "ink": "light",
       "title": "Листай пейзажи\nв приложении",
@@ -126,7 +151,7 @@
       "name": "Путешествие",
       "mode": "organic",
       "profile": "diary",
-      "grade": "leaf",
+      "grade": "pine",
       "y": 37,
       "ink": "light",
       "title": "Здесь можно выйти",
@@ -137,7 +162,7 @@
       "name": "Бесконечный момент",
       "mode": "organic",
       "profile": "quiet",
-      "grade": "sun",
+      "grade": "coast",
       "y": 37,
       "ink": "dark",
       "title": "До следующей волны",
@@ -148,7 +173,7 @@
       "name": "Свет на столе",
       "mode": "organic",
       "profile": "literary",
-      "grade": "sun",
+      "grade": "amber",
       "y": 62,
       "ink": "dark",
       "title": "Свет на столе",
@@ -159,7 +184,7 @@
       "name": "Первый снег",
       "mode": "organic",
       "profile": "diary",
-      "grade": "snow",
+      "grade": "fog",
       "y": 50,
       "ink": "dark",
       "title": "Первый снег",
@@ -170,7 +195,7 @@
       "name": "Возвращение домой",
       "mode": "organic",
       "profile": "literary",
-      "grade": "dusk",
+      "grade": "blue_hour",
       "y": 37,
       "ink": "light",
       "title": "В окне ещё светло",
@@ -181,7 +206,7 @@
       "name": "Ветер в ткани",
       "mode": "organic",
       "profile": "literary",
-      "grade": "leaf",
+      "grade": "pine",
       "y": 50,
       "ink": "light",
       "title": "Ветер в поле",
@@ -192,7 +217,7 @@
       "name": "По пути домой",
       "mode": "ad",
       "profile": "direct",
-      "grade": "dusk",
+      "grade": "blue_hour",
       "y": 37,
       "ink": "light",
       "title": "Листай виды\nв приложении",
@@ -203,7 +228,7 @@
       "name": "Выбор вида",
       "mode": "ad",
       "profile": "direct",
-      "grade": "original",
+      "grade": "coast",
       "y": 62,
       "ink": "light",
       "title": "Выбери пейзаж\nв приложении",
