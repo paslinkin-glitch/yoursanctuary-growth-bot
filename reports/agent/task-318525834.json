@@ -1,0 +1,99 @@
+{
+  "update_id": 318525834,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Текст не прошёл обязательную проверку по манифесту: Поручение владельца — «Не согласованно»: текст не согласован с владельцем и не может быть принят как финальный вариант.; Нарушен формат Telegram-текста: заголовок «Твое пространство» вынесен отдельной строкой как название/подпись, тогда как по регламенту это короткий авторский текст без оформления названием.",
+  "tokens_used": 6663,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1106,
+      "completion_tokens": 49,
+      "total_tokens": 1155,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 569,
+      "completion_tokens": 192,
+      "total_tokens": 761,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 808,
+      "completion_tokens": 212,
+      "total_tokens": 1020,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 716,
+      "completion_tokens": 163,
+      "total_tokens": 879,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 779,
+      "completion_tokens": 245,
+      "total_tokens": 1024,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 726,
+      "completion_tokens": 159,
+      "total_tokens": 885,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 775,
+      "completion_tokens": 164,
+      "total_tokens": 939,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 1155,
+    "draft": 761,
+    "qa_text": 2983,
+    "rewrite": 1764
+  },
+  "run_tokens_used": 6663,
+  "token_budget": 80000,
+  "remaining_run_tokens": 73337,
+  "daily_tokens_used": 231426,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 68574,
+  "telegram_message_id": 380
+}
