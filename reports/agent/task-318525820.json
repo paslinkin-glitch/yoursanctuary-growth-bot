@@ -2,13 +2,13 @@
   "update_id": 318525820,
   "status": "blocked",
   "qa_passed": false,
-  "reason": "Ролик №318525820 не получился.\nОстановился: технический сбой.\nПопробовал: поисковых циклов 2, планов 2, сборок 0.\nПоследняя ошибка: Попытка 2, предварительный осмотр: Независимая визуальная проверка недоступна: HTTP 400.\nНужно проверить техническую ошибку и повторить запуск.",
-  "tokens_used": 18173,
+  "reason": "Ролик №318525820 не получился.\nОстановился: недоступна независимая проверка.\nПопробовал: поисковых циклов 2, планов 3, сборок 0.\nОценки последнего оценённого плана: замысел 4, композиция 5, типографика 3, реализм 7, цвет 6, оригинальность 4, связность сюжета 2, финал 3.\nЧто не так: оценки 1–4: meaning, typography, originality, dramaturgy, ending | meaning: сюжет разрывается между морской гаванью и ледяной стихией без логики | typography: текст на макете читаем но не соответствует расположению в ",
+  "tokens_used": 38858,
   "token_breakdown": [
     {
       "prompt_tokens": 1493,
-      "completion_tokens": 156,
-      "total_tokens": 1649,
+      "completion_tokens": 169,
+      "total_tokens": 1662,
       "model": "deepseek-chat",
       "provider": "deepseek",
       "role": "route",
@@ -18,8 +18,8 @@
     },
     {
       "prompt_tokens": 1059,
-      "completion_tokens": 91,
-      "total_tokens": 1150,
+      "completion_tokens": 92,
+      "total_tokens": 1151,
       "model": "deepseek-chat",
       "provider": "deepseek",
       "role": "qa_text",
@@ -28,9 +28,9 @@
       "attempt": 0
     },
     {
-      "prompt_tokens": 1758,
-      "completion_tokens": 149,
-      "total_tokens": 1907,
+      "prompt_tokens": 1763,
+      "completion_tokens": 187,
+      "total_tokens": 1950,
       "model": "@cf/google/gemma-4-26b-a4b-it-external",
       "provider": "cloudflare",
       "role": "qa_vision",
@@ -39,41 +39,8 @@
       "attempt": 1
     },
     {
-      "prompt_tokens": 1758,
-      "completion_tokens": 183,
-      "total_tokens": 1941,
-      "model": "@cf/google/gemma-4-26b-a4b-it-external",
-      "provider": "cloudflare",
-      "role": "qa_vision",
-      "estimated": false,
-      "stage": "source_inspection",
-      "attempt": 1
-    },
-    {
-      "prompt_tokens": 1758,
-      "completion_tokens": 163,
-      "total_tokens": 1921,
-      "model": "@cf/google/gemma-4-26b-a4b-it-external",
-      "provider": "cloudflare",
-      "role": "qa_vision",
-      "estimated": false,
-      "stage": "source_inspection",
-      "attempt": 1
-    },
-    {
-      "prompt_tokens": 1758,
-      "completion_tokens": 144,
-      "total_tokens": 1902,
-      "model": "@cf/google/gemma-4-26b-a4b-it-external",
-      "provider": "cloudflare",
-      "role": "qa_vision",
-      "estimated": false,
-      "stage": "source_inspection",
-      "attempt": 1
-    },
-    {
-      "prompt_tokens": 1758,
-      "completion_tokens": 164,
+      "prompt_tokens": 1763,
+      "completion_tokens": 159,
       "total_tokens": 1922,
       "model": "@cf/google/gemma-4-26b-a4b-it-external",
       "provider": "cloudflare",
@@ -83,10 +50,10 @@
       "attempt": 1
     },
     {
-      "prompt_tokens": 1758,
-      "completion_tokens": 149,
-      "total_tokens": 1907,
-      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt_tokens": 1763,
+      "completion_tokens": 161,
+      "total_tokens": 1924,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
       "provider": "cloudflare",
       "role": "qa_vision",
       "estimated": false,
@@ -94,10 +61,21 @@
       "attempt": 1
     },
     {
-      "prompt_tokens": 1758,
+      "prompt_tokens": 1763,
+      "completion_tokens": 158,
+      "total_tokens": 1921,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1763,
       "completion_tokens": 167,
-      "total_tokens": 1925,
-      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "total_tokens": 1930,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
       "provider": "cloudflare",
       "role": "qa_vision",
       "estimated": false,
@@ -105,44 +83,112 @@
       "attempt": 1
     },
     {
-      "prompt_tokens": 1758,
-      "completion_tokens": 191,
-      "total_tokens": 1949,
-      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt_tokens": 1763,
+      "completion_tokens": 148,
+      "total_tokens": 1911,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
       "provider": "cloudflare",
       "role": "qa_vision",
       "estimated": false,
       "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1763,
+      "completion_tokens": 194,
+      "total_tokens": 1957,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1763,
+      "completion_tokens": 163,
+      "total_tokens": 1926,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 4398,
+      "completion_tokens": 339,
+      "total_tokens": 4737,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 3693,
+      "completion_tokens": 516,
+      "total_tokens": 4209,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_art",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 5470,
+      "completion_tokens": 370,
+      "total_tokens": 5840,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 5524,
+      "completion_tokens": 294,
+      "total_tokens": 5818,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_review",
       "attempt": 1
     }
   ],
   "stage_totals": {
-    "route": 1649,
-    "qa_text": 1150,
-    "source_inspection": 15374
+    "route": 1662,
+    "qa_text": 1151,
+    "source_inspection": 15441,
+    "plan_review": 16395,
+    "plan_art": 4209
   },
-  "run_tokens_used": 18173,
+  "run_tokens_used": 38858,
   "token_budget": 80000,
-  "remaining_run_tokens": 61827,
-  "daily_tokens_used": 92584,
-  "daily_token_budget": 150000,
-  "remaining_daily_tokens": 57416,
+  "remaining_run_tokens": 41142,
+  "daily_tokens_used": 131442,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 168558,
   "kind": "video",
   "blocker": {
     "uid": 318525820,
-    "stop_reason": "technical",
-    "reason": "Попытка 1, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый; Попытка 2, предварительный осмотр: Независимая визуальная проверка недоступна: HTTP 400",
-    "mode": "story",
+    "stop_reason": "review_unavailable",
+    "reason": "Неполный независимый сценарный допуск (causality_links); новый поиск/монтаж не обоснован",
+    "mode": "montage",
     "limits": {
       "search_rounds": 3,
       "assembly_attempts": 2
     },
     "attempts": {
       "search_rounds": 2,
-      "plan_attempts": 2,
+      "plan_attempts": 3,
       "assembly_attempts": 0,
-      "inspected": 5,
-      "usable": 4,
+      "inspected": 9,
+      "usable": 6,
       "queries": [
         "train window countryside passing",
         "moving water nature",
@@ -152,24 +198,149 @@
         "hands home detail"
       ]
     },
-    "plan_rejections": [],
+    "plan_rejections": [
+      {
+        "stage": "plan_art",
+        "reason": "План отклонён до сборки: Художественная оценка 1–4: meaning, typography, originality, dramaturgy, ending",
+        "details": "оценки 1–4: meaning, typography, originality, dramaturgy, ending | meaning: сюжет разрывается между морской гаванью и ледяной стихией без логики | typography: текст на макете читаем но не соответствует расположению в сценарии | originality: композиция планов не создает уникального визуального высказывания | dramaturgy: связи между кадрами отсутствуют, переход не мотивирован действием | ending: финал с проводами и закатом не завершает историю поездки | замечания: отсутствует обязательный титр «Пока едет поезд» на первом или втором плане согласно брифу; нарушена причинно-следственная связь между планами: съемка марины не связана с ледяным водопадом или железной дорогой",
+        "low": [
+          "meaning",
+          "typography",
+          "originality",
+          "dramaturgy",
+          "ending"
+        ],
+        "selected": [
+          5,
+          3,
+          0
+        ],
+        "plan": {
+          "sequence_id": "S13",
+          "concept": "Уютное предвкушение: от фиксации момента через динамику стихии к спокойному созерцанию неба. Эмоция — умиротворение.",
+          "brand_connection": "Переход от наблюдения за миром через экран к глубокому погружению в эстетику природы, завершающийся названием бренда.",
+          "feasible_plan": "План 1 (F): Руки со смартфоном (hook), создающие контекст наблюдения. План 2 (D): Динамичный поток воды (transition), передающий движение пути. План 3 (A): Силуэтный пейзаж в сумерках (resolution), дающий тишину и пространство для титра и финала.",
+          "edit_plan": [
+            {
+              "id": "F",
+              "weight": 2,
+              "start_fraction": 0
+            },
+            {
+              "id": "D",
+              "weight": 3,
+              "start_fraction": 0.2
+            },
+            {
+              "id": "A",
+              "weight": 5,
+              "start_fraction": 0.35
+            }
+          ],
+          "selected_source_ids": [
+            "F",
+            "D",
+            "A"
+          ]
+        },
+        "review": {
+          "artistic_scores": {
+            "meaning": 4,
+            "composition": 5,
+            "typography": 3,
+            "realism": 7,
+            "color": 6,
+            "originality": 4,
+            "dramaturgy": 2,
+            "ending": 3
+          },
+          "individual_observations": {
+            "meaning": "сюжет разрывается между морской гаванью и ледяной стихией без логики",
+            "composition": "планы визуально разобщены и не образуют единого пространства",
+            "typography": "текст на макете читаем но не соответствует расположению в сценарии",
+            "realism": "изображения выглядят как разрозненный сток без единой среды",
+            "color": "палитра прыгает от холодных голубых к грязным закатным тонам",
+            "originality": "композиция планов не создает уникального визуального высказывания",
+            "dramaturgy": "связи между кадрами отсутствуют, переход не мотивирован действием",
+            "ending": "финал с проводами и закатом не завершает историю поездки",
+            "style": "смена от марины к леднику выглядит как случайная склейка"
+          },
+          "issues": [
+            "отсутствует обязательный титр «Пока едет поезд» на первом или втором плане согласно брифу",
+            "нарушена причинно-следственная связь между планами: съемка марины не связана с ледяным водопадом или железной дорогой"
+          ],
+          "critical_defects": 1,
+          "design_verdict": "fail",
+          "passed": false,
+          "story_key": "наблюдение за мариной через телефон, переход к ледяному потоку и закатным путям",
+          "scene_key": "руки с телефоном, ледяной водопад, закатные линии электропередач"
+        },
+        "evidence": {
+          "reviewer_ref": "e1b24d1802b4457d8b2a15bc3e8e6b0a",
+          "model": "@cf/google/gemma-4-26b-a4b-it-external",
+          "usage": {
+            "prompt_tokens": 3693,
+            "completion_tokens": 516,
+            "total_tokens": 4209,
+            "neurons": 47.64545440673828
+          },
+          "stage": "plan_art",
+          "attempt": 1
+        },
+        "plan_preview": {
+          "storyboard_sha256": "95975f53a5f31e9af5a6efb66fc0711c3e6c499bb390c57ae9bc9e27f99b0471",
+          "title_sha256": "c01f5879ed5d00e485026ea0ad7471cbb08e3c5f61545a7d935a0c68ff7fb6dd",
+          "plan_sha256": "56127b1b19f304527b1a5269be24b756abb2cef8bb242bd4188f5b6ce197fe35"
+        },
+        "search_round": 2,
+        "plan_attempt": 2,
+        "plan_mode": "story"
+      }
+    ],
     "recovery": [
       {
         "stage": "source_search",
         "action": "new_batch",
         "round": 1
+      },
+      {
+        "stage": "plan_art",
+        "action": "replan",
+        "reason": "План отклонён до сборки: Художественная оценка 1–4: meaning, typography, originality, dramaturgy, ending",
+        "details": "оценки 1–4: meaning, typography, originality, dramaturgy, ending | meaning: сюжет разрывается между морской гаванью и ледяной стихией без логики | typography: текст на макете читаем но не соответствует расположению в сценарии | originality: композиция планов не создает уникального визуального высказывания | dramaturgy: связи между кадрами отсутствуют, переход не мотивирован действием | ending: финал с проводами и закатом не завершает историю поездки | замечания: отсутствует обязательный титр «Пока едет поезд» на первом или втором плане согласно брифу; нарушена причинно-следственная связь между планами: съемка марины не связана с ледяным водопадом или железной дорогой",
+        "selected": [
+          5,
+          3,
+          0
+        ],
+        "plan_attempt": 2
+      },
+      {
+        "stage": "plan_art",
+        "action": "montage_fallback",
+        "round": 2,
+        "reason": "План отклонён до сборки: Художественная оценка 1–4: meaning, typography, originality, dramaturgy, ending",
+        "details": "оценки 1–4: meaning, typography, originality, dramaturgy, ending | meaning: сюжет разрывается между морской гаванью и ледяной стихией без логики | typography: текст на макете читаем но не соответствует расположению в сценарии | originality: композиция планов не создает уникального визуального высказывания | dramaturgy: связи между кадрами отсутствуют, переход не мотивирован действием | ending: финал с проводами и закатом не завершает историю поездки | замечания: отсутствует обязательный титр «Пока едет поезд» на первом или втором плане согласно брифу; нарушена причинно-следственная связь между планами: съемка марины не связана с ледяным водопадом или железной дорогой",
+        "selected": [
+          5,
+          3,
+          0
+        ]
       }
     ],
     "rejected": [
       "Попытка 1, предварительный осмотр: Нет проверенной комплементарной завязки и финала или новый набор повторяет отклонённый",
-      "Попытка 2, предварительный осмотр: Независимая визуальная проверка недоступна: HTTP 400"
+      "Попытка 2, plan_art: План отклонён до сборки: Художественная оценка 1–4: meaning, typography, originality, dramaturgy, ending | оценки 1–4: meaning, typography, originality, dramaturgy, ending | meaning: сюжет разрывается между морской гаванью и ледяной стихией без логики | typography: текст на макете читаем но не соответствует расположению в сценарии | originality: композиция планов не создает уникального визуального высказывания | dramaturgy: связи между кадрами отсутствуют, переход не мотивирован действием | ending: финал с проводами и закатом не завершает историю поездки | замечания: отсутствует обязательный титр «Пока едет поезд» на первом или втором плане согласно брифу; нарушена причинно-следственная связь между планами: съемка марины не связана с ледяным водопадом или железной дорогой"
     ],
     "title_required": true,
-    "owner_message": "Ролик №318525820 не получился.\nОстановился: технический сбой.\nПопробовал: поисковых циклов 2, планов 2, сборок 0.\nПоследняя ошибка: Попытка 2, предварительный осмотр: Независимая визуальная проверка недоступна: HTTP 400.\nНужно проверить техническую ошибку и повторить запуск."
+    "owner_message": "Ролик №318525820 не получился.\nОстановился: недоступна независимая проверка.\nПопробовал: поисковых циклов 2, планов 3, сборок 0.\nОценки последнего оценённого плана: замысел 4, композиция 5, типографика 3, реализм 7, цвет 6, оригинальность 4, связность сюжета 2, финал 3.\nЧто не так: оценки 1–4: meaning, typography, originality, dramaturgy, ending | meaning: сюжет разрывается между морской гаванью и ледяной стихией без логики | typography: текст на макете читаем но не соответствует расположению в сценарии | originality: композиция планов не создает уникального визуального высказывания | dramaturgy: связи между кадрами отсутствуют, переход не мотивирован действием | ending: финал с проводами и закатом не завершает историю поездки | замечания: отсутствует обязательный титр «По.\nИспользовал атмосферный монтаж как fallback.\nНужно повторить запуск, когда независимая проверка будет доступна."
   },
   "causes": [
+    "cut",
+    "type",
     "story",
     "source",
-    "transport"
+    "transport",
+    "text"
   ]
 }
