@@ -1,0 +1,16 @@
+{
+  "update_id": 318525841,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Уточните правку, например «титр ниже и крупнее»",
+  "tokens_used": 0,
+  "token_breakdown": [],
+  "stage_totals": {},
+  "run_tokens_used": 0,
+  "token_budget": 80000,
+  "remaining_run_tokens": 80000,
+  "daily_tokens_used": 247512,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 52488,
+  "telegram_message_id": 397
+}
