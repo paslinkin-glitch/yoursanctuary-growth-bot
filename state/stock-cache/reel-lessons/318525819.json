@@ -1,0 +1,1 @@
+{"events": [{"causes": ["cut", "story", "source", "text"], "stage": "source_inspection", "action": null, "source": "c482e6878ea8063859b00eb8fe1004a3bf3cfd1876ca88a321daf08ac603c21d", "exclude": false}, {"causes": ["story"], "stage": "runner", "action": null}]}

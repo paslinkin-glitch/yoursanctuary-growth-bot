@@ -1,0 +1,126 @@
+{
+  "update_id": 318525819,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Раскадровка не утверждена до сборки: План отклонён до сборки: Художественная оценка 1–4: dramaturgy. Монтаж не запускался.",
+  "tokens_used": 17686,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1194,
+      "completion_tokens": 151,
+      "total_tokens": 1345,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 782,
+      "completion_tokens": 35,
+      "total_tokens": 817,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 855,
+      "completion_tokens": 27,
+      "total_tokens": 882,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1625,
+      "completion_tokens": 175,
+      "total_tokens": 1800,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1625,
+      "completion_tokens": 228,
+      "total_tokens": 1853,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1625,
+      "completion_tokens": 161,
+      "total_tokens": 1786,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 1625,
+      "completion_tokens": 201,
+      "total_tokens": 1826,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "source_inspection",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 3707,
+      "completion_tokens": 233,
+      "total_tokens": 3940,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 2910,
+      "completion_tokens": 527,
+      "total_tokens": 3437,
+      "model": "@cf/google/gemma-4-26b-a4b-it-external",
+      "provider": "cloudflare",
+      "role": "qa_vision",
+      "estimated": false,
+      "stage": "plan_art",
+      "attempt": 1
+    }
+  ],
+  "stage_totals": {
+    "route": 1345,
+    "draft": 817,
+    "qa_text": 882,
+    "source_inspection": 7265,
+    "plan_review": 3940,
+    "plan_art": 3437
+  },
+  "run_tokens_used": 17686,
+  "token_budget": 80000,
+  "remaining_run_tokens": 62314,
+  "daily_tokens_used": 71520,
+  "daily_token_budget": 150000,
+  "remaining_daily_tokens": 78480,
+  "kind": "video",
+  "causes": [
+    "story"
+  ]
+}
