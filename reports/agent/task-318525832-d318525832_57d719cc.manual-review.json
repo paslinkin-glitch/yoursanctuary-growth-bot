@@ -1,0 +1,453 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "a53edf3cdc8fc718a34d2b18f3a76b3c763047c253419eecd13fc1d0104bfac1",
+  "update_id": 318525832,
+  "draft_id": "d318525832_57d719cc",
+  "kind": "video",
+  "caption": "Иногда день заканчивается не усталостью, а тишиной, в которой наконец слышно себя. Внутри становится просторно — и это всё, что нужно.",
+  "technical_checks": {
+    "technical": {
+      "ok": true,
+      "failures": [],
+      "checks": [
+        {
+          "code": "FILE_PRESENT",
+          "ok": true,
+          "value": null
+        },
+        {
+          "code": "SIZE_UNDER_50MB",
+          "ok": true,
+          "value": 5259682
+        },
+        {
+          "code": "DURATION_IN_RANGE",
+          "ok": true,
+          "value": 10.0
+        },
+        {
+          "code": "WIDTH_1080",
+          "ok": true,
+          "value": 1080
+        },
+        {
+          "code": "HEIGHT_1920",
+          "ok": true,
+          "value": 1920
+        },
+        {
+          "code": "FPS_30",
+          "ok": true,
+          "value": 30.0
+        },
+        {
+          "code": "CODEC_H264",
+          "ok": true,
+          "value": "h264"
+        },
+        {
+          "code": "PIX_FMT_YUV420P",
+          "ok": true,
+          "value": "yuv420p"
+        },
+        {
+          "code": "AUDIO_MODE_SILENT",
+          "ok": true,
+          "value": "silent"
+        },
+        {
+          "code": "FASTSTART",
+          "ok": true,
+          "value": true
+        },
+        {
+          "code": "DECODE_CLEAN",
+          "ok": true,
+          "value": 0
+        },
+        {
+          "code": "NO_BLACK_FRAMES",
+          "ok": true,
+          "value": []
+        },
+        {
+          "code": "NO_FROZEN_FRAMES",
+          "ok": true,
+          "value": []
+        }
+      ],
+      "metadata": {
+        "duration": 10.0,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30.0,
+        "video_codec": "h264",
+        "pix_fmt": "yuv420p",
+        "profile": "High",
+        "audio_codec": null,
+        "audio_sample_rate": 0,
+        "audio_channels": 0,
+        "bytes": 5259682,
+        "faststart": true,
+        "nb_frames": 300
+      }
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    },
+    "contact_sheet": {
+      "path": "/tmp/ys-manual-preview-c6r0njaq/edit-1/qa_contact_sheet.jpg",
+      "width": 1080,
+      "height": 1920,
+      "luma_p10_p50_p90": [
+        41,
+        57,
+        108
+      ],
+      "edge_energy": 3.69,
+      "bytes": 184054
+    }
+  },
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525832_57d719cc.mp4",
+    "width": 1080,
+    "height": 1920,
+    "duration": 10.0,
+    "bytes": 5259682,
+    "sha256": "a53edf3cdc8fc718a34d2b18f3a76b3c763047c253419eecd13fc1d0104bfac1",
+    "clips_used": 2,
+    "editorial_timeline": [
+      {
+        "start": 1.25,
+        "frames": 90,
+        "duration": 3.0,
+        "role": "hook",
+        "motion_adjustment_seconds": 0.254,
+        "source_clean_window": [
+          0.0,
+          9.74
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 93.2,
+        "brightness": -0.02
+      },
+      {
+        "start": 3.039,
+        "frames": 210,
+        "duration": 7.0,
+        "role": "resolution",
+        "source_clean_window": [
+          0.0,
+          27.36
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 72.3,
+        "brightness": 0.0005
+      }
+    ],
+    "continuity": {
+      "scan_seconds": 10.0,
+      "black_intervals": [],
+      "threshold_pct": 98,
+      "normalized_pixel_threshold": 0.05
+    },
+    "title_bbox_pct": [
+      24.7222,
+      35.1042,
+      50.6481,
+      3.8021
+    ],
+    "cut_times": [
+      3.0
+    ],
+    "title_start": 0.0,
+    "render_cache": {
+      "segment_hits": 0,
+      "merged_hit": false
+    },
+    "style_recipe": {
+      "look": "mds",
+      "grade": [
+        1.04,
+        0.92,
+        -0.02
+      ],
+      "title_profile": null,
+      "font": "Inter-Regular.ttf",
+      "text_position": null,
+      "text_ink": null
+    }
+  },
+  "searches": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion hand opening curtain light"
+    },
+    {
+      "provider": "mixkit",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://mixkit.co/free-stock-video/motion/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://pixabay.com/videos/search/?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 17 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-213423/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "f0304ef9c61070cd57028c63cbf17c6a11e0e253cdcf942903e8af160082e4db"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://coverr.co/s?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://dareful.com/?s=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "slow motion hand opening curtain light"
+    },
+    {
+      "provider": "beachfront",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://www.beachfrontbroll.com/search?q=slow+motion+hand+opening+curtain+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "slow motion hand opening curtain light",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "quiet morning room window nature",
+      "search_url": "https://coverr.co/s?q=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/contemplative-woman-enjoying-the-sun",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "39f4d69a609b6c47c8a2dfcf70ee7df69b0ad603eb622d71cf8f1d184e43e3f7"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet morning room window nature",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "quiet morning room window nature",
+      "search_url": "https://dareful.com/?s=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet morning room window nature"
+    },
+    {
+      "provider": "beachfront",
+      "query": "quiet morning room window nature",
+      "search_url": "https://www.beachfrontbroll.com/search?q=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "quiet morning room window nature",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet morning room window nature"
+    },
+    {
+      "provider": "mixkit",
+      "query": "quiet morning room window nature",
+      "search_url": "https://mixkit.co/free-stock-video/morning/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet morning room window nature",
+      "search_url": "https://pixabay.com/videos/search/?q=quiet+morning+room+window+nature",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm breath evening atmosphere"
+    },
+    {
+      "provider": "beachfront",
+      "query": "calm breath evening atmosphere",
+      "search_url": "https://www.beachfrontbroll.com/search?q=calm+breath+evening+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "calm breath evening atmosphere",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "897337bfc9c595c03ad13b88aae48e9663afdd2748f040c330d2798ee9cc0ae5"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm breath evening atmosphere"
+    },
+    {
+      "provider": "mixkit",
+      "query": "calm breath evening atmosphere",
+      "search_url": "https://mixkit.co/free-stock-video/breath/",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/young-woman-meditating-on-the-floor-with-hand-on-chest-32635/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "02fdcd7005fb56ce31b1ed726805a8ab1bc89181d604ba4490838d342dbcca22"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm breath evening atmosphere",
+      "search_url": "https://pixabay.com/videos/search/?q=calm+breath+evening+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-8451/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "cee863e9e88bb173f72e7284c5262e69bae7bfc2670d34234a3fa49f3ab2995f"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "calm breath evening atmosphere",
+      "search_url": "https://coverr.co/s?q=calm+breath+evening+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 6 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm breath evening atmosphere",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+breath+evening+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "calm breath evening atmosphere",
+      "search_url": "https://dareful.com/?s=calm+breath+evening+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-213423/",
+      "download_url": "https://cdn.pixabay.com/video/2024/05/23/213423_medium.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "author": "TungArt7",
+      "sha256": "f0304ef9c61070cd57028c63cbf17c6a11e0e253cdcf942903e8af160082e4db"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/contemplative-woman-enjoying-the-sun",
+      "download_url": "https://cdn.coverr.co/videos/coverr-contemplative-woman-enjoying-the-sun/1080p.mp4?download=true",
+      "license_url": "https://coverr.co/license",
+      "author": "Coverr",
+      "sha256": "39f4d69a609b6c47c8a2dfcf70ee7df69b0ad603eb622d71cf8f1d184e43e3f7"
+    }
+  ]
+}
