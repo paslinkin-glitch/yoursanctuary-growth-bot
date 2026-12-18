@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -502,5 +502,11 @@
       "author": "Kmeel_com",
       "sha256": "09340ed5f3e0ebfe734ede52b4d3bdf0932d427d3f493cf2abedcec3edb72714"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 394,
+    "sha256": "111cb42d7e5b07f28f22e40015ef90fa40b2fdefc2958d3be91ffdac86d3583b",
+    "verified_bytes": 7545222,
+    "private_chat_verified": true
+  }
 }
