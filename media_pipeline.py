@@ -32,6 +32,34 @@ _FONT_FOR_FAMILY = {"Inter": "action", "Cormorant": "display", "Cormorant Garamo
                     "Manrope": "support", "Manrope Light": "support"}
 
 
+# RGB print curves at black, quarter tone, midtone, three quarters and white.
+# Explicit recipes only. Never interpolate arbitrary filter strings from a brief.
+_FILM = {
+    "coast": ((.025,.188,.480,.786,.975),(.046,.230,.499,.766,.944),(.060,.247,.489,.720,.870),.46,8,5),
+    "amber": ((.055,.266,.565,.831,.992),(.035,.215,.496,.753,.941),(.038,.173,.411,.663,.830),.52,8,6),
+    "fog": ((.073,.257,.501,.745,.938),(.083,.282,.529,.766,.950),(.089,.295,.545,.774,.940),.60,11,4),
+    "blue_hour": ((.022,.155,.414,.743,.960),(.033,.194,.446,.737,.921),(.079,.293,.550,.797,.945),.45,9,5),
+    "pine": ((.035,.217,.492,.779,.966),(.047,.244,.503,.764,.940),(.043,.207,.452,.712,.871),.48,9,5),
+}
+
+
+def _video_filters(grade, name, shift=None):
+    if grade is None and not shift:
+        return ""
+    contrast, saturation, base = grade or (1, 1, 0)
+    level = base if shift is None else shift
+    eq = f"eq=contrast={contrast}:saturation={saturation}:brightness={level:.4f},"
+    if name not in _FILM:
+        return eq
+    red, green, blue, sigma, falloff, grain = _FILM[name]
+    def channel(points):
+        return " ".join(f"{i/4:g}/{v:g}" for i, v in enumerate(points))
+    return (eq + f"gblur=sigma={sigma}:planes=1,"
+            f"curves=r='{channel(red)}':g='{channel(green)}':b='{channel(blue)}',"
+            f"format=yuv420p,vignette=angle=PI/{falloff}:dither=0,"
+            f"noise=c0s={grain}:c0f=t+u:c0_seed=1729,")
+
+
 def _reel_look(name=None):
     """Return (contrast/saturation/brightness or None, resolved name).
 
@@ -574,7 +602,8 @@ def black_intervals(path, *, source=False, duration=None, look=None):
     """
     limit=float(duration or probe_video(path)["duration"])
     if source:limit=min(limit,60.0)
-    grade,_=_reel_look(look)
+    # Inspect black frames before a film toe lifts their brightness.
+    grade,_=_reel_look("original" if look in _FILM else look)
     eq=(f"eq=contrast={grade[0]}:saturation={grade[1]}:brightness={grade[2]},"
         if grade is not None else "")
     vf=("fps=30,scale=90:160:force_original_aspect_ratio=increase:force_divisible_by=2,"
@@ -740,7 +769,7 @@ def build_video_reel(
         if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
         light=sum(raw_luma)/len(raw_luma)
         if not idx:anchor_light=light
-        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None else 0.0
+        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None and look_name not in _FILM else brightness
         shift+=exposure
         timeline[idx].update(mean_luma=round(light,1),brightness=round(shift,4))
         # A byte-identical render recipe has the same segment; reuse it across
@@ -752,12 +781,13 @@ def build_video_reel(
             "duration": round(seg_len, 6),
             "width": REEL_W, "height": REEL_H, "fps": 30,
             "grade": list(grade) if grade is not None else None,
+            "filters": _video_filters(grade, look_name, shift),
             "look": look_name, "brightness": round(shift, 4),
         }, sort_keys=True).encode()).hexdigest()
         seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
             REEL_CROP + ",fps=30,"
-            + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None or exposure else "")
+            + _video_filters(grade, look_name, shift)
             + "format=yuv420p"
         )
         if cache and seg_path.is_file():
@@ -957,10 +987,7 @@ def reel_plan_preview(
     clips = [(path, probe_video(path)["duration"]) for path in clip_paths]
     timeline = _planned_cuts(clips, total_seconds, plan, color_look)
     board = Image.new("RGB", (810, 480 * len(clips)))
-    contrast, saturation, brightness = grade if grade is not None else (1.0, 1.0, 0.0)
-    filters = REEL_CROP + ","
-    if grade is not None:
-        filters += f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness},"
+    filters = REEL_CROP + "," + _video_filters(grade, look_name)
     for index, ((path, _), row) in enumerate(zip(clips, timeline)):
         for col, offset in enumerate((0, row["frames"] // 2, row["frames"] - 1)):
             at = row["start"] + offset / 30

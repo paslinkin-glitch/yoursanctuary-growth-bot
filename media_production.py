@@ -426,7 +426,7 @@ def _clip_for_prompt(value,limit,*,tail=False):
 def _advisory_style(plan):
     template=plan.get("advisory_template") if isinstance(plan,dict) else None
     style=template.get("style") if isinstance(template,dict) else None
-    return style if isinstance(style,dict) else {}
+    return {"grade": "coast", **(style if isinstance(style, dict) else {})}
 
 
 def _advisory_hints(plan):
