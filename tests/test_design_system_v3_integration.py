@@ -105,6 +105,14 @@ class CatalogueTests(unittest.TestCase):
         }
         self.assertNotIn("bridge query", prod.next_video_queries(["owner query"], 1, present, template=template))
 
+    def test_explicit_template_id_overrides_lexical_selection(self):
+        explicit = dr.select_reel_template("ad", "Короткое поручение без совпадений", template_id="R01")
+        self.assertEqual(explicit["id"], "R01")
+        self.assertEqual(explicit["mode"], "organic")
+        fallback = dr.select_reel_template("ad", "До следующего звонка, рабочая пауза", template_id="R99")
+        self.assertIsNotNone(fallback)
+        self.assertNotEqual(fallback["id"], "R99")
+
     def test_prompt_reference_does_not_carry_example_titles_or_brand_line(self):
         reel = dr.select_reel_template("organic", "Убежище от дождя у окна")
         reel_prompt = dr.prompt_reference(reel, "video")
@@ -296,6 +304,43 @@ class ReelIntegrationTests(unittest.TestCase):
                 )
         self.assertEqual(selected, [1, 2])
         self.assertNotIn("RISK_MARKER", reviewer.prompt)
+
+    def test_explicit_owner_template_reaches_preflight(self):
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td)
+            candidates = []
+            for index in range(2):
+                path = work / f"clip{index}.bin"
+                path.write_bytes(f"fixture-{index}".encode())
+                candidates.append(_video_candidate(path, index))
+            cached = {
+                0: {"usable": True, "real_camera": True, "third_party_rights_risk": False,
+                    "roles": ["hook"], "source_sha256": candidates[0].sha256,
+                    "observation": "Видимая капля на стекле."},
+                1: {"usable": True, "real_camera": True, "third_party_rights_risk": False,
+                    "roles": ["resolution"], "source_sha256": candidates[1].sha256,
+                    "observation": "Видимый двор после дождя."},
+            }
+
+            class Reviewer:
+                def request(self, prompt, images):
+                    return {
+                        "decision": "accept", "sequence_id": "S1",
+                        "concept": "Капля на стекле открывает двор после дождя.",
+                        "brand_connection": "Пауза у окна передаёт спокойствие приложения.",
+                        "feasible_plan": "Капля на стекле, затем светлый двор.",
+                        "catalog_comparison": "Новая сцена дождливого двора.",
+                        "same_artistic_language": True, "no_duplicate_story_or_scene": True,
+                        "causality_links": [{"link": "Движение воды ведёт к открытию вида.", "strength": "strong"}],
+                    }, {"reviewer_ref": "fixture"}
+
+            with patch.object(prod, "source_view", return_value="fixture-packet"):
+                review, _, _, _, selected = prod.preflight(
+                    Reviewer(), candidates, "Убежище от дождя у окна", "history", "reference",
+                    work, "video", "organic", cached_inspections=cached, template_id="R11",
+                )
+        self.assertEqual(selected, [0, 1])
+        self.assertEqual(review["advisory_template"]["id"], "R11")
 
     def test_look_selection_and_original_skip_grade(self):
         self.assertEqual(mp._reel_look("original"), (None, "original"))

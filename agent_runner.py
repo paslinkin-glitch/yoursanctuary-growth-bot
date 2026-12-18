@@ -519,6 +519,20 @@ class InstantAgentRunner:
         if not text_gate_passed(text_qa):raise RuntimeError("Текст не прошёл обязательную проверку по манифесту: "+("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
         return caption,text_qa
 
+    def repair_short_caption(self,effective_prompt,caption,kind):
+        """Editorial repair for an owner caption; hard manifest violations still block."""
+        caption_policy=media_caption_policy(effective_prompt,kind)
+        text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,media_policy=caption_policy)
+        for _ in range(2):
+            if text_gate_passed(text_qa) or self.router.tracker.remaining_run_tokens()<600:break
+            deterministic=text_qa.checks.get("deterministic",{}).get("issues") or []
+            if deterministic or text_qa.checks.get("ai_qa",{}).get("status")=="error":break
+            media_checkpoint(self)
+            hint=text_qa.fix_hint or "; ".join(text_qa.issues)
+            caption=rewrite_copy(effective_prompt,caption,hint,kind,self.router)
+            text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,media_policy=caption_policy)
+        return caption,text_qa
+
     def process_task(
         self,
         *,
@@ -579,6 +593,8 @@ class InstantAgentRunner:
         if short_brief:
             route_info["visual_title"] = short_brief.title
             route_info["visual_subtitle"] = ""
+            if short_brief.template_id:
+                route_info["template_id"] = short_brief.template_id
         kind = route_info["kind"]
         if short_brief and kind != "video":
             raise RuntimeError("Шаблон короткого поручения Reels требует видеомаршрут")
@@ -598,9 +614,7 @@ class InstantAgentRunner:
                                media_policy=media_caption_policy(effective_prompt,kind))
             if not text_gate_passed(text_qa):raise RuntimeError("Подпись требует новой проверки")
         elif short_brief:
-            caption=short_brief.caption
-            text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,
-                               media_policy=media_caption_policy(effective_prompt,kind))
+            caption,text_qa=self.repair_short_caption(effective_prompt,short_brief.caption,kind)
             if not text_gate_passed(text_qa):
                 raise RuntimeError("Подпись из короткого поручения не прошла обязательную проверку по манифесту: "+("; ".join(text_qa.issues) or "нет подтверждённой оценки"))
         else:

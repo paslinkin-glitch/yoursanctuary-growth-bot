@@ -13,6 +13,11 @@ _PREFIX = re.compile(r"(?is)^\s*(?:reels|рилс)\s*:\s*")
 _MARKER = re.compile(
     r"(?iu)(?<![\w])(титр(?:\s+на\s+кадре)?(?:\s*\([^)]*\))?|подпись|сюжет)\s*:\s*"
 )
+_TEMPLATE_LINE = re.compile(
+    r"(?im)^[ \t]*(?:(?:шаблон|карта|template|card)\s*[:\-—]?|(?:→|->|—|–))\s*(R\d{1,2})[ \t]*$"
+)
+_TEMPLATE_NAMED_END = re.compile(r"(?is)\s+(?:шаблон|карта|template|card)\s*[:\-—]?\s*(R\d{1,2})\s*$")
+_TEMPLATE_ARROW_END = re.compile(r"(?is)\s*(?:→|->|—|–)\s*(?:шаблон\w*\s*[:\-—]?\s*)?(R\d{1,2})\s*$")
 
 
 @dataclass(frozen=True)
@@ -24,6 +29,27 @@ class ShortReelBrief:
     supplied_plot: bool
     supplied_title: bool
     supplied_caption: bool
+    template_id: Optional[str] = None
+
+
+def _template_id(value: str) -> str:
+    value = value.strip().upper()
+    return f"R{int(value[1:]):02d}" if re.fullmatch(r"R\d{1,2}", value) else value
+
+
+def _take_template_hint(body: str) -> tuple[str, Optional[str]]:
+    text = body
+    template = None
+    while True:
+        for pattern in (_TEMPLATE_LINE, _TEMPLATE_NAMED_END, _TEMPLATE_ARROW_END):
+            match = pattern.search(text)
+            if match:
+                template = template or _template_id(match.group(1))
+                text = text[:match.start()] + text[match.end():]
+                break
+        else:
+            break
+    return text.rstrip(), template
 
 
 def _unquote(value: str) -> str:
@@ -81,6 +107,7 @@ def parse_short_reel_brief(text: str) -> Optional[ShortReelBrief]:
     if not prefix:
         return None
     body = raw[prefix.end():].strip()
+    body, template_id = _take_template_hint(body)
     fields = _fields(body)
     plot = _plot(fields.get("сюжет") or fields.get("_plot_before") or "") or DEFAULT_PLOT
     title = _title(fields.get("титр") or "") or DEFAULT_TITLE
@@ -93,6 +120,7 @@ def parse_short_reel_brief(text: str) -> Optional[ShortReelBrief]:
         supplied_plot=bool(fields.get("сюжет") or fields.get("_plot_before")),
         supplied_title=bool(fields.get("титр")),
         supplied_caption=bool(fields.get("подпись")),
+        template_id=template_id,
     )
 
 

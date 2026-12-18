@@ -584,7 +584,7 @@ def quality_rejection_row(candidate,exc):
     }
 
 
-def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None,review_budget=None,explicit_shots=None,plan_title="",plan_subtitle="",plan_brand="",planning_feedback="",plan_mode="story"):
+def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_sequences=(),cached_inspections=None,memory=None,anchor=None,review_budget=None,explicit_shots=None,plan_title="",plan_subtitle="",plan_brand="",planning_feedback="",plan_mode="story",template_id=None):
     minimum=1 if kind=="photo" and all(c.provider!="chatgpt_imagegen" for c in candidates) else 2
     if not minimum<=len(candidates)<=(5 if kind=="photo" else 9):
         raise SourceExhausted("Недостаточно разных исходников для предварительной проверки",candidates,inspections=cached_inspections)
@@ -612,7 +612,7 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     usable=[i for i,row in by.items() if row["usable"] and not row["third_party_rights_risk"] and (
         (row.get("generated_source") is True and row.get("photo_realism") is True and row["real_camera"] is False)
         if candidates[i].provider=="chatgpt_imagegen" else row["real_camera"])]
-    advisory_template=select_reel_template(purpose,task,[by[i] for i in usable]) if kind=="video" else None
+    advisory_template=select_reel_template(purpose,task,[by[i] for i in usable],template_id=template_id) if kind=="video" else None
     def source_exhausted(message):
         exc=SourceExhausted(message,candidates,inspections=by)
         if advisory_template:exc.advisory_template=advisory_template
@@ -1203,7 +1203,8 @@ def prepare_media(runner,uid,draft_id,prompt,route,caption,text_qa,directory,exc
                         reviewer,candidates,revised_prompt,old_context,ref,work,kind,purpose,
                         excluded_sequences=previous,cached_inspections=cached_by,
                         plan_title=title,plan_subtitle=subtitle,plan_brand=brand,
-                        planning_feedback=planning_feedback,plan_mode=plan_mode,**options)
+                        planning_feedback=planning_feedback,plan_mode=plan_mode,
+                        template_id=route.get("template_id"),**options)
                     cached_by=by
                     pre["plan_mode"]=plan_mode
                     if generation_auth is None and usable:had_eligible=True

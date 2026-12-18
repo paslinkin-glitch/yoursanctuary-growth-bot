@@ -150,12 +150,28 @@ def select_reel_template(
     observations: Any = "",
     *,
     plan_text: Any = "",
+    template_id: Optional[str] = None,
     base: Optional[Path] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Pick one advisory Reel card after inspections, or allow a free scenario."""
+    """Pick one advisory Reel card after inspections, or allow a free scenario.
+
+    An explicit owner choice of a card id takes precedence over the lexical
+    recommendation. The card remains advisory for the planning and renderer.
+    """
+    root = base or REELS_DIR
+    explicit = str(template_id or "").strip().upper()
+    match = re.fullmatch(r"R(\d{1,2})", explicit)
+    if match:
+        explicit = f"R{int(match.group(1)):02d}"
+    if explicit:
+        for row in _index(root):
+            if row.get("id") == explicit:
+                card = _load_selected(root, row)
+                if card is not None:
+                    return _with_style(card)
     mode = "ad" if purpose == "ad" else "organic"
     text = _as_text(task) + " " + _as_text(observations) + " " + _as_text(plan_text)
-    return _with_style(_pick(base or REELS_DIR, mode, text))
+    return _with_style(_pick(root, mode, text))
 
 
 def select_image_template(
