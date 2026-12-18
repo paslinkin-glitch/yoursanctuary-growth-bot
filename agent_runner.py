@@ -44,7 +44,7 @@ from media_production import prepare_media, checkpoint as media_checkpoint, run_
 from reel_brief import parse_short_reel_brief
 from cloud_visual_qa import exact_hash, VisualTransportError
 from stock_media import StockAggregator, StockCandidate
-from telegram_client import TelegramAPI, TelegramError
+from telegram_client import TelegramAPI, TelegramError, delivery_diagnostic
 from webhook_bridge import AUDIENCE, review_key
 
 log = logging.getLogger("instant_agent_runner")
@@ -426,6 +426,10 @@ def _stage_totals(entries: List[Dict[str, Any]]) -> Dict[str, int]:
 class MediaDeliveryUncertain(RuntimeError):
     """Preserve drafted status and never re-send an uncertain document."""
 
+    def __init__(self, message, diagnostic=None):
+        super().__init__(message)
+        self.diagnostic = diagnostic
+
 
 class InstantAgentRunner:
     def __init__(
@@ -645,16 +649,20 @@ class InstantAgentRunner:
             receipt=json.loads(quality_path.read_text(encoding="utf-8"))
             if receipt["artifact_sha256"]!=sha or receipt["technical_passed"] is not True:
                 raise RuntimeError("Технический допуск точного файла не подтверждён")
+            delivery_stage = "mark_drafted"
             try:
                 self.d1.finish_task(update_id,"drafted",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=prepared_commit)
+                delivery_stage = "checkpoint_before_send"
                 media_checkpoint(self)
                 notice="Черновик • художественная проверка вручную\n\n"
                 owner_caption=notice+caption
                 while len(owner_caption.encode("utf-16-le"))//2>600:
                     owner_caption=owner_caption[:-1]
+                delivery_stage = "telegram_private_document"
                 proof=self.telegram.send_exact_private_document(artifact_path,sha,owner_caption)
                 if proof["sha256"]!=sha or proof["private_chat_verified"] is not True:
                     raise RuntimeError("Приватная доставка не подтверждена")
+                delivery_stage = "persist_delivery_receipt"
                 receipt["delivery_status"]="verified"
                 receipt["delivery_proof"]={k:proof[k] for k in ("message_id","sha256","verified_bytes","private_chat_verified")}
                 media_dump(quality_path,receipt)
@@ -665,16 +673,20 @@ class InstantAgentRunner:
                 delivery_commit=media_git("rev-parse","HEAD")
                 admin_msg_id=proof["message_id"]
                 tg_file_id=None
+                delivery_stage = "save_draft_metadata"
                 self.d1.save_draft(draft_id=draft_id,task_update_id=update_id,kind=kind,caption=caption,
                     artifact_path=str(quality_path.relative_to(BASE_DIR)),admin_message_id=admin_msg_id,
                     telegram_file_id=None,status="pending")
+                delivery_stage = "mark_delivered"
                 self.d1.finish_task(update_id,"delivered",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=delivery_commit)
                 qa_report=QAResult(passed=False,kind=kind,artifact_sha256=sha,checks={
                     "caption":text_qa.checks,"technical":technical,
                     "visual_independent":{"status":"skipped_owner_override","reason":CLOUDFLARE_VISION_PAUSE_REASON},
                     "publication":{"status":"not_authorized","reason":"Нужна ручная художественная оценка"} })
             except Exception as exc:
-                raise MediaDeliveryUncertain("Черновик сохранён; при неопределённой отправке не повторять") from exc
+                diagnostic = delivery_diagnostic(exc, delivery_stage)
+                log.error("MEDIA_DELIVERY_FAILURE %s %s", update_id, diagnostic)
+                raise MediaDeliveryUncertain("Черновик сохранён; при неопределённой отправке не повторять", diagnostic) from exc
         elif kind in {"photo","video"}:
             artifact_path,media_meta,stock_used,stock_logs,visual_evidence,quality_path,prepared_commit=prepare_media(
                 self,update_id,draft_id,effective_prompt,route_info,caption,text_qa,DRAFTS_MEDIA_DIR,used_hashes,**({"resume":resume} if resume else {}))
@@ -687,11 +699,15 @@ class InstantAgentRunner:
             if [r.get("artifact_sha256") for r in receipt["results"] if r["id"]=="media"]!=[sha]:
                 raise RuntimeError("MDS 3.0: заменён принятый файл")
             # A committed receipt is an immutable no-resend marker. Never re-send even if post-upload proof fails.
+            delivery_stage = "mark_drafted"
             try:
                 self.d1.finish_task(update_id,"drafted",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=prepared_commit)
+                delivery_stage = "checkpoint_before_send"
                 media_checkpoint(self)
+                delivery_stage = "telegram_private_document"
                 proof=self.telegram.send_exact_private_document(artifact_path,sha,caption)
                 receipt=json.loads(quality_path.read_text(encoding="utf-8"))
+                delivery_stage = "persist_delivery_receipt"
                 receipt["delivery_status"]="verified"
                 receipt["delivery_proof"]={k:proof[k] for k in ("message_id","sha256","verified_bytes","private_chat_verified")}
                 media_dump(quality_path,receipt)
@@ -705,9 +721,11 @@ class InstantAgentRunner:
                 admin_msg_id=proof["message_id"]
                 # Document must be copied as a document, not sent as Telegram-compressed photo/video.
                 tg_file_id=None
+                delivery_stage = "save_draft_metadata"
                 self.d1.save_draft(draft_id=draft_id,task_update_id=update_id,kind=kind,caption=caption,
                     artifact_path=str(quality_path.relative_to(BASE_DIR)),admin_message_id=admin_msg_id,
                     telegram_file_id=None,status="pending")
+                delivery_stage = "mark_delivered"
                 self.d1.finish_task(update_id,"delivered",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=delivery_commit)
                 # Buttons only after exact original and receipt are confirmed. No automatic public publication.
                 try:
@@ -718,7 +736,9 @@ class InstantAgentRunner:
                 qa_report.artifact_sha256=sha
                 qa_report.checks["visual_independent"]=visual_evidence
             except Exception as exc:
-                raise MediaDeliveryUncertain("Подготовленный документ сохранён; при неопределённой отправке не повторять") from exc
+                diagnostic = delivery_diagnostic(exc, delivery_stage)
+                log.error("MEDIA_DELIVERY_FAILURE %s %s", update_id, diagnostic)
+                raise MediaDeliveryUncertain("Подготовленный документ сохранён; при неопределённой отправке не повторять", diagnostic) from exc
         else:
             if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
                 raise RuntimeError("Пауза или состояние агента неизвестно; отправка запрещена")
@@ -986,9 +1006,9 @@ class InstantAgentRunner:
             try:
                 outcome=self.process_task(update_id=uid, prompt=str(item["prompt"]))
                 if outcome.get("status") in {"partial_verified","delivery_unconfirmed"}:failures+=1
-            except MediaDeliveryUncertain:
+            except MediaDeliveryUncertain as exc:
                 failures+=1
-                _save_report(str(uid),{"update_id":uid,"status":"delivery_unconfirmed","tokens_used":max(0,self.router.tracker.used_tokens-task_tokens_before),"token_breakdown":self.router.tracker.history[calls_before:]})
+                _save_report(str(uid),{"update_id":uid,"status":"delivery_unconfirmed","delivery_diagnostic":exc.diagnostic or delivery_diagnostic(exc.__cause__ or exc, "delivery"),"tokens_used":max(0,self.router.tracker.used_tokens-task_tokens_before),"token_breakdown":self.router.tracker.history[calls_before:]})
                 self.db.add_daily_tokens(datetime.now(timezone.utc).date().isoformat(),max(0,self.router.tracker.used_tokens-task_tokens_before))
                 log.error("MEDIA_DELIVERY_UNCERTAIN_NO_RESEND %s",uid)
                 continue
