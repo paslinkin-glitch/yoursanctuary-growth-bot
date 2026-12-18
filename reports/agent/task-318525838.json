@@ -1,0 +1,132 @@
+{
+  "update_id": 318525838,
+  "draft_id": "d318525838_7bb82441",
+  "prompt": "Не согласовано",
+  "kind": "text",
+  "status": "delivered",
+  "route": {
+    "kind": "text",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "minimalist light shadow",
+      "calm misty nature",
+      "quiet interior architecture"
+    ],
+    "visual_title": "",
+    "visual_subtitle": "",
+    "needs_text_caption": false,
+    "concept": "",
+    "brand_connection": ""
+  },
+  "tokens_used": 6807,
+  "run_tokens_used": 6807,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1155,
+    "draft": 784,
+    "qa_text": 2992,
+    "rewrite": 1876
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1106,
+      "completion_tokens": 49,
+      "total_tokens": 1155,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 569,
+      "completion_tokens": 215,
+      "total_tokens": 784,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 831,
+      "completion_tokens": 284,
+      "total_tokens": 1115,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 763,
+      "completion_tokens": 204,
+      "total_tokens": 967,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 820,
+      "completion_tokens": 176,
+      "total_tokens": 996,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 723,
+      "completion_tokens": 186,
+      "total_tokens": 909,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 802,
+      "completion_tokens": 79,
+      "total_tokens": 881,
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "6c3ecad35e67237ca4c48a24678265e5325a9b20f154de7986e513babf70e080",
+  "qa_passed": true,
+  "qa_checks": {
+    "deterministic": {
+      "passed": true,
+      "issues": [],
+      "chars": 580
+    },
+    "ai_qa": {
+      "status": "pass",
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "score": 9,
+      "issues": [],
+      "tokens": 881,
+      "review_scope": "text"
+    }
+  },
+  "artifact_sha256": "",
+  "stock_sources": [],
+  "stock_search_summary": [],
+  "telegram_message_id": 390
+}
