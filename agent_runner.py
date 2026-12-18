@@ -81,6 +81,9 @@ REWRITE_SYSTEM = (
 
 
 DEFAULT_REVIEW_WEBHOOK_URL = "https://telegram-review.yoursanctuary-growth.workers.dev"
+# Temporary owner-requested pause of Cloudflare visual inference; not a QA pass.
+CLOUDFLARE_VISION_ENABLED = False
+CLOUDFLARE_VISION_PAUSE_REASON = "Независимая визуальная проверка Cloudflare временно отключена владельцем; допуск медиа невозможен до её восстановления или подключения другого рецензента."
 
 
 def _is_valid_worker_url(raw_url: str) -> bool:
@@ -171,6 +174,8 @@ class D1Bridge:
 
     def vision_review(self, prompt: str, images: List[str]) -> Dict[str, Any]:
         """Independent visual inspection. OIDC only; never forward credentials to an event-supplied host."""
+        if not CLOUDFLARE_VISION_ENABLED:
+            raise RuntimeError(CLOUDFLARE_VISION_PAUSE_REASON)
         if self.base_url != DEFAULT_REVIEW_WEBHOOK_URL:
             raise RuntimeError("Недоверенный адрес независимого визуального рецензента")
         self._oidc_token = ""
@@ -599,6 +604,10 @@ class InstantAgentRunner:
         if short_brief and kind != "video":
             raise RuntimeError("Шаблон короткого поручения Reels требует видеомаршрут")
         draft_id = f"d{update_id}_{uuid.uuid4().hex[:8]}"
+        if kind in {"photo","video"} and not CLOUDFLARE_VISION_ENABLED:
+            if kind == "video":
+                raise build_reel_blocker(update_id, stop_reason="review_unavailable", reason=CLOUDFLARE_VISION_PAUSE_REASON)
+            raise RuntimeError(CLOUDFLARE_VISION_PAUSE_REASON)
         if kind in {"photo","video"} and not env_bool("YS_MEDIA_PRODUCTION_ENABLED",False):
             raise RuntimeError("Медиаконвейер проходит техническую проверку; выдача ещё не разрешена")
         if kind in {"photo","video"} and (re.search(r"(?i)(фото|картин|изображ|облож)[^.!?]{0,65}(и|\+)\s*(?:ролик|видео|рилс)|(?:ролик|видео|рилс)[^.!?]{0,65}(и|\+)\s*(?:фото|картин|изображ)",prompt)):
