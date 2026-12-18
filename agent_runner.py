@@ -40,7 +40,7 @@ from db import GrowthDB
 from media_pipeline import build_video_reel, render_editorial_photo
 from qa_gate import QAResult, audit_photo, audit_text, audit_video, media_caption_policy, caption_policy_instruction
 from operator_contract import load_contract, text_gate_passed
-from media_production import prepare_media, checkpoint as media_checkpoint, run_cli as media_cli, dump as media_dump, CAT as MEDIA_CATALOG, git_run as media_git
+from media_production import prepare_media, checkpoint as media_checkpoint, run_cli as media_cli, dump as media_dump, CAT as MEDIA_CATALOG, git_run as media_git, ReelBlocked, build_reel_blocker
 from reel_brief import parse_short_reel_brief
 from cloud_visual_qa import exact_hash, VisualTransportError
 from stock_media import StockAggregator, StockCandidate
@@ -57,12 +57,12 @@ ROUTER_SYSTEM = (
     "Определи тип задачи по сообщению владельца и верни строго JSON:\n"
     '{"kind": "text|photo|video", "complex": false, "aspect": "4:5|9:16", '
     '"stock_queries": ["3 коротких английских смысловых запроса для стоков"], '
-    '"visual_title": "для фото оригинальный короткий русский титр 1–5 слов обязателен, пусто только если владелец явно просит без текста; для видео по задаче", '
+    '"visual_title": "для фото оригинальный короткий русский титр 1–5 слов обязателен, пусто только если владелец явно просит без текста; для видео короткий русский титр 1–5 слов обязателен, пусто только при явном запрете текста/типографики; отзыв «нет текста и типографики» — требование, а не запрет", '
     '"visual_subtitle": "подзаголовок до 6 слов или пусто", '
     '"needs_text_caption": true, "concept":"для фото визуальная идея, для Reels только эмоция и тематическая цель до отбора", "brand_connection":"для медиа связь с продуктом"}\n'
     "Правила: если просят ролик/видео/Reels/Shorts -> kind='video', aspect='9:16'; "
     "если просят фото/картинку/обложку/слайд -> kind='photo'; иначе kind='text'. "
-    "Для Reels НЕ придумывай сценарий или конкретных персонажей до поиска. concept — только эмоция и общая тематическая цель, без обязательной выдуманной сцены; brand_connection — цель связи с продуктом. stock_queries — 3 разных коротких английских смысловых запроса для всех Reels: один о видимом движении/действии, один о среде/пространстве/природе, один об эмоции/атмосфере или самостоятельном финале. Не копируй буквальный сюжет целиком и не делай один предмет единственной темой; буквальный персонаж/предмет допустим не более чем в одном запросе, если владелец не назвал его обязательным. Если точного совпадения сюжета нет, разрешено подбирать комплементарные кадры по теме и эмоции. Не зацикливайся на одном сюжете. Владелец явно назвал обязательные предметы — учитывай их. Сценарий будет выбран после независимого осмотра. Титр и подпись должны выражать эмоцию, а не обещать отсутствующие конкретные кадры. "
+    "Для Reels НЕ придумывай сценарий или конкретных персонажей до поиска. concept — только эмоция и общая тематическая цель, без обязательной выдуманной сцены; brand_connection — цель связи с продуктом. stock_queries — 3 разных коротких английских смысловых запроса для всех Reels: один о видимом движении/действии, один о среде/пространстве/природе, один об эмоции/атмосфере или самостоятельном финале. Не копируй буквальный сюжет целиком и не делай один предмет единственной темой; буквальный персонаж/предмет допустим не более чем в одном запросе, если владелец не назвал его обязательным. Если точного совпадения сюжета нет, разрешено подбирать комплементарные кадры по теме и эмоции. Не зацикливайся на одном сюжете. Если после двух поисковых циклов связный story-план не складывается, допустим атмосферный монтаж по эмоции и мотиву; не продолжай бесконечный story-поиск. Владелец явно назвал обязательные предметы — учитывай их. Сценарий будет выбран после независимого осмотра. Титр и подпись должны выражать эмоцию, а не обещать отсутствующие конкретные кадры. "
     "Для любого фото по умолчанию придумай короткое содержательное название самого визуального сюжета (не название бренда, не подпись к посту); visual_subtitle опционален. Пустой visual_title допустим только при явно заказанном фото без текста. complex=true только для сложных аналитических разборов или длинных стратегий."
 )
 
@@ -946,9 +946,14 @@ class InstantAgentRunner:
                     "remaining_daily_tokens":max(0,summary["daily_token_budget"]-summary["daily_tokens_used"])}
                 is_reel=requested_kind(item["prompt"])=="video"
                 if is_reel:
+                    if not isinstance(exc,ReelBlocked):
+                        exc=build_reel_blocker(uid,stop_reason=("budget" if isinstance(exc,TokenBudgetExceeded) else "technical"),
+                                               reason=str(exc),plan_mode="story")
                     report_payload["kind"]="video"
+                    report_payload["reason"]=str(exc)[:500]
+                    report_payload["blocker"]=exc.summary
                     memory=reel_learning.Memory(uid)
-                    memory.record(str(exc),"runner")
+                    memory.record(str(exc),"runner",blocker=exc.summary)
                     report_payload["causes"]=reel_learning.causes(str(exc))
                 report_path=_save_report(str(uid),report_payload)
                 try:self.d1.finish_task(uid,"blocked",result_path=str(report_path.relative_to(BASE_DIR)),commit_sha=env("GITHUB_SHA") or None)
@@ -966,9 +971,7 @@ class InstantAgentRunner:
                     except Exception:
                         log.exception("Нет подтверждения доставки блокера; не повторять отправку")
                 if is_reel:
-                    self._notify_owner_once(uid,"reel_blocked",
-                        f"Ролик №{uid} не получился. Я остановился, чтобы не тратить бюджет впустую. "
-                        f"Причина: {str(exc)[-240:]}")
+                    self._notify_owner_once(uid,"reel_blocked",exc.owner_message)
 
         log.info("AGENT_RUN_OUTCOME failed_or_unconfirmed=%s tokens=%s",failures,self.router.tracker.used_tokens)
         return 2 if failures else 0

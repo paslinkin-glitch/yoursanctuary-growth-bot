@@ -79,7 +79,8 @@ class SemanticVideoSearchTests(unittest.TestCase):
         self.assertIn("640×360", detail)
 
     def test_router_requires_semantic_themes_for_all_reels(self):
-        for phrase in ("смысловых запроса", "комплементарные кадры", "Не зацикливайся"):
+        for phrase in ("смысловых запроса", "комплементарные кадры", "Не зацикливайся",
+                       "после двух поисковых циклов", "атмосферный монтаж"):
             self.assertIn(phrase, ROUTER_SYSTEM)
 
     def test_plan_prompt_allows_theme_complement_not_missing_literal_object(self):
@@ -101,12 +102,16 @@ class SemanticVideoSearchTests(unittest.TestCase):
         self.assertEqual(ctx.exception.review["reason"], "fixture rejection")
         self.assertIn("комплементарная последовательность", reviewer.prompt)
         self.assertIn(VIDEO_COMPLEMENTARY_RULE, reviewer.prompt)
+        self.assertIn("causality_links", reviewer.prompt)
+        self.assertIn("318525818", reviewer.prompt)
 
     def test_operator_regulation_states_general_theme_rule(self):
         text = "\n".join(load_contract().sections.values())
         self.assertIn("Правило общее для всех Reels", text)
         self.assertIn("Не зацикливаться на одном сюжете", text)
         self.assertIn("Unsplash", text)
+        self.assertIn("атмосферный монтаж", text)
+        self.assertIn("после двух поисковых циклов", text)
 
     def test_exhausted_source_batch_key_is_stable(self):
         rows = [SimpleNamespace(sha256="b" * 64), SimpleNamespace(sha256="a" * 64)]

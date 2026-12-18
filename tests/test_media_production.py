@@ -7,7 +7,7 @@ from config import BASE_DIR
 from cloud_visual_qa import WEIGHTS,review_video,review_photo,exact_hash,review_temporal_packet,ReviewServiceUnavailable,VideoReviewRejected
 from media_pipeline import render_editorial_photo,build_video_reel
 from stock_media import StockCandidate
-from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,video_sequences,inspect_source,next_video_queries,video_plan_result,choose_video_plan,review_reel_plan_art,PlanReviewRejected,source_view,SourceQualityRejected,quality_rejection_row
+from media_production import construct_receipt,benchmark,luma_metrics,run_cli,CAT,dump,preflight,resolve_photo_typography,resolve_video_typography,video_sequences,inspect_source,next_video_queries,video_plan_result,choose_video_plan,review_reel_plan_art,PlanReviewRejected,source_view,SourceQualityRejected,quality_rejection_row
 from operator_contract import photo_no_text_exception
 from licensed_media import select_license, SourceExhausted, acquire_verified
 
@@ -56,6 +56,42 @@ class ProductionTests(unittest.TestCase):
         return [StockCandidate("pexels",kind,"fixture","https://www.pexels.com/"+("photo" if kind=="photo" else "video")+"/fixture-"+str(i)+"/",
                      "https://images.pexels.com/fixture"+str(i),"Pexels License","TEST AUTHOR",
                      sha256=str(i+1)*64,license_url="https://www.pexels.com/license/") for i in range(2)]
+    def test_video_title_feedback_requires_title(self):
+        from unittest.mock import Mock
+        runner=SimpleNamespace(router=SimpleNamespace(complete=Mock(side_effect=AssertionError("model must not be called"))))
+        title,subtitle,policy=resolve_video_typography(runner,
+            "Не согласовано. 3. Нет текста и типографики.",{"visual_title":"Тихое утро"})
+        self.assertEqual(title,"Тихое утро")
+        self.assertTrue(policy["required"])
+        self.assertFalse(policy["owner_no_text"])
+    def test_video_title_explicit_no_text_is_exception(self):
+        from unittest.mock import Mock
+        runner=SimpleNamespace(router=SimpleNamespace(complete=Mock(side_effect=AssertionError("model must not be called"))))
+        title,subtitle,policy=resolve_video_typography(runner,"Сделай рилс без текста.",{"visual_title":"Тихое утро"})
+        self.assertEqual(title,"")
+        self.assertEqual(subtitle,"")
+        self.assertFalse(policy["required"])
+        self.assertTrue(policy["owner_no_text"])
+    def test_video_title_generated_when_route_has_no_title(self):
+        runner=SimpleNamespace(
+            d1=SimpleNamespace(pause_state=lambda:{"paused":0}),
+            router=SimpleNamespace(tracker=SimpleNamespace(ensure_available=lambda *_:None),
+                complete=lambda *a,**k:SimpleNamespace(text=json.dumps({"visual_title":"Тихое утро","visual_subtitle":""}))))
+        title,subtitle,policy=resolve_video_typography(runner,"Сделай атмосферный рилс.",{"concept":"Тишина и мягкий утренний свет"})
+        self.assertEqual(title,"Тихое утро")
+        self.assertTrue(policy["required"])
+    def test_montage_fallback_is_only_for_story_failures(self):
+        from media_production import story_plan_failed
+        self.assertTrue(story_plan_failed(PlanReviewRejected("fixture",stage="plan_review")))
+        self.assertTrue(story_plan_failed(PlanReviewRejected("fixture",stage="plan_art",low=["dramaturgy"])))
+        self.assertFalse(story_plan_failed(PlanReviewRejected("fixture",stage="plan_art",low=["typography"])))
+
+    def test_plan_art_without_required_title_is_not_sent_to_reviewer(self):
+        from unittest.mock import Mock
+        reviewer=Mock()
+        reviewer.request.side_effect=AssertionError("art reviewer must not be called")
+        with self.assertRaisesRegex(RuntimeError,"обязательного титра"):
+            review_reel_plan_art(reviewer,{},[], [], self.work,"brief","caption","history","reference","","","")
     def verify_receipt(self,kind,path,review,meta,*,single=False):
         candidates=self.sources(kind)[:1 if single else 2]
         inspections={i:dict(observation=OBS,inspected=True,usable=True,real_camera=True,third_party_rights_risk=False,
@@ -221,7 +257,8 @@ class ProductionTests(unittest.TestCase):
                 self.n+=1
                 ev={"reviewer_ref":"fixture","model":"mock","usage":{}}
                 if self.n==1:return {"inspected":True,"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["resolution"],"observation":OBS},ev
-                return {"decision":"accept","sequence_id":"S1","same_artistic_language":True,"no_duplicate_story_or_scene":True,"concept":OBS,"brand_connection":OBS,"feasible_plan":OBS,"catalog_comparison":OBS},ev
+                return {"decision":"accept","sequence_id":"S1","same_artistic_language":True,"no_duplicate_story_or_scene":True,"concept":OBS,"brand_connection":OBS,"feasible_plan":OBS,"catalog_comparison":OBS,
+                        "causality_links":[{"link":"Видимое действие связывает первый кадр со вторым.","strength":"strong"}]},ev
         reviewer=Review()
         with patch("media_production.source_view",return_value="fixture-packet"):
             _,_,by,_,selected=preflight(reviewer,clips,"fixture","history","ref",self.work,"video","organic",cached_inspections=cached)
@@ -230,14 +267,17 @@ class ProductionTests(unittest.TestCase):
     def test_video_source_first_plan_has_bound_sequence_and_no_photo_fields(self):
         row={"decision":"accept","sequence_id":"S2","concept":OBS,"brand_connection":OBS,"feasible_plan":OBS,
              "catalog_comparison":OBS,"same_artistic_language":True,"no_duplicate_story_or_scene":True,
-             "segments":[{"weight":3,"start_fraction":0},{"weight":7,"start_fraction":.5}]}
+             "segments":[{"weight":3,"start_fraction":0},{"weight":7,"start_fraction":.5}],
+             "causality_links":[{"link":"Видимое действие связывает первый кадр со вторым.","strength":"strong"}]}
         result,errors=video_plan_result(row,{"S1":(0,1),"S2":(2,4)})
         self.assertEqual(errors,[])
         self.assertEqual(result["selected_source_ids"],["C","E"])
         self.assertEqual([s["id"] for s in result["edit_plan"]],["C","E"])
         for change in ({"sequence_id":"S99"},{"segments":[{"weight":3,"start_fraction":0}]},
                        {"segments":[{"weight":True,"start_fraction":0},{"weight":7,"start_fraction":.5}]},
-                       {"concept":""},{"no_duplicate_story_or_scene":False},{"passed":False}):
+                       {"concept":""},{"no_duplicate_story_or_scene":False},{"passed":False},
+                       {"causality_links":[]},
+                       {"causality_links":[{"link":"Видимое действие связывает первый кадр со вторым.","strength":"none"}]}):
             with self.subTest(change=change):
                 accepted,errors=video_plan_result({**row,**change},{"S2":(2,4)})
                 self.assertIsNone(accepted);self.assertTrue(errors)
@@ -247,11 +287,15 @@ class ProductionTests(unittest.TestCase):
         options=cut_options([(2,1),(2,0,1)])
         row=dict(decision="accept",sequence_id="S2",concept=OBS,brand_connection=OBS,
                  feasible_plan=OBS,catalog_comparison=OBS,same_artistic_language=True,no_duplicate_story_or_scene=True)
+        links=[{"link":"Видимое действие связывает первый кадр со вторым.","strength":"strong"},
+               {"link":"Второй кадр передаёт изменение состояния в финал.","strength":"weak"}]
         for key,(seq,profile) in options.items():
+            row["causality_links"]=links[:len(seq)-1]
             result,errors=selected_cut({**row,"sequence_id":key},options)
             self.assertEqual(errors,[])
             self.assertEqual(result["selected_source_ids"],["ABCDEFGHI"[i] for i in seq])
             self.assertEqual([(v["weight"],v["start_fraction"]) for v in result["edit_plan"]],list(profile))
+        row["causality_links"]=links[:2]
         for change in ({"segments":[{"weight":0}]},{"edit_plan":[]},{"sequence_id":"S7"},
                        {"sequence_id":None},{"concept":""},{"same_artistic_language":False}):
             self.assertIsNone(selected_cut({**row,**change},options)[0])
@@ -263,7 +307,8 @@ class ProductionTests(unittest.TestCase):
             def request(self,prompt,images):
                 calls.append(prompt)
                 row=dict(decision="accept",sequence_id="S1",concept=OBS,brand_connection=OBS,
-                    feasible_plan=OBS,catalog_comparison=OBS,same_artistic_language=True,no_duplicate_story_or_scene=True)
+                    feasible_plan=OBS,catalog_comparison=OBS,same_artistic_language=True,no_duplicate_story_or_scene=True,
+                    causality_links=[{"link":"Видимое действие связывает первый кадр со вторым.","strength":"strong"}])
                 return row,{"reviewer_ref":"fixture"}
         by={0:{"roles":["resolution"],"observation":OBS},1:{"roles":["hook"],"observation":OBS}}
         choose_video_plan(Review(),[],by,[0,1],[(1,0)],["a","b"],"brief","history","ref","ad",
@@ -278,7 +323,8 @@ class ProductionTests(unittest.TestCase):
             def request(self,prompt,images):
                 calls.append(images)
                 row=dict(decision="accept",sequence_id="S2",concept=OBS,brand_connection=OBS,
-                    feasible_plan=OBS,catalog_comparison=OBS,same_artistic_language=True,no_duplicate_story_or_scene=True)
+                    feasible_plan=OBS,catalog_comparison=OBS,same_artistic_language=True,no_duplicate_story_or_scene=True,
+                    causality_links=[{"link":"Видимое действие связывает первый кадр со вторым.","strength":"strong"}])
                 if len(calls)==1:row["segments"]=[{"weight":0}]
                 return row,{"reviewer_ref":"test"}
         by={0:{"roles":["resolution"],"observation":OBS},1:{"roles":["hook"],"observation":OBS}}
@@ -343,6 +389,29 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(exc.plan,pre)
         self.assertEqual(exc.evidence,{"reviewer_ref":"plan-no","model":"mock","usage":{}})
         self.assertEqual(exc.plan_preview["plan_sha256"],preview["plan_sha256"])
+
+    def test_montage_mode_accepts_transition_only_clips(self):
+        clips=[]
+        for i in range(2):
+            p=self.work/f"montage{i}.mp4";p.write_bytes(f"fixture-{i}".encode())
+            clips.append(SimpleNamespace(local_path=p,sha256=exact_hash(p),page_url=f"https://example.com/{i}",provider="pexels"))
+        cached={i:{"usable":True,"real_camera":True,"third_party_rights_risk":False,"roles":["transition"],
+                   "source_sha256":clips[i].sha256,"observation":OBS} for i in range(2)}
+        class Reviewer:
+            def request(self,prompt,images):
+                self.prompt=prompt
+                return {"decision":"accept","sequence_id":"S1","concept":OBS,"brand_connection":OBS,
+                        "feasible_plan":OBS,"catalog_comparison":OBS,"same_artistic_language":True,
+                        "no_duplicate_story_or_scene":True,
+                        "causality_links":[{"link":"Видимый переход между двумя кадрами.","strength":"strong"}]},{"reviewer_ref":"fixture"}
+        reviewer=Reviewer()
+        from unittest.mock import patch
+        with patch("media_production.source_view",return_value="fixture-packet"):
+            _,_,_,_,selected=preflight(reviewer,clips,"brief","history","ref",self.work,"video","organic",
+                                       cached_inspections=cached,plan_mode="montage")
+        self.assertEqual(selected,[0,1])
+        self.assertIn("АТМОСФЕРНЫЙ МОНТАЖ",reviewer.prompt)
+        self.assertIn("causality_links",reviewer.prompt)
 
     def test_video_plan_actual_rejection_is_artistic_not_source_exhaustion(self):
         class Review:
@@ -543,7 +612,8 @@ class QualityGateDiagnosticsTests(unittest.TestCase):
             def request(self,prompt,images):
                 return {"decision":"accept","sequence_id":"S1","concept":OBS,"brand_connection":OBS,
                         "feasible_plan":OBS,"catalog_comparison":OBS,"same_artistic_language":True,
-                        "no_duplicate_story_or_scene":True},{"reviewer_ref":"fixture","model":"mock","usage":{}}
+                        "no_duplicate_story_or_scene":True,
+                        "causality_links":[{"link":"Видимое действие связывает первый кадр со вторым.","strength":"strong"}]},{"reviewer_ref":"fixture","model":"mock","usage":{}}
         def fake_source_view(candidate,work):
             if candidate is candidates[2]:
                 raise SourceQualityRejected(candidate,{"duration":2.0,"width":640,"height":360},

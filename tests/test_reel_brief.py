@@ -30,6 +30,8 @@ class ShortReelBriefTests(unittest.TestCase):
         self.assertIn("Подпись: Куда ты весь день спешишь? Не знаю, я просто не могу остановиться", brief.prompt)
         self.assertIn("Без CTA и ссылок в подписи", brief.prompt)
         self.assertIn("не повторять отклонённые наборы", brief.prompt)
+        self.assertIn("после двух поисковых циклов", brief.prompt)
+        self.assertIn("атмосферный монтаж", brief.prompt)
 
     def test_missing_fields_use_template_defaults(self):
         brief = parse_short_reel_brief("Reels: вечер у воды")
@@ -74,7 +76,8 @@ class ShortReelBriefTests(unittest.TestCase):
         for value in (DEFAULT_PLOT, DEFAULT_TITLE, DEFAULT_CAPTION):
             self.assertIn(value, text)
         for phrase in ("8–12 секунд", "2–8 планов", "без публикации", "титр", "Твое пространство",
-                       "без CTA", "по смысловым темам", "не повторять ранее отклонённые наборы"):
+                       "без CTA", "по смысловым темам", "не повторять ранее отклонённые наборы",
+                       "после двух поисковых циклов", "атмосферный монтаж"):
             self.assertIn(phrase, text)
 
     def test_operator_states_short_brief_rule(self):

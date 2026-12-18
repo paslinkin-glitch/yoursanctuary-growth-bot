@@ -86,7 +86,7 @@ class Recovery(unittest.TestCase):
             review_reel_plan_art=Mock(return_value=({"design_verdict":"pass","passed":True},{"plan_sha256":"c"*64})),
             preflight=plan,luma_metrics=Mock(return_value={}),run_cli=Mock(),construct_receipt=Mock(return_value=({}, {},files))):
             with self.assertRaises(RuntimeError):
-                mp.prepare_media(runner,900002,"fixture","Сделай рилс",dict(kind="video",concept="Подробная концепция",brand_connection="Подробная связь с проектом",stock_queries=["forest"]),"caption",{},self.root,validate_only=True)
+                mp.prepare_media(runner,900002,"fixture","Сделай рилс",dict(kind="video",concept="Подробная концепция",brand_connection="Подробная связь с проектом",stock_queries=["forest"],visual_title="Тихое утро"),"caption",{},self.root,validate_only=True)
         self.assertEqual(len(exports),2)
         self.assertEqual(review.call_count,2)
         self.assertTrue(all(e[0][0]==files[0].local_path for e in exports))
@@ -130,6 +130,84 @@ class Recovery(unittest.TestCase):
         self.assertEqual(out["attempt"],1)
         self.assertEqual([r["action"] for r in out["production_stages"]["recovery"]],["strengthen_typography"])
 
+    def test_reel_blocker_owner_message_contains_attempts_and_scores(self):
+        record={"stage":"plan_art","details":"Сцены не связаны общей причиной.",
+                "reason":"План отклонён","review":{"artistic_scores":{"meaning":6,"dramaturgy":3}}}
+        blocker=mp.build_reel_blocker(123,stop_reason="search_limit",reason="fixture",
+            plan_mode="story",search_rounds=3,plan_attempts=4,render_attempts=0,
+            plan_rejections=[record],recovery=[],rejected=[],searches=[])
+        self.assertIsInstance(blocker,mp.ReelBlocked)
+        self.assertIn("поисковых циклов 3",blocker.owner_message)
+        self.assertIn("связность сюжета 3",blocker.owner_message)
+        self.assertIn("Сцены не связаны",blocker.owner_message)
+        self.assertEqual(blocker.summary["plan_rejections"][0]["stage"],"plan_art")
+
+    def test_budget_exhaustion_raises_reel_blocked_with_summary(self):
+        files=self._video_files("budget",2)
+        runner=self._video_runner()
+        with patch.dict(os.environ,GITHUB_ACTIONS="true",GITHUB_REF_NAME="main"),patch.multiple(mp,
+            acquire_verified=Mock(return_value=(files,[])),
+            preflight=Mock(side_effect=mp.TokenBudgetExceeded("fixture budget")),
+            build_video_reel=Mock(),review_video=Mock(),review_reel_plan_art=Mock(),
+            luma_metrics=Mock(return_value={}),run_cli=Mock(),benchmark=Mock(return_value={}),
+            construct_receipt=Mock()):
+            with self.assertRaises(mp.ReelBlocked) as ctx:
+                mp.prepare_media(runner,900212,"fixture","Сделай рилс",dict(kind="video",
+                    concept="Подробная концепция для проверки",brand_connection="Подробная связь с проектом",
+                    stock_queries=["forest"],visual_title="Тихое утро"),"caption",{},self.root,validate_only=True)
+        summary=ctx.exception.summary
+        self.assertEqual(summary["stop_reason"],"budget")
+        self.assertEqual(summary["attempts"]["search_rounds"],1)
+        self.assertEqual(summary["attempts"]["plan_attempts"],1)
+        self.assertIn("исчерпан бюджет",ctx.exception.owner_message)
+
+    def test_montage_fallback_after_two_story_search_cycles(self):
+        first=self._video_files("montage-a",2)
+        second=self._video_files("montage-b",2)
+        allfiles=first+second
+        runner=self._video_runner()
+        plan_calls=[];search_calls=[];art_calls=[]
+        def acquire(*args,**kwargs):
+            search_calls.append(kwargs.get("search_round"))
+            return (first if len(search_calls)==1 else second),[]
+        def plan(*args,**kwargs):
+            plan_calls.append(kwargs)
+            by={i:dict(source_sha256=c.sha256,roles=["transition"],
+                        observation="Visible action fixture.") for i,c in enumerate(args[1])}
+            if len(plan_calls)<3:
+                raise mp.PlanReviewRejected("Предварительный художественный отбор: сцены не связаны",
+                    stage="plan_review",review={"decision":"reject","reason":"Сцены не связаны общей причиной."},
+                    inspections=by)
+            selected=[0,1]
+            pre=dict(feasible_plan="Атмосферный монтаж проверенных клипов для теста.",
+                     concept="Одна эмоция и видимое изменение состояния в проверенном материале.",
+                     brand_connection="Связь с продуктом через ощущение тишины и остановки.",
+                     edit_plan=[dict(weight=3,start_fraction=0),dict(weight=7,start_fraction=.5)],
+                     sequence_id="S1",causality_links=[{"link":"Видимый переход связывает два кадра.","strength":"strong"}])
+            return pre,{"reviewer_ref":"plan-fixture"},{i:by[i] for i in selected},list(range(len(args[1]))),selected
+        def art(*args,**kwargs):
+            art_calls.append(kwargs)
+            return ({"design_verdict":"pass","passed":True,"decision_stage":"plan"},{"plan_sha256":"m"*64})
+        def render(clips,path,*args,**kwargs):
+            path.write_text("export")
+            return dict(cut_times=[4],continuity={},editorial_timeline=[])
+        with patch.dict(os.environ,GITHUB_ACTIONS="true",GITHUB_REF_NAME="main"),patch.multiple(mp,
+            acquire_verified=acquire,build_video_reel=render,
+            review_video=Mock(return_value={"status":"pass"}),review_reel_plan_art=art,
+            preflight=plan,luma_metrics=Mock(return_value={}),run_cli=Mock(),benchmark=Mock(return_value={}),
+            construct_receipt=Mock(return_value=({},{},allfiles))):
+            out=mp.prepare_media(runner,900213,"fixture","Сделай рилс",dict(kind="video",
+                concept="Подробная концепция для проверки",brand_connection="Подробная связь с проектом",
+                stock_queries=["forest"],visual_title="Тихое утро"),"caption",{},self.root,validate_only=True)
+        self.assertEqual(search_calls,[0,1])
+        self.assertEqual([c.get("plan_mode") for c in plan_calls],["story","story","montage"])
+        self.assertEqual(art_calls[0]["plan_mode"],"montage")
+        self.assertEqual(out["production_stages"]["plan_mode"],"montage")
+        self.assertEqual(out["production_stages"]["stock_search_rounds"],2)
+        self.assertEqual(out["production_stages"]["plan_attempts"],3)
+        self.assertEqual(len(out["production_stages"]["plan_rejections"]),2)
+        self.assertTrue(any(r.get("action")=="montage_fallback" for r in out["production_stages"]["recovery"]))
+
     def test_plan_art_rejection_replans_instead_of_stopping(self):
         files=self._video_files("plan-art",4)
         runner=self._video_runner()
@@ -167,7 +245,7 @@ class Recovery(unittest.TestCase):
             construct_receipt=Mock(return_value=({},{},files))):
             out=mp.prepare_media(runner,900210,"fixture","Сделай рилс",dict(kind="video",
                 concept="Подробная концепция для проверки",brand_connection="Подробная связь с проектом",
-                stock_queries=["forest"]),"caption",{},self.root,validate_only=True)
+                stock_queries=["forest"],visual_title="Тихое утро"),"caption",{},self.root,validate_only=True)
         self.assertEqual(len(plan_calls),2)
         self.assertEqual(plan_calls[1]["excluded_sequences"],[[0,1]])
         self.assertIn("dramaturgy",plan_calls[1]["planning_feedback"])
@@ -215,7 +293,7 @@ class Recovery(unittest.TestCase):
             construct_receipt=Mock(return_value=({},{},first+second))):
             out=mp.prepare_media(runner,900211,"fixture","Сделай рилс",dict(kind="video",
                 concept="Подробная концепция для проверки",brand_connection="Подробная связь с проектом",
-                stock_queries=["forest"]),"caption",{},self.root,validate_only=True)
+                stock_queries=["forest"],visual_title="Тихое утро"),"caption",{},self.root,validate_only=True)
         self.assertEqual(search_calls,[0,1])
         self.assertEqual(len(plan_calls),2)
         self.assertEqual(set(plan_calls[1]["cached_inspections"]),{0,1})

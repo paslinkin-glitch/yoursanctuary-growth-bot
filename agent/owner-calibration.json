@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "318525818-owner-reject-318525819",
+      "date": "2026-12-18",
+      "kind": "video",
+      "task_id": 318525818,
+      "owner_feedback_task": 318525819,
+      "reviewer_scores": {
+        "meaning": 9,
+        "composition": 8,
+        "typography": null,
+        "realism": 9,
+        "color": 8,
+        "originality": 8,
+        "dramaturgy": 9,
+        "ending": 8
+      },
+      "weighted_score": 8.555555555555555,
+      "owner_verdict": "rejected",
+      "owner_feedback": "Не согласовано. 1. Использовать людей только славянской внешностью, русских 2. Сцены между собой не связаны, нет единого сюжета 3. Нет текста и типографики 4. Резкие склейки и переходы между видео.",
+      "missed": [
+        "causality_links",
+        "title_required",
+        "transition_continuity"
+      ],
+      "calibration": "Сцены женщины, чернил и гор визуально ритмичны, но не связаны видимым действием или изменением состояния. Не ставь dramaturgy 9 только за ритм и палитру: проверяй причинные связи, обязательный титр и мотивированность каждого перехода."
+    }
+  ]
+}

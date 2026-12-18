@@ -102,7 +102,7 @@ class Recovery(unittest.TestCase):
                 by[str(i)]={"observation":OBS,"source_sha256":c.sha256,"roles":["hook" if not i else "resolution"]}
             video=work/"test.mp4"
             meta=build_video_reel(paths,video,work/"edit",total_seconds=8,brand_line="")
-            resume=dict(prompt="Рилс 8 секунд",caption="A technical fixture.",catalog=exact_hash(mp.CAT),
+            resume=dict(prompt="Рилс 8 секунд без текста.",caption="A technical fixture.",catalog=exact_hash(mp.CAT),
                 uid=100001,restored=str(video),sha=exact_hash(video),meta=meta,candidates=items,by=by,
                 pre={k:OBS for k in ("concept","brand_connection","feasible_plan","catalog_comparison")},
                 selected=[0,1],pre_ref={"reviewer_ref":"fixture"},usable=[0,1],attempts=1,rounds=1,journal={})
@@ -114,7 +114,7 @@ class Recovery(unittest.TestCase):
             runner=Mock()
             runner.d1.pause_state.return_value={"paused":0};runner.started_at_ms=rr.time.time()*1000
             with patch.object(rr,"download_stock_file",side_effect=download),patch.object(mp,"CloudVisualReviewer",return_value=MockReviewer()),patch("reel_frame_recovery.ReelReviewer",return_value=MockReviewer()),patch.object(mp,"acquire_verified",side_effect=AssertionError("search")),patch.object(mp,"build_video_reel",side_effect=AssertionError("render")):
-                res=mp.prepare_media(runner,100002,"resume-test",resume["prompt"],dict(kind="video",concept=OBS,brand_connection=OBS),
+                res=mp.prepare_media(runner,100002,"resume-test",resume["prompt"],dict(kind="video",concept=OBS,brand_connection=OBS,visual_title="Тихое утро"),
                     resume["caption"],SimpleNamespace(checks={"ai_qa":{"model":"mock","score":9}}),work,
                     validate_only=True,resume=resume)
                 self.assertEqual(res["review"]["reviewed_sha256"],resume["sha"])
