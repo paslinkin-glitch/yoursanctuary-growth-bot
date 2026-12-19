@@ -42,6 +42,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert all(0<c.width<c.height and c.duration>=3 for c in selected)
         assert any(r["stage"]=="sources" and r["pass"] and r["sha256"]==[c.sha256 for c in selected] for r in receipt["astra_reviews"])
         print("QUALIFIED",[(c.provider,c.width,c.height,c.duration) for c in selected],flush=True)
+        print("Approved source pages",[c.page_url for c in selected],flush=True)
+        print("Astra observations",[r["observation"] for r in receipt["astra_reviews"] if r["pass"]],flush=True)
         assert len(selected)==3 and all(c.origin_verified and c.license_url for c in selected)
         assert receipt["astra_reviews"][-1]["pass"]
         print("Real stock, Astra source review, FFmpeg, technical and final visual review OK",flush=True)

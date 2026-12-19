@@ -73,7 +73,7 @@ def _art_signals(path, cuts):
     return {"measured":True,"flags":flags,"max_cut_luma_delta":round(jump,2),
             "end_dark_fraction":round(dark,3),"end_motion":round(motion,3)}
 
-def _rank_reels(candidates, count, queries, seconds, work, prompt, history=()):
+def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *, reviews=None):
     """Bounded ranking using stock labels and existing 9:16 samples, never a visual verdict."""
     if len(candidates) < count:
         return
@@ -83,6 +83,12 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=()):
             "the","and","with","slow","motion","video","beautiful","calm","quiet","atmosphere"}
     weights = _weights(history)
     topics = [words(q) for q in queries]
+    # A failed sequence is not a per-clip verdict. Prefer alternatives to
+    # recurring clips without blacklisting any shot on a group decision.
+    from collections import Counter
+    repeats = Counter(sha for r in (reviews or ()) if r["stage"]=="sources" and not r["pass"]
+                      for sha in r["sha256"])
+    chroma = []
     nature = words("sea ocean forest mountain mountains hills lake sunrise sunset field meadow sky beach landscape coast valley horizon woodland waterfall path river")
     detail = words("hand hands curtain curtains window coffee book cup closeup macro droplets detail ripples")
     portrait = words("portrait face selfie woman man girl boy model people iphone smartphone")
@@ -92,15 +98,19 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=()):
         tags = words(f"{c.title} {c.tags} {c.page_url.split('/')[-1]}")
         levels = []
         pixels = []
+        colors = []
         for index in (1, 2, 3):
             frame = work / f"source-{c.sha256[:10]}-{index}.jpg"
             if frame.is_file():
                 with Image.open(frame) as im:
                     sample = im.convert("L").resize((36,64))
+                    if reviews is not None:
+                        colors.append(ImageStat.Stat(im.resize((36,64)).convert("YCbCr")).mean[1:])
                     pixels.append(sample.tobytes())
                     levels.append(ImageStat.Stat(sample).mean[0])
+        chroma.append(colors)
         match = [min(3,len(tags & q)) for q in topics]
-        base = 3 * max(match,default=0)
+        base = 3 * max(match,default=0) - 4 * repeats[c.sha256]
         if tags & portrait and not requested_person:
             base -= 6 + min(3,weights["portrait_overlap"])
         if levels and max(levels) < 32:
@@ -128,6 +138,10 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=()):
                         value -= weights["still_end"]
                 if seq:
                     previous, light, _, _, _ = rows[seq[-1]]
+                    if chroma[seq[-1]] and chroma[j]:
+                        # Average chrominance near the cut, independent of luma.
+                        delta = sum(abs(a-b) for a,b in zip(chroma[seq[-1]][-1],chroma[j][0]))
+                        value -= min(24, delta * .65)
                     value += min(3, len(tags & previous))
                     if light and levels:
                         value -= abs(light[-1]-levels[0])/30 * (1 + .4*weights["light_jump"])
@@ -262,14 +276,14 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 if not new_hashes:
                     continue
                 topics=used_queries
-            choices = (_rank_reels(candidates,count,topics,seconds,work,prompt,history)
+            choices = (_rank_reels(candidates,count,topics,seconds,work,prompt,history,reviews=art_reviews if hybrid else None)
                        if kind=="video" else ((pair,None) for pair in itertools.combinations(candidates,count)))
             if rev:
                 gate_assert([c.sha256 for c in candidates]==[v["sha256"] for v in parent["sources"]],"Не удалось восстановить исходники")
                 choices=[(tuple(candidates),None)]
             elif kind=="video" and round_no==2 and not shot_count(prompt) and 2<=len(candidates)<count:
                 count=len(candidates)
-                choices=_rank_reels(candidates,count,topics,seconds,work,prompt,history)
+                choices=_rank_reels(candidates,count,topics,seconds,work,prompt,history,reviews=art_reviews if hybrid else None)
             round_reviews=0
             for choice,rank_score in choices:
                 key=tuple(sorted(c.sha256 for c in choice))

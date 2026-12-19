@@ -55,3 +55,57 @@ class StockTests(unittest.TestCase):
         self.assertTrue(portrait_clip(720,1280,3))
         for meta in [(720,720,4),(0,1080,4),(1280,720,8),(720,1280,2.99),(720,1280,float("nan"))]:
             self.assertFalse(portrait_clip(*meta))
+
+    def test_rejected_first_batch_reaches_broader_search(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import manual_media_preview as preview
+        import astra_reels
+        runner = Mock()
+        runner.router.complete.return_value.text = '["misty lake","foggy shore","lake reflections"]'
+        exact = ["morning lake mist","morning lake fog","dawn lake fog"]
+        route = {"kind":"video","stock_queries":exact,"_card":{"id":"fixture"}}
+        def clip(idx):
+            return SimpleNamespace(sha256=str(idx),local_path=str(idx),page_url="p"+str(idx),
+                download_url="d"+str(idx),license_url="license",origin_verified=True,
+                author="author",ai_generated=False,width=720,height=1280,duration=5,
+                title="misty lake",tags="fog")
+        batches = [([clip(i) for i in range(4)],[]),([clip(4),clip(5)],[])]
+        acquire = Mock(side_effect=batches)
+        class ReachedSecondReview(Exception):
+            pass
+        reject = {"pass":False,"observation":"wrong scene"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            catalog = root/"catalog.json"
+            catalog.write_text('{"entries":[]}')
+            with patch.multiple(preview, CAT=catalog,REPORTS=root,checkpoint=Mock(),run_cli=Mock(),
+                    text_gate_passed=lambda qa: True,exact_hash=str,source_view=Mock(),
+                    env={"GITHUB_ACTIONS":"true","GITHUB_REF_NAME":"main","YS_ASTRA_REELS":"1"}.get,
+                    resolve_video_typography=lambda *args: ("","",{"required":False}),
+                    acquire_verified=acquire), patch.object(astra_reels,"sources",
+                    side_effect=[reject,reject,ReachedSecondReview]) as reviews:
+                with self.assertRaises(ReachedSecondReview):
+                    preview.prepare_manual_preview(runner,0,"fixture","3 плана, 8 секунд",route,"",None,root)
+                self.assertEqual(acquire.call_args_list[0].args[1],exact)
+                self.assertEqual(acquire.call_args_list[1].args[1],["misty lake","foggy shore","lake reflections"])
+                self.assertTrue({"4","5"} & {c.sha256 for c in reviews.call_args.args[1]})
+
+    def test_consistent_palette_preferred(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from PIL import Image
+        from manual_media_preview import _rank_reels
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clips = []
+            for idx,color in enumerate(["#cc77dd","#858b90","#898d8f","#878b8d"]):
+                clips.append(SimpleNamespace(sha256=str(idx),duration=5, title="fog lake",
+                                             tags="",page_url=""))
+                for j in (1,2,3):
+                    Image.new("RGB",(36,64),color).save(root/f"source-{idx}-{j}.jpg")
+            best,_ = next(_rank_reels(clips,3,["fog lake"],8,root,"lake",reviews=[]))
+            self.assertNotIn(clips[0],best)
