@@ -143,8 +143,8 @@ class ProviderVariantTests(unittest.TestCase):
     def test_coverr_uses_mp4download_instead_of_preview_and_filters_ai(self):
         hits = [
             {"slug": "real-walk", "title": "Morning walk", "isAiGenerated": False,
-             "isVertical": False, "duration": "12.4", "aspectRatio": "16:9",
-             "maxWidth": 1920, "maxHeight": 1080, "tags": ["walking", "city"],
+             "isVertical": True, "duration": "12.4", "aspectRatio": "9:16",
+             "maxWidth": 1080, "maxHeight": 1920, "tags": ["walking", "city"],
              "urls": {"mp4Download": "https://cdn.coverr.co/videos/real-walk/1080p.mp4?download=true",
                       "mp4": "https://cdn.coverr.co/videos/real-walk/1080p.mp4",
                       "mp4Preview": "https://cdn.coverr.co/videos/real-walk/360p.mp4"}},
@@ -167,9 +167,9 @@ class ProviderVariantTests(unittest.TestCase):
         candidate = found[0]
         self.assertEqual(candidate.download_url, "https://cdn.coverr.co/videos/real-walk/1080p.mp4?download=true")
         self.assertNotIn("360p", candidate.download_url)
-        self.assertEqual((candidate.width, candidate.height), (1920, 1080))
+        self.assertEqual((candidate.width, candidate.height), (1080, 1920))
         self.assertEqual(candidate.duration, 12.4)
-        self.assertEqual(candidate.orientation, "landscape")
+        self.assertEqual(candidate.orientation, "portrait")
         self.assertEqual(candidate.page_url, "https://coverr.co/videos/real-walk")
         self.assertTrue(candidate.origin_verified)
         self.assertFalse(candidate.ai_generated)

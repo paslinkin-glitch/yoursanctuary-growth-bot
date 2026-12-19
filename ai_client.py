@@ -184,6 +184,8 @@ class TokenBudgetTracker:
             "daily_token_budget": int(self.daily_budget),
             "remaining_daily_tokens": self.remaining_daily_tokens(),
             "calls": len(self.history),
+            "reserved_usd": round(getattr(self,"reserved_usd",0.0),6),
+            "estimated_openai_usd": round(sum((e["prompt_tokens"]*(8 if e["model"]=="gpt-6.3-astra" else .4)+e["completion_tokens"]*(40 if e["model"]=="gpt-6.3-astra" else 1.6))/1_000_000 for e in self.history if e["provider"]=="openai"),6),
             "stage_totals": by_stage,
             "breakdown": list(self.history),
         }
@@ -400,6 +402,8 @@ class ModelRouter:
         if role not in self.max_tokens_map:
             raise ValueError(f"Неизвестная роль маршрутизатора: {role}")
         max_tok = self.max_tokens_map[role]
+        if env("YS_ASTRA_REELS") == "1" and self.openai_key and role == "qa_text":
+            return "openai", "gpt-4.1-mini", max_tok
         if role == "qa_vision":
             if self.openai_key:
                 model = self.vision_model if "gpt" in self.vision_model.lower() else "gpt-4o-mini"
@@ -440,7 +444,13 @@ class ModelRouter:
             "max_tokens": max_tokens,
             "stream": False,
         }
-        if not any(tag in model.lower() for tag in ("reasoner", "o1", "o3", "o4")):
+        astra = model == "gpt-6.3-astra"
+        hybrid = env("YS_ASTRA_REELS") == "1" and provider == "openai"
+        if astra:
+            payload.pop("max_tokens")
+            payload["max_completion_tokens"] = max_tokens
+            payload["reasoning_effort"] = "low"
+        if not astra and not any(tag in model.lower() for tag in ("reasoner", "o1", "o3", "o4")):
             payload["temperature"] = temperature
         if response_json and provider == "openai":
             payload["response_format"] = {"type": "json_object"}
@@ -451,7 +461,25 @@ class ModelRouter:
             "Accept": "application/json",
         }
         last_error = ""
-        for attempt in range(2):
+        if hybrid:
+            # Conservative reservation before dispatch: UTF-8 text bytes + image token allowance.
+            # Account-level credits remain the final limit; do not retry a possibly billed request.
+            rates = {"gpt-6.3-astra": (8,40), "gpt-4.1-mini": (.4,1.6)}
+            if model not in rates:
+                raise DeepSeekError("Модель вне установленного бюджета")
+            inp, out = rates[model]
+            units = 64
+            for m in messages:
+                c = m["content"]
+                units += len(c.encode("utf-8")) if isinstance(c,str) else sum(
+                    len(p.get("text","").encode("utf-8")) if p["type"]=="text" else 4096 for p in c)
+                units += 16
+            reserve = (units*inp + max_tokens*out)/1_000_000
+            spent = getattr(self.tracker,"reserved_usd",0.0)
+            if spent + reserve > .60 or self.tracker.daily_used_start*40/1_000_000 + spent + reserve > 1.25:
+                raise TokenBudgetExceeded("Достигнут денежный резерв запуска ($0.60) или суток ($1.25)")
+            self.tracker.reserved_usd = spent + reserve
+        for attempt in range(1 if hybrid else 2):
             try:
                 response = self.session.post(
                     f"{base_url}/chat/completions",
@@ -461,7 +489,7 @@ class ModelRouter:
                 )
             except requests.RequestException as exc:
                 last_error = str(exc)
-                if attempt == 0:
+                if attempt == 0 and not hybrid:
                     time.sleep(2)
                     continue
                 raise DeepSeekError(f"{provider} сеть недоступна: {last_error}") from None
@@ -471,7 +499,7 @@ class ModelRouter:
                 raise DeepSeekError(f"{provider} недостаточно средств (402)")
             if response.status_code == 429 or response.status_code >= 500:
                 last_error = f"HTTP {response.status_code}"
-                if attempt == 0:
+                if attempt == 0 and not hybrid:
                     time.sleep(3)
                     continue
                 raise DeepSeekError(f"{provider} временно недоступен: {last_error}") from None
@@ -494,6 +522,15 @@ class ModelRouter:
             )
             if not content:
                 raise DeepSeekError(f"{provider} вернул пустой ответ")
+            if hybrid:
+                # Settle only a complete metered response. Keep the full reservation
+                # on missing usage, network errors and ambiguous billing.
+                bill = data.get("usage") or {}
+                counts = [bill.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")]
+                if (all(type(n) is int and n > 0 for n in counts)
+                        and counts[0] + counts[1] == counts[2]):
+                    actual = (counts[0] * inp + counts[1] * out) / 1_000_000
+                    self.tracker.reserved_usd = spent + actual
             return AIResult(text=content, usage=usage)
         raise DeepSeekError(last_error or f"{provider} не ответил")
 
@@ -635,7 +672,7 @@ class ModelRouter:
         if provider == "openai":
             user_content: List[Dict[str, Any]] = [{"type": "text", "text": user_prompt}]
             for mime, b64 in encoded:
-                user_content.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}", "detail": "low"}})
+                user_content.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}", "detail": "high" if model == "gpt-6.3-astra" else "low"}})
             return self._call_openai_compat(
                 base_url=self.openai_base,
                 api_key=self.openai_key,

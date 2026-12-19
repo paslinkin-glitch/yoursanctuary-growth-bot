@@ -12,6 +12,7 @@ import html
 import ipaddress
 import json
 import logging
+import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -87,12 +88,41 @@ class StockCandidate:
     origin_verified: bool = False
     orientation: str = ""
     ai_generated: bool = False
+    author_id: str = ""
+    collection_id: str = ""
+
+
+def stock_group_keys(candidate):
+    """Provider-scoped real creator/collection metadata, not the platform name."""
+    provider=str(getattr(candidate,"provider","") or "").casefold()
+    if not provider:return set()
+    keys=set()
+    author_id=str(getattr(candidate,"author_id","") or "").strip().casefold()
+    author=str(getattr(candidate,"author","") or "").strip().casefold()
+    collection=str(getattr(candidate,"collection_id","") or "").strip().casefold()
+    if author_id and author_id!=provider:keys.add((provider,"author_id",author_id))
+    elif author and author not in {provider,"unknown","anonymous","n/a","none"}:keys.add((provider,"author",author))
+    if collection and collection not in {provider,"unknown","n/a","none"}:keys.add((provider,"collection",collection))
+    return keys
+
+def _creator_metadata(value):
+    if isinstance(value,dict):
+        return str(value.get("name") or value.get("username") or ""),str(value.get("id") or value.get("@id") or "")
+    return (value,"") if isinstance(value,str) else ("","")
+
+def _collection_metadata(value):
+    ident=value.get("collectionId") or value.get("collection_id")
+    return str(ident) if isinstance(ident,(str,int)) and not isinstance(ident,bool) else ""
 
 
 @dataclass
 class StockSearchResult:
     candidates: List[StockCandidate] = field(default_factory=list)
     search_log: List[Dict[str, Any]] = field(default_factory=list)
+
+
+def portrait_clip(width, height, duration):
+    return 0 < width < height and math.isfinite(duration) and duration >= MIN_VIDEO_DURATION
 
 
 def video_orientation(width: int, height: int) -> str:
@@ -285,6 +315,7 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
         quality = _url_quality(download_url, "mixkit")
         width, height = _quality_dimensions(quality, card.get("width", 0), card.get("height", 0))
         duration = parse_video_duration(video.get("duration"))
+        creator,creator_id=_creator_metadata(video.get("creator") or video.get("author"))
         out.append(
             StockCandidate(
                 provider="mixkit",
@@ -293,18 +324,20 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
                 page_url=page_url,
                 download_url=download_url,
                 license_name=license_name,
-                author="mixkit",
+                author=creator or "mixkit",
+                author_id=creator_id,
+                collection_id=_collection_metadata(video),
                 width=width,
                 height=height,
                 duration=duration,
-                tags=str(query),
+                tags=title,
                 origin_verified=True,
                 orientation=video_orientation(width, height),
                 ai_generated=False,
             )
         )
         seen.add(item_id)
-        if len(out) >= 8:
+        if len(out) >= 32:
             break
     return out
 
@@ -352,7 +385,12 @@ def _coverr_candidates_from_html(html_text: str, query: str, license_name: str) 
                 aw, ah = (int(part) for part in aspect.split(":", 1))
             width, height = _quality_dimensions(quality, aw, ah)
         duration = parse_video_duration(hit.get("duration"))
-        orientation = "portrait" if hit.get("isVertical") is True else video_orientation(width, height)
+        if hit.get("isVertical") is False or width > height or (0 < duration < MIN_VIDEO_DURATION):
+            continue
+        if height <= width and hit.get("isVertical") is not True:
+            continue
+        orientation = "portrait"
+        creator,creator_id=_creator_metadata(hit.get("creator") or hit.get("author") or hit.get("user"))
         out.append(
             StockCandidate(
                 provider="coverr",
@@ -361,7 +399,9 @@ def _coverr_candidates_from_html(html_text: str, query: str, license_name: str) 
                 page_url=page_url,
                 download_url=download_url,
                 license_name=license_name,
-                author="Coverr",
+                author=creator or "Coverr",
+                author_id=creator_id,
+                collection_id=_collection_metadata(hit),
                 width=width,
                 height=height,
                 duration=duration,
@@ -585,7 +625,7 @@ class StockAggregator:
             "q": query,
             "safesearch": "true",
             "order": "popular",
-            "per_page": 40 if kind=="photo" else 20,
+            "per_page": 40 if kind=="photo" else 100,
         }
         if kind == "photo":
             params["image_type"] = "photo"
@@ -614,7 +654,7 @@ class StockAggregator:
                 dl = str(stream.get("url") or "")
                 w, h = int(stream.get("width") or 0), int(stream.get("height") or 0)
                 dur = float(hit.get("duration") or 0)
-                if not dl or max(w, h) < 720 or dur < 3.0:
+                if not dl or h < 720 or not portrait_clip(w,h,dur):
                     continue
             if self._is_excluded(page_url, dl):
                 continue
@@ -632,6 +672,8 @@ class StockAggregator:
                     download_url=dl,
                     license_name="Pixabay Content License",
                     author=str(hit.get("user") or ""),
+                    author_id=str(hit.get("user_id") or ""),
+                    collection_id=_collection_metadata(hit),
                     width=w,
                     height=h,
                     duration=dur,
@@ -649,7 +691,7 @@ class StockAggregator:
         endpoint = "https://api.pexels.com/v1/search" if kind == "photo" else "https://api.pexels.com/videos/search"
         resp = self.session.get(
             endpoint,
-            params={"query": query, "per_page": 30, **({"orientation":"portrait"} if kind=="photo" else {})},
+            params={"query": query, "per_page": 30, "orientation": "portrait"},
             headers={"Authorization": self.pexels_key, "User-Agent": USER_AGENT},
             timeout=(8, 25),
         )
@@ -690,7 +732,8 @@ class StockAggregator:
                     continue
                 files = [f for f in (item.get("video_files") or []) if f.get("file_type") == "video/mp4" and f.get("link")]
                 files.sort(key=lambda f: (abs(int(f.get("height") or 0) - 1920), -int(f.get("width") or 0)))
-                picked = next((f for f in files if max(int(f.get("width") or 0), int(f.get("height") or 0)) >= 720
+                picked = next((f for f in files if portrait_clip(int(f.get("width") or 0), int(f.get("height") or 0), dur)
+                               and int(f.get("height") or 0) >= 720
                                and reel_pixels(int(f.get("width") or 0), int(f.get("height") or 0)) >= MIN_VIDEO_SHORT_SIDE), None)
                 if not picked:
                     continue
@@ -704,11 +747,13 @@ class StockAggregator:
                     StockCandidate(
                         provider="pexels",
                         kind="video",
-                        title=query,
+                        title=page_url.rstrip("/").split("/")[-1].replace("-", " ") or query,
                         page_url=page_url or dl,
                         download_url=dl,
                         license_name="Pexels License",
                         author=str(user.get("name") or ""),
+                        author_id=str(user.get("id") or ""),
+                        collection_id=_collection_metadata(item),
                         origin_verified=True,
                         width=w,
                         height=h,
@@ -880,7 +925,7 @@ class StockAggregator:
     def _search_public_video_catalog(self, provider_id: str, query: str) -> List[StockCandidate]:
         tokens = re.findall(r"[a-z0-9]+", query.lower())
         stop = {"a", "an", "the", "on", "in", "at", "of", "and", "or", "with", "for", "to", "by", "from"}
-        fillers = {"calm", "quiet", "minimalist", "warm", "empty", "dark", "soft", "slow", "gentle", "peaceful", "misty"}
+        fillers = {"calm", "quiet", "minimalist", "warm", "empty", "dark", "soft", "slow", "gentle", "peaceful"}
         meaningful = [t for t in tokens if t not in stop and t not in fillers]
         if not meaningful:
             meaningful = [t for t in tokens if t not in stop]
@@ -892,7 +937,7 @@ class StockAggregator:
                 "license": "Mixkit Stock Video Free License",
             },
             "coverr": {
-                "url": f"https://coverr.co/s?q={quote_plus(query)}",
+                "url": f"https://coverr.co/s?q={quote_plus(query)}&orientation=vertical",
                 "pattern": r"https://cdn\.coverr\.co/videos/[A-Za-z0-9/_-]+\.mp4",
                 "license": "Coverr Free License",
             },
@@ -1112,4 +1157,5 @@ class StockAggregator:
             if len(acquired) >= limit:
                 break
         return acquired, logs
+
 
