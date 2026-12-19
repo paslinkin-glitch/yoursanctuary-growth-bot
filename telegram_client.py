@@ -66,8 +66,10 @@ class TelegramAPI:
             raise TelegramError("TG_BOT_TOKEN не задан")
         url = f"{self.base_url}/{method}"
         last_error = ""
-        # Never retry an ambiguous write: Telegram has no send idempotency key.
-        attempts = 1 if method in {"sendPhoto", "sendMessage", "copyMessage", "sendVideo", "sendMediaGroup", "sendDocument", "createChatInviteLink"} else 3
+        # Retry document uploads only on safe connect timeouts or explicit rate limits.
+        # Never retry ambiguous writes: Telegram has no send idempotency key.
+        write = method in {"sendPhoto", "sendMessage", "copyMessage", "sendVideo", "sendMediaGroup", "sendDocument", "createChatInviteLink"}
+        attempts = 4 if method == "sendDocument" else (1 if write else 3)
         for attempt in range(attempts):
             try:
                 response = self.session.post(
@@ -78,8 +80,8 @@ class TelegramAPI:
                 )
             except requests.RequestException as exc:
                 last_error = self._redact(str(exc))
-                if attempt + 1 < attempts:
-                    time.sleep(2 + attempt * 2)
+                if attempt + 1 < attempts and (not write or isinstance(exc, requests.ConnectTimeout)):
+                    time.sleep((5, 15, 30)[attempt] if write else 2 + attempt * 2)
                     continue
                 raise TelegramError(f"Сеть Telegram недоступна: {last_error}", code="network_error", network_type=type(exc).__name__) from None
 
@@ -100,7 +102,7 @@ class TelegramAPI:
             if retry_after and attempt + 1 < attempts:
                 time.sleep(min(int(retry_after) + 1, 30))
                 continue
-            if response.status_code >= 500 and attempt + 1 < attempts:
+            if not write and response.status_code >= 500 and attempt + 1 < attempts:
                 time.sleep(3 + attempt * 2)
                 continue
             raise TelegramError(f"{method}: {description}", code="api_rejected", http_status=response.status_code, api_code=data.get("error_code") if type(data.get("error_code")) is int else None)
@@ -330,7 +332,7 @@ class TelegramAPI:
             payload["reply_markup"]=json.dumps(reply_markup,ensure_ascii=False)
         # Must be invoked only after the full gate; sendDocument preserves the original.
         try:
-            res=self.api_call("sendDocument",payload,files={"document":(p.name,data,"application/octet-stream")},timeout=100)
+            res=self.api_call("sendDocument",payload,files={"document":(p.name,data,"application/octet-stream")},timeout=120)
         except Exception as exc:
             if isinstance(exc, TelegramError): exc.delivery_stage = "send_document"
             log.error("TELEGRAM_DELIVERY_FAILURE %s", delivery_diagnostic(exc, "send_document"))
