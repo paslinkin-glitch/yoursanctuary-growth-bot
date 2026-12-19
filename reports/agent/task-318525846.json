@@ -1,0 +1,375 @@
+{
+  "update_id": 318525846,
+  "draft_id": "d318525846_20ce943e",
+  "prompt": "Не согласовано. Изображение не соотвествует описанию",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "minimalist light shadow",
+      "calm misty nature",
+      "quiet interior architecture"
+    ],
+    "visual_title": "",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "",
+    "brand_connection": ""
+  },
+  "tokens_used": 8080,
+  "run_tokens_used": 8080,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1942,
+    "draft": 2959,
+    "rewrite": 1488,
+    "qa_text": 1691
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1907,
+      "completion_tokens": 35,
+      "total_tokens": 1942,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1547,
+      "completion_tokens": 47,
+      "total_tokens": 1594,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1455,
+      "completion_tokens": 33,
+      "total_tokens": 1488,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1631,
+      "completion_tokens": 60,
+      "total_tokens": 1691,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1334,
+      "completion_tokens": 31,
+      "total_tokens": 1365,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 121
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 8,
+        "issues": [],
+        "tokens": 1691,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          97,
+          235,
+          244
+        ],
+        "edge_energy": 9.73,
+        "bytes": 900560
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "351abb25df25ac6856c158b99ff19226aadae1d16e4b0b2352ac67e128f857b1",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/vase-flowers-bouquet-nature-spring-8496315/",
+      "license": "Pixabay Content License",
+      "author": "JohnyVid",
+      "sha256": "a90c8a9f38d42bb199a01021545f93223175bf58b93f9be49fbfcc07fa75b5e3"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "minimalist light shadow",
+      "search_url": "https://pixabay.com/images/search/?q=minimalist+light+shadow",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/vase-flowers-bouquet-nature-spring-8496315/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "a90c8a9f38d42bb199a01021545f93223175bf58b93f9be49fbfcc07fa75b5e3"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "minimalist light shadow",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=minimalist+light+shadow",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm misty nature",
+      "search_url": "https://pixabay.com/images/search/?q=calm+misty+nature",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/reflection-nature-two-toned-water-1122492/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e39499d9c26024b961b5c4a64347e63c8b7beb930289c303470ae41e2b5d02f9"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm misty nature",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+misty+nature",
+      "completed": true,
+      "observation": "Official API returned 15 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Morning_at_Malaysian_Lake.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Waterfall_in_Iceland_(Unsplash).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Calm_Lake_Matheson_with_mist_at_sunrise.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Morning_Sunrise_Lake_Andes_National_Wildlife_Refuge_South_Dakota_(54117992032).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Morning_Sunrise_Lake_Andes_National_Wildlife_Refuge_South_Dakota_(54118843636).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Morning_Sunrise_Lake_Andes_National_Wildlife_Refuge_South_Dakota_(54118849131).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:The_future_remains_to_be_seen._-_Flickr_-_simon_berger.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Pine_Forest_Landscape_in_the_Hills_of_Jammu_and_Kashmir.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:C%C3%A1vado_river_estuary_under_a_cloudy_sky_near_Esposende,_Braga,_Portugal,_January_2024_(53523678148).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Landscape_of_Bangladesh.%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6%E0%A7%87%E0%A6%B0_%E0%A6%AA%E0%A7%8D%E0%A6%B0%E0%A6%BE%E0%A6%95%E0%A7%83%E0%A6%A4%E0%A6%BF%E0%A6%95_%E0%A6%A6%E0%A7%83%E0%A6%B6%E0%A7%8D%E0%A6%AF.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Ricketts_Glen_State_Park_-_Flickr_-_jasonb42882.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Kinigi,_Ruanda_(32445249318).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:DSCF0754_Two_people_sit_among_rocky_shoreline_boulders_-_one_crouched_taking_a_photo_while_the_other_points_out_toward_the_calm_water.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Photographers_expand_horizons_in_2010_Army_Digital_Photography_Contest_110311_(5515332342).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Staw_Borki,_Katowice.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet interior architecture",
+      "search_url": "https://pixabay.com/images/search/?q=quiet+interior+architecture",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/graveyard-jewish-jewish-cemetery-2206571/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "da9c475915c45569fbab9912b09569e14e38aeff7c837b6c594ab02273c5dc5e"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet interior architecture",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+interior+architecture",
+      "completed": true,
+      "observation": "Official API returned 17 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 412
+}
