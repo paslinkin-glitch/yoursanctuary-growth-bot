@@ -20,7 +20,7 @@ import atexit
 atexit.register(lambda: print("Run estimate USD",router.tracker.summary()["estimated_openai_usd"],flush=True))
 runner=SimpleNamespace(router=router,stock=StockAggregator(),
     d1=SimpleNamespace(pause_state=lambda:{"paused":0}))
-prompt="Подготовь атмосферный рилс 8 секунд, 3 плана. Сюжет: утренний туман над озером. Естественное камерное видео, мягкая смена состояния. Титр: «Там, где тише». Без публикации."
+prompt="Подготовь атмосферный рилс 8 секунд, 3 плана. Сюжет: утренний туман над озером. Естественное камерное видео, мягкая смена состояния. Без титров. Без публикации."
 route=classify_prompt(prompt,router)
 assert route["kind"]=="video"
 card=choose(prompt,route,REPORTS_DIR)
@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
         path,meta,selected,logs,receipt_path,_,technical=preview.prepare_manual_preview(runner,9999999999999,"astra-qualification",prompt,route,caption,text_qa,Path(tmp))
         receipt=json.loads(receipt_path.read_text())
         assert receipt["artifact_sha256"]==exact_hash(path)
-        assert meta["selection"]["title"]=="Там, где тише"
+        assert not meta["selection"]["title"] and not meta["selection"]["subtitle"]
         assert receipt["technical_passed"] and receipt["visual_review"]=="astra_sampled_frames_passed"
         assert receipt["publication_authorized"] is False
         assert len(selected)==len({c.sha256 for c in selected})==3

@@ -90,6 +90,7 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
     repeats = Counter(sha for r in (reviews or ()) if r["stage"]=="sources" and not r["pass"]
                       for sha in r["sha256"])
     chroma = []
+    contrasts = []
     mist = reviews is not None and re.search(r"(?i)туман|дымк|\b(?:fog|mist)(?:gy|y)?\b",prompt)
     nature = words("sea ocean forest mountain mountains hills lake sunrise sunset field meadow sky beach landscape coast valley horizon woodland waterfall path river")
     detail = words("hand hands curtain curtains window coffee book cup closeup macro droplets detail ripples")
@@ -101,6 +102,7 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
         levels = []
         pixels = []
         colors = []
+        contrast = []
         haze_scores = []
         for index in (1, 2, 3):
             frame = work / f"source-{c.sha256[:10]}-{index}.jpg"
@@ -110,6 +112,7 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
                     if reviews is not None:
                         stats = ImageStat.Stat(im.resize((36,64)).convert("YCbCr"))
                         colors.append(stats.mean[1:])
+                        contrast.append(stats.stddev[0])
                         if mist:
                             # Diffuse light and muted colors are useful hints for mist.
                             # Never treat these measurements as a visual approval.
@@ -118,6 +121,7 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
                     pixels.append(sample.tobytes())
                     levels.append(ImageStat.Stat(sample).mean[0])
         chroma.append(colors)
+        contrasts.append(contrast)
         match = [min(3,len(tags & q)) for q in topics]
         base = 3 * max(match,default=0) - 4 * repeats[c.sha256]
         if reviews is not None:
@@ -168,6 +172,7 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
                         # Average chrominance near the cut, independent of luma.
                         delta = sum(abs(a-b) for a,b in zip(chroma[seq[-1]][-1],chroma[j][0]))
                         value -= min(24, delta * .65)
+                        value -= min(15,abs(contrasts[seq[-1]][-1]-contrasts[j][0])*.4)
                     value += min(3, len(tags & previous))
                     if light and levels:
                         value -= abs(light[-1]-levels[0])/30 * (1 + .4*weights["light_jump"])
