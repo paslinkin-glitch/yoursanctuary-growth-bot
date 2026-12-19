@@ -1,0 +1,326 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "e9e9f899006f4f20fa81a1ac5fae43c954dd601059b522fd7d1b14a494f35606",
+  "update_id": 318525849,
+  "draft_id": "d318525849_e366cee9",
+  "kind": "photo",
+  "caption": "Вечерний свет мягко скользит по поверхности воды, оставляя на берегу тени, которые скоро растворятся в темноте. В этом тихом моменте — целая история, которую не нужно рассказывать словами.",
+  "technical_checks": {
+    "technical": {
+      "width": 1080,
+      "height": 1350,
+      "luma_p10_p50_p90": [
+        44,
+        114,
+        176
+      ],
+      "edge_energy": 10.45,
+      "bytes": 1890171
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    }
+  },
+  "editorial_direction": "",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525849_e366cee9.png",
+    "width": 1080,
+    "height": 1350,
+    "title_bbox_pct": [
+      23.2407,
+      13.037,
+      68.1481,
+      14.7407
+    ],
+    "crop_anchor": "center",
+    "color_grade": "muted",
+    "type_layout": "upper_right",
+    "authored_title": "Шёпот утренней росы",
+    "authored_subtitle": "",
+    "authored_brand": "",
+    "layout_revision": 0,
+    "text_boxes_px": [
+      [
+        251,
+        176,
+        987,
+        274
+      ],
+      [
+        251,
+        301,
+        470,
+        375
+      ]
+    ],
+    "text_contrast_p10": [
+      4.68,
+      4.66
+    ],
+    "source_width": 853,
+    "source_height": 1280,
+    "bytes": 1890171,
+    "sha256": "e9e9f899006f4f20fa81a1ac5fae43c954dd601059b522fd7d1b14a494f35606"
+  },
+  "searches": [
+    {
+      "provider": "pixabay",
+      "query": "minimalist light shadow",
+      "search_url": "https://pixabay.com/images/search/?q=minimalist+light+shadow",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/vase-flowers-bouquet-nature-spring-8496315/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/photos/stair-concrete-architecture-6517489/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "5ee9584db9e6fd60af0c59a570bd658618bd98f756e5a0c59717a77cbeabfbf1"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "minimalist light shadow",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=minimalist+light+shadow",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "minimalist light shadow"
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm misty nature",
+      "search_url": "https://pixabay.com/images/search/?q=calm+misty+nature",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/reflection-nature-two-toned-water-1122492/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e39499d9c26024b961b5c4a64347e63c8b7beb930289c303470ae41e2b5d02f9"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm misty nature",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+misty+nature",
+      "completed": true,
+      "observation": "Official API returned 15 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Morning_at_Malaysian_Lake.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Waterfall_in_Iceland_(Unsplash).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Calm_Lake_Matheson_with_mist_at_sunrise.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Morning_Sunrise_Lake_Andes_National_Wildlife_Refuge_South_Dakota_(54117992032).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Morning_Sunrise_Lake_Andes_National_Wildlife_Refuge_South_Dakota_(54118843636).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Misty_Morning_Sunrise_Lake_Andes_National_Wildlife_Refuge_South_Dakota_(54118849131).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:The_future_remains_to_be_seen._-_Flickr_-_simon_berger.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Pine_Forest_Landscape_in_the_Hills_of_Jammu_and_Kashmir.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:C%C3%A1vado_river_estuary_under_a_cloudy_sky_near_Esposende,_Braga,_Portugal,_January_2024_(53523678148).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Landscape_of_Bangladesh.%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6%E0%A7%87%E0%A6%B0_%E0%A6%AA%E0%A7%8D%E0%A6%B0%E0%A6%BE%E0%A6%95%E0%A7%83%E0%A6%A4%E0%A6%BF%E0%A6%95_%E0%A6%A6%E0%A7%83%E0%A6%B6%E0%A7%8D%E0%A6%AF.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Ricketts_Glen_State_Park_-_Flickr_-_jasonb42882.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Kinigi,_Ruanda_(32445249318).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:DSCF0754_Two_people_sit_among_rocky_shoreline_boulders_-_one_crouched_taking_a_photo_while_the_other_points_out_toward_the_calm_water.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Photographers_expand_horizons_in_2010_Army_Digital_Photography_Contest_110311_(5515332342).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Staw_Borki,_Katowice.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm misty nature"
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet interior architecture",
+      "search_url": "https://pixabay.com/images/search/?q=quiet+interior+architecture",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/graveyard-jewish-jewish-cemetery-2206571/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "da9c475915c45569fbab9912b09569e14e38aeff7c837b6c594ab02273c5dc5e"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet interior architecture",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+interior+architecture",
+      "completed": true,
+      "observation": "Official API returned 17 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet interior architecture"
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/stair-concrete-architecture-6517489/",
+      "download_url": "https://pixabay.com/get/g969083ed35e74bf9e3658af290ff7f5a8b5a0ca8bcfbce142e89a807f41db6de6ecf5edf509f8ae2112a24759959b4e34f941a414acb3096c4ca165dd405cd79_1280.jpg",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "BeJan",
+      "sha256": "5ee9584db9e6fd60af0c59a570bd658618bd98f756e5a0c59717a77cbeabfbf1"
+    }
+  ]
+}
