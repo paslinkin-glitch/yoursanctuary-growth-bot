@@ -130,3 +130,7 @@ class StockTests(unittest.TestCase):
             with self.assertRaises(TokenBudgetExceeded):
                 router.complete("stock_tags","system","fixture",max_tokens=180)
             self.assertEqual(self.session.post.call_count,2)
+
+    def test_delivery_instruction_stays_outside_title(self):
+        from reel_brief import requested_reel_title
+        self.assertEqual(requested_reel_title("Титр: «Там, где тише». Без публикации."),"Там, где тише")

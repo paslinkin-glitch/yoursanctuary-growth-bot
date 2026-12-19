@@ -66,6 +66,9 @@ def _plot(value: str) -> str:
 
 
 def _title(value: str) -> str:
+    quoted = re.match(r'^\s*(?:«([^»]+)»|“([^”]+)”|"([^"]+)")(?=\s|[.;]|$)', value)
+    if quoted:
+        return next(part.strip() for part in quoted.groups() if part is not None)
     text = value.strip()
     while text.endswith((".", ";")):
         text = text[:-1].rstrip()

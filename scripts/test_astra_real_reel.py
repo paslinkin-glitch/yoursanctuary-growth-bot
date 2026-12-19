@@ -48,6 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
         path,meta,selected,logs,receipt_path,_,technical=preview.prepare_manual_preview(runner,9999999999999,"astra-qualification",prompt,route,caption,text_qa,Path(tmp))
         receipt=json.loads(receipt_path.read_text())
         assert receipt["artifact_sha256"]==exact_hash(path)
+        assert meta["selection"]["title"]=="Там, где тише"
         assert receipt["technical_passed"] and receipt["visual_review"]=="astra_sampled_frames_passed"
         assert receipt["publication_authorized"] is False
         assert len(selected)==len({c.sha256 for c in selected})==3
