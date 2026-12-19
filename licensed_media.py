@@ -134,7 +134,7 @@ def public_video_search_url(provider,query):
     if provider=="nps":return "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm"
     return ""
 def _cache_api(stock,provider,query,kind):
-    cache_key=hashlib.sha256((provider+"|"+kind+"|"+query+("|rank-v2" if kind=="photo" else "")).encode()).hexdigest()
+    cache_key=hashlib.sha256((provider+"|"+kind+"|"+query+("|rank-v2" if kind=="photo" else "|portrait-v1")).encode()).hexdigest()
     path=CACHE_DIR/(cache_key+".json")
     if provider=="pixabay" and path.is_file():
         try:
@@ -201,8 +201,8 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         if kind=="video":
             shift=(position*3)%len(providers)
             ordered=providers[shift:]+providers[:shift]
-            # Query both portrait-aware catalogs before generic video indexes.
-            ordered=("pexels","coverr")+tuple(p for p in ordered if p not in ("pexels","coverr"))
+            # Query portrait-aware catalogs before generic video indexes.
+            ordered=("pexels","pixabay","coverr")+tuple(p for p in ordered if p not in ("pexels","pixabay","coverr"))
         for provider in ordered:
             if kind=="video" and len(candidates)>=target:
                 break

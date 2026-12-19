@@ -594,7 +594,7 @@ class StockAggregator:
             "q": query,
             "safesearch": "true",
             "order": "popular",
-            "per_page": 40 if kind=="photo" else 20,
+            "per_page": 40 if kind=="photo" else 100,
         }
         if kind == "photo":
             params["image_type"] = "photo"
@@ -623,7 +623,7 @@ class StockAggregator:
                 dl = str(stream.get("url") or "")
                 w, h = int(stream.get("width") or 0), int(stream.get("height") or 0)
                 dur = float(hit.get("duration") or 0)
-                if not dl or max(w, h) < 720 or dur < 3.0:
+                if not dl or h < 720 or not portrait_clip(w,h,dur):
                     continue
             if self._is_excluded(page_url, dl):
                 continue

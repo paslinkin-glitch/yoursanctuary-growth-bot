@@ -123,8 +123,15 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
             if haze_scores:
                 base += sum(haze_scores)/len(haze_scores)
             original = words(f"{c.title} {c.page_url}")
-            if original & {"mist","misty","fog","foggy","haze","hazy"}:
+            fog_words = {"mist","misty","fog","foggy","haze","hazy"}
+            if original & fog_words:
                 base += 12
+            if re.search(r"(?i)озер|озёр|\blake\b", prompt):
+                # Prefer real provider descriptions containing both scene anchors.
+                if original & {"lake","lakeside","lakeshore","water","pond","reflections","reflection"}:
+                    base += 7
+                if original & {"waterfall","waves","surf","ocean","sea","tropical","turquoise"}:
+                    base -= 15
         if tags & portrait and not requested_person:
             base -= 6 + min(3,weights["portrait_overlap"])
         if levels and max(levels) < 32:
@@ -250,9 +257,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
             else:
                 if hybrid:
                     from astra_reels import stock_round
-                    feedback=next((r["observation"] for r in reversed(art_reviews)
-                                   if r["stage"]=="sources" and not r["pass"]), "")
-                    queries=stock_round(runner.router,prompt,route,round_no,used_queries,feedback)
+                    queries=stock_round(runner.router,prompt,route,round_no,used_queries)
                     if not queries:
                         break
                     used_queries.extend(queries)

@@ -67,16 +67,16 @@ freedom or success. Prefer 2–4 words, strongest subject first, no prepositions
 close up or drone shot only where useful. Avoid unrelated template details."""
 
 
-def search_terms(router, prompt, route, *, previous=(), feedback=""):
-    stage = ("Find wider background alternatives. Include two distinct TWO-word synonyms for the main scene and a close detail. Use concrete objects or weather as first words. Use only praised elements from feedback. Exclude criticized colors, locations and subjects. Keep the original weather and setting. Drop secondary objects and modifiers, "
+def search_terms(router, prompt, route, *, previous=()):
+    stage = ("Find wider background alternatives. Include two distinct TWO-word synonyms for the main scene and a close detail. Use concrete objects or weather as first words. Keep the original weather and setting. Drop secondary objects and modifiers, "
              "keep a recognizable visual anchor. Use synonyms. Example: old red tram rainy street "
              "becomes wet tram tracks, rainy street, city reflections. Never repeat previous queries."
              if previous else
-             "Search the exact scene from complementary angles. Prefer five queries, including two short synonyms combining the key subject and weather when specified. Preserve its main motif. "
+             "Search the exact scene from complementary angles. Provide five queries. First two queries must each be exactly TWO words combining the key subject and weather when specified, using alternate adjectives and nouns. Use the remaining three to vary the shot and framing, keeping the same weather and setting. Preserve its main motif. "
              "Example: red tram street, wet tram rails, tram window close up.")
     result = router.complete("stock_tags", STOCK_SYSTEM + "\n" + stage,
         json.dumps({"order":prompt[:1000], "concept":route.get("concept","")[:500],
-                    "suggestions":route["stock_queries"], "previous":list(previous), "review":feedback[:600]}, ensure_ascii=False),
+                    "suggestions":route["stock_queries"], "previous":list(previous)}, ensure_ascii=False),
         max_tokens=180, response_json=False)
     raw = json.loads(result.text)
     if not isinstance(raw, list) or not 3 <= len(raw) <= 5:
@@ -96,12 +96,12 @@ def search_terms(router, prompt, route, *, previous=(), feedback=""):
     return [q for q in queries if q not in previous]
 
 
-def stock_round(router, prompt, route, number, used, feedback=""):
+def stock_round(router, prompt, route, number, used):
     exact = route["stock_queries"]
     if not number:
         return exact
     if number == 1:
-        wider = search_terms(router, prompt, route, previous=used, feedback=feedback)
+        wider = search_terms(router, prompt, route, previous=used)
         if wider:
             return wider
     # Last bounded pass uses remaining concrete terms without another model call.

@@ -37,9 +37,9 @@ def observed_acquire(*args,**kwargs):
     try:
         result=original_acquire(*args,**kwargs)
     except preview.SourceExhausted as error:
-        print("Batch pages",[c.page_url for c in error.candidates],flush=True)
+        print("Batch pages",[(c.page_url,c.title) for c in error.candidates],flush=True)
         raise
-    print("Batch pages",[c.page_url for c in result[0]],flush=True)
+    print("Batch pages",[(c.page_url,c.title) for c in result[0]],flush=True)
     return result
 preview.acquire_verified=observed_acquire
 with tempfile.TemporaryDirectory() as tmp:
