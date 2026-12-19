@@ -313,6 +313,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                  "delivery_status":"prepared","technical_passed":True,"visual_review":"not_performed",
                  "publication_authorized":False,"artifact_sha256":exact_hash(path),"update_id":uid,
                  "draft_id":draft_id,"kind":kind,"caption":caption,"technical_checks":technical,
+                 "editorial_direction":route.get("_nature", ""),
                  "render_meta":meta,"searches":searches,"attempts":attempts,
                  "sources":[{"provider":c.provider,"page_url":c.page_url,"download_url":c.download_url,
                              "license_url":c.license_url,"license_name":c.license_name,"author":c.author,"sha256":c.sha256}
