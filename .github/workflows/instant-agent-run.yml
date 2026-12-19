@@ -55,13 +55,14 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           AI_MODEL_LIGHT: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_LIGHT || '' }}
-          AI_MODEL_STRONG: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_STRONG || '' }}
-          AI_MODEL_VISION: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_VISION || '' }}
+          AI_MODEL_STRONG: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-6.3-astra' || vars.AI_MODEL_STRONG || '' }}
+          AI_MODEL_VISION: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-6.3-astra' || vars.AI_MODEL_VISION || '' }}
           YS_REVIEW_WEBHOOK_URL: ${{ vars.YS_REVIEW_WEBHOOK_URL || secrets.YS_REVIEW_WEBHOOK_URL || 'https://telegram-review.yoursanctuary-growth.workers.dev' }}
           DISPATCH_PAYLOAD: ${{ toJson(github.event.client_payload) }}
           POSTZEN_ANALYTICS_READONLY_KEY: ${{ secrets.POSTZEN_ANALYTICS_READONLY_KEY }}
           YANDEX_METRIKA_READONLY_TOKEN: ${{ secrets.YANDEX_METRIKA_READONLY_TOKEN }}
           INSTAGRAM_INSIGHTS_READONLY_TOKEN: ${{ secrets.INSTAGRAM_INSIGHTS_READONLY_TOKEN }}
+          YS_ASTRA_REELS: ${{ secrets.OPENAI_API_KEY != '' && '1' || '0' }}
           YS_MEDIA_PRODUCTION_ENABLED: '1'
           YS_IMAGEGEN_BRIDGE_ENABLED: '1'
           YS_LOCAL_FRAME_REVIEW: '1'

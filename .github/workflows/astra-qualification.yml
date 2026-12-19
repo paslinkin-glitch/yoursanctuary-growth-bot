@@ -1,0 +1,43 @@
+name: Astra hybrid qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [astra-hybrid-20261219]
+    paths: ['.github/workflows/astra-qualification.yml', 'scripts/test_astra_hybrid.py', 'scripts/test_astra_real_reel.py']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -q 'requests>=2.31,<3' 'Pillow>=10,<13' 'python-dotenv>=1,<2'
+          if ! command -v ffmpeg; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+      - name: Stock regressions and optional manual synthetic qualification
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          AI_MODEL_LIGHT: gpt-4.1-mini
+          AI_MODEL_STRONG: gpt-6.3-astra
+          AI_MODEL_VISION: gpt-6.3-astra
+          YS_ASTRA_REELS: '1'
+        run: |
+          python -m py_compile ai_client.py agent_runner.py manual_media_preview.py astra_reels.py
+          python -m unittest discover -s tests -p test_astra_stock.py -v
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then python scripts/test_astra_hybrid.py; fi
+      - name: Real licensed stock qualification (no Telegram or Git writes)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          AI_MODEL_LIGHT: gpt-4.1-mini
+          AI_MODEL_STRONG: gpt-6.3-astra
+          AI_MODEL_VISION: gpt-6.3-astra
+          YS_ASTRA_REELS: '1'
+        run: python scripts/test_astra_real_reel.py

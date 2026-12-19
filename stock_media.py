@@ -12,6 +12,7 @@ import html
 import ipaddress
 import json
 import logging
+import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -93,6 +94,10 @@ class StockCandidate:
 class StockSearchResult:
     candidates: List[StockCandidate] = field(default_factory=list)
     search_log: List[Dict[str, Any]] = field(default_factory=list)
+
+
+def portrait_clip(width, height, duration):
+    return 0 < width < height and math.isfinite(duration) and duration >= MIN_VIDEO_DURATION
 
 
 def video_orientation(width: int, height: int) -> str:
@@ -297,14 +302,14 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
                 width=width,
                 height=height,
                 duration=duration,
-                tags=str(query),
+                tags=title,
                 origin_verified=True,
                 orientation=video_orientation(width, height),
                 ai_generated=False,
             )
         )
         seen.add(item_id)
-        if len(out) >= 8:
+        if len(out) >= 32:
             break
     return out
 
@@ -352,7 +357,11 @@ def _coverr_candidates_from_html(html_text: str, query: str, license_name: str) 
                 aw, ah = (int(part) for part in aspect.split(":", 1))
             width, height = _quality_dimensions(quality, aw, ah)
         duration = parse_video_duration(hit.get("duration"))
-        orientation = "portrait" if hit.get("isVertical") is True else video_orientation(width, height)
+        if hit.get("isVertical") is False or width > height or (0 < duration < MIN_VIDEO_DURATION):
+            continue
+        if height <= width and hit.get("isVertical") is not True:
+            continue
+        orientation = "portrait"
         out.append(
             StockCandidate(
                 provider="coverr",
@@ -649,7 +658,7 @@ class StockAggregator:
         endpoint = "https://api.pexels.com/v1/search" if kind == "photo" else "https://api.pexels.com/videos/search"
         resp = self.session.get(
             endpoint,
-            params={"query": query, "per_page": 30, **({"orientation":"portrait"} if kind=="photo" else {})},
+            params={"query": query, "per_page": 30, "orientation": "portrait"},
             headers={"Authorization": self.pexels_key, "User-Agent": USER_AGENT},
             timeout=(8, 25),
         )
@@ -690,7 +699,8 @@ class StockAggregator:
                     continue
                 files = [f for f in (item.get("video_files") or []) if f.get("file_type") == "video/mp4" and f.get("link")]
                 files.sort(key=lambda f: (abs(int(f.get("height") or 0) - 1920), -int(f.get("width") or 0)))
-                picked = next((f for f in files if max(int(f.get("width") or 0), int(f.get("height") or 0)) >= 720
+                picked = next((f for f in files if portrait_clip(int(f.get("width") or 0), int(f.get("height") or 0), dur)
+                               and int(f.get("height") or 0) >= 720
                                and reel_pixels(int(f.get("width") or 0), int(f.get("height") or 0)) >= MIN_VIDEO_SHORT_SIDE), None)
                 if not picked:
                     continue
@@ -704,7 +714,7 @@ class StockAggregator:
                     StockCandidate(
                         provider="pexels",
                         kind="video",
-                        title=query,
+                        title=page_url.rstrip("/").split("/")[-1].replace("-", " ") or query,
                         page_url=page_url or dl,
                         download_url=dl,
                         license_name="Pexels License",
@@ -880,7 +890,7 @@ class StockAggregator:
     def _search_public_video_catalog(self, provider_id: str, query: str) -> List[StockCandidate]:
         tokens = re.findall(r"[a-z0-9]+", query.lower())
         stop = {"a", "an", "the", "on", "in", "at", "of", "and", "or", "with", "for", "to", "by", "from"}
-        fillers = {"calm", "quiet", "minimalist", "warm", "empty", "dark", "soft", "slow", "gentle", "peaceful", "misty"}
+        fillers = {"calm", "quiet", "minimalist", "warm", "empty", "dark", "soft", "slow", "gentle", "peaceful"}
         meaningful = [t for t in tokens if t not in stop and t not in fillers]
         if not meaningful:
             meaningful = [t for t in tokens if t not in stop]
@@ -892,7 +902,7 @@ class StockAggregator:
                 "license": "Mixkit Stock Video Free License",
             },
             "coverr": {
-                "url": f"https://coverr.co/s?q={quote_plus(query)}",
+                "url": f"https://coverr.co/s?q={quote_plus(query)}&orientation=vertical",
                 "pattern": r"https://cdn\.coverr\.co/videos/[A-Za-z0-9/_-]+\.mp4",
                 "license": "Coverr Free License",
             },

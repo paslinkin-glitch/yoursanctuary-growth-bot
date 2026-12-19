@@ -654,13 +654,13 @@ class PreDownloadFilterTests(unittest.TestCase):
     def test_acquire_verified_skips_low_resolution_before_download(self):
         bad=StockCandidate("pixabay","video","Morning walk","https://pixabay.com/videos/id-3/",
             "https://cdn.pixabay.com/video/2020/01/01/3-1_medium.mp4","Pixabay Content License","Fixture",
-            width=640,height=360,duration=5.0,origin_verified=True)
+            width=360,height=640,duration=5.0,origin_verified=True)
         pexels=StockCandidate("pexels","video","Person walking","https://www.pexels.com/video/good-1/",
             "https://videos.pexels.com/video-files/1/1.mp4","Pexels License","Fixture",width=720,height=1280,
             duration=8.0,origin_verified=True)
         mixkit=StockCandidate("mixkit","video","City walk","https://mixkit.co/free-stock-video/good-2/",
             "https://assets.mixkit.co/videos/2/2-1080.mp4","Mixkit Stock Video Free License","mixkit",
-            width=1920,height=1080,duration=8.0,origin_verified=True)
+            width=1080,height=1920,duration=8.0,origin_verified=True)
         session=Mock()
         stock=StockAggregator(session=session,pixabay_key="key",pexels_key="key",unsplash_key="")
         def cache(st,provider,q,kind):

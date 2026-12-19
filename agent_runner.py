@@ -407,7 +407,7 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     if not router.has_text_model:
         return base
     try:
-        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM + hint + (_reel_editorial_hint() if base["kind"]=="video" else ""), "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=750 if base["kind"] in {"photo","video"} else None)
+        res = router.complete("complex" if base["kind"]=="video" and env("YS_ASTRA_REELS")=="1" else "route", load_contract().prompt(ROUTER_SYSTEM + hint + (_reel_editorial_hint() if base["kind"]=="video" else ""), "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=1400 if base["kind"]=="video" and env("YS_ASTRA_REELS")=="1" else (750 if base["kind"] in {"photo","video"} else None))
         parsed = extract_json_object(res.text)
         kind = str(parsed.get("kind") or base["kind"]).lower()
         if kind not in {"text", "photo", "video"}:
@@ -446,6 +446,8 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     except TokenBudgetExceeded:
         raise
     except Exception as exc:
+        if base["kind"]=="video" and env("YS_ASTRA_REELS")=="1":
+            raise
         log.warning("Fallback маршрутизации (%s): %s", type(exc).__name__, exc)
         return base
 
@@ -751,7 +753,10 @@ class InstantAgentRunner:
             route_info["template_id"]=card["id"]
             queries=[b["query"] for b in card.get("beats",[]) if b.get("query")]
             if not route_info.get("_nature"):
-                route_info["stock_queries"]=list(dict.fromkeys(queries+route_info["stock_queries"]))[:3]
+                route_info["stock_queries"]=list(dict.fromkeys((route_info["stock_queries"]+queries) if env("YS_ASTRA_REELS")=="1" else (queries+route_info["stock_queries"])))[:3]
+            if env("YS_ASTRA_REELS")=="1":
+                from astra_reels import search_terms
+                route_info["stock_queries"]=search_terms(self.router,effective_prompt,route_info)
             route_info["concept"]=card.get("arc","")+" "+route_info.get("concept","")
             if card.get("mode")=="ad" and not re.search(r"(?i)реклам|баннер|промо",effective_prompt):
                 effective_prompt+="\nРекламный шаблон "+card["id"]
@@ -792,7 +797,7 @@ class InstantAgentRunner:
                 self.d1.finish_task(update_id,"drafted",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=prepared_commit)
                 delivery_stage = "checkpoint_before_send"
                 media_checkpoint(self)
-                notice="Черновик • художественная проверка вручную\n\n"
+                notice=("Черновик • Astra проверила выборку кадров, решение за владельцем\n\n" if receipt.get("visual_review")=="astra_sampled_frames_passed" else "Черновик • художественная проверка вручную\n\n")
                 owner_caption=notice+caption
                 while len(owner_caption.encode("utf-16-le"))//2>600:
                     owner_caption=owner_caption[:-1]

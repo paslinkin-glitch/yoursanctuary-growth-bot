@@ -123,11 +123,11 @@ def normalize_source(url):
 
 def public_video_search_url(provider,query):
     stop={"a","an","the","on","in","at","of","and","or","with","for","to","by","from"}
-    fillers={"calm","quiet","minimalist","warm","empty","dark","soft","slow","gentle","peaceful","misty"}
+    fillers={"calm","quiet","minimalist","warm","empty","dark","soft","slow","gentle","peaceful"}
     tokens=[t for t in re.findall(r"[a-z0-9]+",query.lower()) if t not in stop and t not in fillers]
     if provider=="mixkit":
         return "https://mixkit.co/free-stock-video/"+quote_plus((tokens or re.findall(r"[a-z0-9]+",query.lower()) or ["nature"])[0])+"/"
-    if provider=="coverr":return "https://coverr.co/s?q="+quote_plus(query)
+    if provider=="coverr":return "https://coverr.co/s?q="+quote_plus(query)+"&orientation=vertical"
     if provider=="vidsplay":return "https://www.vidsplay.com/?s="+quote_plus(query)
     if provider=="dareful":return "https://dareful.com/?s="+quote_plus(query)
     if provider=="beachfront":return "https://www.beachfrontbroll.com/search?q="+quote_plus(query)
@@ -181,7 +181,7 @@ def rank_video_candidates(found,query):
     return sorted(found,key=score,reverse=True)
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5):
-    """At most 3 owner-derived queries; require one licensed photo or at least two clips."""
+    """At most 5 video or 3 photo queries; require one licensed photo or at least two clips."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
     excluded_u|={normalize_source(u) for u in stock.used_urls if u.startswith("https://")}
@@ -189,7 +189,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     # Unsplash and the open video catalogs are owner-authorized and still need
     # an exact official file, license proof and independent visual inspection.
     limit=max(1,min(8,video_limit)) if kind=="video" else 3  # bounded shortlist; each candidate still gets an independent review
-    unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:3]
+    unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:5 if kind=="video" else 3]
     providers=VIDEO_PROVIDERS if kind=="video" else ("pixabay","pexels","unsplash","wordpress","flickr","wikimedia","stocksnap")
     if search_round:
         offset=(2*search_round if kind=="photo" else 3*search_round)%len(providers)
@@ -201,7 +201,11 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         if kind=="video":
             shift=(position*3)%len(providers)
             ordered=providers[shift:]+providers[:shift]
+            # Query both portrait-aware catalogs before generic video indexes.
+            ordered=("pexels","coverr")+tuple(p for p in ordered if p not in ("pexels","coverr"))
         for provider in ordered:
+            if kind=="video" and len(candidates)>=target:
+                break
             checkpoint()
             try:found,cached=_cache_api(stock,provider,q,kind)
             except Exception as e:
@@ -250,6 +254,9 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                             except Exception as exc:
                                 reason_row["reason"]="Метаданные клипа до загрузки не подтверждены: "+str(exc)[:180]
                                 continue
+                        if cand.width > cand.height > 0 or cand.orientation == "landscape":
+                            reason_row["reason"]="Нужен вертикальный клип для Reels."
+                            continue
                         pre_issues=video_pre_download_issues(cand)
                         if pre_issues:
                             reason_row["reason"]="Отбраковано до загрузки: "+"; ".join(pre_issues)
