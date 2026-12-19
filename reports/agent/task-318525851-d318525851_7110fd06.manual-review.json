@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -234,5 +234,11 @@
       "author": "ShirleyO",
       "sha256": "240364267fef45bf47fcbcc70505ee7ab88b74f4e37fde6fd68a20c720212f89"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 425,
+    "sha256": "4cef466fa436a96d017c705e80bc578c4a0016a41084e8da099e1bfe0f530c98",
+    "verified_bytes": 1155410,
+    "private_chat_verified": true
+  }
 }
