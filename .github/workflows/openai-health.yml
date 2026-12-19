@@ -31,7 +31,12 @@ jobs:
                   response = super().send(request, **kwargs)
                   print("HTTP", response.status_code)
                   if not response.ok:
-                      code = response.json()["error"].get("code")
+                      error = response.json()["error"]
+                      code = error.get("code") or error.get("type")
+                      msg = str(error.get("message","")).lower()
+                      for phrase in ("exceeded your current quota","rate limit reached","billing","credits","requests per min","tokens per min","usage limit","too many requests","check your plan"):
+                          if phrase in msg: print("Diagnostic:",phrase)
+                      print("Retry-After present:", "retry-after" in response.headers)
                       raise SystemExit(code if code in ("insufficient_quota","invalid_api_key","model_not_found","rate_limit_exceeded","unsupported_country_region_territory","billing_hard_limit_reached") else "API request rejected")
                   return response
           router = ModelRouter(session=Probe())
