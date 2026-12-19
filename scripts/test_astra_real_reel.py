@@ -24,7 +24,9 @@ assert route["kind"]=="video"
 card=choose(prompt,route,REPORTS_DIR)
 route["_card"]=card
 route["template_id"]=card["id"]
-route["stock_queries"]=list(dict.fromkeys([b["query"] for b in card.get("beats",[]) if b.get("query")]+route["stock_queries"]))[:3]
+from astra_reels import search_terms
+route["stock_queries"]=search_terms(router,prompt,route)
+print("Stock queries",route["stock_queries"],flush=True)
 caption,text_qa=InstantAgentRunner.prepare_caption(runner,prompt,route)
 print("Creative concept and text gate passed",flush=True)
 env=preview.env
