@@ -1,0 +1,57 @@
+{
+  "update_id": 318525849,
+  "status": "delivery_unconfirmed",
+  "delivery_diagnostic": {
+    "stage": "send_document",
+    "error_type": "TelegramError",
+    "code": "network_error",
+    "network_type": "ConnectionError"
+  },
+  "tokens_used": 6595,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1907,
+      "completion_tokens": 35,
+      "total_tokens": 1942,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1547,
+      "completion_tokens": 49,
+      "total_tokens": 1596,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1647,
+      "completion_tokens": 58,
+      "total_tokens": 1705,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1334,
+      "completion_tokens": 18,
+      "total_tokens": 1352,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    }
+  ]
+}
