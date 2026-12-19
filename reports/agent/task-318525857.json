@@ -1,0 +1,276 @@
+{
+  "update_id": 318525857,
+  "draft_id": "d318525857_b85d22fc",
+  "prompt": "Подготовь атмосферное изображение для поста в Инстаграм",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "serene natural landscape with soft light",
+      "quiet outdoor space with gentle movement",
+      "calm atmosphere with warm tones"
+    ],
+    "visual_title": "Тихий уголок природы",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "создать ощущение покоя и уединения через природный пейзаж",
+    "brand_connection": "передать атмосферу уюта и гармонии, связанную с пространством для отдыха"
+  },
+  "tokens_used": 5307,
+  "run_tokens_used": 5307,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2045,
+    "draft": 1602,
+    "qa_text": 1660
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1908,
+      "completion_tokens": 137,
+      "total_tokens": 2045,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1564,
+      "completion_tokens": 38,
+      "total_tokens": 1602,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1637,
+      "completion_tokens": 23,
+      "total_tokens": 1660,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 131
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1660,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          92,
+          132,
+          204
+        ],
+        "edge_energy": 8.46,
+        "bytes": 1630240
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "3f40d854222a4c11307fe44ac6fc2b20da26572bcf65828d64ef0fc033933c5a",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/woman-sweater-field-nature-10220208/",
+      "license": "Pixabay Content License",
+      "author": "videophotoart",
+      "sha256": "50b14b6e93cd67b82925ebdc0508395a7df0aa0fcf6aec3fe578444f0fdc9519"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "serene natural landscape with soft light",
+      "search_url": "https://pixabay.com/images/search/?q=serene+natural+landscape+with+soft+light",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/woman-sweater-field-nature-10220208/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "50b14b6e93cd67b82925ebdc0508395a7df0aa0fcf6aec3fe578444f0fdc9519"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "serene natural landscape with soft light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=serene+natural+landscape+with+soft+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet outdoor space with gentle movement",
+      "search_url": "https://pixabay.com/images/search/?q=quiet+outdoor+space+with+gentle+movement",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/girl-model-skirt-dance-happy-1258727/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ff1b0a51895aa53d6b2f3b678b1e9a4a181d1ab4aa2ecf11cf7d8665e3c3c339"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet outdoor space with gentle movement",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+outdoor+space+with+gentle+movement",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm atmosphere with warm tones",
+      "search_url": "https://pixabay.com/images/search/?q=calm+atmosphere+with+warm+tones",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/candle-bokeh-mood-candlelight-5025836/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "587c39ddee5332c391420030a7d4394d60543980662080d0f4a9435444d3b22c"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm atmosphere with warm tones",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+atmosphere+with+warm+tones",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 439
+}
