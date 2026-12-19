@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -317,5 +317,11 @@
       "author": "JohnyVid",
       "sha256": "a90c8a9f38d42bb199a01021545f93223175bf58b93f9be49fbfcc07fa75b5e3"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 412,
+    "sha256": "351abb25df25ac6856c158b99ff19226aadae1d16e4b0b2352ac67e128f857b1",
+    "verified_bytes": 900560,
+    "private_chat_verified": true
+  }
 }
