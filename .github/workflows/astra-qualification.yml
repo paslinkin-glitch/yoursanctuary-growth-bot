@@ -9,7 +9,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,3 +30,13 @@ jobs:
         run: |
           python -m py_compile ai_client.py agent_runner.py manual_media_preview.py astra_reels.py
           python scripts/test_astra_hybrid.py
+      - name: Real licensed stock qualification (no Telegram or Git writes)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          AI_MODEL_LIGHT: gpt-4.1-mini
+          AI_MODEL_STRONG: gpt-6.3-astra
+          AI_MODEL_VISION: gpt-6.3-astra
+          YS_ASTRA_REELS: '1'
+        run: python scripts/test_astra_real_reel.py
