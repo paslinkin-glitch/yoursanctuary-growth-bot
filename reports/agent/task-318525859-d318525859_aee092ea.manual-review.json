@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -396,5 +396,11 @@
       "author": "G_Lupan",
       "sha256": "0310cdd3b2b22c81447d4958905ed1cbff113ebdf3f078f1920ce13f9653434a"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 445,
+    "sha256": "31a63c9c126596ffc1d93312ff76e38bd8875eced733885c4055833ec1cbf507",
+    "verified_bytes": 2598475,
+    "private_chat_verified": true
+  }
 }
