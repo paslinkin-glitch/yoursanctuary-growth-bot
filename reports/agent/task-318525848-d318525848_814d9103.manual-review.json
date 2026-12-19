@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -322,5 +322,11 @@
       "author": "stationarystone",
       "sha256": "6353a8e2c767d538b6b1df3750f3b020f64f6a6fa19adab9e9aea80a0e60c5f2"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 418,
+    "sha256": "6f31805bfa364e7af1cc1032194e4f93632611895607c0de83b7b2dc664b8bb3",
+    "verified_bytes": 2410021,
+    "private_chat_verified": true
+  }
 }
