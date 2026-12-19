@@ -1,0 +1,276 @@
+{
+  "update_id": 318525865,
+  "draft_id": "d318525865_9586c8c0",
+  "prompt": "Подготовь атмосферное изображение для поста в Инстаграме. Сюжет: расставание людей",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "people parting ways",
+      "urban street at dusk",
+      "melancholic atmosphere"
+    ],
+    "visual_title": "Прощание в тишине",
+    "visual_subtitle": "мгновение расставания",
+    "needs_text_caption": true,
+    "concept": "эмоция расставания и тихой грусти",
+    "brand_connection": "передача глубины человеческих отношений через атмосферу"
+  },
+  "tokens_used": 5371,
+  "run_tokens_used": 5371,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2042,
+    "draft": 1615,
+    "qa_text": 1714
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1918,
+      "completion_tokens": 124,
+      "total_tokens": 2042,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1568,
+      "completion_tokens": 47,
+      "total_tokens": 1615,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1656,
+      "completion_tokens": 58,
+      "total_tokens": 1714,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 166
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1714,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          9,
+          48,
+          155
+        ],
+        "edge_energy": 7.7,
+        "bytes": 1618476
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "ccc28250e445f26693719b7baeebf249bde0119f56aba391be4235d1271974e8",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/galaxy-stars-solar-system-milky-way-839671/",
+      "license": "Pixabay Content License",
+      "author": "Foundry",
+      "sha256": "aae0148c7b04c72ee981dba52b18760a652ddd0649d6e482aaeb72beadbda3fc"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "people parting ways",
+      "search_url": "https://pixabay.com/images/search/?q=people+parting+ways",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/galaxy-stars-solar-system-milky-way-839671/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "aae0148c7b04c72ee981dba52b18760a652ddd0649d6e482aaeb72beadbda3fc"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "people parting ways"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "people parting ways"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "people parting ways"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "people parting ways"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "people parting ways",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=people+parting+ways",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "people parting ways"
+    },
+    {
+      "provider": "pixabay",
+      "query": "urban street at dusk",
+      "search_url": "https://pixabay.com/images/search/?q=urban+street+at+dusk",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/street-city-japan-dusk-shinjuku-6884533/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "01f70f43aa803c0f0ac96587f6572d23cc5fba7a8270a11048109d4423170dd2"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "urban street at dusk"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "urban street at dusk"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "urban street at dusk"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "urban street at dusk"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "urban street at dusk",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=urban+street+at+dusk",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "urban street at dusk"
+    },
+    {
+      "provider": "pixabay",
+      "query": "melancholic atmosphere",
+      "search_url": "https://pixabay.com/images/search/?q=melancholic+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/autumn-fog-forest-lake-reflection-10596568/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "0c87a0c0ddd8180069913d85b6f6a4739a7a146c5cfde6b17f918a1889ab0c6f"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "melancholic atmosphere"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "melancholic atmosphere"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "melancholic atmosphere"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "melancholic atmosphere"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "melancholic atmosphere",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=melancholic+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 23 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 457
+}
