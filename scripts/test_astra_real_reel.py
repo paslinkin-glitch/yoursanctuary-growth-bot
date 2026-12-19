@@ -1,0 +1,42 @@
+"""One private qualification with real stock and real production renderer.
+
+No Telegram, dispatch, database queue, persistent Git changes or publication.
+The pause/branch gate is isolated to the test process only.
+"""
+import os, sys, tempfile, json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
+import manual_media_preview as preview
+from agent_runner import classify_prompt, InstantAgentRunner, REPORTS_DIR
+from ai_client import ModelRouter
+from stock_media import StockAggregator
+from reel_edits import choose
+from cloud_visual_qa import exact_hash
+
+router=ModelRouter()
+runner=SimpleNamespace(router=router,stock=StockAggregator(),
+    d1=SimpleNamespace(pause_state=lambda:{"paused":0}))
+prompt="Подготовь атмосферный рилс 8 секунд, 2 плана. Сюжет: ветер в траве, затем берег моря. Естественное камерное видео, мягкая смена состояния. Титр: «Там, где тише». Без публикации."
+route=classify_prompt(prompt,router)
+assert route["kind"]=="video"
+card=choose(prompt,route,REPORTS_DIR)
+route["_card"]=card
+route["template_id"]=card["id"]
+route["stock_queries"]=list(dict.fromkeys([b["query"] for b in card.get("beats",[]) if b.get("query")]+route["stock_queries"]))[:3]
+caption,text_qa=InstantAgentRunner.prepare_caption(runner,prompt,route)
+print("Creative concept and text gate passed",flush=True)
+env=preview.env
+with tempfile.TemporaryDirectory() as tmp:
+    # No commit or delivery. All writes are confined to the disposable Actions checkout.
+    with patch.object(preview,"env",lambda name,*args: "main" if name=="GITHUB_REF_NAME" else env(name,*args)),patch.object(preview,"git_run",return_value="qualification-no-commit"):
+        path,meta,selected,logs,receipt_path,_,technical=preview.prepare_manual_preview(runner,9999999999999,"astra-qualification",prompt,route,caption,text_qa,Path(tmp))
+        receipt=json.loads(receipt_path.read_text())
+        assert receipt["artifact_sha256"]==exact_hash(path)
+        assert receipt["technical_passed"] and receipt["visual_review"]=="astra_sampled_frames_passed"
+        assert receipt["publication_authorized"] is False
+        assert len(selected)==2 and all(c.origin_verified and c.license_url for c in selected)
+        assert receipt["astra_reviews"][-1]["pass"]
+        print("Real stock, Astra source review, FFmpeg, technical and final visual review OK",flush=True)
+        print("Production usage USD",router.tracker.summary()["estimated_openai_usd"],flush=True)
