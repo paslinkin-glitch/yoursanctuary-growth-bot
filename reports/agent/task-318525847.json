@@ -1,0 +1,77 @@
+{
+  "update_id": 318525847,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Текст не прошёл обязательную проверку по манифесту: Запрещённая лексика: замедляет",
+  "tokens_used": 9488,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1911,
+      "completion_tokens": 58,
+      "total_tokens": 1969,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1443,
+      "completion_tokens": 279,
+      "total_tokens": 1722,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1758,
+      "completion_tokens": 119,
+      "total_tokens": 1877,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1680,
+      "completion_tokens": 298,
+      "total_tokens": 1978,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1651,
+      "completion_tokens": 291,
+      "total_tokens": 1942,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 1969,
+    "draft": 1722,
+    "qa_text": 1877,
+    "rewrite": 3920
+  },
+  "run_tokens_used": 9488,
+  "token_budget": 80000,
+  "remaining_run_tokens": 70512,
+  "daily_tokens_used": 34403,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 265597,
+  "telegram_message_id": 415
+}
