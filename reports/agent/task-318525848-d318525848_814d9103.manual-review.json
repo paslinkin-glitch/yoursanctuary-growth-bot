@@ -1,0 +1,326 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "6f31805bfa364e7af1cc1032194e4f93632611895607c0de83b7b2dc664b8bb3",
+  "update_id": 318525848,
+  "draft_id": "d318525848_814d9103",
+  "kind": "photo",
+  "caption": "Пальцы касаются холодной поверхности, время на запястье будто растягивается. Ветер шепчет, и шаг назад — не уступка, а выбор остаться здесь ещё на мгновение.",
+  "technical_checks": {
+    "technical": {
+      "width": 1080,
+      "height": 1350,
+      "luma_p10_p50_p90": [
+        34,
+        144,
+        191
+      ],
+      "edge_energy": 18.43,
+      "bytes": 2410021
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    }
+  },
+  "editorial_direction": "водопад в каньоне. Драматургическое направление: передумать уходить и задержаться ещё на минуту",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525848_814d9103.png",
+    "width": 1080,
+    "height": 1350,
+    "title_bbox_pct": [
+      23.1481,
+      42.1481,
+      52.5,
+      13.7037
+    ],
+    "crop_anchor": "center",
+    "color_grade": "muted",
+    "type_layout": "center",
+    "authored_title": "«Еще минута здесь»",
+    "authored_subtitle": "",
+    "authored_brand": "",
+    "layout_revision": 0,
+    "text_boxes_px": [
+      [
+        250,
+        569,
+        817,
+        667
+      ],
+      [
+        398,
+        694,
+        668,
+        754
+      ]
+    ],
+    "text_contrast_p10": [
+      4.71,
+      3.29
+    ],
+    "source_width": 960,
+    "source_height": 1280,
+    "bytes": 2410021,
+    "sha256": "6f31805bfa364e7af1cc1032194e4f93632611895607c0de83b7b2dc664b8bb3"
+  },
+  "searches": [
+    {
+      "provider": "pixabay",
+      "query": "hand touching rock",
+      "search_url": "https://pixabay.com/images/search/?q=hand+touching+rock",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/children-hands-water-985578/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "6353a8e2c767d538b6b1df3750f3b020f64f6a6fa19adab9e9aea80a0e60c5f2"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand touching rock"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand touching rock"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand touching rock"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand touching rock"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "hand touching rock",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=hand+touching+rock",
+      "completed": true,
+      "observation": "Official API returned 18 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Hand_Touching_To_The_Stack_Of_Stones_(45399728115).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:AVN_Expo_Ribbon_Cutting_and_Models_Hard_Rock_Hotel_2014.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:An_AI_generated_picture_of_a_woman_posing_herself_on_top_of_a_rock_,_with_surroundings_of_muddy_water.png",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Andy_Weir,_author_of_The_Martian,_holds_a_Mars_rock_for_the_first_time.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:7th_to_8th_century_murals,_paintings,_chitra_at_Badami_monuments,_Karnataka_-_71.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Jock_O%27_Hazeldean._(BM_1922,0710.628).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:%22Kit_Carson%22_by_Frederick_MacMonnies._Theodore_Roosevelt_bought_this_statue_at_Tiffany%27s_in_March_1915_as_an_%22un-birthday_(153f3df1-099b-4a1d-a027-871e967508ba).JPG",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:D6B_1706_-_Missy_Martinez_(12181152845).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:D6B_1750_-_Phoenix_Marie_(12181365173).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Thomas_Butler_Gunn_Diaries-_Volume_6,_page_68,_August_15,_1853.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:WLA_vanda_Venus_and_Cupid_ca_1600-1625.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:The_reception_of_the_diplomatique_%26_his_suite,_at_the_court_of_Pekin_(BM_1868,0808.6228).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:The_reception_of_the_diplomatique_%26_his_suite,_at_the_court_of_Pekin_(BM_1868,0808.6228_1).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:The_reception_of_the_diplomatique_%26_his_suite,_at_the_court_of_Pekin_(BM_1868,0808.6228_2).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Park_staff_learning_flintknapping_techniques_(49508178122).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Park_staff_learning_flintknapping_techniques_(49507446933).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand touching rock"
+    },
+    {
+      "provider": "pixabay",
+      "query": "watch on wrist",
+      "search_url": "https://pixabay.com/images/search/?q=watch+on+wrist",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/appointment-clock-countdown-15979/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "6719e1a16eaed889aa6b996db894ad1ea9480f4275bd34ac0e559cccae2e5959"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "watch on wrist"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "watch on wrist"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "watch on wrist"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "watch on wrist"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "watch on wrist",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=watch+on+wrist",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "watch on wrist"
+    },
+    {
+      "provider": "pixabay",
+      "query": "canyon waterfall",
+      "search_url": "https://pixabay.com/images/search/?q=canyon+waterfall",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/nature-waterfall-sun-mountains-1702815/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b2f242ab77d83ba8b1badc641c0549b87e8599f05b64dd3041bec81a4161791b"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "canyon waterfall"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "canyon waterfall"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "canyon waterfall"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "canyon waterfall"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "canyon waterfall",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=canyon+waterfall",
+      "completed": true,
+      "observation": "Official API returned 24 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "canyon waterfall"
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/children-hands-water-985578/",
+      "download_url": "https://pixabay.com/get/ga75767d05c7da3655abf92e5cbab621e37b258bfaaadde5ba5005e15cac1afb158768919390046ddff03f69556e39bc9d92330570c396b21be15af8587235b59_1280.jpg",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "stationarystone",
+      "sha256": "6353a8e2c767d538b6b1df3750f3b020f64f6a6fa19adab9e9aea80a0e60c5f2"
+    }
+  ]
+}
