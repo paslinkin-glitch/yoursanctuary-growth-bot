@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from config import BASE_DIR, env
+from ai_client import TokenBudgetExceeded
 from licensed_media import acquire_verified, SourceExhausted
 from media_pipeline import build_video_reel, render_editorial_photo, probe_video
 from media_production import (CAT, REPORTS, checkpoint, dump, gate_assert, git_run,
@@ -204,6 +205,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     limit=2 if kind=="video" else 3
     history = _recent_reels() if kind=="video" else []
     selected=None
+    hybrid=kind=="video" and env("YS_ASTRA_REELS")=="1"
+    art_reviews=[]
     with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
         work=Path(tmp)
         for round_no in range(1 if rev else 3):
@@ -254,6 +257,11 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 tried.add(key);attempts+=1
                 checkpoint(runner)
                 try:
+                    if hybrid:
+                        from astra_reels import sources
+                        source_review=sources(runner.router,choice,work,prompt,card)
+                        art_reviews.append({"stage":"sources","attempt":attempts,"sha256":[c.sha256 for c in choice],**source_review})
+                        gate_assert(source_review["pass"],"Astra отклонила план: "+source_review["observation"])
                     if kind=="photo":
                         size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
                         meta=render_editorial_photo(choice[0].local_path,path,size=size,title=title,
@@ -301,8 +309,17 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                         except (OSError,subprocess.SubprocessError,ValueError,TypeError):
                             meta["art_signals"]={"measured":False,"flags":[]}
                         meta["history_weights"]=_weights(history)
+                    if hybrid:
+                        checkpoint(runner)
+                        from astra_reels import final
+                        final_review=final(runner.router,path,work,prompt,meta)
+                        art_reviews.append({"stage":"final","attempt":attempts,"sha256":exact_hash(path),**final_review})
+                        gate_assert(final_review["pass"],"Astra отклонила экспорт: "+final_review["observation"])
                     selected=list(choice)
                     break
+                except TokenBudgetExceeded:
+                    path.unlink(missing_ok=True)
+                    raise
                 except Exception as exc:
                     path.unlink(missing_ok=True)
                     failures.append(str(exc)[:180])
@@ -310,7 +327,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
         gate_assert(selected is not None,"Не удалось собрать технически пригодный черновик: "+"; ".join(failures[-3:]))
         technical={k:v for k,v in tech.checks.items() if k!="vision_qa"}
         receipt={"mode":"manual_visual_review","status":"pending_owner_review",
-                 "delivery_status":"prepared","technical_passed":True,"visual_review":"not_performed",
+                 "delivery_status":"prepared","technical_passed":True,"visual_review":"astra_sampled_frames_passed" if hybrid else "not_performed",
+                 "astra_reviews":art_reviews,"api_cost":runner.router.tracker.summary(),
                  "publication_authorized":False,"artifact_sha256":exact_hash(path),"update_id":uid,
                  "draft_id":draft_id,"kind":kind,"caption":caption,"technical_checks":technical,
                  "render_meta":meta,"searches":searches,"attempts":attempts,
