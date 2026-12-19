@@ -134,3 +134,13 @@ class StockTests(unittest.TestCase):
     def test_delivery_instruction_stays_outside_title(self):
         from reel_brief import requested_reel_title
         self.assertEqual(requested_reel_title("Титр: «Там, где тише». Без публикации."),"Там, где тише")
+
+    def test_background_keeps_repeated_subject(self):
+        from licensed_media import rank_video_candidates
+        from types import SimpleNamespace
+        def candidate(title):
+            return SimpleNamespace(title=title,tags="",page_url="",width=720,height=1280)
+        shore=candidate("mist, lake, dawn")
+        road=candidate("morning, fog, road")
+        self.assertEqual(rank_video_candidates([road,shore],"morning fog",
+            ["morning fog","misty lake","lake sunrise"])[0],shore)

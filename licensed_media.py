@@ -167,7 +167,22 @@ def rank_photo_candidates(found,query):
         return (relevant,crop,min(c.width,c.height))
     return sorted(found,key=score,reverse=True)
 
-def rank_video_candidates(found,query):
+def scene_matches(candidate, queries):
+    """Count recurring visual subjects across queries using actual provider labels."""
+    from collections import Counter
+    synonyms = {"mist":"fog","misty":"fog","haze":"fog","hazy":"fog","foggy":"fog",
+                "lakeside":"lake","lakeshore":"lake","lakes":"lake","woodland":"forest",
+                "dawn":"morning","sunrise":"morning","snowy":"snow","rainy":"rain"}
+    ignored = {"the","and","with","over","above","close","shot","video","vertical","motion",
+               "slow","cinematic","soft","light","calm","quiet","drone","wide","view","aerial"}
+    def tokens(text):
+        return {synonyms.get(w,w) for w in re.findall(r"[a-z]{3,}",text.lower()) if w not in ignored}
+    freq = Counter(word for q in queries for word in tokens(q))
+    tags = tokens(f"{candidate.title} {candidate.tags} {candidate.page_url}")
+    return sum(n for w,n in freq.items() if n>=2 and w in tags)
+
+
+def rank_video_candidates(found,query,scene=()):
     """Rank only provider metadata; source license and pixels are still independently checked."""
     ignored={"a","the","of","in","on","and","with","quiet","calm","cinematic","atmospheric","peaceful","beautiful","minimalist","soft","movement","wide"}
     def words(x):return {w for w in re.findall(r"[a-z0-9]+",str(x).lower()) if w not in ignored and len(w)>2}
@@ -177,7 +192,7 @@ def rank_video_candidates(found,query):
         relevant=sum(any(w==q or (min(len(w),len(q))>=4 and (w.startswith(q) or q.startswith(w))) for w in tagged) for q in wanted)
         ratio=c.width/c.height if c.width>0 and c.height>0 else 1.0
         crop=min(ratio/(9/16),(9/16)/ratio)
-        return relevant,min(reel_pixels(c.width,c.height),1080),crop
+        return scene_matches(c,scene),relevant,min(reel_pixels(c.width,c.height),1080),crop
     return sorted(found,key=score,reverse=True)
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5):
@@ -229,7 +244,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                 import logging
                 logging.getLogger("licensed_media").info("STOCK_SEARCH provider=%s query=%s discovered=%s cache=%s",provider," ".join(q.split())[:100],len(found),cached)
             # One retrieval from each source per query; no bulk downloads.
-            shortlisted=rank_photo_candidates(found,q) if kind=="photo" else rank_video_candidates(found,q)
+            shortlisted=rank_photo_candidates(found,q) if kind=="photo" else rank_video_candidates(found,q,unique_queries)
             for cand in shortlisted[:16 if kind=="photo" else 12]:
                 if len(candidates)>=target:break
                 checkpoint()

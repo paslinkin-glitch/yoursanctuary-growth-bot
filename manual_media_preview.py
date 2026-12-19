@@ -85,6 +85,7 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
     topics = [words(q) for q in queries]
     # A failed sequence is not a per-clip verdict. Prefer alternatives to
     # recurring clips without blacklisting any shot on a group decision.
+    from licensed_media import scene_matches
     from collections import Counter
     repeats = Counter(sha for r in (reviews or ()) if r["stage"]=="sources" and not r["pass"]
                       for sha in r["sha256"])
@@ -119,6 +120,8 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
         chroma.append(colors)
         match = [min(3,len(tags & q)) for q in topics]
         base = 3 * max(match,default=0) - 4 * repeats[c.sha256]
+        if reviews is not None:
+            base += 2 * scene_matches(c,queries[:5])
         if mist:
             if haze_scores:
                 base += sum(haze_scores)/len(haze_scores)
@@ -129,7 +132,9 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
             if re.search(r"(?i)озер|озёр|\blake\b", prompt):
                 # Prefer real provider descriptions containing both scene anchors.
                 if original & {"lake","lakeside","lakeshore","water","pond","reflections","reflection"}:
-                    base += 7
+                    base += 18 if original & fog_words else 7
+                else:
+                    base -= 24
                 if original & {"waterfall","waves","surf","ocean","sea","tropical","turquoise"}:
                     base -= 15
         if tags & portrait and not requested_person:
