@@ -1,0 +1,347 @@
+{
+  "update_id": 318525863,
+  "draft_id": "d318525863_9b83c176",
+  "prompt": "Подготовь атмосферное изображение для поста в Инстаграме. Сюжет: расставание людей",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "two people parting ways",
+      "empty urban street at dusk",
+      "melancholic atmosphere"
+    ],
+    "visual_title": "Прощание в тишине",
+    "visual_subtitle": "мгновение расставания",
+    "needs_text_caption": true,
+    "concept": "эмоция расставания и тихой грусти",
+    "brand_connection": "передача глубины человеческих отношений через атмосферу"
+  },
+  "tokens_used": 5338,
+  "run_tokens_used": 5338,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2044,
+    "draft": 1615,
+    "qa_text": 1679
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1918,
+      "completion_tokens": 126,
+      "total_tokens": 2044,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1568,
+      "completion_tokens": 47,
+      "total_tokens": 1615,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1656,
+      "completion_tokens": 23,
+      "total_tokens": 1679,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 158
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1679,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          28,
+          65,
+          157
+        ],
+        "edge_energy": 19.97,
+        "bytes": 2574352
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "9f25f0b5c56b8aa55dab70494fe6e0eaf8c41d6abc3161b894be98d1092730ef",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/lagoon-nebula-messier-8-ngc-6523-11143/",
+      "license": "Pixabay Content License",
+      "author": "WikiImages",
+      "sha256": "1bce1d22f0276d5f5381c90f506d3b2508eaf11fcf60fcd2002a3f3b847db302"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "two people parting ways",
+      "search_url": "https://pixabay.com/images/search/?q=two+people+parting+ways",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/lagoon-nebula-messier-8-ngc-6523-11143/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "1bce1d22f0276d5f5381c90f506d3b2508eaf11fcf60fcd2002a3f3b847db302"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two people parting ways"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two people parting ways"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two people parting ways"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two people parting ways"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "two people parting ways",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=two+people+parting+ways",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two people parting ways"
+    },
+    {
+      "provider": "pixabay",
+      "query": "empty urban street at dusk",
+      "search_url": "https://pixabay.com/images/search/?q=empty+urban+street+at+dusk",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/architecture-avenue-buildings-city-1846023/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/sunset-city-buildings-skyscrapers-569093/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/freiburg-city-germany-road-houses-76217/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/alley-street-night-evening-city-89197/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/street-architecture-city-road-3453557/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/subway-underground-city-manhattan-2893846/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/old-town-buildings-street-twilight-6300696/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/street-bicycle-night-japan-kyoto-4942809/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/street-alley-lane-night-dark-789626/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/guitar-case-street-musician-donate-485112/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/france-city-street-road-europe-2773030/",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://pixabay.com/photos/rain-street-city-port-1479303/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e2a03870716a1cbdad1df4b6e9ff04452074d2572c37c7c63eb1c30b0d1f0a3b"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "empty urban street at dusk"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "empty urban street at dusk"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "empty urban street at dusk"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "empty urban street at dusk"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "empty urban street at dusk",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=empty+urban+street+at+dusk",
+      "completed": true,
+      "observation": "Official API returned 3 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:DSC_8223_A_wide_city_avenue_at_dusk_lit_by_rows_of_streetlights_with_a_few_cars_traveling_along_the_empty_lanes.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:DZ6_2559_Empty_city_street_at_dusk_lined_with_buildings_and_parked_motorbikes_as_the_sky_fades_to_evening.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:DZ6_2575_Evening_hustle_sidewalk_diners_enjoy_street-food_favorites_as_traffic_flows_by_at_dusk.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "empty urban street at dusk"
+    },
+    {
+      "provider": "pixabay",
+      "query": "melancholic atmosphere",
+      "search_url": "https://pixabay.com/images/search/?q=melancholic+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/autumn-fog-forest-lake-reflection-10596568/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "0c87a0c0ddd8180069913d85b6f6a4739a7a146c5cfde6b17f918a1889ab0c6f"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "melancholic atmosphere"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "melancholic atmosphere"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "melancholic atmosphere"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "melancholic atmosphere"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "melancholic atmosphere",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=melancholic+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 23 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 451
+}
