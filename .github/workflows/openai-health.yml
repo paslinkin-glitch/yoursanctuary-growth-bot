@@ -47,4 +47,12 @@ jobs:
           result = router.complete("route","Return JSON only.",'Return {"ok":true}',max_tokens=24,response_json=True,timeout=25)
           assert json.loads(result.text)["ok"] is True
           print("OpenAI agent OK")
+          response = requests.post("https://api.openai.com/v1/chat/completions",headers={"Authorization":"Bearer "+router.openai_key},json={"model":"gpt-6.3-astra","messages":[{"role":"user","content":"Return JSON only: {\"ok\":true}"}],"max_completion_tokens":512,"reasoning_effort":"low","response_format":{"type":"json_object"}},timeout=60)
+          print("Astra HTTP",response.status_code)
+          if not response.ok:
+              print("Astra error code",response.json().get("error",{}).get("code"))
+              raise SystemExit(1)
+          data=response.json()
+          assert json.loads(data["choices"][0]["message"]["content"])["ok"] is True
+          print("Astra OK",data.get("usage",{}).get("total_tokens"))
           PY
