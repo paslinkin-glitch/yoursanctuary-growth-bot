@@ -126,7 +126,7 @@ BASE_RUN_LIMITS = {
     "max_ms": 40 * 60 * 1000,
     # A Reels cycle is ~33-69k tokens; leave room for one targeted repair.
     "token_budget": 80000,
-    "max_daily_tokens": 150000,
+    "max_daily_tokens": 300000,
 }
 
 
