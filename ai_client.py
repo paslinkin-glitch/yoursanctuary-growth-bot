@@ -316,7 +316,7 @@ class DeepSeekClient:
         ).text
 
 
-LIGHT_ROLES = {"route", "draft", "rewrite", "stock_tags"}
+LIGHT_ROLES = {"route", "draft", "rewrite"}
 STRONG_ROLES = {"qa_text", "complex"}
 
 
@@ -400,6 +400,10 @@ class ModelRouter:
         if role not in self.max_tokens_map:
             raise ValueError(f"Неизвестная роль маршрутизатора: {role}")
         max_tok = self.max_tokens_map[role]
+        if role == "stock_tags":
+            # Use the same configured model/provider as visual quality control.
+            provider, model, _ = self.resolve_route("qa_vision")
+            return provider, model, max_tok
         if role == "qa_vision":
             if self.openai_key:
                 model = self.vision_model if "gpt" in self.vision_model.lower() else "gpt-4o-mini"
