@@ -73,7 +73,7 @@ def _art_signals(path, cuts):
     return {"measured":True,"flags":flags,"max_cut_luma_delta":round(jump,2),
             "end_dark_fraction":round(dark,3),"end_motion":round(motion,3)}
 
-def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *, reviews=None):
+def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *, reviews=None, curator=None):
     """Bounded ranking using stock labels and existing 9:16 samples, never a visual verdict."""
     if len(candidates) < count:
         return
@@ -86,6 +86,9 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
     # A failed sequence is not a per-clip verdict. Prefer alternatives to
     # recurring clips without blacklisting any shot on a group decision.
     from licensed_media import scene_matches
+    from stock_media import stock_group_keys
+    anchor = next((c for c in candidates if curator and c.sha256==curator.anchor_sha),None)
+    anchor_keys = stock_group_keys(anchor) if anchor else set()
     from collections import Counter
     repeats = Counter(sha for r in (reviews or ()) if r["stage"]=="sources" and not r["pass"]
                       for sha in r["sha256"])
@@ -126,6 +129,13 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
         base = 3 * max(match,default=0) - 4 * repeats[c.sha256]
         if reviews is not None:
             base += 2 * scene_matches(c,queries[:5])
+        if anchor and c is not anchor:
+            # Metadata is only a preference AFTER Astra compatibility passes.
+            keys=anchor_keys & stock_group_keys(c)
+            base += 6 if any(k[1]=="collection" for k in keys) else (3 if keys else 0)
+            scores=curator.scores(c.sha256)
+            if scores:
+                base+=3*(scores["score"]-7)+2*(min(scores[k] for k in ("temperature","brightness_contrast","saturation","style"))-7)
         if mist:
             if haze_scores:
                 base += sum(haze_scores)/len(haze_scores)
@@ -154,6 +164,8 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
             for j, (tags, levels, match, base, still) in enumerate(rows):
                 if j in seq:
                     continue
+                if anchor and pos==count-1 and not any(candidates[k] is anchor for k in seq) and candidates[j] is not anchor:
+                    continue
                 value = score + base
                 if match:
                     value += 2 * match[round(pos*(len(match)-1)/(count-1))]
@@ -179,12 +191,12 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
                 pool.append((value,seq+(j,)))
         beam = sorted(pool,key=lambda item:-item[0])[:64]
     # Preserve a duration-feasible fallback if the top sequences are too short.
-    longest = tuple(sorted(range(len(candidates)),key=lambda j:-candidates[j].duration)[:count])
+    longest = tuple(sorted(range(len(candidates)),key=lambda j:(candidates[j] is not anchor,-candidates[j].duration))[:count])
     if not any(set(seq)==set(longest) for _,seq in beam):
         beam.append((None,longest))
     for score, seq in beam:
         clips = tuple(candidates[j] for j in seq)
-        if sum(max(0,c.duration-.12) for c in clips) >= seconds:
+        if (not curator or curator.approves(clips)) and sum(max(0,c.duration-.12) for c in clips) >= seconds:
             yield clips, round(score,2) if score is not None else None
 
 def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_qa,
@@ -198,6 +210,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 "Карусель требует отдельного конвейера")
     kind=route["kind"]
     rev=route.get("_revision")
+    hybrid=kind=="video" and env("YS_ASTRA_REELS")=="1"
+    curate=hybrid and not rev
     from reel_edits import choose,plan,restore
     gate_assert(kind in {"photo","video"},"Недопустимый тип медиа")
     if kind=="video":
@@ -218,7 +232,9 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
         else:
             card=route.get("_card") or choose(prompt,route,REPORTS)
             if not m:seconds=12
-            if not shot_count(prompt):count=max(2,min(8,len(card.get("beats",[]))))
+            if not shot_count(prompt):count=max(3 if curate else 2,min(4 if curate else 8,len(card.get("beats",[]))))
+            if curate:
+                gate_assert(3<=count<=4,"Кураторский режим новых Reels: 3–4 плана")
             title,subtitle,policy=resolve_video_typography(runner,prompt,route)
     else:
         title,subtitle,policy=resolve_photo_typography(runner,prompt,route)
@@ -250,12 +266,16 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     limit=2 if kind=="video" else 3
     history = _recent_reels() if kind=="video" else []
     selected=None
-    hybrid=kind=="video" and env("YS_ASTRA_REELS")=="1"
     art_reviews=[]
     selection_attempts=0
     used_queries=[]
     with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
         work=Path(tmp)
+        if curate:
+            from astra_reels import CollectionCurator, CURATION_TARGET, CURATION_LIMIT
+            curator=CollectionCurator(runner.router,work,prompt,card,lambda:checkpoint(runner))
+        else:
+            curator=None
         for round_no in range(1 if rev else 3):
             checkpoint(runner)
             batch=work/f"batch-{round_no}"
@@ -265,18 +285,24 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 except Exception as error:
                     raise RuntimeError("Не удалось подтвердить исходные клипы. Новый ролик не создавался.") from None
             else:
+                if curate and len(candidates)>=CURATION_LIMIT:
+                    break
                 if hybrid:
                     from astra_reels import stock_round
                     queries=stock_round(runner.router,prompt,route,round_no,used_queries)
-                    if not queries:
+                    if not queries and not curate:
                         break
                     used_queries.extend(queries)
                 else:
                     queries=retry_stock_queries(route["stock_queries"],round_no)
                 try:
-                    fresh,logs=acquire_verified(runner.stock,queries,
-                        kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,
-                        search_round=round_no,video_limit=min(8,max(5,count)))
+                    options={"search_round":round_no,"video_limit":min(8,max(5,count))}
+                    if curate:
+                        target=CURATION_TARGET if not round_no else CURATION_LIMIT
+                        options.update(video_limit=min(CURATION_LIMIT-len(candidates),max(1,target-len(candidates))),
+                                       curate=True, preferred_sources=candidates)
+                    fresh,logs=(acquire_verified(runner.stock,queries,
+                        kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,**options) if queries else ([],[]))
                 except SourceExhausted as exc:
                     fresh,logs=exc.candidates,exc.searches
             searches.extend(logs)
@@ -294,7 +320,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     if hybrid and not rev:
                         from stock_media import portrait_clip
                         gate_assert(portrait_clip(c.width,c.height,c.duration),"Нужен вертикальный клип от 3 секунд")
-                    candidates.append(c)
+                    if not curate or (len(candidates)<CURATION_LIMIT and not any(old.sha256==c.sha256 for old in candidates)):
+                        candidates.append(c)
                 except Exception as exc:
                     failures.append(str(exc)[:180])
             if kind=="photo" and len(completed)<2:
@@ -304,21 +331,36 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
             if hybrid and not rev:
                 new_hashes={c.sha256 for c in candidates[start:]}
                 print("STOCK_STAGE",round_no+1,queries,"verified",len(new_hashes),flush=True)
-                if not new_hashes:
+                if not new_hashes and (not curate or round_no<2 or curator.anchor_sha):
                     continue
                 topics=used_queries
-            choices = (_rank_reels(candidates,count,topics,seconds,work,prompt,history,reviews=art_reviews if hybrid else None)
+            eligible=candidates
+            previously_curated=bool(curator and curator.anchor_sha)
+            if curator:
+                if len(candidates)<CURATION_TARGET and round_no<2:
+                    continue
+                eligible=curator.curate(candidates,count)
+                print("CURATION_STAGE",round_no+1,"candidates",len(candidates),"anchor",curator.anchor_sha,
+                      "individual_approved",sum(r["pass"] for r in curator.individual.values()),
+                      "compatible",len(eligible),
+                      "scores",[(r["sha256"][:12],r["score"],r["pass"]) for r in curator.evidence()["comparisons"]],flush=True)
+                if len(eligible)<count:
+                    failures.append(f"Astra: индивидуально пригодно {sum(r['pass'] for r in curator.individual.values())}, совместимо с эталоном {len(eligible)} из {len(candidates)}; требуется {count}")
+                    continue
+            choices = (_rank_reels(eligible,count,topics,seconds,work,prompt,history,reviews=art_reviews if hybrid else None,curator=curator)
                        if kind=="video" else ((pair,None) for pair in itertools.combinations(candidates,count)))
             if rev:
                 gate_assert([c.sha256 for c in candidates]==[v["sha256"] for v in parent["sources"]],"Не удалось восстановить исходники")
                 choices=[(tuple(candidates),None)]
-            elif kind=="video" and round_no==2 and not shot_count(prompt) and 2<=len(candidates)<count:
+            elif not curate and kind=="video" and round_no==2 and not shot_count(prompt) and 2<=len(candidates)<count:
                 count=len(candidates)
                 choices=_rank_reels(candidates,count,topics,seconds,work,prompt,history,reviews=art_reviews if hybrid else None)
             round_reviews=0
             for choice,rank_score in choices:
                 key=tuple(sorted(c.sha256 for c in choice))
-                if key in tried or (new_hashes and new_hashes.isdisjoint(key)):continue
+                if key in tried or (not curate and new_hashes and new_hashes.isdisjoint(key)):continue
+                if curator and not curator.approves(choice):continue
+                if previously_curated and new_hashes.intersection(c.sha256 for c in eligible) and new_hashes.isdisjoint(key):continue
                 if kind=="video" and sum(max(0,c.duration-.12) for c in choice)<seconds:
                     continue
                 if attempts>=limit:break
@@ -330,6 +372,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     selection_attempts+=1; round_reviews+=1
                     source_review=sources(runner.router,choice,work,prompt,card)
                     art_reviews.append({"stage":"sources","attempt":selection_attempts,"sha256":[c.sha256 for c in choice],**source_review})
+                    if curate:
+                        print("CURATION_GROUP",selection_attempts,[c.sha256[:12] for c in choice],source_review["pass"],source_review["observation"][:300],flush=True)
                     if not source_review["pass"]:
                         failures.append("Astra отклонила план: "+source_review["observation"])
                         continue
@@ -351,14 +395,15 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             text_position=style.get("y") if rev or not portrait or "y" in card.get("learned",{}) else 62,text_ink=style.get("ink"),
                             edit_plan=None if rev else plan(card,count),
                             locked_timeline=previous["editorial_timeline"] if rev else None,
-                            size_factor=style.get("size_factor",1),exposure=style.get("exposure",0))
+                            size_factor=style.get("size_factor",1),exposure=style.get("exposure",0),
+                            match_exposure=previous.get("style_recipe",{}).get("match_exposure",True) if rev else not curate)
                         if rev:
                             gate_assert(meta["cut_times"]==previous["cut_times"],"Изменились точки монтажа")
                             meta["parent_draft"]=parent["draft_id"]
                             meta["parent_sha256"]=parent["artifact_sha256"]
                             meta["template_feedback"]=rev["feedback"]
                         meta["template_preferences"]=card.get("learned",{})
-                        meta["selection"]={"method":"locked_revision" if rev else "template_and_sample_luma","score":rank_score,
+                        meta["selection"]={"method":"locked_revision" if rev else ("astra_collection_curator" if curate else "template_and_sample_luma"),"score":rank_score,
                             "candidate_count":len(candidates),"template":card.get("id"),"title":title,"subtitle":subtitle,"brand":brand,
                             "size_factor":style.get("size_factor",1),"exposure":style.get("exposure",0),
                             "ordered_sha256":[c.sha256 for c in choice]}
@@ -382,6 +427,9 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                         except (OSError,subprocess.SubprocessError,ValueError,TypeError):
                             meta["art_signals"]={"measured":False,"flags":[]}
                         meta["history_weights"]=_weights(history)
+                        if curate:
+                            gate_assert(meta["art_signals"]["measured"] and "light_jump" not in meta["art_signals"]["flags"],
+                                        "Резкий перепад яркости на стыке: коллекция не прошла контроль")
                     if hybrid:
                         checkpoint(runner)
                         from astra_reels import final
@@ -402,12 +450,14 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
         receipt={"mode":"manual_visual_review","status":"pending_owner_review",
                  "delivery_status":"prepared","technical_passed":True,"visual_review":"astra_sampled_frames_passed" if hybrid else "not_performed",
                  "astra_reviews":art_reviews,"api_cost":runner.router.tracker.summary(),
+                 **({"curation":curator.evidence()} if curator else {}),
                  "publication_authorized":False,"artifact_sha256":exact_hash(path),"update_id":uid,
                  "draft_id":draft_id,"kind":kind,"caption":caption,"technical_checks":technical,
                  "editorial_direction":route.get("_nature", ""),
                  "render_meta":meta,"searches":searches,"attempts":attempts,
                  "sources":[{"provider":c.provider,"page_url":c.page_url,"download_url":c.download_url,
-                             "license_url":c.license_url,"license_name":c.license_name,"author":c.author,"sha256":c.sha256}
+                             "license_url":c.license_url,"license_name":c.license_name,"author":c.author,"sha256":c.sha256,
+                             **({"author_id":getattr(c,"author_id",""),"collection_id":getattr(c,"collection_id","")} if curate else {})}
                             for c in selected]}
         receipt_path=REPORTS/f"task-{uid}-{draft_id}.manual-review.json"
         checkpoint(runner)
@@ -418,3 +468,4 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
         git_run("pull","--rebase","--autostash","origin","main")
         git_run("push","origin","HEAD:main")
         return path,meta,selected,searches,receipt_path,git_run("rev-parse","HEAD"),technical
+

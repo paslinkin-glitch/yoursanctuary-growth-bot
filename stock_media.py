@@ -88,6 +88,31 @@ class StockCandidate:
     origin_verified: bool = False
     orientation: str = ""
     ai_generated: bool = False
+    author_id: str = ""
+    collection_id: str = ""
+
+
+def stock_group_keys(candidate):
+    """Provider-scoped real creator/collection metadata, not the platform name."""
+    provider=str(getattr(candidate,"provider","") or "").casefold()
+    if not provider:return set()
+    keys=set()
+    author_id=str(getattr(candidate,"author_id","") or "").strip().casefold()
+    author=str(getattr(candidate,"author","") or "").strip().casefold()
+    collection=str(getattr(candidate,"collection_id","") or "").strip().casefold()
+    if author_id and author_id!=provider:keys.add((provider,"author_id",author_id))
+    elif author and author not in {provider,"unknown","anonymous","n/a","none"}:keys.add((provider,"author",author))
+    if collection and collection not in {provider,"unknown","n/a","none"}:keys.add((provider,"collection",collection))
+    return keys
+
+def _creator_metadata(value):
+    if isinstance(value,dict):
+        return str(value.get("name") or value.get("username") or ""),str(value.get("id") or value.get("@id") or "")
+    return (value,"") if isinstance(value,str) else ("","")
+
+def _collection_metadata(value):
+    ident=value.get("collectionId") or value.get("collection_id")
+    return str(ident) if isinstance(ident,(str,int)) and not isinstance(ident,bool) else ""
 
 
 @dataclass
@@ -290,6 +315,7 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
         quality = _url_quality(download_url, "mixkit")
         width, height = _quality_dimensions(quality, card.get("width", 0), card.get("height", 0))
         duration = parse_video_duration(video.get("duration"))
+        creator,creator_id=_creator_metadata(video.get("creator") or video.get("author"))
         out.append(
             StockCandidate(
                 provider="mixkit",
@@ -298,7 +324,9 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
                 page_url=page_url,
                 download_url=download_url,
                 license_name=license_name,
-                author="mixkit",
+                author=creator or "mixkit",
+                author_id=creator_id,
+                collection_id=_collection_metadata(video),
                 width=width,
                 height=height,
                 duration=duration,
@@ -362,6 +390,7 @@ def _coverr_candidates_from_html(html_text: str, query: str, license_name: str) 
         if height <= width and hit.get("isVertical") is not True:
             continue
         orientation = "portrait"
+        creator,creator_id=_creator_metadata(hit.get("creator") or hit.get("author") or hit.get("user"))
         out.append(
             StockCandidate(
                 provider="coverr",
@@ -370,7 +399,9 @@ def _coverr_candidates_from_html(html_text: str, query: str, license_name: str) 
                 page_url=page_url,
                 download_url=download_url,
                 license_name=license_name,
-                author="Coverr",
+                author=creator or "Coverr",
+                author_id=creator_id,
+                collection_id=_collection_metadata(hit),
                 width=width,
                 height=height,
                 duration=duration,
@@ -641,6 +672,8 @@ class StockAggregator:
                     download_url=dl,
                     license_name="Pixabay Content License",
                     author=str(hit.get("user") or ""),
+                    author_id=str(hit.get("user_id") or ""),
+                    collection_id=_collection_metadata(hit),
                     width=w,
                     height=h,
                     duration=dur,
@@ -719,6 +752,8 @@ class StockAggregator:
                         download_url=dl,
                         license_name="Pexels License",
                         author=str(user.get("name") or ""),
+                        author_id=str(user.get("id") or ""),
+                        collection_id=_collection_metadata(item),
                         origin_verified=True,
                         width=w,
                         height=h,
@@ -1122,4 +1157,5 @@ class StockAggregator:
             if len(acquired) >= limit:
                 break
         return acquired, logs
+
 

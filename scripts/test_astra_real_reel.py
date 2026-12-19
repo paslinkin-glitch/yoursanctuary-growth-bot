@@ -53,7 +53,23 @@ with tempfile.TemporaryDirectory() as tmp:
         assert receipt["publication_authorized"] is False
         assert len(selected)==len({c.sha256 for c in selected})==3
         assert all(0<c.width<c.height and c.duration>=3 for c in selected)
+        selected_sha={c.sha256 for c in selected}
+        curation=receipt["curation"]
+        assert curation["mode"]=="collection_curator" and curation["threshold"]==7
+        assert 3 <= curation["candidate_count"] <= 15
+        assert curation["anchor_sha256"] in selected_sha
+        assert selected_sha <= {r["sha256"] for r in curation["individual"] if r["pass"] is True}
+        comparisons={r["sha256"]:r for r in curation["comparisons"]}
+        for sha in selected_sha-{curation["anchor_sha256"]}:
+            r=comparisons[sha]
+            assert r["pass"] is True and r["anchor_sha256"]==curation["anchor_sha256"]
+            assert min(r[k] for k in ("score","temperature","brightness_contrast","saturation","style"))>=7
+        assert meta["style_recipe"]["match_exposure"] is False
+        assert meta["art_signals"]["measured"] and "light_jump" not in meta["art_signals"]["flags"]
         assert any(r["stage"]=="sources" and r["pass"] and r["sha256"]==[c.sha256 for c in selected] for r in receipt["astra_reviews"])
+        print("Curated collection",curation["candidate_count"],"anchor",curation["anchor_sha256"],
+              "selected comparisons",[(sha,comparisons[sha]["score"]) for sha in selected_sha-{curation["anchor_sha256"]}],
+              "cut luma delta",meta["art_signals"]["max_cut_luma_delta"],flush=True)
         print("QUALIFIED",[(c.provider,c.width,c.height,c.duration) for c in selected],flush=True)
         print("Approved source pages",[c.page_url for c in selected],flush=True)
         print("Astra observations",[r["observation"] for r in receipt["astra_reviews"] if r["pass"]],flush=True)
@@ -61,3 +77,4 @@ with tempfile.TemporaryDirectory() as tmp:
         assert receipt["astra_reviews"][-1]["pass"]
         print("Real stock, Astra source review, FFmpeg, technical and final visual review OK",flush=True)
         print("Production usage USD",router.tracker.summary()["estimated_openai_usd"],flush=True)
+

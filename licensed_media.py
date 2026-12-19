@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 from PIL import Image,ImageOps
 from urllib.parse import urlsplit,quote_plus,urlencode,urljoin
 from stock_media import (reel_pixels, StockCandidate, download_stock_file, USER_AGENT, PUBLIC_VIDEO_PROVIDERS,
-                         enrich_video_candidate, video_pre_download_issues)
+                         enrich_video_candidate, video_pre_download_issues, stock_group_keys)
 from config import BASE_DIR
 
 LICENSES={"pixabay":"https://pixabay.com/service/license-summary/",
@@ -182,20 +182,29 @@ def scene_matches(candidate, queries):
     return sum(n for w,n in freq.items() if n>=2 and w in tags)
 
 
-def rank_video_candidates(found,query,scene=()):
+def rank_video_candidates(found,query,scene=(),*,preferred_sources=(),curate=False):
     """Rank only provider metadata; source license and pixels are still independently checked."""
     ignored={"a","the","of","in","on","and","with","quiet","calm","cinematic","atmospheric","peaceful","beautiful","minimalist","soft","movement","wide"}
     def words(x):return {w for w in re.findall(r"[a-z0-9]+",str(x).lower()) if w not in ignored and len(w)>2}
     wanted=words(query)
+    from collections import Counter
+    preferred=set().union(*(stock_group_keys(c) for c in preferred_sources))
+    frequency=Counter(key for c in found for key in stock_group_keys(c)) if curate else Counter()
     def score(c):
         tagged=words(str(c.title or "")+" "+str(c.tags or ""))
         relevant=sum(any(w==q or (min(len(w),len(q))>=4 and (w.startswith(q) or q.startswith(w))) for w in tagged) for q in wanted)
         ratio=c.width/c.height if c.width>0 and c.height>0 else 1.0
         crop=min(ratio/(9/16),(9/16)/ratio)
+        if curate:
+            keys=stock_group_keys(c)
+            shared=keys & preferred
+            related=max((frequency[k] for k in keys),default=0)
+            affinity=2 if any(k[1]=="collection" for k in shared) else int(bool(shared))
+            return scene_matches(c,scene),relevant,affinity,related,min(reel_pixels(c.width,c.height),1080),crop
         return scene_matches(c,scene),relevant,min(reel_pixels(c.width,c.height),1080),crop
     return sorted(found,key=score,reverse=True)
 
-def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5):
+def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5,curate=False,preferred_sources=()):
     """At most 5 video or 3 photo queries; require one licensed photo or at least two clips."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
@@ -203,7 +212,8 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     candidates=[]; searches=[]; refs=set(); downloaded_hashes=set()
     # Unsplash and the open video catalogs are owner-authorized and still need
     # an exact official file, license proof and independent visual inspection.
-    limit=max(1,min(8,video_limit)) if kind=="video" else 3  # bounded shortlist; each candidate still gets an independent review
+    curate=curate and kind=="video"
+    limit=max(1,min(15 if curate else 8,video_limit)) if kind=="video" else 3  # bounded shortlist; each candidate still gets an independent review
     unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:5 if kind=="video" else 3]
     providers=VIDEO_PROVIDERS if kind=="video" else ("pixabay","pexels","unsplash","wordpress","flickr","wikimedia","stocksnap")
     if search_round:
@@ -212,6 +222,10 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     for position,q in enumerate(unique_queries):
         # Reserve one slot for each later search idea; avoid three near-identical picks from query one.
         target=limit if position==len(unique_queries)-1 else min(limit,len(candidates)+(2 if kind=='photo' else 1))
+        if curate:
+            # Gather a substantial shortlist while reserving room for later search terms.
+            remaining=len(unique_queries)-position
+            target=min(limit,len(candidates)+(limit-len(candidates)+remaining-1)//remaining)
         ordered=providers
         if kind=="video":
             shift=(position*3)%len(providers)
@@ -244,9 +258,10 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                 import logging
                 logging.getLogger("licensed_media").info("STOCK_SEARCH provider=%s query=%s discovered=%s cache=%s",provider," ".join(q.split())[:100],len(found),cached)
             # One retrieval from each source per query; no bulk downloads.
-            shortlisted=rank_photo_candidates(found,q) if kind=="photo" else rank_video_candidates(found,q,unique_queries)
-            for cand in shortlisted[:16 if kind=="photo" else 12]:
-                if len(candidates)>=target:break
+            shortlisted=rank_photo_candidates(found,q) if kind=="photo" else rank_video_candidates(found,q,unique_queries,preferred_sources=(*preferred_sources,*candidates),curate=curate)
+            pending=list(shortlisted[:16 if kind=="photo" else 12])
+            while pending and len(candidates)<target:
+                cand=pending.pop(0)
                 checkpoint()
                 reason_row=None
                 try:
@@ -286,7 +301,12 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
                     reason_row.update(reason="Downloaded; independent source inspection still pending.",downloaded_sha256=sha)
-                    break # diversify: at most one downloaded file per provider/query
+                    if not curate:
+                        break # existing non-curation route keeps its diversity rule
+                    # Prefer another clip by the real creator/collection immediately,
+                    # not merely on the next query. Never bypass relevance/licensing.
+                    pending=rank_video_candidates(pending,q,unique_queries,
+                        preferred_sources=(*preferred_sources,*candidates),curate=True)
                 except Exception as e:
                     if reason_row is not None:reason_row["reason"]="Проверка прав, страницы или загрузки не пройдена: "+type(e).__name__+"."
                     continue
@@ -296,3 +316,4 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         raise SourceExhausted("Нет двух завершённых поисков по разным лицензированным фотобанкам",candidates,searches)
     if len(candidates)<(1 if kind=="photo" else 2):raise SourceExhausted("Недостаточно разных скачанных источников с доказанными правами и происхождением",candidates,searches)
     return candidates,searches
+

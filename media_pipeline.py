@@ -654,6 +654,7 @@ def build_video_reel(
     locked_timeline=None,
     size_factor=1.0,
     exposure=0.0,
+    match_exposure=True,
     edit_revision=0,
     typography_revision=0,
     cache_dir: Path | str | None = None,
@@ -734,7 +735,9 @@ def build_video_reel(
         if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
         light=sum(raw_luma)/len(raw_luma)
         if not idx:anchor_light=light
-        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None else 0.0
+        shift=brightness if grade is not None else 0.0
+        if grade is not None and match_exposure:
+            shift+=max(-.035,min(.035,(anchor_light-light)/1020))
         shift+=exposure
         timeline[idx].update(mean_luma=round(light,1),brightness=round(shift,4))
         # A byte-identical render recipe has the same segment; reuse it across
@@ -923,6 +926,7 @@ def build_video_reel(
         "title_start": t_start if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip() else None,
         "render_cache": {"segment_hits": cache_hits, "merged_hit": merged_hit},
         "style_recipe": {"look": look_name, "grade": list(grade) if grade is not None else None,
+                         "match_exposure": bool(match_exposure),
                          "title_profile": profile["name"] if profile else None,
                          "font": FONTS[profile["font_key"]] if profile else FONTS["action"],
                          "text_position": text_position, "text_ink": text_ink},
@@ -1041,3 +1045,4 @@ def extract_contact_sheet(
 
     sheet.save(out, format="JPEG", quality=88, optimize=True)
     return out
+
