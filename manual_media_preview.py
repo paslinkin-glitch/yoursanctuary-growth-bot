@@ -207,6 +207,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     selected=None
     hybrid=kind=="video" and env("YS_ASTRA_REELS")=="1"
     art_reviews=[]
+    selection_attempts=0
     with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
         work=Path(tmp)
         for round_no in range(1 if rev else 3):
@@ -248,20 +249,26 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
             elif kind=="video" and round_no==2 and not shot_count(prompt) and 2<=len(candidates)<count:
                 count=len(candidates)
                 choices=_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt,history)
+            round_reviews=0
             for choice,rank_score in choices:
                 key=tuple(sorted(c.sha256 for c in choice))
                 if key in tried:continue
                 if kind=="video" and sum(max(0,c.duration-.12) for c in choice)<seconds:
                     continue
                 if attempts>=limit:break
-                tried.add(key);attempts+=1
+                tried.add(key)
                 checkpoint(runner)
+                if hybrid:
+                    if selection_attempts>=4 or round_reviews>=2: break
+                    from astra_reels import sources
+                    selection_attempts+=1; round_reviews+=1
+                    source_review=sources(runner.router,choice,work,prompt,card)
+                    art_reviews.append({"stage":"sources","attempt":selection_attempts,"sha256":[c.sha256 for c in choice],**source_review})
+                    if not source_review["pass"]:
+                        failures.append("Astra отклонила план: "+source_review["observation"])
+                        continue
+                attempts+=1
                 try:
-                    if hybrid:
-                        from astra_reels import sources
-                        source_review=sources(runner.router,choice,work,prompt,card)
-                        art_reviews.append({"stage":"sources","attempt":attempts,"sha256":[c.sha256 for c in choice],**source_review})
-                        gate_assert(source_review["pass"],"Astra отклонила план: "+source_review["observation"])
                     if kind=="photo":
                         size=(1080,1920) if route.get("aspect")=="9:16" else (1080,1350)
                         meta=render_editorial_photo(choice[0].local_path,path,size=size,title=title,
@@ -323,7 +330,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 except Exception as exc:
                     path.unlink(missing_ok=True)
                     failures.append(str(exc)[:180])
-            if selected or attempts>=limit:break
+            if selected or attempts>=limit or (hybrid and selection_attempts>=4):break
         gate_assert(selected is not None,"Не удалось собрать технически пригодный черновик: "+"; ".join(failures[-3:]))
         technical={k:v for k,v in tech.checks.items() if k!="vision_qa"}
         receipt={"mode":"manual_visual_review","status":"pending_owner_review",
