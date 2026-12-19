@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [astra-hybrid-20261219]
-    paths: ['.github/workflows/astra-qualification.yml', 'scripts/test_astra_hybrid.py']
+    paths: ['.github/workflows/astra-qualification.yml', 'scripts/test_astra_hybrid.py', 'scripts/test_astra_real_reel.py']
 permissions:
   contents: read
 jobs:
