@@ -522,6 +522,15 @@ class ModelRouter:
             )
             if not content:
                 raise DeepSeekError(f"{provider} вернул пустой ответ")
+            if hybrid:
+                # Settle only a complete metered response. Keep the full reservation
+                # on missing usage, network errors and ambiguous billing.
+                bill = data.get("usage") or {}
+                counts = [bill.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")]
+                if (all(type(n) is int and n > 0 for n in counts)
+                        and counts[0] + counts[1] == counts[2]):
+                    actual = (counts[0] * inp + counts[1] * out) / 1_000_000
+                    self.tracker.reserved_usd = spent + actual
             return AIResult(text=content, usage=usage)
         raise DeepSeekError(last_error or f"{provider} не ответил")
 

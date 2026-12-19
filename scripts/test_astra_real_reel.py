@@ -16,6 +16,8 @@ from reel_edits import choose
 from cloud_visual_qa import exact_hash
 
 router=ModelRouter()
+import atexit
+atexit.register(lambda: print("Run estimate USD",router.tracker.summary()["estimated_openai_usd"],flush=True))
 runner=SimpleNamespace(router=router,stock=StockAggregator(),
     d1=SimpleNamespace(pause_state=lambda:{"paused":0}))
 prompt="Подготовь атмосферный рилс 8 секунд, 3 плана. Сюжет: утренний туман над озером. Естественное камерное видео, мягкая смена состояния. Титр: «Там, где тише». Без публикации."

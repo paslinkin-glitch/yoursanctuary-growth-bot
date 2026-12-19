@@ -109,3 +109,24 @@ class StockTests(unittest.TestCase):
                     Image.new("RGB",(36,64),color).save(root/f"source-{idx}-{j}.jpg")
             best,_ = next(_rank_reels(clips,3,["fog lake"],8,root,"lake",reviews=[]))
             self.assertNotIn(clips[0],best)
+
+    def test_reserved_cost_only_settles_complete_usage(self):
+        import os
+        from unittest.mock import patch
+        from ai_client import ModelRouter, TokenBudgetExceeded
+        with patch.dict(os.environ, {"YS_ASTRA_REELS":"1","AI_MODEL_LIGHT":"gpt-4.1-mini"}):
+            router=ModelRouter(session=self.session,openai_key="fixture")
+            response=self.session.post.return_value
+            response.status_code=200
+            data={"choices":[{"message":{"content":"ok"}}],
+                  "usage":{"prompt_tokens":20,"completion_tokens":5,"total_tokens":25}}
+            response.json.return_value=data
+            router.complete("stock_tags","system","fixture",max_tokens=180)
+            self.assertAlmostEqual(router.tracker.reserved_usd,0.000016)
+            data.pop("usage")
+            router.complete("stock_tags","system","fixture",max_tokens=180)
+            self.assertGreater(router.tracker.reserved_usd,0.00030)
+            router.tracker.reserved_usd=.60
+            with self.assertRaises(TokenBudgetExceeded):
+                router.complete("stock_tags","system","fixture",max_tokens=180)
+            self.assertEqual(self.session.post.call_count,2)

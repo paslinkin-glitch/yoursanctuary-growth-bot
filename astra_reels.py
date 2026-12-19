@@ -68,7 +68,7 @@ close up or drone shot only where useful. Avoid unrelated template details."""
 
 
 def search_terms(router, prompt, route, *, previous=(), feedback=""):
-    stage = ("Find wider background alternatives. Include two distinct TWO-word synonyms for the main scene and a close detail. Use concrete objects or weather as first words. Use reviewer feedback to preserve the accepted visual elements. Drop secondary objects and modifiers, "
+    stage = ("Find wider background alternatives. Include two distinct TWO-word synonyms for the main scene and a close detail. Use concrete objects or weather as first words. Use only praised elements from feedback. Exclude criticized colors, locations and subjects. Keep the original weather and setting. Drop secondary objects and modifiers, "
              "keep a recognizable visual anchor. Use synonyms. Example: old red tram rainy street "
              "becomes wet tram tracks, rainy street, city reflections. Never repeat previous queries."
              if previous else
