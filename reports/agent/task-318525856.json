@@ -1,0 +1,99 @@
+{
+  "update_id": 318525856,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Текст не прошёл обязательную проверку по манифесту: Отсутствует явная драматургия, история слишком обобщённая и не раскрывает уникальный поворот.; Текст не полностью соответствует теме и ограничениям, нет чёткого перехода или эмоционального события.; Фраза 'тихое пространство' близка к клише и не раскрывает атмосферу уникально.",
+  "tokens_used": 12204,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1915,
+      "completion_tokens": 58,
+      "total_tokens": 1973,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1555,
+      "completion_tokens": 59,
+      "total_tokens": 1614,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1665,
+      "completion_tokens": 178,
+      "total_tokens": 1843,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1521,
+      "completion_tokens": 53,
+      "total_tokens": 1574,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1659,
+      "completion_tokens": 173,
+      "total_tokens": 1832,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1516,
+      "completion_tokens": 49,
+      "total_tokens": 1565,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1655,
+      "completion_tokens": 148,
+      "total_tokens": 1803,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 1973,
+    "draft": 1614,
+    "qa_text": 5478,
+    "rewrite": 3139
+  },
+  "run_tokens_used": 12204,
+  "token_budget": 80000,
+  "remaining_run_tokens": 67796,
+  "daily_tokens_used": 76563,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 223437,
+  "telegram_message_id": 436
+}
