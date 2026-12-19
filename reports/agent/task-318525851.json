@@ -1,0 +1,276 @@
+{
+  "update_id": 318525851,
+  "draft_id": "d318525851_7110fd06",
+  "prompt": "Подготовь атмосферное изображение для публикации в инстаграмм.",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "hand writing letter",
+      "pen on paper close-up",
+      "volcano clouds"
+    ],
+    "visual_title": "Почерк как память",
+    "visual_subtitle": "Мгновение узнавания",
+    "needs_text_caption": true,
+    "concept": "эмоция узнавания близкого через мелкую бытовую деталь, атмосфера теплоты и интимности",
+    "brand_connection": "создание личного пространства через внимание к деталям и уюту"
+  },
+  "tokens_used": 5532,
+  "run_tokens_used": 5532,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2183,
+    "draft": 1685,
+    "qa_text": 1664
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 2023,
+      "completion_tokens": 160,
+      "total_tokens": 2183,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1644,
+      "completion_tokens": 41,
+      "total_tokens": 1685,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1641,
+      "completion_tokens": 23,
+      "total_tokens": 1664,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 142
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1664,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          34,
+          173,
+          220
+        ],
+        "edge_energy": 5.43,
+        "bytes": 1155410
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "4cef466fa436a96d017c705e80bc578c4a0016a41084e8da099e1bfe0f530c98",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/artistic-calligraphy-writing-design-300097/",
+      "license": "Pixabay Content License",
+      "author": "ShirleyO",
+      "sha256": "240364267fef45bf47fcbcc70505ee7ab88b74f4e37fde6fd68a20c720212f89"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "hand writing letter",
+      "search_url": "https://pixabay.com/images/search/?q=hand+writing+letter",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/artistic-calligraphy-writing-design-300097/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "240364267fef45bf47fcbcc70505ee7ab88b74f4e37fde6fd68a20c720212f89"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "hand writing letter",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=hand+writing+letter",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "pixabay",
+      "query": "pen on paper close-up",
+      "search_url": "https://pixabay.com/images/search/?q=pen+on+paper+close-up",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/notebook-notes-pen-writing-diary-1840276/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4ff4f5cda0b1d856d45195d3079611a5f70f9a0ba513fcf504ef59df1356245d"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "pen on paper close-up",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=pen+on+paper+close-up",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "pixabay",
+      "query": "volcano clouds",
+      "search_url": "https://pixabay.com/images/search/?q=volcano+clouds",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/mountain-clouds-fog-landscape-4320647/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4cbb8b13c8f374dee18fb00498953e716f2643ba119abe03b74821a35592bd19"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "volcano clouds",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=volcano+clouds",
+      "completed": true,
+      "observation": "Official API returned 24 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 425
+}
