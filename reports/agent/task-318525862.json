@@ -1,0 +1,88 @@
+{
+  "update_id": 318525862,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Текст не прошёл обязательную проверку по манифесту: Текст содержит элементы, близкие к медитативной атмосфере и психологическому состоянию (например, 'тихое принятие', 'встретить с открытым сердцем'), что противоречит запрету на термины терапии и медитации.; Отсутствует явная человеческая история с конкретным действием или привычкой, которая раскрывает смысл мелочи для человека, как требует регламент.; Текст слишком общий и содержит некоторую 'воду' — описания без конкретного развития сюжета или",
+  "tokens_used": 10724,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1897,
+      "completion_tokens": 35,
+      "total_tokens": 1932,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1430,
+      "completion_tokens": 180,
+      "total_tokens": 1610,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1646,
+      "completion_tokens": 166,
+      "total_tokens": 1812,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1571,
+      "completion_tokens": 200,
+      "total_tokens": 1771,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1540,
+      "completion_tokens": 190,
+      "total_tokens": 1730,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1656,
+      "completion_tokens": 213,
+      "total_tokens": 1869,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 1932,
+    "draft": 1610,
+    "qa_text": 3681,
+    "rewrite": 3501
+  },
+  "run_tokens_used": 10724,
+  "token_budget": 80000,
+  "remaining_run_tokens": 69276,
+  "daily_tokens_used": 105118,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 194882,
+  "telegram_message_id": 448
+}
