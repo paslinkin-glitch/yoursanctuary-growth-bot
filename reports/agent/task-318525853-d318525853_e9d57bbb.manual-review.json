@@ -1,0 +1,350 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "c60d46681f01901ad7c8e6d11477fa7163c5fa0d9a32ffa3e0cbcb230f45f608",
+  "update_id": 318525853,
+  "draft_id": "d318525853_e9d57bbb",
+  "kind": "photo",
+  "caption": "Руки одновременно складывают ткань — без слов, без спешки. В горах, где облака тянутся низко, этот простой жест становится тихим знаком понимания и близости.",
+  "technical_checks": {
+    "technical": {
+      "width": 1080,
+      "height": 1350,
+      "luma_p10_p50_p90": [
+        164,
+        235,
+        244
+      ],
+      "edge_energy": 15.52,
+      "bytes": 1071476
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    }
+  },
+  "editorial_direction": "горное ущелье и низкие облака. Драматургическое направление: не сговариваясь сделать одно и то же",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525853_e9d57bbb.png",
+    "width": 1080,
+    "height": 1350,
+    "title_bbox_pct": [
+      15.9259,
+      68.0,
+      75.463,
+      7.2593
+    ],
+    "crop_anchor": "center",
+    "color_grade": "muted",
+    "type_layout": "lower_right",
+    "authored_title": "«Не сговариваясь»",
+    "authored_subtitle": "",
+    "authored_brand": "",
+    "layout_revision": 0,
+    "text_boxes_px": [
+      [
+        172,
+        918,
+        987,
+        1016
+      ]
+    ],
+    "text_contrast_p10": [
+      10.78
+    ],
+    "source_width": 728,
+    "source_height": 1280,
+    "bytes": 1071476,
+    "sha256": "c60d46681f01901ad7c8e6d11477fa7163c5fa0d9a32ffa3e0cbcb230f45f608"
+  },
+  "searches": [
+    {
+      "provider": "pixabay",
+      "query": "hand gesture of folding cloth",
+      "search_url": "https://pixabay.com/images/search/?q=hand+gesture+of+folding+cloth",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/figure-coat-person-hidden-ghost-898318/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ea2f5384136dc128cc83b68b42f74f98e9422d140a33cd611f1b7ef172f51b0b"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand gesture of folding cloth"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand gesture of folding cloth"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand gesture of folding cloth"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand gesture of folding cloth"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "hand gesture of folding cloth",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=hand+gesture+of+folding+cloth",
+      "completed": true,
+      "observation": "Official API returned 6 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:(Title_Page_to)_Walker%27s_new_geographical_game-_exhibiting_a_tour_through_Europe._Published_for_the_author_May_1st_1810_and_(IA_dr_title-page-to-walkers-new-geographical-game-exhibiting-a-tour-through-e-13190004).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Walker%27s_new_geographical_game-_exhibiting_a_tour_through_Europe._Published_for_the_author_May_1st_1810_and_sold_by_W._%26_T._(IA_dr_walkers-new-geographical-game-exhibiting-a-tour-through-europe-published-13190002).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:(Covers_to)_Walker%27s_new_geographical_game-_exhibiting_a_tour_through_Europe._Published_for_the_author_May_1st_1810_and_sold_by_(IA_dr_covers-to-walkers-new-geographical-game-exhibiting-a-tour-through-europ-13190003).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Democracy;-or-a_Sketch_of_the_Life_of_Buonaparte._(BM_1851,0901.1030).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:(Covers_to)_Walker%27s_new_geographical_game-_exhibiting_a_tour_through_Europe._Published_for_the_author_May_1st_1810_and_sold_by_(IA_dr_covers-to-walkers-new-geographical-game-exhibiting-a-tour-through-europ-13190001).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:(Composite_Text)_Walker%27s_new_geographical_game-_exhibiting_a_tour_through_Europe._Published_for_the_author_May_1st_1810_and_(IA_dr_composite-text-walkers-new-geographical-game-exhibiting-a-tour-through-13190005).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand gesture of folding cloth"
+    },
+    {
+      "provider": "pixabay",
+      "query": "simple household object in use",
+      "search_url": "https://pixabay.com/images/search/?q=simple+household+object+in+use",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/cup-drink-blue-bright-party-5877/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "c3668a67b19a5dc6e00e05894315b6755330e224d1a2ad32ae0d5dc42969f697"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "simple household object in use"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "simple household object in use"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "simple household object in use"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "simple household object in use"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "simple household object in use",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=simple+household+object+in+use",
+      "completed": true,
+      "observation": "Official API returned 18 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_3).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_6).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_11).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_7).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_2).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_4).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_8).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_5).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_12).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_1).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_10).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_articles_for_clothing_and_household_use_-_DPLA_-_0ac2d45f1ca5d091ed98352c5e358c94_(page_9).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Improved_simple_pit_latrine_with_a_cover_and_a_curtain_(household_toilet)_(6915219969).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Inside_of_a_simple_shower_belonging_to_a_household_(6915218943).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Simple_household_toilet_(6777093822).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Old_toilet_with_a_simple_construction_-_dangerouse_to_use_(6915221443).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "simple household object in use"
+    },
+    {
+      "provider": "pixabay",
+      "query": "mountain mist",
+      "search_url": "https://pixabay.com/images/search/?q=mountain+mist",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/winter-snow-landscape-nature-10530994/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e3f66eac26482aefdfaf8d8cd430d2d51f3d1725d459b051918ba05e65a12f74"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "mountain mist"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "mountain mist"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "mountain mist"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "mountain mist"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "mountain mist",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=mountain+mist",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "mountain mist"
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/figure-coat-person-hidden-ghost-898318/",
+      "download_url": "https://pixabay.com/get/gaba6f86308de71f1d279e30d421942cf92fa325c507ad2172bc94989abaca46a8e40166cd1668653e93026397d6bafaf71368e2786517b3f9685551bb3c8a47f_1280.jpg",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "AlexandruPetre",
+      "sha256": "ea2f5384136dc128cc83b68b42f74f98e9422d140a33cd611f1b7ef172f51b0b"
+    }
+  ]
+}
