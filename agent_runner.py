@@ -317,13 +317,90 @@ def _reel_editorial_hint():
     except (ImportError, OSError, ValueError, TypeError, AttributeError):
         return ""
 
+# Shared editorial history for free photo and Reels briefs. Specific briefs stay intact.
+_STORIES = (
+    "ожидание и неожиданное появление, неподвижный взгляд",
+    "игра и маленький промах, от первого лица",
+    "жизнь природы без людей, исчезновение следа",
+    "случайная встреча, взгляд со стороны, расхождение путей",
+    "прерванное занятие, решение изменить планы",
+    "узнавание по детали, раскрытие масштаба",
+    "тихий поступок для другого человека, ответ без слов",
+    "необычный след, поиск его источника и разгадка",
+    "две параллельные жизни, совпадение движений",
+    "попытка удержать мгновение, добровольное расставание",
+    "мимолётное явление, возвращение к изменившемуся месту",
+)
+
+_NATURE = (
+    ("горное ущелье и низкие облака", r"горн|ущель|mountain|foggy valley", ("mountain mist", "clouds over peaks", "foggy valley")),
+    ("река во время оттепели", r"spring stream|river ice|оттепел|льдин|ледоход|thaw|melting ice", ("melting ice", "spring stream", "river ice")),
+    ("степь перед грозой", r"windy grassland|степ|гроз|prairie|thunder|storm", ("storm clouds", "windy grassland", "lightning plains")),
+    ("осенний лес после дождя", r"осен|листв|autumn|fallen leaves", ("autumn rain", "wet leaves", "autumn forest")),
+    ("ночное небо над озером", r"night lake|зв[её]зд|ночн|stars|night sky|milky way", ("night lake", "stars reflection", "milky way lake")),
+    ("иней на рассвете", r"frozen grass|иней|инея|мороз|frost|rime", ("frost branches", "frozen grass", "frost sunrise")),
+    ("весенний ветер в саду", r"цветен|сад[ау]? |blossom|orchard", ("spring orchard", "apple blossom", "petals wind")),
+    ("прибой у северных скал", r"прибой|sea cliffs|rocky waves|rough ocean", ("sea cliffs", "rocky waves", "rough ocean")),
+    ("ветер на песчаных дюнах", r"дюн|dune|desert", ("sand dunes", "wind blowing sand", "desert ripples")),
+    ("водопад в каньоне", r"водопад|waterfall|canyon", ("canyon waterfall", "water spray", "river gorge")),
+    ("облака над вулканом", r"вулкан|volcano|volcanic", ("volcano clouds", "volcanic valley", "lava rocks")),
+    ("летний ливень", r"rain puddles|rain on leaves|\bлет[оау]\b|летн|summer|beach|пляж|отпуск", ("summer rain", "rain puddles", "rain on leaves")),
+)
+
+
+def nature_direction(prompt, kind):
+    if kind not in ("photo", "video"):
+        return None
+    # Opt in only for open briefs. Unknown words may name a place, season or story.
+    generic = (r"сделай|создай|подготовь|сними|собери|давай|мне|нуж[а-я]*|пожалуйста|"
+               r"ещ[её]|один|одн[ауо]|нов[а-я]*|следующ[а-я]*|атмосферн[а-я]*|органическ[а-я]*|"
+               r"рил[сз][а-я]*|риллс|reels?|фото|фотографи[а-я]*|изображени[а-я]*|картинк[а-я]*|видео|ролик|"
+               r"для|в|на|о|про|с|по|публикаци[а-я]*|пост|инстаграм[а-я]*|instagram|телеграм[а-я]*|telegram|"
+               r"природ[а-я]*|разнообразн[а-я]*|красив[а-я]*|тему|сам|выбери|без|текста|титров|надписей")
+    words = re.findall(r"\w+", prompt.casefold())
+    if not words or any(not re.fullmatch(generic, w) for w in words):
+        return None
+    rows = {}
+    if MEDIA_CATALOG.is_file():
+        for e in json.loads(MEDIA_CATALOG.read_text(encoding="utf-8")).get("entries", []):
+            if e.get("status") == "accepted" and str(e.get("task_ref")).isdigit():
+                rows[(int(e["task_ref"]), e.get("kind"))] = " ".join(
+                    str(e.get(k, "")) for k in ("title", "story_key", "scene_key", "description"))
+    for path in sorted(REPORTS_DIR.glob("task-*-*.manual-review.json"), reverse=True)[:24]:
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+            if row.get("delivery_status") != "verified" or row.get("kind") not in ("photo", "video"):
+                continue
+            key = (int(row["update_id"]), "image" if row["kind"] == "photo" else "video")
+            rows[key] = " ".join([rows.get(key, ""), str(row.get("caption", "")), str(row.get("editorial_direction", "")),
+                                  " ".join(str(q.get("query", "")) for q in row.get("searches", []) if isinstance(q, dict)),
+                                  " ".join(str(c.get("page_url", "")) for c in row.get("sources", []))])
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue
+    recent = [rows[k].casefold().replace("-", " ").replace("_", " ") for k in sorted(rows, reverse=True)[:6]]
+    def score(item):
+        hits = [i for i, text in enumerate(recent) if item[0] in text or re.search(item[1], text)]
+        return (0 in hits, len(hits), -min(hits, default=7), (_NATURE.index(item) - len(rows) % len(_NATURE)) % len(_NATURE))
+    pool = _NATURE if sum("драматургическое направление:" in t for t in recent) >= 4 and not any(re.search(_NATURE[-1][1], t) for t in recent) else _NATURE[:-1]
+    theme = min(pool, key=score)
+    available = [s for s in _STORIES if not any(s in t for t in recent)] or list(_STORIES)
+    story = available[(len(rows) * 3) % len(available)]
+    return theme[0] + ". Драматургическое направление: " + story, list(theme[2])
+
+
 def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     base = fallback_route_prompt(prompt)
+    direction = nature_direction(prompt, base["kind"])
+    hint = ""
+    if direction:
+        base["stock_queries"] = direction[1]
+        base["_nature"] = direction[0]
+        hint = "\nТема природы для поиска, заголовка и эмоции: " + direction[0] + ". Учитывай её во всех полях. "
     signals = reel_signal_context() if base["kind"]=="video" else None
     if not router.has_text_model:
         return base
     try:
-        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM + (_reel_editorial_hint() if base["kind"]=="video" else ""), "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=750 if base["kind"] in {"photo","video"} else None)
+        res = router.complete("route", load_contract().prompt(ROUTER_SYSTEM + hint + (_reel_editorial_hint() if base["kind"]=="video" else ""), "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=750 if base["kind"] in {"photo","video"} else None)
         parsed = extract_json_object(res.text)
         kind = str(parsed.get("kind") or base["kind"]).lower()
         if kind not in {"text", "photo", "video"}:
@@ -343,7 +420,8 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
             "kind": kind,
             "complex": bool(parsed.get("complex", base["complex"])),
             "aspect": aspect,
-            "stock_queries": (raw_queries[:3] or base["stock_queries"]),
+            "stock_queries": base["stock_queries"] if direction else (raw_queries[:3] or base["stock_queries"]),
+            **({"_nature": direction[0]} if direction else {}),
             "visual_title": str(parsed.get("visual_title") or "")[:60],
             "visual_subtitle": str(parsed.get("visual_subtitle") or "")[:80],
             "needs_text_caption": bool(parsed.get("needs_text_caption", True)),
@@ -390,7 +468,8 @@ def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> 
     policy=media_caption_policy(prompt,route_info["kind"]) if is_media else None
     limit_hint = "200–350 символов, одна или две законченные фразы" if is_media else "до 1400 символов"
     user_msg = (
-        f"Поручение владельца: {prompt}\n"
+        f"Поручение владельца: {prompt}\n" +
+        (("Среда для подписи: "+route_info["_nature"]+".\n") if route_info.get("_nature") else "") +
         f"Формат: {route_info['kind']} ({limit_hint}).\n"+
         (_reel_editorial_hint() if route_info["kind"]=="video" else "")+
         (("Эмоциональная тема до отбора клипов: " if route_info["kind"]=="video" else "Замысел медиа: ")+str(route_info.get("concept") or "")+"\n" if route_info["kind"] in {"photo","video"} else "")+
@@ -657,7 +736,8 @@ class InstantAgentRunner:
             route_info["_card"]=card
             route_info["template_id"]=card["id"]
             queries=[b["query"] for b in card.get("beats",[]) if b.get("query")]
-            route_info["stock_queries"]=list(dict.fromkeys(queries+route_info["stock_queries"]))[:3]
+            if not route_info.get("_nature"):
+                route_info["stock_queries"]=list(dict.fromkeys(queries+route_info["stock_queries"]))[:3]
             route_info["concept"]=card.get("arc","")+" "+route_info.get("concept","")
             if card.get("mode")=="ad" and not re.search(r"(?i)реклам|баннер|промо",effective_prompt):
                 effective_prompt+="\nРекламный шаблон "+card["id"]
