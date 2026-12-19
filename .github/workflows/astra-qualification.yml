@@ -20,7 +20,7 @@ jobs:
       - run: |
           pip install -q 'requests>=2.31,<3' 'Pillow>=10,<13' 'python-dotenv>=1,<2'
           if ! command -v ffmpeg; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
-      - name: Compile and exercise renderer and hybrid model on synthetic test footage
+      - name: Stock regressions and optional manual synthetic qualification
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           AI_MODEL_LIGHT: gpt-4.1-mini
@@ -29,7 +29,8 @@ jobs:
           YS_ASTRA_REELS: '1'
         run: |
           python -m py_compile ai_client.py agent_runner.py manual_media_preview.py astra_reels.py
-          python scripts/test_astra_hybrid.py
+          python -m unittest discover -s tests -p test_astra_stock.py -v
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then python scripts/test_astra_hybrid.py; fi
       - name: Real licensed stock qualification (no Telegram or Git writes)
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

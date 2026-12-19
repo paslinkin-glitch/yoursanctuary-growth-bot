@@ -208,6 +208,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     hybrid=kind=="video" and env("YS_ASTRA_REELS")=="1"
     art_reviews=[]
     selection_attempts=0
+    used_queries=[]
     with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
         work=Path(tmp)
         for round_no in range(1 if rev else 3):
@@ -219,14 +220,23 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 except Exception as error:
                     raise RuntimeError("Не удалось подтвердить исходные клипы. Новый ролик не создавался.") from None
             else:
+                if hybrid:
+                    from astra_reels import stock_round
+                    queries=stock_round(runner.router,prompt,route,round_no,used_queries)
+                    if not queries:
+                        break
+                    used_queries.extend(queries)
+                else:
+                    queries=retry_stock_queries(route["stock_queries"],round_no)
                 try:
-                    fresh,logs=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],round_no),
+                    fresh,logs=acquire_verified(runner.stock,queries,
                         kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,
                         search_round=round_no,video_limit=min(8,max(5,count)))
                 except SourceExhausted as exc:
                     fresh,logs=exc.candidates,exc.searches
             searches.extend(logs)
             completed.update(r["provider"] for r in logs if r.get("completed"))
+            start=len(candidates)
             for c in fresh:
                 attempted_hashes.add(c.sha256)
                 attempted_refs.extend([c.page_url,c.download_url])
@@ -236,23 +246,34 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     if kind=="video":
                         gate_assert(c.origin_verified is True and not c.ai_generated,"Камерное происхождение не подтверждено")
                     source_view(c,work)  # only real decoding/metrics; no inference
+                    if hybrid and not rev:
+                        from stock_media import portrait_clip
+                        gate_assert(portrait_clip(c.width,c.height,c.duration),"Нужен вертикальный клип от 3 секунд")
                     candidates.append(c)
                 except Exception as exc:
                     failures.append(str(exc)[:180])
             if kind=="photo" and len(completed)<2:
                 continue
-            choices = (_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt,history)
+            topics=route["stock_queries"]
+            new_hashes=set()
+            if hybrid and not rev:
+                new_hashes={c.sha256 for c in candidates[start:]}
+                print("STOCK_STAGE",round_no+1,queries,"verified",len(new_hashes),flush=True)
+                if not new_hashes:
+                    continue
+                topics=used_queries
+            choices = (_rank_reels(candidates,count,topics,seconds,work,prompt,history)
                        if kind=="video" else ((pair,None) for pair in itertools.combinations(candidates,count)))
             if rev:
                 gate_assert([c.sha256 for c in candidates]==[v["sha256"] for v in parent["sources"]],"Не удалось восстановить исходники")
                 choices=[(tuple(candidates),None)]
             elif kind=="video" and round_no==2 and not shot_count(prompt) and 2<=len(candidates)<count:
                 count=len(candidates)
-                choices=_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt,history)
+                choices=_rank_reels(candidates,count,topics,seconds,work,prompt,history)
             round_reviews=0
             for choice,rank_score in choices:
                 key=tuple(sorted(c.sha256 for c in choice))
-                if key in tried:continue
+                if key in tried or (new_hashes and new_hashes.isdisjoint(key)):continue
                 if kind=="video" and sum(max(0,c.duration-.12) for c in choice)<seconds:
                     continue
                 if attempts>=limit:break
@@ -338,6 +359,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                  "astra_reviews":art_reviews,"api_cost":runner.router.tracker.summary(),
                  "publication_authorized":False,"artifact_sha256":exact_hash(path),"update_id":uid,
                  "draft_id":draft_id,"kind":kind,"caption":caption,"technical_checks":technical,
+                 "editorial_direction":route.get("_nature", ""),
                  "render_meta":meta,"searches":searches,"attempts":attempts,
                  "sources":[{"provider":c.provider,"page_url":c.page_url,"download_url":c.download_url,
                              "license_url":c.license_url,"license_name":c.license_name,"author":c.author,"sha256":c.sha256}

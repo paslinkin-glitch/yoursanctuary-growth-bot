@@ -18,7 +18,7 @@ from cloud_visual_qa import exact_hash
 router=ModelRouter()
 runner=SimpleNamespace(router=router,stock=StockAggregator(),
     d1=SimpleNamespace(pause_state=lambda:{"paused":0}))
-prompt="Подготовь атмосферный рилс 8 секунд, 2 плана. Сюжет: ветер в траве, затем берег моря. Естественное камерное видео, мягкая смена состояния. Титр: «Там, где тише». Без публикации."
+prompt="Подготовь атмосферный рилс 8 секунд, 3 плана. Сюжет: утренний туман над озером. Естественное камерное видео, мягкая смена состояния. Титр: «Там, где тише». Без публикации."
 route=classify_prompt(prompt,router)
 assert route["kind"]=="video"
 card=choose(prompt,route,REPORTS_DIR)
@@ -38,7 +38,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert receipt["artifact_sha256"]==exact_hash(path)
         assert receipt["technical_passed"] and receipt["visual_review"]=="astra_sampled_frames_passed"
         assert receipt["publication_authorized"] is False
-        assert len(selected)==2 and all(c.origin_verified and c.license_url for c in selected)
+        assert len(selected)==len({c.sha256 for c in selected})==3
+        assert all(0<c.width<c.height and c.duration>=3 for c in selected)
+        assert any(r["stage"]=="sources" and r["pass"] and r["sha256"]==[c.sha256 for c in selected] for r in receipt["astra_reviews"])
+        print("QUALIFIED",[(c.provider,c.width,c.height,c.duration) for c in selected],flush=True)
+        assert len(selected)==3 and all(c.origin_verified and c.license_url for c in selected)
         assert receipt["astra_reviews"][-1]["pass"]
         print("Real stock, Astra source review, FFmpeg, technical and final visual review OK",flush=True)
         print("Production usage USD",router.tracker.summary()["estimated_openai_usd"],flush=True)

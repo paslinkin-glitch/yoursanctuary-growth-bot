@@ -317,13 +317,97 @@ def _reel_editorial_hint():
     except (ImportError, OSError, ValueError, TypeError, AttributeError):
         return ""
 
+# Shared editorial history for free photo and Reels briefs. Specific briefs stay intact.
+_STORIES = {
+    "ждать, пока в окне зажжётся свет": ("person waiting outside", "light in window"),
+    "пытаться рассмешить того, кто сердится": ("friends laughing", "funny face"),
+    "заботиться по привычке, даже когда никто не видит": ("setting table", "two cups"),
+    "замедлить шаг, чтобы идти рядом": ("two people walking", "walking shoes"),
+    "передумать уходить и задержаться ещё на минуту": ("hand on doorknob", "open door"),
+    "узнать близкого человека по почерку": ("reading letter", "handwritten note"),
+    "оставить другому лучшую часть": ("sharing food", "sliced fruit"),
+    "достать из кармана забытую вещь": ("coat pocket", "hand holding ticket"),
+    "не сговариваясь сделать одно и то же": ("friends together", "hands reaching"),
+    "научить другого тому, чему когда-то учили тебя": ("teaching hands", "tying shoelaces"),
+    "заметить, как изменился знакомый двор": ("looking outside", "empty swing"),
+}
+
+_NATURE = (
+    ("горное ущелье и низкие облака", r"горн|ущель|mountain|foggy valley", ("mountain mist", "clouds over peaks", "foggy valley")),
+    ("река во время оттепели", r"spring stream|river ice|оттепел|льдин|ледоход|thaw|melting ice", ("melting ice", "spring stream", "river ice")),
+    ("степь перед грозой", r"windy grassland|степ|гроз|prairie|thunder|storm", ("storm clouds", "windy grassland", "lightning plains")),
+    ("осенний лес после дождя", r"осен|листв|autumn|fallen leaves", ("autumn rain", "wet leaves", "autumn forest")),
+    ("ночное небо над озером", r"night lake|зв[её]зд|ночн|stars|night sky|milky way", ("night lake", "stars reflection", "milky way lake")),
+    ("иней на рассвете", r"frozen grass|иней|инея|мороз|frost|rime", ("frost branches", "frozen grass", "frost sunrise")),
+    ("весенний ветер в саду", r"цветен|сад[ау]? |blossom|orchard", ("spring orchard", "apple blossom", "petals wind")),
+    ("прибой у северных скал", r"прибой|sea cliffs|rocky waves|rough ocean", ("sea cliffs", "rocky waves", "rough ocean")),
+    ("ветер на песчаных дюнах", r"дюн|dune|desert", ("sand dunes", "wind blowing sand", "desert ripples")),
+    ("водопад в каньоне", r"водопад|waterfall|canyon", ("canyon waterfall", "water spray", "river gorge")),
+    ("облака над вулканом", r"вулкан|volcano|volcanic", ("volcano clouds", "volcanic valley", "lava rocks")),
+    ("летний ливень", r"rain puddles|rain on leaves|\bлет[оау]\b|летн|summer|beach|пляж|отпуск", ("summer rain", "rain puddles", "rain on leaves")),
+)
+
+
+def nature_direction(prompt, kind):
+    if kind not in ("photo", "video"):
+        return None
+    # Opt in only for open briefs. Unknown words may name a place, season or story.
+    if re.search(r"\b(?:фото|изображение|видео|фотография)\s+природы\b", prompt, re.I):
+        return None
+    generic = (r"сделай|создай|подготовь|сними|собери|давай|мне|нуж[а-я]*|пожалуйста|"
+               r"ещ[её]|один|одн[ауо]|нов[а-я]*|следующ[а-я]*|атмосферн[а-я]*|органическ[а-я]*|"
+               r"рил[сз][а-я]*|риллс|reels?|фото|фотографи[а-я]*|изображени[а-я]*|картинк[а-я]*|видео|ролик|"
+               r"для|в|на|о|про|с|по|публикаци[а-я]*|пост|инстаграм[а-я]*|instagram|телеграм[а-я]*|telegram|"
+               r"природ[а-я]*|разнообразн[а-я]*|красив[а-я]*|тему|сам|выбери|без|текста|титров|надписей")
+    words = re.findall(r"\w+", prompt.casefold())
+    if not words or any(not re.fullmatch(generic, w) for w in words):
+        return None
+    rows = {}
+    if MEDIA_CATALOG.is_file():
+        for e in json.loads(MEDIA_CATALOG.read_text(encoding="utf-8")).get("entries", []):
+            if e.get("status") == "accepted" and str(e.get("task_ref")).isdigit():
+                rows[(int(e["task_ref"]), e.get("kind"))] = " ".join(
+                    str(e.get(k, "")) for k in ("title", "story_key", "scene_key", "description"))
+    for path in sorted(REPORTS_DIR.glob("task-*-*.manual-review.json"), reverse=True)[:24]:
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+            if row.get("delivery_status") != "verified" or row.get("kind") not in ("photo", "video"):
+                continue
+            key = (int(row["update_id"]), "image" if row["kind"] == "photo" else "video")
+            rows[key] = " ".join([rows.get(key, ""), str(row.get("caption", "")), str(row.get("editorial_direction", "")),
+                                  " ".join(str(q.get("query", "")) for q in row.get("searches", []) if isinstance(q, dict)),
+                                  " ".join(str(c.get("page_url", "")) for c in row.get("sources", []))])
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue
+    recent = [rows[k].casefold().replace("-", " ").replace("_", " ") for k in sorted(rows, reverse=True)[:6]]
+    def score(item):
+        hits = [i for i, text in enumerate(recent) if item[0] in text or re.search(item[1], text)]
+        return (0 in hits, len(hits), -min(hits, default=7), (_NATURE.index(item) - len(rows) % len(_NATURE)) % len(_NATURE))
+    pool = _NATURE if sum("драматургическое направление:" in t for t in recent) >= 4 and not any(re.search(_NATURE[-1][1], t) for t in recent) else _NATURE[:-1]
+    theme = min(pool, key=score)
+    available = [s for s in _STORIES if not any(s in t for t in recent)] or list(_STORIES)
+    story = available[(len(rows) * 3) % len(available)]
+    return theme[0] + ". Драматургическое направление: " + story, [*_STORIES[story], theme[2][0]]
+
+
 def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     base = fallback_route_prompt(prompt)
+    direction = nature_direction(prompt, base["kind"])
+    hint = ""
+    if direction:
+        base["stock_queries"] = direction[1]
+        base["_nature"] = direction[0]
+        hint = "\nНачни с человеческого действия. " + direction[0] + (
+            ". Это ориентир, придумай собственную бытовую деталь. Природная среда вторична. "
+            "Дай в JSON дополнительно human_queries — два коротких английских запроса "
+            "для поиска жеста и связанного предмета. В титре оставь живую реплику или наблюдение. "
+            "Для Reels пока только мотив и поисковые запросы, без утверждения сюжета до просмотра."
+        )
     signals = reel_signal_context() if base["kind"]=="video" else None
     if not router.has_text_model:
         return base
     try:
-        res = router.complete("complex" if base["kind"]=="video" and env("YS_ASTRA_REELS")=="1" else "route", load_contract().prompt(ROUTER_SYSTEM + (_reel_editorial_hint() if base["kind"]=="video" else ""), "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=1400 if base["kind"]=="video" and env("YS_ASTRA_REELS")=="1" else (750 if base["kind"] in {"photo","video"} else None))
+        res = router.complete("complex" if base["kind"]=="video" and env("YS_ASTRA_REELS")=="1" else "route", load_contract().prompt(ROUTER_SYSTEM + hint + (_reel_editorial_hint() if base["kind"]=="video" else ""), "3"), f"Поручение: {prompt[:1200]}" + ("\nФактические сигналы Reels: "+json.dumps(signals,ensure_ascii=False,separators=(",",":")) if signals else ""), response_json=True, max_tokens=1400 if base["kind"]=="video" and env("YS_ASTRA_REELS")=="1" else (750 if base["kind"] in {"photo","video"} else None))
         parsed = extract_json_object(res.text)
         kind = str(parsed.get("kind") or base["kind"]).lower()
         if kind not in {"text", "photo", "video"}:
@@ -332,6 +416,13 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
         if aspect not in {"4:5", "9:16"}:
             aspect = "9:16" if kind == "video" else "4:5"
         raw_queries = [str(q).strip() for q in (parsed.get("stock_queries") or []) if str(q).strip()]
+        if direction:
+            human = parsed.get("human_queries")
+            if (isinstance(human, list) and len(human) == 2 and
+                    all(isinstance(q, str) and re.fullmatch(r"[A-Za-z][A-Za-z -]{2,55}", q.strip()) for q in human)):
+                queries = [q.strip().lower() for q in human] + [direction[1][-1]]
+                if len(set(queries)) == 3:
+                    base["stock_queries"] = queries
         # Если в самом промпте явный маркер видео/фото, доверяем и ему.
         if base["kind"] == "video" and kind != "video":
             kind = "video"
@@ -343,7 +434,8 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
             "kind": kind,
             "complex": bool(parsed.get("complex", base["complex"])),
             "aspect": aspect,
-            "stock_queries": (raw_queries[:3] or base["stock_queries"]),
+            "stock_queries": base["stock_queries"] if direction else (raw_queries[:3] or base["stock_queries"]),
+            **({"_nature": direction[0]} if direction else {}),
             "visual_title": str(parsed.get("visual_title") or "")[:60],
             "visual_subtitle": str(parsed.get("visual_subtitle") or "")[:80],
             "needs_text_caption": bool(parsed.get("needs_text_caption", True)),
@@ -392,11 +484,12 @@ def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> 
     policy=media_caption_policy(prompt,route_info["kind"]) if is_media else None
     limit_hint = "200–350 символов, одна или две законченные фразы" if is_media else "до 1400 символов"
     user_msg = (
-        f"Поручение владельца: {prompt}\n"
+        f"Поручение владельца: {prompt}\n" +
+        (("Человеческая история. "+route_info["_nature"]+". Поисковые детали: "+", ".join(route_info["stock_queries"][:2])+". Титр: "+str(route_info.get("visual_title") or "")+". Развей реплику через поступок. Не повторяй титр и не объясняй мораль.\n") if route_info.get("_nature") else "") +
         f"Формат: {route_info['kind']} ({limit_hint}).\n"+
         (_reel_editorial_hint() if route_info["kind"]=="video" else "")+
         (("Эмоциональная тема до отбора клипов: " if route_info["kind"]=="video" else "Замысел медиа: ")+str(route_info.get("concept") or "")+"\n" if route_info["kind"] in {"photo","video"} else "")+
-        ("Напиши ТОЛЬКО короткую подпись к будущему медиаматериалу, не описание задания и не план. Сам визуал будет подготовлен отдельно. Для видео не описывай конкретный кадр или событие, если это не прямо потребовал владелец. Не более 350 символов. Законченная мысль, без служебных пояснений. "+caption_policy_instruction(policy) if is_media else "Напиши готовый текст (без пояснений и без кавычек).")
+        ("Напиши ТОЛЬКО короткую подпись к будущему медиаматериалу, не описание задания и не план. Сам визуал будет подготовлен отдельно. Для видео до просмотра не утверждай, что действие показано в кадре. Допустимы самостоятельная реплика или бытовая миниатюра. Не более 350 символов. Законченная мысль, без служебных пояснений. "+caption_policy_instruction(policy) if is_media else "Напиши готовый текст (без пояснений и без кавычек).")
     )
     res = router.complete(role, load_contract().prompt(WRITER_SYSTEM, "3"), user_msg, temperature=0.4 if is_media else 0.7,max_tokens=220 if is_media else None)
     return compact_media_caption(res.text) if is_media else res.text.strip()
@@ -659,7 +752,8 @@ class InstantAgentRunner:
             route_info["_card"]=card
             route_info["template_id"]=card["id"]
             queries=[b["query"] for b in card.get("beats",[]) if b.get("query")]
-            route_info["stock_queries"]=list(dict.fromkeys((route_info["stock_queries"]+queries) if env("YS_ASTRA_REELS")=="1" else (queries+route_info["stock_queries"])))[:3]
+            if not route_info.get("_nature"):
+                route_info["stock_queries"]=list(dict.fromkeys((route_info["stock_queries"]+queries) if env("YS_ASTRA_REELS")=="1" else (queries+route_info["stock_queries"])))[:3]
             if env("YS_ASTRA_REELS")=="1":
                 from astra_reels import search_terms
                 route_info["stock_queries"]=search_terms(self.router,effective_prompt,route_info)
