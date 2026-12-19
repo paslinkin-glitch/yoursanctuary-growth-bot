@@ -1,0 +1,396 @@
+{
+  "update_id": 318525843,
+  "draft_id": "d318525843_e55901df",
+  "prompt": "Сделай рилс 10 секунд. Тема: море, волны, закат. Вертикальное видео.",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "rainy window close up",
+      "shelter rainy afternoon",
+      "misty shore still camera"
+    ],
+    "visual_title": "Закат и морские волны",
+    "visual_subtitle": "мгновение у воды",
+    "needs_text_caption": true,
+    "concept": "От тесной рамки к открытому виду эмоция умиротворения и перехода к покою",
+    "brand_connection": "создаёт атмосферу расслабления и связи с природой",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-19T12:53:08.737473+00:00"
+    },
+    "template_id": "R01"
+  },
+  "tokens_used": 5593,
+  "run_tokens_used": 5593,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2239,
+    "draft": 1687,
+    "qa_text": 1667
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 2111,
+      "completion_tokens": 128,
+      "total_tokens": 2239,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1656,
+      "completion_tokens": 31,
+      "total_tokens": 1687,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1644,
+      "completion_tokens": 23,
+      "total_tokens": 1667,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 115
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1667,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 10742451
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 10742451,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-7zig8ijk/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          13,
+          89,
+          199
+        ],
+        "edge_energy": 14.62,
+        "bytes": 416498
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "b91d9dfbcf163c6276424f81d3f9519b62299c8a001725e4c0c38ff27ca69f0c",
+  "stock_sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/traffic-on-a-rainy-night-4331/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "d5975aa71a2616ac4d9c70f671c192ea9b26d3b95eff190578fa392770e02a05"
+    },
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/feet-walking-on-the-beach-1013/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "dd6401d2a889c0eab3e701524f98c0530b983fc4efec7ae273fe25ba7a68f467"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-143912/",
+      "license": "Pixabay Content License",
+      "author": "Madjayrob",
+      "sha256": "ba82dfef3953eac70a885de6ce1b31eb7c925fa720a16a2645ac064b7ca72ba1"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "rainy window close up"
+    },
+    {
+      "provider": "mixkit",
+      "query": "rainy window close up",
+      "search_url": "https://mixkit.co/free-stock-video/rainy/",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/traffic-on-a-rainy-night-4331/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "d5975aa71a2616ac4d9c70f671c192ea9b26d3b95eff190578fa392770e02a05"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "rainy window close up",
+      "search_url": "https://pixabay.com/videos/search/?q=rainy+window+close+up",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "rainy window close up",
+      "search_url": "https://coverr.co/s?q=rainy+window+close+up",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "rainy window close up",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=rainy+window+close+up",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "rainy window close up",
+      "search_url": "https://dareful.com/?s=rainy+window+close+up",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "rainy window close up"
+    },
+    {
+      "provider": "beachfront",
+      "query": "rainy window close up",
+      "search_url": "https://www.beachfrontbroll.com/search?q=rainy+window+close+up",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "rainy window close up",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "shelter rainy afternoon",
+      "search_url": "https://coverr.co/s?q=shelter+rainy+afternoon",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/car-in-the-rain-outside-bencuv6uts",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "1f948829b5a66b9408e3476e60a82bb250570ce6307a196efeb6c7693104e987"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "shelter rainy afternoon",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=shelter+rainy+afternoon",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "shelter rainy afternoon",
+      "search_url": "https://dareful.com/?s=shelter+rainy+afternoon",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "shelter rainy afternoon"
+    },
+    {
+      "provider": "beachfront",
+      "query": "shelter rainy afternoon",
+      "search_url": "https://www.beachfrontbroll.com/search?q=shelter+rainy+afternoon",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "shelter rainy afternoon",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "shelter rainy afternoon"
+    },
+    {
+      "provider": "mixkit",
+      "query": "shelter rainy afternoon",
+      "search_url": "https://mixkit.co/free-stock-video/shelter/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "shelter rainy afternoon",
+      "search_url": "https://pixabay.com/videos/search/?q=shelter+rainy+afternoon",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "misty shore still camera"
+    },
+    {
+      "provider": "beachfront",
+      "query": "misty shore still camera",
+      "search_url": "https://www.beachfrontbroll.com/search?q=misty+shore+still+camera",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 403
+}
