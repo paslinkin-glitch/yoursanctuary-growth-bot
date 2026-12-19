@@ -48,15 +48,15 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_ADMIN_CHAT_ID: ${{ secrets.TG_ADMIN_CHAT_ID }}
           TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID || vars.TG_CHANNEL_ID || '@yoursanctuary_ru' }}
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.OPENAI_API_KEY == '' && secrets.DEEPSEEK_API_KEY || '' }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          GEMINI_FREE_API_KEY: ${{ secrets.GEMINI_FREE_API_KEY }}
+          GEMINI_FREE_API_KEY: ${{ secrets.OPENAI_API_KEY == '' && secrets.GEMINI_FREE_API_KEY || '' }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
-          AI_MODEL_LIGHT: ${{ vars.AI_MODEL_LIGHT || '' }}
-          AI_MODEL_STRONG: ${{ vars.AI_MODEL_STRONG || '' }}
-          AI_MODEL_VISION: ${{ vars.AI_MODEL_VISION || '' }}
+          AI_MODEL_LIGHT: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_LIGHT || '' }}
+          AI_MODEL_STRONG: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_STRONG || '' }}
+          AI_MODEL_VISION: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_VISION || '' }}
           YS_REVIEW_WEBHOOK_URL: ${{ vars.YS_REVIEW_WEBHOOK_URL || secrets.YS_REVIEW_WEBHOOK_URL || 'https://telegram-review.yoursanctuary-growth.workers.dev' }}
           DISPATCH_PAYLOAD: ${{ toJson(github.event.client_payload) }}
           POSTZEN_ANALYTICS_READONLY_KEY: ${{ secrets.POSTZEN_ANALYTICS_READONLY_KEY }}
