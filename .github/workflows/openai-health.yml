@@ -1,0 +1,45 @@
+name: OpenAI agent health check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/openai-health.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install -q 'requests>=2.31,<3'
+      - name: Check routing and one short API response
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          AI_MODEL_LIGHT: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_LIGHT || '' }}
+          AI_MODEL_STRONG: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_STRONG || '' }}
+          AI_MODEL_VISION: ${{ secrets.OPENAI_API_KEY != '' && 'gpt-4.1-mini' || vars.AI_MODEL_VISION || '' }}
+        run: |
+          python - <<'PY'
+          import json, requests
+          from ai_client import ModelRouter
+          class Probe(requests.Session):
+              def send(self, request, **kwargs):
+                  assert request.url == "https://api.openai.com/v1/chat/completions"
+                  response = super().send(request, **kwargs)
+                  print("HTTP", response.status_code)
+                  if not response.ok:
+                      code = response.json()["error"].get("code")
+                      raise SystemExit(code if code in ("insufficient_quota","invalid_api_key","model_not_found","rate_limit_exceeded","unsupported_country_region_territory","billing_hard_limit_reached") else "API request rejected")
+                  return response
+          router = ModelRouter(session=Probe())
+          assert router.openai_key
+          for role in router.max_tokens_map:
+              assert router.resolve_route(role)[:2] == ("openai","gpt-4.1-mini")
+          print("OpenAI routes:",len(router.max_tokens_map))
+          result = router.complete("route","Return JSON only.",'Return {"ok":true}',max_tokens=24,response_json=True,timeout=25)
+          assert json.loads(result.text)["ok"] is True
+          print("OpenAI agent OK")
+          PY
