@@ -1,0 +1,238 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "4cef466fa436a96d017c705e80bc578c4a0016a41084e8da099e1bfe0f530c98",
+  "update_id": 318525851,
+  "draft_id": "d318525851_7110fd06",
+  "kind": "photo",
+  "caption": "В руках — письмо, где каждая буква словно дыхание. Медленно ведёшь ручку, и в почерке узнаёшь голос, который всегда рядом, даже когда его нет.",
+  "technical_checks": {
+    "technical": {
+      "width": 1080,
+      "height": 1350,
+      "luma_p10_p50_p90": [
+        34,
+        173,
+        220
+      ],
+      "edge_energy": 5.43,
+      "bytes": 1155410
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    }
+  },
+  "editorial_direction": "облака над вулканом. Драматургическое направление: узнать близкого человека по почерку",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525851_7110fd06.png",
+    "width": 1080,
+    "height": 1350,
+    "title_bbox_pct": [
+      7.5,
+      68.0,
+      75.7407,
+      7.2593
+    ],
+    "crop_anchor": "center",
+    "color_grade": "muted",
+    "type_layout": "lower_left",
+    "authored_title": "Почерк как память",
+    "authored_subtitle": "",
+    "authored_brand": "",
+    "layout_revision": 0,
+    "text_boxes_px": [
+      [
+        81,
+        918,
+        899,
+        1016
+      ]
+    ],
+    "text_contrast_p10": [
+      6.79
+    ],
+    "source_width": 853,
+    "source_height": 1280,
+    "bytes": 1155410,
+    "sha256": "4cef466fa436a96d017c705e80bc578c4a0016a41084e8da099e1bfe0f530c98"
+  },
+  "searches": [
+    {
+      "provider": "pixabay",
+      "query": "hand writing letter",
+      "search_url": "https://pixabay.com/images/search/?q=hand+writing+letter",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/artistic-calligraphy-writing-design-300097/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "240364267fef45bf47fcbcc70505ee7ab88b74f4e37fde6fd68a20c720212f89"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "hand writing letter",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=hand+writing+letter",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand writing letter"
+    },
+    {
+      "provider": "pixabay",
+      "query": "pen on paper close-up",
+      "search_url": "https://pixabay.com/images/search/?q=pen+on+paper+close-up",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/notebook-notes-pen-writing-diary-1840276/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4ff4f5cda0b1d856d45195d3079611a5f70f9a0ba513fcf504ef59df1356245d"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "pen on paper close-up",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=pen+on+paper+close-up",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "pen on paper close-up"
+    },
+    {
+      "provider": "pixabay",
+      "query": "volcano clouds",
+      "search_url": "https://pixabay.com/images/search/?q=volcano+clouds",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/mountain-clouds-fog-landscape-4320647/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4cbb8b13c8f374dee18fb00498953e716f2643ba119abe03b74821a35592bd19"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "volcano clouds",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=volcano+clouds",
+      "completed": true,
+      "observation": "Official API returned 24 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "volcano clouds"
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/artistic-calligraphy-writing-design-300097/",
+      "download_url": "https://pixabay.com/get/gda9420e55a80b7dd7518ae54743208962a28893995aa1377149c20bdd23e120eaa852e10b0edd994df98446353762233238d806f35b80fe0b012ff6bde51565a_1280.jpg",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "ShirleyO",
+      "sha256": "240364267fef45bf47fcbcc70505ee7ab88b74f4e37fde6fd68a20c720212f89"
+    }
+  ]
+}
