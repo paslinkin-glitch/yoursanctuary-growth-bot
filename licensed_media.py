@@ -123,7 +123,7 @@ def normalize_source(url):
 
 def public_video_search_url(provider,query):
     stop={"a","an","the","on","in","at","of","and","or","with","for","to","by","from"}
-    fillers={"calm","quiet","minimalist","warm","empty","dark","soft","slow","gentle","peaceful","misty"}
+    fillers={"calm","quiet","minimalist","warm","empty","dark","soft","slow","gentle","peaceful"}
     tokens=[t for t in re.findall(r"[a-z0-9]+",query.lower()) if t not in stop and t not in fillers]
     if provider=="mixkit":
         return "https://mixkit.co/free-stock-video/"+quote_plus((tokens or re.findall(r"[a-z0-9]+",query.lower()) or ["nature"])[0])+"/"

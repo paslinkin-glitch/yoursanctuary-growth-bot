@@ -30,6 +30,16 @@ print("Stock queries",route["stock_queries"],flush=True)
 caption,text_qa=InstantAgentRunner.prepare_caption(runner,prompt,route)
 print("Creative concept and text gate passed",flush=True)
 env=preview.env
+original_acquire=preview.acquire_verified
+def observed_acquire(*args,**kwargs):
+    try:
+        result=original_acquire(*args,**kwargs)
+    except preview.SourceExhausted as error:
+        print("Batch pages",[c.page_url for c in error.candidates],flush=True)
+        raise
+    print("Batch pages",[c.page_url for c in result[0]],flush=True)
+    return result
+preview.acquire_verified=observed_acquire
 with tempfile.TemporaryDirectory() as tmp:
     # No commit or delivery. All writes are confined to the disposable Actions checkout.
     with patch.object(preview,"env",lambda name,*args: "main" if name=="GITHUB_REF_NAME" else env(name,*args)),patch.object(preview,"git_run",return_value="qualification-no-commit"):

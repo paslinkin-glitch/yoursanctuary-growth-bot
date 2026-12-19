@@ -89,6 +89,7 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
     repeats = Counter(sha for r in (reviews or ()) if r["stage"]=="sources" and not r["pass"]
                       for sha in r["sha256"])
     chroma = []
+    mist = reviews is not None and re.search(r"(?i)туман|дымк|\b(?:fog|mist)(?:gy|y)?\b",prompt)
     nature = words("sea ocean forest mountain mountains hills lake sunrise sunset field meadow sky beach landscape coast valley horizon woodland waterfall path river")
     detail = words("hand hands curtain curtains window coffee book cup closeup macro droplets detail ripples")
     portrait = words("portrait face selfie woman man girl boy model people iphone smartphone")
@@ -99,18 +100,31 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=(), *
         levels = []
         pixels = []
         colors = []
+        haze_scores = []
         for index in (1, 2, 3):
             frame = work / f"source-{c.sha256[:10]}-{index}.jpg"
             if frame.is_file():
                 with Image.open(frame) as im:
                     sample = im.convert("L").resize((36,64))
                     if reviews is not None:
-                        colors.append(ImageStat.Stat(im.resize((36,64)).convert("YCbCr")).mean[1:])
+                        stats = ImageStat.Stat(im.resize((36,64)).convert("YCbCr"))
+                        colors.append(stats.mean[1:])
+                        if mist:
+                            # Diffuse light and muted colors are useful hints for mist.
+                            # Never treat these measurements as a visual approval.
+                            saturation = sum(abs(v-128)+sd for v,sd in zip(stats.mean[1:],stats.stddev[1:]))
+                            haze_scores.append(max(-15,min(10,(40-stats.stddev[0])*.24+(14-saturation)*.65)))
                     pixels.append(sample.tobytes())
                     levels.append(ImageStat.Stat(sample).mean[0])
         chroma.append(colors)
         match = [min(3,len(tags & q)) for q in topics]
         base = 3 * max(match,default=0) - 4 * repeats[c.sha256]
+        if mist:
+            if haze_scores:
+                base += sum(haze_scores)/len(haze_scores)
+            original = words(f"{c.title} {c.page_url}")
+            if original & {"mist","misty","fog","foggy","haze","hazy"}:
+                base += 12
         if tags & portrait and not requested_person:
             base -= 6 + min(3,weights["portrait_overlap"])
         if levels and max(levels) < 32:
@@ -236,7 +250,9 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
             else:
                 if hybrid:
                     from astra_reels import stock_round
-                    queries=stock_round(runner.router,prompt,route,round_no,used_queries)
+                    feedback=next((r["observation"] for r in reversed(art_reviews)
+                                   if r["stage"]=="sources" and not r["pass"]), "")
+                    queries=stock_round(runner.router,prompt,route,round_no,used_queries,feedback)
                     if not queries:
                         break
                     used_queries.extend(queries)

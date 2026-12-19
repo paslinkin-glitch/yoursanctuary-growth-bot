@@ -302,14 +302,14 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
                 width=width,
                 height=height,
                 duration=duration,
-                tags=str(query),
+                tags=title,
                 origin_verified=True,
                 orientation=video_orientation(width, height),
                 ai_generated=False,
             )
         )
         seen.add(item_id)
-        if len(out) >= 8:
+        if len(out) >= 32:
             break
     return out
 
@@ -890,7 +890,7 @@ class StockAggregator:
     def _search_public_video_catalog(self, provider_id: str, query: str) -> List[StockCandidate]:
         tokens = re.findall(r"[a-z0-9]+", query.lower())
         stop = {"a", "an", "the", "on", "in", "at", "of", "and", "or", "with", "for", "to", "by", "from"}
-        fillers = {"calm", "quiet", "minimalist", "warm", "empty", "dark", "soft", "slow", "gentle", "peaceful", "misty"}
+        fillers = {"calm", "quiet", "minimalist", "warm", "empty", "dark", "soft", "slow", "gentle", "peaceful"}
         meaningful = [t for t in tokens if t not in stop and t not in fillers]
         if not meaningful:
             meaningful = [t for t in tokens if t not in stop]
