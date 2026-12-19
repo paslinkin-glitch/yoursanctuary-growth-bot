@@ -1,0 +1,245 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "3f40d854222a4c11307fe44ac6fc2b20da26572bcf65828d64ef0fc033933c5a",
+  "update_id": 318525857,
+  "draft_id": "d318525857_b85d22fc",
+  "kind": "photo",
+  "caption": "В тишине леса каждый вдох становится глубже, а время — медленнее. Здесь, среди мягкого света и шороха листьев, можно услышать себя.",
+  "technical_checks": {
+    "technical": {
+      "width": 1080,
+      "height": 1350,
+      "luma_p10_p50_p90": [
+        92,
+        132,
+        204
+      ],
+      "edge_energy": 8.46,
+      "bytes": 1630240
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    }
+  },
+  "editorial_direction": "",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525857_b85d22fc.png",
+    "width": 1080,
+    "height": 1350,
+    "title_bbox_pct": [
+      37.4074,
+      13.037,
+      53.9815,
+      15.1111
+    ],
+    "crop_anchor": "center",
+    "color_grade": "muted",
+    "type_layout": "upper_right",
+    "authored_title": "Тихий уголок природы",
+    "authored_subtitle": "",
+    "authored_brand": "",
+    "layout_revision": 0,
+    "text_boxes_px": [
+      [
+        404,
+        176,
+        987,
+        278
+      ],
+      [
+        404,
+        305,
+        793,
+        380
+      ]
+    ],
+    "text_contrast_p10": [
+      3.38,
+      4.11
+    ],
+    "source_width": 1280,
+    "source_height": 853,
+    "bytes": 1630240,
+    "sha256": "3f40d854222a4c11307fe44ac6fc2b20da26572bcf65828d64ef0fc033933c5a"
+  },
+  "searches": [
+    {
+      "provider": "pixabay",
+      "query": "serene natural landscape with soft light",
+      "search_url": "https://pixabay.com/images/search/?q=serene+natural+landscape+with+soft+light",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/woman-sweater-field-nature-10220208/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "50b14b6e93cd67b82925ebdc0508395a7df0aa0fcf6aec3fe578444f0fdc9519"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "serene natural landscape with soft light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=serene+natural+landscape+with+soft+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet outdoor space with gentle movement",
+      "search_url": "https://pixabay.com/images/search/?q=quiet+outdoor+space+with+gentle+movement",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/girl-model-skirt-dance-happy-1258727/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ff1b0a51895aa53d6b2f3b678b1e9a4a181d1ab4aa2ecf11cf7d8665e3c3c339"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet outdoor space with gentle movement",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+outdoor+space+with+gentle+movement",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle movement"
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm atmosphere with warm tones",
+      "search_url": "https://pixabay.com/images/search/?q=calm+atmosphere+with+warm+tones",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/candle-bokeh-mood-candlelight-5025836/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "587c39ddee5332c391420030a7d4394d60543980662080d0f4a9435444d3b22c"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm atmosphere with warm tones",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+atmosphere+with+warm+tones",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm atmosphere with warm tones"
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/woman-sweater-field-nature-10220208/",
+      "download_url": "https://pixabay.com/get/ge34345e013a3c542de16243a2a268fc2e1f6889767a7c2bf5367a0a2bcf1be982794ba82e005b5c20007419247f9ad2709f1182be77ce38123dde37f1173bfeb_1280.jpg",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "videophotoart",
+      "sha256": "50b14b6e93cd67b82925ebdc0508395a7df0aa0fcf6aec3fe578444f0fdc9519"
+    }
+  ]
+}
