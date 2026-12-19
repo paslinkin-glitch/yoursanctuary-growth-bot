@@ -1,0 +1,394 @@
+{
+  "update_id": 318525844,
+  "draft_id": "d318525844_519b04fa",
+  "prompt": "Не согласовано. Рисл содержит три видео не соотвествующие друг другу по смыслу = дождь на асфальте, море, озеро рядом с горой. Задача была сделать рилс море, волны, закат.",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "wet street evening",
+      "warm window reflection puddle",
+      "curtain lit window evening"
+    ],
+    "visual_title": "Волны на закате",
+    "visual_subtitle": "Море и вечер",
+    "needs_text_caption": true,
+    "concept": "От прохладной улицы к ощущению присутствия рядом эмоция спокойствия и перехода через морской пейзаж",
+    "brand_connection": "передача атмосферы «Твое пространство» через природную стихию моря",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-19T13:05:27.442695+00:00"
+    },
+    "template_id": "R09"
+  },
+  "tokens_used": 5725,
+  "run_tokens_used": 5725,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2274,
+    "draft": 1721,
+    "qa_text": 1730
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 2141,
+      "completion_tokens": 133,
+      "total_tokens": 2274,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1691,
+      "completion_tokens": 30,
+      "total_tokens": 1721,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1668,
+      "completion_tokens": 62,
+      "total_tokens": 1730,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 103
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 8,
+        "issues": [],
+        "tokens": 1730,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 10863917
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 10863917,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-5wt189jp/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          24,
+          48,
+          142
+        ],
+        "edge_energy": 8.35,
+        "bytes": 270978
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "cfb5e53f3834e0e1c2cf235f8f708d95bd2d20d1746a89be0fc7dbc72d1e276f",
+  "stock_sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/electric-storm-over-the-ocean-4059/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "ca5c63a22c679628175797b2174b9364974f4896a396551cdff107ae2c72cc91"
+    },
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/view-of-a-window-with-a-curtain-3977/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "64971c02fdb91db12801c8b23a5429f81682ebe1a47516e57d6f022257ed1af4"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-63973/",
+      "license": "Pixabay Content License",
+      "author": "Matthias_Groeneveld",
+      "sha256": "c482e6878ea8063859b00eb8fe1004a3bf3cfd1876ca88a321daf08ac603c21d"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "wet street evening"
+    },
+    {
+      "provider": "mixkit",
+      "query": "wet street evening",
+      "search_url": "https://mixkit.co/free-stock-video/wet/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/electric-storm-over-the-ocean-4059/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ca5c63a22c679628175797b2174b9364974f4896a396551cdff107ae2c72cc91"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "wet street evening",
+      "search_url": "https://pixabay.com/videos/search/?q=wet+street+evening",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "wet street evening",
+      "search_url": "https://coverr.co/s?q=wet+street+evening",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "wet street evening",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=wet+street+evening",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "wet street evening",
+      "search_url": "https://dareful.com/?s=wet+street+evening",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "wet street evening"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "wet street evening"
+    },
+    {
+      "provider": "nps",
+      "query": "wet street evening",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "warm window reflection puddle",
+      "search_url": "https://coverr.co/s?q=warm+window+reflection+puddle",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/tree-reflection-in-the-water-lx8ktsynej",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "5f542bd88e29fea7b6946f0bec9f61ebe950a9f9bde2b1cd7bf7ab512642f9fc"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "warm window reflection puddle",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=warm+window+reflection+puddle",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "warm window reflection puddle",
+      "search_url": "https://dareful.com/?s=warm+window+reflection+puddle",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "warm window reflection puddle"
+    },
+    {
+      "provider": "beachfront",
+      "query": "warm window reflection puddle",
+      "search_url": "https://www.beachfrontbroll.com/search?q=warm+window+reflection+puddle",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "warm window reflection puddle",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "warm window reflection puddle"
+    },
+    {
+      "provider": "mixkit",
+      "query": "warm window reflection puddle",
+      "search_url": "https://mixkit.co/free-stock-video/window/",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "warm window reflection puddle",
+      "search_url": "https://pixabay.com/videos/search/?q=warm+window+reflection+puddle",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "curtain lit window evening"
+    },
+    {
+      "provider": "beachfront",
+      "query": "curtain lit window evening",
+      "search_url": "https://www.beachfrontbroll.com/search?q=curtain+lit+window+evening",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 406
+}
