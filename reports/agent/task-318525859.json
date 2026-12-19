@@ -1,0 +1,438 @@
+{
+  "update_id": 318525859,
+  "draft_id": "d318525859_aee092ea",
+  "prompt": "Подготовь атмосферное изображение для поста в Инстаграм. Сюжет: зимний лес",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "snowy forest landscape",
+      "winter woodland nature",
+      "calm winter atmosphere"
+    ],
+    "visual_title": "Зимний лес",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "атмосфера зимнего леса, ощущение тишины и покоя",
+    "brand_connection": "передать чувство уюта и природной гармонии, связанной с «Твое пространство»"
+  },
+  "tokens_used": 5342,
+  "run_tokens_used": 5342,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2045,
+    "draft": 1619,
+    "qa_text": 1678
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1916,
+      "completion_tokens": 129,
+      "total_tokens": 2045,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1571,
+      "completion_tokens": 48,
+      "total_tokens": 1619,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1655,
+      "completion_tokens": 23,
+      "total_tokens": 1678,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 168
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1678,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          43,
+          177,
+          215
+        ],
+        "edge_energy": 32.31,
+        "bytes": 2598475
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "31a63c9c126596ffc1d93312ff76e38bd8875eced733885c4055833ec1cbf507",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/trees-mountains-snow-forest-cold-9554109/",
+      "license": "Pixabay Content License",
+      "author": "G_Lupan",
+      "sha256": "0310cdd3b2b22c81447d4958905ed1cbff113ebdf3f078f1920ce13f9653434a"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "snowy forest landscape",
+      "search_url": "https://pixabay.com/images/search/?q=snowy+forest+landscape",
+      "completed": true,
+      "observation": "Official API returned 39 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/trees-mountains-snow-forest-cold-9554109/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "0310cdd3b2b22c81447d4958905ed1cbff113ebdf3f078f1920ce13f9653434a"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "snowy forest landscape"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "snowy forest landscape"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "snowy forest landscape"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "snowy forest landscape"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "snowy forest landscape",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=snowy+forest+landscape",
+      "completed": true,
+      "observation": "Official API returned 23 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Snowy_Forest_and_Mountain_Landscape.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Welcome_to_The_Forest_of_Bere_(snowy_landscape)_-_geograph.org.uk_-_3325669.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Snowy_Forest_Landscape_of_Dalchork_Woods,_Sutherland_-_geograph.org.uk_-_5625589.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Snowy_Forest_Bassersdorf_1_l.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Snowy_Forest_Bassersdorf_1_r.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Snowy_forest_in_Boreal,_California.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:A_snowy_landscape_-_geograph.org.uk_-_5626339.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Sunlight_in_the_snowy_forest_1.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Sunlight_in_the_snowy_forest_2.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Wind_farm_on_snowy_mountain_landscape_Turkey_01.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Wind_farm_on_snowy_mountain_landscape_Turkey_02.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Snowy_forest_in_Austria_(Unsplash).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:This_is_a_beautiful_site_of_Snowy_Valley_in_NSW,_Australia._It_is_surrounded_with_beautiful_forest_trees_and_is_a_great_view_for_picnic_or_taking_pictures.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Snowy_corn_fields_in_Forest_Township.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Snowy_Forest_Track.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Landscape_snowy_hills_Heraklion.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "snowy forest landscape"
+    },
+    {
+      "provider": "pixabay",
+      "query": "winter woodland nature",
+      "search_url": "https://pixabay.com/images/search/?q=winter+woodland+nature",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/winter-snow-forest-winter-magic-270160/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "73aa4c4b8551c7df22d8f3c901bdae19679398567bbd5fde00f4f4aba95a3ce9"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "winter woodland nature"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "winter woodland nature"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "winter woodland nature"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "winter woodland nature"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "winter woodland nature",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=winter+woodland+nature",
+      "completed": true,
+      "observation": "Official API returned 22 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:New_Earswick_Nature_Reserve_%E2%80%93_Winter_trees_-_geograph.org.uk_-_7360243.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Woodland_in_winter_sunlight_-_Dancing_Oaks_-_panoramio.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Winter_scene_at_Warnham_Nature_Reserve_-_geograph.org.uk_-_2801823.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:The_Beechwoods_Nature_Reserve,_new_and_old_woodland_-_geograph.org.uk_-_5638222.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_1.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_10.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_12.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_14.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_15.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_16.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_17.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_18.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_19.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_2.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_20.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Valsura_protected_area_in_winter_-_Photo_by_Giovanni_Ussi_3.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "winter woodland nature"
+    },
+    {
+      "provider": "pixabay",
+      "query": "calm winter atmosphere",
+      "search_url": "https://pixabay.com/images/search/?q=calm+winter+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/fog-foggy-tree-silhouette-mood-4685218/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "de0cd028cfc4fc4846d9c0962aa6aa18ca2adc6521ca06067f34b976df5e7156"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm winter atmosphere"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm winter atmosphere"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm winter atmosphere"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "calm winter atmosphere"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "calm winter atmosphere",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=calm+winter+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 16 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 445
+}
