@@ -318,19 +318,19 @@ def _reel_editorial_hint():
         return ""
 
 # Shared editorial history for free photo and Reels briefs. Specific briefs stay intact.
-_STORIES = (
-    "ожидание и неожиданное появление, неподвижный взгляд",
-    "игра и маленький промах, от первого лица",
-    "жизнь природы без людей, исчезновение следа",
-    "случайная встреча, взгляд со стороны, расхождение путей",
-    "прерванное занятие, решение изменить планы",
-    "узнавание по детали, раскрытие масштаба",
-    "тихий поступок для другого человека, ответ без слов",
-    "необычный след, поиск его источника и разгадка",
-    "две параллельные жизни, совпадение движений",
-    "попытка удержать мгновение, добровольное расставание",
-    "мимолётное явление, возвращение к изменившемуся месту",
-)
+_STORIES = {
+    "ждать, пока в окне зажжётся свет": ("person waiting outside", "light in window"),
+    "пытаться рассмешить того, кто сердится": ("friends laughing", "funny face"),
+    "заботиться по привычке, даже когда никто не видит": ("setting table", "two cups"),
+    "замедлить шаг, чтобы идти рядом": ("two people walking", "walking shoes"),
+    "передумать уходить и задержаться ещё на минуту": ("hand on doorknob", "open door"),
+    "узнать близкого человека по почерку": ("reading letter", "handwritten note"),
+    "оставить другому лучшую часть": ("sharing food", "sliced fruit"),
+    "достать из кармана забытую вещь": ("coat pocket", "hand holding ticket"),
+    "не сговариваясь сделать одно и то же": ("friends together", "hands reaching"),
+    "научить другого тому, чему когда-то учили тебя": ("teaching hands", "tying shoelaces"),
+    "заметить, как изменился знакомый двор": ("looking outside", "empty swing"),
+}
 
 _NATURE = (
     ("горное ущелье и низкие облака", r"горн|ущель|mountain|foggy valley", ("mountain mist", "clouds over peaks", "foggy valley")),
@@ -352,6 +352,8 @@ def nature_direction(prompt, kind):
     if kind not in ("photo", "video"):
         return None
     # Opt in only for open briefs. Unknown words may name a place, season or story.
+    if re.search(r"\b(?:фото|изображение|видео|фотография)\s+природы\b", prompt, re.I):
+        return None
     generic = (r"сделай|создай|подготовь|сними|собери|давай|мне|нуж[а-я]*|пожалуйста|"
                r"ещ[её]|один|одн[ауо]|нов[а-я]*|следующ[а-я]*|атмосферн[а-я]*|органическ[а-я]*|"
                r"рил[сз][а-я]*|риллс|reels?|фото|фотографи[а-я]*|изображени[а-я]*|картинк[а-я]*|видео|ролик|"
@@ -385,7 +387,7 @@ def nature_direction(prompt, kind):
     theme = min(pool, key=score)
     available = [s for s in _STORIES if not any(s in t for t in recent)] or list(_STORIES)
     story = available[(len(rows) * 3) % len(available)]
-    return theme[0] + ". Драматургическое направление: " + story, list(theme[2])
+    return theme[0] + ". Драматургическое направление: " + story, [*_STORIES[story], theme[2][0]]
 
 
 def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
@@ -395,7 +397,12 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     if direction:
         base["stock_queries"] = direction[1]
         base["_nature"] = direction[0]
-        hint = "\nТема природы для поиска, заголовка и эмоции: " + direction[0] + ". Учитывай её во всех полях. "
+        hint = "\nНачни с человеческого действия. " + direction[0] + (
+            ". Это ориентир, придумай собственную бытовую деталь. Природная среда вторична. "
+            "Дай в JSON дополнительно human_queries — два коротких английских запроса "
+            "для поиска жеста и связанного предмета. В титре оставь живую реплику или наблюдение. "
+            "Для Reels пока только мотив и поисковые запросы, без утверждения сюжета до просмотра."
+        )
     signals = reel_signal_context() if base["kind"]=="video" else None
     if not router.has_text_model:
         return base
@@ -409,6 +416,13 @@ def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
         if aspect not in {"4:5", "9:16"}:
             aspect = "9:16" if kind == "video" else "4:5"
         raw_queries = [str(q).strip() for q in (parsed.get("stock_queries") or []) if str(q).strip()]
+        if direction:
+            human = parsed.get("human_queries")
+            if (isinstance(human, list) and len(human) == 2 and
+                    all(isinstance(q, str) and re.fullmatch(r"[A-Za-z][A-Za-z -]{2,55}", q.strip()) for q in human)):
+                queries = [q.strip().lower() for q in human] + [direction[1][-1]]
+                if len(set(queries)) == 3:
+                    base["stock_queries"] = queries
         # Если в самом промпте явный маркер видео/фото, доверяем и ему.
         if base["kind"] == "video" and kind != "video":
             kind = "video"
@@ -469,11 +483,11 @@ def draft_copy(prompt: str, route_info: Dict[str, Any], router: ModelRouter) -> 
     limit_hint = "200–350 символов, одна или две законченные фразы" if is_media else "до 1400 символов"
     user_msg = (
         f"Поручение владельца: {prompt}\n" +
-        (("Среда для подписи: "+route_info["_nature"]+".\n") if route_info.get("_nature") else "") +
+        (("Человеческая история. "+route_info["_nature"]+". Поисковые детали: "+", ".join(route_info["stock_queries"][:2])+". Титр: "+str(route_info.get("visual_title") or "")+". Развей реплику через поступок. Не повторяй титр и не объясняй мораль.\n") if route_info.get("_nature") else "") +
         f"Формат: {route_info['kind']} ({limit_hint}).\n"+
         (_reel_editorial_hint() if route_info["kind"]=="video" else "")+
         (("Эмоциональная тема до отбора клипов: " if route_info["kind"]=="video" else "Замысел медиа: ")+str(route_info.get("concept") or "")+"\n" if route_info["kind"] in {"photo","video"} else "")+
-        ("Напиши ТОЛЬКО короткую подпись к будущему медиаматериалу, не описание задания и не план. Сам визуал будет подготовлен отдельно. Для видео не описывай конкретный кадр или событие, если это не прямо потребовал владелец. Не более 350 символов. Законченная мысль, без служебных пояснений. "+caption_policy_instruction(policy) if is_media else "Напиши готовый текст (без пояснений и без кавычек).")
+        ("Напиши ТОЛЬКО короткую подпись к будущему медиаматериалу, не описание задания и не план. Сам визуал будет подготовлен отдельно. Для видео до просмотра не утверждай, что действие показано в кадре. Допустимы самостоятельная реплика или бытовая миниатюра. Не более 350 символов. Законченная мысль, без служебных пояснений. "+caption_policy_instruction(policy) if is_media else "Напиши готовый текст (без пояснений и без кавычек).")
     )
     res = router.complete(role, load_contract().prompt(WRITER_SYSTEM, "3"), user_msg, temperature=0.4 if is_media else 0.7,max_tokens=220 if is_media else None)
     return compact_media_caption(res.text) if is_media else res.text.strip()
