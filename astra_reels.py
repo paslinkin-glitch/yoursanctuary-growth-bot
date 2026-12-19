@@ -55,3 +55,15 @@ def final(router,path,work,prompt,meta):
         frames.append((f"{t:.2f}s",dest))
     boards=[sheet(frames[i:i+16],work/f"astra-final-{i}.jpg") for i in range(0,len(frames),16)]
     return ask(router,"Поручение: "+prompt[:1000]+"\nТочные кадры готового MP4 по времени и около стыков. Проверь титры, композицию, световые скачки, завершение, стоковый вид. Описание только видимого; движение и звук по этим статичным кадрам не подтверждаются.",boards)
+
+def search_terms(router,prompt,route):
+    result=router.complete("stock_tags",
+        "Technical stock search. Return JSON object with queries: exactly three short English stock video search phrases. Respect the owner's explicit scene first. Translate into visible subjects/actions. Do not use abstract emotions or generic sunsets unless requested.",
+        json.dumps({"order":prompt[:1000],"concept":route.get("concept","")[:500],"suggestions":route["stock_queries"]},ensure_ascii=False),
+        max_tokens=180,response_json=True)
+    data=extract_json_object(result.text)
+    raw=data.get("queries")
+    if not isinstance(raw,list): raise RuntimeError("Stock queries missing")
+    queries=list(dict.fromkeys(q.strip() for q in raw if isinstance(q,str) and 2<=len(q.strip())<=90))[:3]
+    if len(queries)<2: raise RuntimeError("Stock queries insufficient")
+    return queries
