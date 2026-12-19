@@ -1,0 +1,88 @@
+{
+  "update_id": 318525864,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Текст не прошёл обязательную проверку по манифесту: Запрещённая лексика: взгляд",
+  "tokens_used": 10611,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1897,
+      "completion_tokens": 35,
+      "total_tokens": 1932,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1430,
+      "completion_tokens": 175,
+      "total_tokens": 1605,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1641,
+      "completion_tokens": 191,
+      "total_tokens": 1832,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1562,
+      "completion_tokens": 147,
+      "total_tokens": 1709,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1613,
+      "completion_tokens": 201,
+      "total_tokens": 1814,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1556,
+      "completion_tokens": 163,
+      "total_tokens": 1719,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 1932,
+    "draft": 1605,
+    "qa_text": 3646,
+    "rewrite": 3428
+  },
+  "run_tokens_used": 10611,
+  "token_budget": 80000,
+  "remaining_run_tokens": 69389,
+  "daily_tokens_used": 121067,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 178933,
+  "telegram_message_id": 454
+}
