@@ -1,0 +1,407 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "9c4cf048b157150a1c4059732f9ee5f3c161cb83ab198afc93b0832545a495c4",
+  "update_id": 318525845,
+  "draft_id": "d318525845_e1ad9f6c",
+  "kind": "photo",
+  "caption": "Два стакана на столе у окна, где слышен прибой. Кто-то давно привык оставлять место для другого — даже когда никто не придёт. Это не слова, а маленький жест, который продолжает жить в тишине.",
+  "technical_checks": {
+    "technical": {
+      "width": 1080,
+      "height": 1350,
+      "luma_p10_p50_p90": [
+        120,
+        199,
+        228
+      ],
+      "edge_energy": 6.01,
+      "bytes": 1233632
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    }
+  },
+  "editorial_direction": "прибой у северных скал. Драматургическое направление: заботиться по привычке, даже когда никто не видит",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525845_e1ad9f6c.png",
+    "width": 1080,
+    "height": 1350,
+    "title_bbox_pct": [
+      7.5,
+      13.037,
+      39.4444,
+      13.4815
+    ],
+    "crop_anchor": "center",
+    "color_grade": "muted",
+    "type_layout": "upper_left",
+    "authored_title": "Забота по привычке",
+    "authored_subtitle": "",
+    "authored_brand": "",
+    "layout_revision": 0,
+    "text_boxes_px": [
+      [
+        81,
+        176,
+        507,
+        257
+      ],
+      [
+        81,
+        284,
+        500,
+        358
+      ]
+    ],
+    "text_contrast_p10": [
+      11.85,
+      12.03
+    ],
+    "source_width": 894,
+    "source_height": 1280,
+    "bytes": 1233632,
+    "sha256": "9c4cf048b157150a1c4059732f9ee5f3c161cb83ab198afc93b0832545a495c4"
+  },
+  "searches": [
+    {
+      "provider": "pixabay",
+      "query": "setting table",
+      "search_url": "https://pixabay.com/images/search/?q=setting+table",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/flowers-table-setting-theme-wedding-3992893/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "9c96629620779a5d3ac88abbaed5700ba5b1445ae3cf3688a1d2eb6d3f83d0f0"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "setting table"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "setting table"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "setting table"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "setting table"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "setting table",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=setting+table",
+      "completed": true,
+      "observation": "Official API returned 22 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Asian_restaurant_table_setting.jpeg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_setting-25.09.2017.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Paul_setting_the_table.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_setting_at_a_party_store.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_setting_at_Australind_Tavern.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_setting,_Carnivore,_2025_(01).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_Setting_1_2017-06-18.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_Setting_1_2020-03-04.jpeg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_Setting_at_the_Elora_Mill_Hotel_restaurant.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_setting_1_2017-03-21.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_setting_for_the_Redwood-Ottaway_wedding_and_Ottaway_house,_1909.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_setting.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:OC_Fair_2023_Poe_Table_Setting.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:OC_Fair_2023_Snow_White_Table_Setting.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_de_dressage_001.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Table_for_Badnjak_celebration_(2026_Christmas_Eve,_Serbian_Christmas_celebrations).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "setting table"
+    },
+    {
+      "provider": "pixabay",
+      "query": "two cups",
+      "search_url": "https://pixabay.com/images/search/?q=two+cups",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/tarot-tarot-candles-tarot-cards-3864316/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "eec83038db7881568991220787e9a9349030b34e52518aba086660ff7d67e7cf"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two cups"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two cups"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two cups"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two cups"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "two cups",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=two+cups",
+      "completed": true,
+      "observation": "Official API returned 21 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_cups_of_iced_coffee_at_Coast_Cafe,_Worthing_2026-05-25.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Design_for_Two_Cups_MET_DP812611.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Sausage_roll,_almond_croissant_and_two_cups_of_latte,_Blend_%26_Brew_Brighton.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_double_standing_cups_(trussing_cups)_MET_DP-13615-026.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_of_Cups_(Rider-Waite_Smith_tarot_deck).png",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_double_standing_cups_(trussing_cups)_MET_240371.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_small_tasting_cups_of_Bai_Jiguan.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_small_tasting_cups_of_Lapsang_Souchong.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_small_tasting_cups_of_kamairicha.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_double_standing_cups_(trussing_cups)_MET_240372.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_cups_Syd_Miller_Smiths_Weekly_21Sept1940.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_Cups_MET_DP880301.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_double_standing_cups_(trussing_cups)_MET_DP-13615-025.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_cups_of_tea_with_star_shaped_cookies.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Two_small_tasting_cups_of_Laoshan_green_tea.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Covered_Dish,_Two_Egg_Cups,_and_Two_Salt_Cellars_MET_DP804087.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "two cups"
+    },
+    {
+      "provider": "pixabay",
+      "query": "sea cliffs",
+      "search_url": "https://pixabay.com/images/search/?q=sea+cliffs",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/lighthouse-cliff-sea-ocean-beacon-168132/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e0b5e6e4597b916e1323586a5ea934f4039d8d1470479ccd1ce52563f1fa2599"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sea cliffs"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sea cliffs"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sea cliffs"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sea cliffs"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "sea cliffs",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=sea+cliffs",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sea cliffs"
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/flowers-table-setting-theme-wedding-3992893/",
+      "download_url": "https://pixabay.com/get/gdbdf2df25a72dd88ecbee9f7cb240eced41ce68adc925d6fcd2b7de9248987ff2e4f4bd736336475ecd6399b2db728237ada0660af785ba29f6939e3450dd9a8_1280.jpg",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "MiVargof",
+      "sha256": "9c96629620779a5d3ac88abbaed5700ba5b1445ae3cf3688a1d2eb6d3f83d0f0"
+    }
+  ]
+}
