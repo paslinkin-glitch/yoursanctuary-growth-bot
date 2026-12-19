@@ -659,7 +659,10 @@ class InstantAgentRunner:
             route_info["_card"]=card
             route_info["template_id"]=card["id"]
             queries=[b["query"] for b in card.get("beats",[]) if b.get("query")]
-            route_info["stock_queries"]=list(dict.fromkeys(queries+route_info["stock_queries"]))[:3]
+            route_info["stock_queries"]=list(dict.fromkeys((route_info["stock_queries"]+queries) if env("YS_ASTRA_REELS")=="1" else (queries+route_info["stock_queries"])))[:3]
+            if env("YS_ASTRA_REELS")=="1":
+                from astra_reels import search_terms
+                route_info["stock_queries"]=search_terms(self.router,effective_prompt,route_info)
             route_info["concept"]=card.get("arc","")+" "+route_info.get("concept","")
             if card.get("mode")=="ad" and not re.search(r"(?i)реклам|баннер|промо",effective_prompt):
                 effective_prompt+="\nРекламный шаблон "+card["id"]
