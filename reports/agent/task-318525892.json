@@ -1,0 +1,425 @@
+{
+  "update_id": 318525892,
+  "draft_id": "d318525892_b72e158a",
+  "prompt": "Сделай рекламный рилс",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "concept": "A person finds a small seashell, holds it thoughtfully, then places it gently on the sand, showing a moment of quiet connection with nature.",
+    "visual_title": "Море в ладони",
+    "visual_subtitle": "Небольшая ракушка на ладони",
+    "brand_connection": "seashell holding beach",
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Человек на пляже находит маленькую ракушку и поднимает её в ладони",
+        "query": "hand holding small seashell beach",
+        "fallback_query": "hand seashell",
+        "seconds_hint": 4,
+        "subjects": [
+          "hand",
+          "palm"
+        ],
+        "context": [
+          "beach",
+          "shore"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "bridging",
+        "cue": "Крупный план ракушки в руке на фоне песка и волн",
+        "query": "seashell hand sand waves",
+        "fallback_query": "seashell sand",
+        "seconds_hint": 4,
+        "subjects": [
+          "seashell",
+          "shell"
+        ],
+        "context": [
+          "beach",
+          "shore"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "ending",
+        "cue": "Ракушка аккуратно положена на песок, волна приближается",
+        "query": "seashell placed sand wave approaching",
+        "fallback_query": "seashell sand",
+        "seconds_hint": 4,
+        "subjects": [
+          "seashell",
+          "shell"
+        ],
+        "context": [
+          "beach",
+          "shore"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      }
+    ],
+    "stock_queries": [
+      "hand holding small seashell beach",
+      "seashell hand sand waves",
+      "seashell placed sand wave approaching"
+    ],
+    "kind": "video",
+    "aspect": "9:16",
+    "complex": false,
+    "needs_text_caption": true,
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T19:44:08.656842+00:00"
+    }
+  },
+  "tokens_used": 20216,
+  "run_tokens_used": 20216,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 10989,
+    "draft": 1716,
+    "qa_text": 1725,
+    "reel_review": 5786
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5165,
+      "completion_tokens": 332,
+      "total_tokens": 5497,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 5180,
+      "completion_tokens": 312,
+      "total_tokens": 5492,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1663,
+      "completion_tokens": 53,
+      "total_tokens": 1716,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1662,
+      "completion_tokens": 63,
+      "total_tokens": 1725,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2479,
+      "completion_tokens": 0,
+      "total_tokens": 2479,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 3307,
+      "completion_tokens": 0,
+      "total_tokens": 3307,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 2
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 190
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1725,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 7963892
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 7963892,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-1cj6me_t/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          41,
+          110,
+          179
+        ],
+        "edge_energy": 8.77,
+        "bytes": 303191
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "0787b7a28f2fc9cbd45c1bfa2924bc459db7258be6fb14e00a0a6e64ed99467e",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-73847/",
+      "license": "Pixabay Content License",
+      "author": "JustYøu",
+      "sha256": "f0344932f7646b04e6fb541ed7f8d61aa41cbf04f952dae6f391b7054a359c6d"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-201392/",
+      "license": "Pixabay Content License",
+      "author": "Inara_Khalid",
+      "sha256": "45c62cd1e83a936fb37bfc73811a1d756d788c7e60c253915b9380cc56be9ec7"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-68055/",
+      "license": "Pixabay Content License",
+      "author": "JustYøu",
+      "sha256": "32beb1dfbe101379ad641af59c5aaf3da6390426e95b1c2722ad2e2cf7f87995"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "hand holding small seashell beach",
+      "search_url": "https://pixabay.com/videos/search/?q=hand+holding+small+seashell+beach",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-73847/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "f0344932f7646b04e6fb541ed7f8d61aa41cbf04f952dae6f391b7054a359c6d"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 1
+    },
+    {
+      "provider": "pixabay",
+      "query": "seashell hand sand waves",
+      "search_url": "https://pixabay.com/videos/search/?q=seashell+hand+sand+waves",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-201392/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "45c62cd1e83a936fb37bfc73811a1d756d788c7e60c253915b9380cc56be9ec7"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 6
+    },
+    {
+      "provider": "coverr",
+      "query": "seashell placed sand wave approaching",
+      "search_url": "https://coverr.co/s?q=seashell+placed+sand+wave+approaching",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "seashell placed sand wave approaching",
+      "search_url": "https://pixabay.com/videos/search/?q=seashell+placed+sand+wave+approaching",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-201392/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-68055/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "32beb1dfbe101379ad641af59c5aaf3da6390426e95b1c2722ad2e2cf7f87995"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 6
+    },
+    {
+      "provider": "pixabay",
+      "query": "hand seashell beach",
+      "search_url": "https://pixabay.com/videos/search/?q=hand+seashell+beach",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-73847/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-68056/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "6cf85a14afece530c0546ae5f6225d5fe290595e84f9211954e20338d7242d1e"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-169595/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "bd1ad8128a5c0dccb5cc422b25520be8cc781b4c19549335669e981421a90373"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 5
+    }
+  ],
+  "telegram_message_id": 527
+}
