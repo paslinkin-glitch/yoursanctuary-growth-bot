@@ -152,15 +152,12 @@ def select_reel_template(
     plan_text: Any = "",
     template_id: Optional[str] = None,
     base: Optional[Path] = None,
-    archive_only: bool = False,
 ) -> Optional[Dict[str, Any]]:
-    """Read an archived historical card only on an explicit archive lookup.
+    """Pick one advisory Reel card after inspections, or allow a free scenario.
 
-    R01–R12 must not participate in new Reels, including explicit template
-    hints, reruns and fallback routes.
+    An explicit owner choice of a card id takes precedence over the lexical
+    recommendation. The card remains advisory for the planning and renderer.
     """
-    if not archive_only:
-        return None
     root = base or REELS_DIR
     explicit = str(template_id or "").strip().upper()
     match = re.fullmatch(r"R(\d{1,2})", explicit)

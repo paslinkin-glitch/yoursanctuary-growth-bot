@@ -59,7 +59,7 @@ class CatalogueTests(unittest.TestCase):
             return original(path)
 
         with patch.object(dr, "_read_json", side_effect=read):
-            card = dr.select_reel_template("organic", "Убежище от дождя у окна. Титр: Вид за стеклом", archive_only=True)
+            card = dr.select_reel_template("organic", "Убежище от дождя у окна. Титр: Вид за стеклом")
         self.assertIsNotNone(card)
         self.assertEqual(card["mode"], "organic")
         self.assertTrue(card["advisory_only"])
@@ -77,12 +77,12 @@ class CatalogueTests(unittest.TestCase):
     def test_missing_catalogue_keeps_the_standard_flow(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
-            self.assertIsNone(dr.select_reel_template("organic", "Убежище у окна", base=base, archive_only=True))
+            self.assertIsNone(dr.select_reel_template("organic", "Убежище у окна", base=base))
             self.assertIsNone(dr.select_image_template("organic", "Фото после дождя", base=base))
         self.assertEqual(dr.prompt_reference(None, "video"), "")
         self.assertEqual(dr.queries_for_missing_roles(None, ["hook", "transition"]), [])
 
-    def test_archived_template_queries_do_not_reach_production(self):
+    def test_template_queries_are_limited_to_missing_roles(self):
         template = {"beats": [
             {"role": "opening", "query": "opening query"},
             {"role": "bridge", "query": "bridge query"},
@@ -96,7 +96,7 @@ class CatalogueTests(unittest.TestCase):
             1: {"usable": True, "real_camera": True, "third_party_rights_risk": False, "roles": ["resolution"]},
         }
         queries = prod.next_video_queries(["owner query"], 1, inspections, template=template)
-        self.assertNotIn("bridge query", queries)
+        self.assertEqual(queries[0], "bridge query")
         self.assertNotIn("opening query", queries)
         self.assertNotIn("ending query", queries)
         present = {
@@ -105,20 +105,16 @@ class CatalogueTests(unittest.TestCase):
         }
         self.assertNotIn("bridge query", prod.next_video_queries(["owner query"], 1, present, template=template))
 
-    def test_new_reels_selector_blocks_even_explicit_card(self):
-        self.assertIsNone(dr.select_reel_template("organic", "Убежище от дождя у окна"))
-        self.assertIsNone(dr.select_reel_template("ad", "Короткое поручение", template_id="R01"))
-
-    def test_explicit_archive_lookup_overrides_lexical_selection(self):
-        explicit = dr.select_reel_template("ad", "Короткое поручение без совпадений", template_id="R01", archive_only=True)
+    def test_explicit_template_id_overrides_lexical_selection(self):
+        explicit = dr.select_reel_template("ad", "Короткое поручение без совпадений", template_id="R01")
         self.assertEqual(explicit["id"], "R01")
         self.assertEqual(explicit["mode"], "organic")
-        fallback = dr.select_reel_template("ad", "До следующего звонка, рабочая пауза", template_id="R99", archive_only=True)
+        fallback = dr.select_reel_template("ad", "До следующего звонка, рабочая пауза", template_id="R99")
         self.assertIsNotNone(fallback)
         self.assertNotEqual(fallback["id"], "R99")
 
     def test_prompt_reference_does_not_carry_example_titles_or_brand_line(self):
-        reel = dr.select_reel_template("organic", "Убежище от дождя у окна", archive_only=True)
+        reel = dr.select_reel_template("organic", "Убежище от дождя у окна")
         reel_prompt = dr.prompt_reference(reel, "video")
         self.assertIn("Справочная карта", reel_prompt)
         self.assertNotIn(reel["title_hint"], reel_prompt)
@@ -131,7 +127,7 @@ class CatalogueTests(unittest.TestCase):
 
 class ReelIntegrationTests(unittest.TestCase):
     def setUp(self):
-        self.card = dr.select_reel_template("organic", "Убежище от дождя у окна", archive_only=True)
+        self.card = dr.select_reel_template("organic", "Убежище от дождя у окна")
         self.assertIsNotNone(self.card)
 
     def test_plan_keeps_cuts_and_example_independence_after_inspection(self):
@@ -165,9 +161,9 @@ class ReelIntegrationTests(unittest.TestCase):
         self.assertEqual(result["edit_plan"],
                          [{"id": "A", "weight": 3, "start_fraction": 0},
                           {"id": "B", "weight": 7, "start_fraction": .25}])
-        self.assertNotIn("advisory_template", result)
+        self.assertEqual(result["advisory_template"]["id"], self.card["id"])
         self.assertIn("Владелец явно просит окно", reviewer.prompts[0])
-        self.assertNotIn("Справочная карта MDS 3.0", reviewer.prompts[0])
+        self.assertIn("Справочная карта MDS 3.0", reviewer.prompts[0])
         self.assertEqual(len(result["edit_plan"]), 2)
 
     def test_planner_prompt_fits_visual_worker_limit(self):
@@ -183,7 +179,7 @@ class ReelIntegrationTests(unittest.TestCase):
         task = "Обязательное поручение владельца: " + ("Длинный бриф " * 300)
         history = "H" * 5000
         ref = "R" * 5000
-        card = dr.select_reel_template("ad", "До следующего звонка, рабочая пауза", archive_only=True)
+        card = dr.select_reel_template("ad", "До следующего звонка, рабочая пауза")
 
         class Capture:
             def request(self, prompt, images):
@@ -199,10 +195,10 @@ class ReelIntegrationTests(unittest.TestCase):
                 advisory_template=card,
             )
         self.assertLessEqual(len(reviewer.prompt), 13900)
-        self.assertNotIn("Справочная карта MDS 3.0", reviewer.prompt)
+        self.assertIn("Справочная карта MDS 3.0", reviewer.prompt)
         self.assertIn("Длинный бриф", reviewer.prompt)
 
-    def test_incomplete_plan_retry_keeps_same_packet_without_card(self):
+    def test_incomplete_plan_retry_keeps_same_packet_and_card(self):
         class Review:
             def __init__(self):
                 self.calls = []
@@ -220,10 +216,10 @@ class ReelIntegrationTests(unittest.TestCase):
                                    advisory_template=self.card)
         self.assertEqual(len(reviewer.calls), 2)
         self.assertEqual(reviewer.calls[0][1], reviewer.calls[1][1])
-        self.assertNotIn("Справочная карта MDS 3.0", reviewer.calls[0][0])
-        self.assertNotIn("Справочная карта MDS 3.0", reviewer.calls[1][0])
+        self.assertIn("Справочная карта MDS 3.0", reviewer.calls[0][0])
+        self.assertIn("Справочная карта MDS 3.0", reviewer.calls[1][0])
 
-    def test_art_reviewer_and_preview_ignore_archived_card(self):
+    def test_art_reviewer_gets_plan_not_card_examples_and_preview_uses_style(self):
         with tempfile.TemporaryDirectory() as td:
             work = Path(td)
             board = work / "board.png"
@@ -258,10 +254,10 @@ class ReelIntegrationTests(unittest.TestCase):
             self.assertEqual(art["decision_stage"], "plan")
             self.assertTrue(evidence["plan_sha256"])
             self.assertEqual(seen["title"], "Владелецский титр")
-            self.assertIsNone(seen["style"]["title_profile"])
-            self.assertIsNone(seen["style"]["color_look"])
-            self.assertIsNone(seen["style"]["text_position"])
-            self.assertIsNone(seen["style"]["text_ink"])
+            self.assertEqual(seen["style"]["title_profile"], self.card["style"]["profile"])
+            self.assertEqual(seen["style"]["color_look"], self.card["style"]["grade"])
+            self.assertEqual(seen["style"]["text_position"], self.card["style"]["y"])
+            self.assertEqual(seen["style"]["text_ink"], self.card["style"]["ink"])
             self.assertNotIn(self.card["title_hint"], seen["prompt"])
             self.assertNotIn("advisory_template", seen["prompt"])
 
@@ -341,7 +337,7 @@ class ReelIntegrationTests(unittest.TestCase):
         self.assertEqual(selected, [1, 2])
         self.assertNotIn("RISK_MARKER", reviewer.prompt)
 
-    def test_explicit_archived_template_does_not_reach_preflight(self):
+    def test_explicit_owner_template_reaches_preflight(self):
         with tempfile.TemporaryDirectory() as td:
             work = Path(td)
             candidates = []
@@ -376,7 +372,7 @@ class ReelIntegrationTests(unittest.TestCase):
                     work, "video", "organic", cached_inspections=cached, template_id="R11",
                 )
         self.assertEqual(selected, [0, 1])
-        self.assertNotIn("advisory_template", review)
+        self.assertEqual(review["advisory_template"]["id"], "R11")
 
     def test_look_selection_and_original_skip_grade(self):
         self.assertEqual(mp._reel_look("original"), (None, "original"))

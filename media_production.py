@@ -23,7 +23,8 @@ from qa_gate import audit_photo
 from operator_contract import photo_no_text_exception,photo_title_valid,load_contract
 from reel_brief import requested_reel_title
 from ai_client import extract_json_object
-from design_reference import prompt_reference, select_image_template
+from design_reference import (prompt_reference, queries_for_missing_roles, select_image_template,
+                              select_reel_template)
 CAT=BASE_DIR/"agent/material-catalog.json"
 BENCH=BASE_DIR/"chatgpt-inbox/agent-task-318525769.quality.json"
 ART=BASE_DIR/"agent/design-system/ART_REVIEW_2026-12-16.md"
@@ -428,8 +429,9 @@ def _clip_for_prompt(value,limit,*,tail=False):
 
 
 def _advisory_style(plan):
-    # Used by the Reel pipeline only. Do not inherit a card from a stale checkpoint.
-    return {}
+    template=plan.get("advisory_template") if isinstance(plan,dict) else None
+    style=template.get("style") if isinstance(template,dict) else None
+    return style if isinstance(style,dict) else {}
 
 
 def _advisory_hints(plan):
@@ -441,8 +443,8 @@ def _advisory_hints(plan):
 def choose_video_plan(reviewer,candidates,by,selectable,feasible,images,task,history,ref,purpose,*,plan_title="",plan_subtitle="",plan_brand="",planning_feedback="",plan_mode="story",advisory_template=None):
     ids=list("ABCDEFGHI")
     plans=cut_options(feasible)
-    # R01–R12 are archived; new Reels never inherit a card, even on fallback.
-    advisory_template=None
+    if advisory_template is None:
+        advisory_template=select_reel_template(purpose,task,[by[i] for i in selectable])
     history_text=_clip_for_prompt(history,900,tail=True)
     observed=[{"id":ids[i],"observation":_clip_for_prompt(by[i]["observation"],220),"roles":by[i]["roles"]} for i in selectable]
     options={k:["".join(ids[i] for i in seq),CUT_PROFILES[len(seq)].index(profile)+1] for k,(seq,profile) in plans.items()}
@@ -625,7 +627,7 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     usable=[i for i,row in by.items() if row["usable"] and not row["third_party_rights_risk"] and (
         (row.get("generated_source") is True and row.get("photo_realism") is True and row["real_camera"] is False)
         if candidates[i].provider=="chatgpt_imagegen" else row["real_camera"])]
-    advisory_template=None  # Owner ban: no Reel cards for new production.
+    advisory_template=select_reel_template(purpose,task,[by[i] for i in usable],template_id=template_id) if kind=="video" else None
     def source_exhausted(message):
         exc=SourceExhausted(message,candidates,inspections=by)
         if advisory_template:exc.advisory_template=advisory_template
@@ -689,7 +691,7 @@ def preflight(reviewer,candidates,task,history,ref,work,kind,purpose,*,excluded_
     observed=[{"id":ids[i],"observation":_clip_for_prompt(by[i]["observation"],220),"source_title":candidates[i].title[:100],**({"roles":by[i]["roles"]} if kind=="video" else {})}
               for i in selectable]
     image_template=select_image_template(purpose,task,[by[i] for i in selectable])
-    prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Сырые исходники до оформления (фотографии либо явно маркированные оригиналы ImageGen), не готовые рекламные макеты. Не требуй готовой типографики; выбирай основу, которую можно оформить. Входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history_text}; датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID. Укажи crop_anchor (center, left, right, top или bottom) и color_grade (neutral, muted, soft или clear) как пожелание, не фиксированный пресет; параметры коррекции будут измерены по конкретной фотографии. Сохраняй естественный свет и фактуру. Сохрани главный объект и композицию при вертикальном 4:5 или 9:16 кадрировании. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"crop_anchor":"center","color_grade":"neutral","feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
+    prompt=f"""Ты независимый рецензент предварительного художественного плана, не автор. Задание и концепция автора: {task[:1400]}. Формат {kind}, цель {purpose}. Сырые исходники до оформления (фотографии либо явно маркированные оригиналы ImageGen), не готовые рекламные макеты. Не требуй готовой типографики; выбирай основу, которую можно оформить. Входные изображения в порядке {list(choice)}; они уже осмотрены отдельно: {json.dumps(observed,ensure_ascii=False)}. Выбери только из этих конкретных ID. Запрещённые ранее отклонённые последовательности ID: {excluded_labels}. Не выбирай их. История: {history_text}; датированный эталон: {ref[:1500]} Стандарт: {DESIGN['direction']}. Сверь соответствие концепции, оригинальность и общий художественный язык, не используй повторённый сюжет или композицию. Для фотографии выдели ровно один ID. Укажи crop_anchor (center, left, right, top или bottom) и color_grade (neutral, muted, soft или clear); они реально будут применены при экспорте. Сохрани главный объект и композицию при вертикальном 4:5 или 9:16 кадрировании. Укажи фактический, достижимый план кадрирования/монтажа и конкретное отличие от истории (не менее 25 символов каждый). Верни строго JSON: {{"passed":true,"selected_source_ids":["A"],"crop_anchor":"center","color_grade":"neutral","feasible_plan":"конкретный план","catalog_comparison":"конкретное наблюдение по истории","same_artistic_language":true,"no_duplicate_story_or_scene":true}}. Откажи при неизвестности или повторе. Не копируй образцы, не выдумывай увиденное."""
     if image_template:
         prompt+=prompt_reference(image_template,"image")
 
@@ -983,7 +985,7 @@ def next_video_queries(queries,attempt,inspections,*,prompt="",concept="",used_q
         return fresh(picks)[:3]
     roles={r for row in (inspections or {}).values() if row.get("usable") and row.get("real_camera") and not row.get("third_party_rights_risk") for r in row.get("roles",[])}
     missing=[role for role in ("hook","transition","resolution") if role not in roles]
-    template_queries=[]  # Archived Reel cards must not influence fallback search.
+    template_queries=queries_for_missing_roles(template,missing)
     if "hook" not in roles:
         priority=themes.get("hook",[])+themes.get("transition",[])+themes.get("resolution",[])
     elif "resolution" not in roles:

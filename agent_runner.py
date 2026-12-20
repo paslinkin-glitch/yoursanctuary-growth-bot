@@ -738,9 +738,8 @@ class InstantAgentRunner:
         if short_brief and short_brief.title:
             route_info["visual_title"] = short_brief.title
             route_info["visual_subtitle"] = ""
-        if not editing and route_info.get("kind") == "video":
-            route_info.pop("template_id", None)
-            route_info.pop("_card", None)
+        if short_brief and short_brief.template_id and CLOUDFLARE_VISION_ENABLED:
+            route_info["template_id"] = short_brief.template_id
         kind = route_info["kind"]
         if short_brief and kind != "video":
             raise RuntimeError("Шаблон короткого поручения Reels требует видеомаршрут")
