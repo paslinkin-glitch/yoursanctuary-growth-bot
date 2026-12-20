@@ -101,12 +101,11 @@ class ReelReviewTests(unittest.TestCase):
 
         first = [clip(role, role) for role in ROLES]
         acquire = Mock(side_effect=[(first, []), ([clip("bridging", "replacement")], [])])
-        sequences = []
-
-        def build(files, *args, review_shots, **kwargs):
-            sequences.append(files)
-            review_shots(self.strips)
-            self.fail("Отклонённый ролик передан на рендер")
+        sources = Mock()
+        sources.clips.side_effect = lambda paths: [(Path(p), 8) for p in paths]
+        sources.timeline.side_effect = lambda *args: [{"start": 0, "duration": 4} for _ in self.shots]
+        sources.sample.return_value = self.strips[0], 120
+        build = Mock()
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -115,15 +114,51 @@ class ReelReviewTests(unittest.TestCase):
             git = Mock()
             with patch.multiple(preview, REPORTS=root, CAT=catalog, git_run=git, run_cli=Mock(),
                                 checkpoint=Mock(), source_view=Mock(), acquire_verified=acquire,
-                                exact_hash=str, build_video_reel=build, text_gate_passed=Mock(return_value=True),
+                                exact_hash=str, build_video_reel=build, ReelSourceCache=Mock(return_value=sources),
+                                text_gate_passed=Mock(return_value=True),
                                 resolve_video_typography=Mock(return_value=("", "", {"required": False}))):
                 with self.assertRaisesRegex(RuntimeError, "связный видеоряд"):
                     preview.prepare_manual_preview(Mock(router=self.router), 1, "draft", "Море",
                                                    {"kind": "video", "scenes": self.shots}, "", Mock(), root)
             git.assert_not_called()
-        self.assertEqual(sequences, [list(ROLES), ["opening", "replacement", "ending"]])
+        build.assert_not_called()
+        self.assertEqual([call.args[0] for call in sources.clips.call_args_list],
+                         [list(ROLES), ["opening", "replacement", "ending"]])
+        self.assertFalse(acquire.call_args_list[0].kwargs["compare"])
+        self.assertTrue(acquire.call_args.kwargs["compare"])
         self.assertEqual(acquire.call_args.args[1], ["ocean foam"])
         self.assertEqual(self.router.session.post.call_count, 2)
+
+    def test_compare_once_and_lock_the_exact_winning_cut(self):
+        self.answers.update(alt_shot={"type": "score", "score": 2.8},
+                            alt_story={"type": "score", "score": 2.6})
+        self.answers["shot_2"]["score"] = .2
+        sources = Mock()
+        sources.clips.return_value = [(Path(role), 8) for role in ROLES]
+        sources.timeline.return_value = [{"start": 0, "duration": 4} for _ in self.shots]
+        sources.sample.return_value = self.strips[0], 120
+        sources.replacement.return_value = {"start": 1.2, "duration": 4}
+        choice = [Mock(local_path=r, sha256=r, scene_role=r) for r in ROLES]
+        reserve = Mock(local_path="extra", sha256="extra", scene_role="bridging")
+        chosen, cuts = preview._review_cut(self.router, "Море", self.shots, 12, choice, reserve,
+                                           sources, self.reviews)
+        self.assertIs(chosen[1], reserve)
+        self.assertEqual(cuts[1]["start"], 1.2)
+        self.assertEqual(self.reviews[-1]["ordered_sha256"], ["opening", "extra", "ending"])
+        self.router.session.post.assert_called_once()
+        self.assertEqual(sum(isinstance(v, dict) for v in self.router.session.post.call_args.kwargs["json"]["state"]), 4)
+
+    def test_bad_alternative_cannot_replace_good_cut_or_bypass_story_check(self):
+        self.answers.update(alt_shot={"type": "score", "score": 0.2},
+                            alt_story={"type": "score", "score": 3.0})
+        def compare():
+            return review_sequence(self.router, "Море", self.shots, ["a", "b", "c"], self.reviews,
+                                   self.strips, alternative=(1, "extra", self.strips[1]))
+        self.assertFalse(compare())
+        self.assertEqual(self.reviews[-1]["ordered_sha256"], ["a", "b", "c"])
+        self.answers["story"]["score"] = .1
+        with self.assertRaises(ChangeShots):
+            compare()
 
     def test_refusal_missing_or_invalid_score_cannot_pass(self):
         for invalid in (None, {"type": "refusal"}, {"type": "score", "score": True},
@@ -158,6 +193,29 @@ class SampleShotTests(unittest.TestCase):
         cache.sample(path, 1, 3)
         ReelSourceCache().sample(path, 0, 3)
         self.assertEqual(sample.call_count, 3)
+
+    def test_fast_scan_falls_back_if_cut_contains_black(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "dark.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:s=270x480:d=2:r=30",
+                            "-f", "lavfi", "-i", "color=red:s=270x480:d=9:r=30",
+                            "-filter_complex", "concat=n=2", str(clip)], check=True, timeout=15)
+            cache = ReelSourceCache()
+            rows = cache.timeline([(clip, 11), (clip, 11)], 8, None)
+            self.assertEqual(sum(row["frames"] for row in rows), 240)
+            self.assertTrue(all(row["start"] >= 2 for row in rows))
+            self.assertTrue(rows[0]["source_black_intervals"])
+
+    @patch("media_pipeline.subprocess.check_output", return_value=bytes(2304 * 20))
+    def test_long_file_decodes_only_the_needed_range(self, _):
+        cache = ReelSourceCache()
+        cache.scan = Mock(return_value={"black_intervals": []})
+        rows = cache.timeline([(Path("a"), 60), (Path("b"), 60)], 10, None)
+        self.assertLess(sum(c.kwargs["duration"] for c in cache.scan.call_args_list), 14)
+        for row in rows:
+            left, right = row["source_clean_window"]
+            self.assertGreaterEqual(row["start"], left)
+            self.assertLessEqual(row["start"] + row["duration"], right)
 
     def test_strip_covers_only_the_selected_interval_in_order(self):
         with tempfile.TemporaryDirectory() as tmp:

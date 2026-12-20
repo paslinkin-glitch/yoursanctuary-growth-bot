@@ -47,7 +47,8 @@ def _score(instructions: str, *criteria: str) -> dict[str, Any]:
     return {"type": "score", "instructions": instructions, "criteria": list(criteria)}
 
 
-def _request(prompt: str, shots: Sequence[Scene], strips: Sequence[Image.Image]) -> dict[str, Any]:
+def _request(prompt: str, shots: Sequence[Scene], strips: Sequence[Image.Image],
+             alternative: tuple[int, Image.Image] | None = None) -> dict[str, Any]:
     if not 2 <= len(shots) == len(strips) <= 8:
         raise ReviewUnavailable
     plan = "\n".join(f'{i}. {s["role"]}: {s["cue"]} | {s["query"]}'
@@ -90,6 +91,26 @@ def _request(prompt: str, shots: Sequence[Scene], strips: Sequence[Image.Image])
             "Не приписывай кадру объекты из запроса. Не требуй всего сюжета в каждом ряду.",
             "Посторонний сюжет или нарушение запрета", "Тема близка, важное действие или объект отсутствует",
             "Смысл передан, отличаются детали", "И тема, и действие точно видны")
+    if alternative is not None:
+        index, strip = alternative
+        if not 0 <= index < len(shots):
+            raise ReviewUnavailable
+        number = index + 1
+        state.extend([
+            f"Вариант Б вместо ряда {number}. Это замена, а не продолжение. "
+            "Во всех вопросах, кроме двух про Б, оцени только исходные пронумерованные ряды.",
+            {"type": "image_url", "image_url": {"url": image_uri(strip), "detail": "low"}},
+        ])
+        questions["alt_shot"] = {
+            **questions[f"shot_{number}"],
+            "instructions": f"Оцени только Б для сцены {number}. Сверь действие, героя, сезон и запреты. "
+                            "Не засчитывай повтор завершённого действия вместо результата.",
+        }
+        questions["alt_story"] = {
+            **questions["story"],
+            "instructions": f"Замени ряд {number} вариантом Б. Оцени полученную историю без исходного "
+                            f"ряда {number}. " + questions["story"]["instructions"],
+        }
     return {"model": MODEL, "state": state, "questions": questions}
 
 
@@ -132,12 +153,26 @@ def _verdict(answers: Any, questions: dict[str, Any]) -> tuple[dict[str, float],
     return scores, outlier
 
 
+def _prefer_alternative(scores: dict[str, float], count: int, index: int,
+                        outlier: int | None) -> bool:
+    """Сначала проверяем пороги обеих версий. При равенстве оставляем основной монтаж."""
+    revised = dict(scores, story=scores["alt_story"])
+    key = f"shot_{index + 1}"
+    revised[key] = scores["alt_shot"]
+    if rejected_shots(revised, count)[0]:
+        return False
+    if rejected_shots(scores, count, outlier)[0]:
+        return True
+    return (revised["story"], revised[key]) > (scores["story"], scores[key])
+
+
 def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
-             strips: Sequence[Image.Image], attempt: int) -> dict[str, Any]:
+             strips: Sequence[Image.Image], attempt: int,
+             alternative: tuple[int, Image.Image] | None = None) -> dict[str, Any]:
     """Отправляем только уменьшенные ряды кадров. В отчёт попадают оценки и расход."""
     started = time.perf_counter()
-    payload = _request(prompt, shots, strips)
-    router.tracker.ensure_available(min_reserve=1000 + 400 * len(shots))
+    payload = _request(prompt, shots, strips, alternative)
+    router.tracker.ensure_available(min_reserve=1000 + 400 * (len(shots) + int(alternative is not None)))
     try:
         response = router.session.post(
             ENDPOINT, headers={"Authorization": "Bearer " + env("OPENROUTER_API_KEY")},
@@ -158,9 +193,19 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
     router.tracker.record({"prompt_tokens": tokens, "completion_tokens": 0, "total_tokens": tokens},
                           model=MODEL, provider="openrouter", role="reel_review", attempt=attempt)
     scores, outlier = _verdict(data.get("answers"), payload["questions"])
+    comparison = {}
+    if alternative is not None:
+        index = alternative[0]
+        use_alt = _prefer_alternative(scores, len(shots), index, outlier)
+        key = f"shot_{index + 1}"
+        comparison = {"shot": index + 1, "selected": use_alt,
+                      "primary_story": scores["story"], "primary_shot": scores[key]}
+        if use_alt:
+            scores["story"], scores[key] = scores["alt_story"], scores["alt_shot"]
+            outlier = None
     rejected, replan = rejected_shots(scores, len(shots), outlier)
     cost = usage.get("cost")
-    return {"model": MODEL, "scores": scores, "input_tokens": tokens,
+    return {"model": MODEL, "scores": scores, "input_tokens": tokens, "comparison": comparison,
             "outlier": outlier + 1 if outlier is not None else None,
             "rejected": [i + 1 for i in rejected], "replan": replan,
             "cost_usd": cost if type(cost) in (int, float) and math.isfinite(cost) and cost >= 0 else None,
@@ -168,18 +213,28 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
 
 
 def review_sequence(router: ModelRouter, prompt: str, shots: Sequence[Scene], hashes: list[str],
-                    reviews: list[dict[str, Any]], strips: Sequence[Image.Image]) -> None:
+                    reviews: list[dict[str, Any]], strips: Sequence[Image.Image], *,
+                    alternative: tuple[int, str, Image.Image] | None = None) -> bool:
     """Проверка относится только к конкретному порядку исходников."""
     if len(reviews) >= MAX_REVIEWS:
         raise ReviewUnavailable
-    result = evaluate(router, prompt, shots, strips, len(reviews) + 1)
-    result.update(ordered_sha256=hashes, queries=[s["query"] for s in shots])
+    option = (alternative[0], alternative[2]) if alternative else None
+    result = evaluate(router, prompt, shots, strips, len(reviews) + 1, option)
+    ordered = hashes.copy()
+    use_alt = bool(result["comparison"].get("selected"))
+    if alternative:
+        index, digest, _ = alternative
+        result["comparison"].update(primary_sha256=hashes[index], alternate_sha256=digest)
+        if use_alt:
+            ordered[index] = digest
+    result.update(ordered_sha256=ordered, queries=[s["query"] for s in shots])
     reviews.append(result)
     log.info("reel_review attempt=%d tokens=%d cost=%s seconds=%s rejected=%s replan=%s",
              len(reviews), result["input_tokens"], result["cost_usd"], result["seconds"],
              result["rejected"], result["replan"])
     if result["rejected"]:
         raise ChangeShots([i - 1 for i in result["rejected"]], result["replan"])
+    return use_alt
 
 
 def repair_plan(router: ModelRouter, prompt: str, route: dict[str, Any], roles: set[str]) -> None:

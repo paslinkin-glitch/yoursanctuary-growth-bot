@@ -615,7 +615,11 @@ class StockAggregator:
             else:
                 if hit.get("type")!="film":continue
                 videos = hit.get("videos") or {}
-                stream = videos.get("medium") or videos.get("large") or {}
+                # Берём больший файл, только если обрезка среднего потеряет нужную детализацию.
+                stream = next((v for key in ("medium", "large")
+                               if isinstance(v := videos.get(key), dict) and v.get("url")
+                               and reel_pixels(int(v.get("width") or 0), int(v.get("height") or 0))
+                               >= MIN_VIDEO_SHORT_SIDE), {})
                 dl = str(stream.get("url") or "")
                 w, h = int(stream.get("width") or 0), int(stream.get("height") or 0)
                 dur = float(hit.get("duration") or 0)

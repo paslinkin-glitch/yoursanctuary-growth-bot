@@ -185,7 +185,10 @@ def rank_video_candidates(found,query, *, scene=False, series_id=""):
         ratio=c.width/c.height if c.width>0 and c.height>0 else 1.0
         crop=min(ratio/(9/16),(9/16)/ratio)
         same_series = bool(series_id and c.series_id == series_id and relevant >= 2)
-        return same_series,relevant,adjacent,min(reel_pixels(c.width,c.height),1080),crop
+        # При равном покрытии слов предпочитаем точный объект в названии,
+        # а не совпадение по фону из длинного описания.
+        in_title = len(wanted & words(c.title)) if scene else 0
+        return same_series,relevant,adjacent,in_title,min(reel_pixels(c.width,c.height),1080),crop
     return sorted(found,key=score,reverse=True)
 
 _PEOPLE = set("person people man men woman women boy girl child children couple family tourist "
@@ -218,7 +221,7 @@ def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = Fals
 
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5,
-                     scenes: dict[str, Scene] | None = None, series_id: str = ""):
+                     scenes: dict[str, Scene] | None = None, series_id: str = "", compare: bool = False):
     """At most 3 owner-derived queries; require one licensed photo or at least two clips."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
@@ -251,6 +254,9 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         for provider in ordered:
             if scene and len(candidates) >= target:
                 break
+            if scene and ((provider == "pexels" and not stock.pexels_key)
+                          or (provider == "pixabay" and not stock.pixabay_key)):
+                continue
             checkpoint()
             try:found,cached=_cache_api(stock,provider,q,kind)
             except Exception as e:
@@ -282,8 +288,11 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                 shortlisted = rank_photo_candidates(found, q)
             else:
                 shortlisted = rank_video_candidates(found, q, scene=bool(scene), series_id=series_id)
+            # На замену одного плана берём максимум один резерв из той же выдачи.
+            spare = bool(compare and scene and len(queries) == 1 and limit >= 2)
             for cand in shortlisted[:16 if kind=="photo" else 12]:
-                if len(candidates)>=target:break
+                if len(candidates) >= target and not spare:
+                    break
                 checkpoint()
                 reason_row=None
                 try:
@@ -310,6 +319,9 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                         if pre_issues:
                             reason_row["reason"]="Отбраковано до загрузки: "+"; ".join(pre_issues)
                             continue
+                    if len(candidates) >= target:
+                        # Не пробуем третий файл при ошибке загрузки резерва.
+                        spare = False
                     path,sha,size=download_stock_file(cand.download_url,kind,Path(workdir),"source-"+str(len(candidates)+1),session=stock.session,allowed_hosts=HOSTS[provider])
                     if sha in excluded_h or sha in downloaded_hashes:
                         reason_row["reason"]="SHA уже использован или ранее осмотрен.";path.unlink(missing_ok=True);continue
@@ -323,7 +335,8 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
                     reason_row.update(reason="Downloaded; independent source inspection still pending.",downloaded_sha256=sha)
-                    break # diversify: at most one downloaded file per provider/query
+                    if not spare:
+                        break
                 except Exception as e:
                     if reason_row is not None:reason_row["reason"]="Проверка прав, страницы или загрузки не пройдена: "+type(e).__name__+"."
                     continue

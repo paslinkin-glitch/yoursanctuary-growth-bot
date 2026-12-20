@@ -12,6 +12,7 @@ from licensed_media import acquire_verified, matches_scene, rank_video_candidate
 from manual_media_preview import _rank_reels
 from media_pipeline import reel_timeline
 from reel_brief import parse_short_reel_brief
+from operator_contract import photo_no_text_exception
 from reel_scenario import SCHEMA, edit_plan, scene_search, shot_scenes
 from stock_media import StockCandidate
 
@@ -104,6 +105,14 @@ class ReelScenarioTests(unittest.TestCase):
             self.assertEqual(len(edit_plan(expanded)), count)
             self.assertEqual((expanded[0]["role"], expanded[-1]["role"]), ("opening", "ending"))
 
+    def test_retry_keeps_shared_location_without_repeating_original_query(self):
+        shots = classify_prompt("Рилс про море на закате", self.router)["scenes"]
+        for shot, query in zip(shots, ("couple holding hands beach", "couple walking beach", "footprints beach")):
+            shot.update(query=query, subjects=["couple", "beach", "hands"], fallback_query="holding hands")
+        queries, scenes = scene_search(shots, 1, ["bridging", "ending"])
+        self.assertEqual(queries, ["holding hands beach"])
+        self.assertEqual(scenes[queries[0]]["role"], "opening")
+
     def test_search_tries_an_unused_synonym_for_the_missing_scene(self):
         shots = classify_prompt("Рилс про море на закате", self.router)["scenes"]
         queries, _ = scene_search(shots, 1, ["opening", "bridging"])
@@ -135,6 +144,28 @@ class ReelScenarioTests(unittest.TestCase):
         self.assertEqual([c.scene_role for c in clips], ["opening", "bridging", "ending"])
         self.assertEqual(download.call_count, 3)
         self.assertTrue(all(c.page_url.endswith(c.scene_role) for c in clips))
+
+    def test_shared_negation_applies_to_titles_not_caption(self):
+        for text in ("Без людей и титров", "Без музыки, людей и надписей", "без звука или текста"):
+            self.assertTrue(photo_no_text_exception(text))
+        for text in ("Без людей и с титрами", "Без звука, титр «Вечер»", "Без людей и текста в подписи"):
+            self.assertFalse(photo_no_text_exception(text))
+
+    @patch("licensed_media.download_stock_file")
+    @patch("licensed_media._cache_api")
+    def test_two_replacements_from_one_page_only(self, search, download):
+        scene = classify_prompt("Рилс про море на закате", self.router)["scenes"][-1]
+        stock = Mock(used_urls=set(), used_hashes=set(), pexels_key="", pixabay_key="key")
+        search.return_value = ([StockCandidate("pixabay", "video", "Sea sunset", f"https://pixabay.com/videos/{i}",
+                                               f"https://cdn.pixabay.com/{i}.mp4", "Free", "Author",
+                                               duration=9, origin_verified=True) for i in range(4)], False)
+        with tempfile.TemporaryDirectory() as work:
+            download.side_effect = [(Path(work, str(i)), str(i), 100) for i in range(2)]
+            clips, _ = acquire_verified(stock, ["sea sunset"], "video", work, Mock(), search_round=1,
+                                        scenes={"sea sunset": scene}, compare=True)
+        self.assertEqual([c.scene_role for c in clips], ["ending", "ending"])
+        self.assertEqual(download.call_count, 2)
+        search.assert_called_once()
 
     def test_exact_action_beats_scattered_words(self):
         sugar = clip("bridging", "Pouring sugar in a cup of coffee")

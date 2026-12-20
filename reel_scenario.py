@@ -39,6 +39,7 @@ def scene_search(shots: list[Scene], attempt: int, available: list[str],
     required = Counter(s["role"] for s in shots)
     missing = required - Counter(available)
     original = {s["query"]: s for s in shots}
+    shared = set.intersection(*(set(q.split()) for q in original)) if original else set()
     queries: list[str] = []
     scenes: dict[str, Scene] = {}
     for query, scene in original.items():
@@ -49,7 +50,13 @@ def scene_search(shots: list[Scene], attempt: int, available: list[str],
             terms = scene["subjects"]
             context = scene["setting"] or [w for w in query.split() if w not in terms] or query.split()
             # Сначала пробуем синонимы, сохраняя обязательное условие съёмки.
-            variants = [scene.get("fallback_query", "")]
+            fallback = scene.get("fallback_query", "")
+            # Не превращаем «руки пары на пляже» в поиск рук в любой обстановке.
+            anchors = [w for w in query.split() if w in shared and w in terms and w not in fallback.split()]
+            variants = []
+            if fallback and anchors and len(set(query.split()).intersection(terms)) > 1:
+                variants.append(" ".join([fallback, *anchors[:2]]))
+            variants.append(fallback)
             variants.extend(f"{subject} {word}" for word in context for subject in terms if subject != word)
             used = set(original) | set(scenes) | (searched or set())
             query = next((v for v in variants if v and v not in used), query)
@@ -68,7 +75,9 @@ SYSTEM = """Ты режиссёр коротких вертикальных Reel
 Составь выполнимый план из трёх сцен для поиска реальных стоковых видео. Верни JSON.
 Соблюдай тему, порядок событий, обязательные объекты и запреты владельца во всех сценах.
 Если задана жизненная ситуация, передай эмоциональный подтекст через узнаваемое действие
-и его последствия. Избегай метафорических перебивок и смены героев. Если заказан пейзаж,
+и его последствия. При одном герое выбирай связанные детали: руки, шаги, предмет,
+ракурс со спины. Не требуй совпадения лиц в трёх независимых стоковых съёмках.
+Для финала ищи видимое последствие действия, избегай повтора. Если заказан пейзаж,
 передай эмоцию через свет и движение в самом пейзаже, без посторонних людей и предметов.
 Для свободной темы придумай одну узнаваемую жизненную ситуацию с эмоциональным подтекстом.
 Удерживай общую локацию, сезон, время суток и свет, кроме явно заданных переходов.
@@ -92,7 +101,9 @@ SYSTEM = """Ты режиссёр коротких вертикальных Reel
 всего ролика. Если оно меняется или не задано, верни []. Для «сосны зимой» подходят
 subjects=["pine","pines","conifer","evergreen"], setting=["winter","snow","snowy","frost"].
 Каждый query должен включать слово из subjects и при наличии слово из setting.
-Ставь people=true только в сцене с людьми."""
+Если в финале бриф переводит внимание на другой объект, включи его в subjects,
+например room для комнаты после закрытия ноутбука. Сохрани локацию в fallback_query.
+Ставь people=true и для рук или силуэта человека. Не добавляй время суток от себя."""
 
 
 def _object(properties: dict[str, Any]) -> dict[str, Any]:

@@ -140,6 +140,20 @@ class ProviderVariantTests(unittest.TestCase):
         session.get.return_value = Mock(status_code=200, text=text)
         return StockAggregator(session=session, pixabay_key="", pexels_key="", unsplash_key="")
 
+    def test_pixabay_uses_large_only_when_medium_cannot_fill_reel(self):
+        stock = self.aggregator("")
+        stock.pixabay_key = "test"
+        def video(width, height):
+            return {"width": width, "height": height, "url": f"https://cdn.pixabay.com/{width}.mp4"}
+        def hit(i, medium):
+            return {"type": "film", "pageURL": f"https://pixabay.com/videos/{i}", "duration": 12,
+                    "videos": {"medium": medium, "large": video(1920, 1080)}}
+        stock.session.get.return_value.json.return_value = {
+            "hits": [hit(1, video(1280, 720)), hit(2, video(720, 1280))]}
+        clips = stock._search_pixabay("waterfall", "video")
+        self.assertEqual([c.width for c in clips], [1920, 720])
+        stock.session.get.assert_called_once()
+
     def test_coverr_uses_mp4download_instead_of_preview_and_filters_ai(self):
         hits = [
             {"slug": "real-walk", "title": "Morning walk", "isAiGenerated": False,

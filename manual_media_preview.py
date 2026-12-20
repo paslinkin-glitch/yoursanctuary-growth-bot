@@ -6,13 +6,14 @@ import json
 import re
 import subprocess
 import tempfile
-from functools import partial
+from typing import Any, Sequence
 from pathlib import Path
 
-from ai_client import TokenBudgetExceeded
+from ai_client import ModelRouter, TokenBudgetExceeded
 from config import BASE_DIR, env
 from licensed_media import acquire_verified, SourceExhausted
-from media_pipeline import ReelSourceCache, build_video_reel, render_editorial_photo, probe_video
+from media_pipeline import (REEL_MAX_BYTES, ReelSourceCache, VideoContinuityError, build_video_reel,
+                            render_editorial_photo, probe_video)
 from media_production import (CAT, REPORTS, checkpoint, dump, gate_assert, git_run,
     run_cli, forbidden_capture_request, resolve_photo_typography, resolve_video_typography,
     source_view, retry_stock_queries)
@@ -20,9 +21,9 @@ from cloud_visual_qa import exact_hash
 from operator_contract import text_gate_passed
 from qa_gate import audit_photo, audit_video
 from reel_control import shot_count
-from reel_scenario import edit_plan, scene_search, shot_scenes
+from reel_scenario import Scene, edit_plan, scene_search, shot_scenes
 from reel_review import ChangeShots, ReviewUnavailable, repair_plan, review_sequence
-from stock_media import OWNER_REJECTED_SHA256
+from stock_media import OWNER_REJECTED_SHA256, StockCandidate
 
 
 
@@ -153,6 +154,42 @@ def _rank_reels(candidates, shots, seconds, work, prompt, history=()):
         if sum(max(0,c.duration-.12) for c in clips) >= seconds:
             yield clips, round(score,2) if score is not None else None
 
+def _review_cut(router: ModelRouter, prompt: str, shots: list[Scene], seconds: float,
+                choice: Sequence[StockCandidate], reserve: StockCandidate | None,
+                sources: ReelSourceCache, reviews: list[dict[str, Any]],
+                ) -> tuple[list[StockCandidate], list[dict[str, Any]]]:
+    """Отбираем замену до кодирования. Проверяем и монтируем одни и те же отрезки."""
+    chosen = list(choice)
+    plan = edit_plan(shots)
+    clips = sources.clips([c.local_path for c in chosen])
+    timeline = sources.timeline(clips, seconds, plan)
+    strips = []
+    for (path, _), row in zip(clips, timeline):
+        strip, row["mean_luma"] = sources.sample(path, row["start"], row["duration"])
+        strips.append(strip)
+
+    alternative = None
+    if reserve:
+        index = next(i for i, c in enumerate(chosen) if c.scene_role == reserve.scene_role)
+        path = Path(reserve.local_path)
+        try:
+            other = sources.replacement(path, timeline[index], plan[index]["start_fraction"])
+            if other:
+                strip, other["mean_luma"] = sources.sample(path, other["start"], other["duration"])
+                alternative = (index, reserve.sha256, strip)
+        except (VideoContinuityError, OSError, subprocess.SubprocessError):
+            # Неисправный резерв не препятствует проверке основной версии.
+            pass
+    use_alt = review_sequence(router, prompt, shots, [c.sha256 for c in chosen],
+                              reviews, strips, alternative=alternative)
+    if use_alt and reserve and alternative:
+        chosen[index] = reserve
+        timeline[index] = other
+    gate_assert([c.sha256 for c in chosen] == reviews[-1]["ordered_sha256"],
+                "Не удалось подтвердить выбранную последовательность кадров")
+    return chosen, timeline
+
+
 def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_qa,
                            directory, excluded_hashes=()):
     gate_assert(env("GITHUB_ACTIONS")=="true" and env("GITHUB_REF_NAME")=="main",
@@ -229,6 +266,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
             checkpoint(runner)
             batch=work/f"batch-{round_no}"
             scenes = None
+            compare = False
             if rev:
                 try:
                     fresh,logs=restore(runner,rev,work,checkpoint),[]
@@ -239,12 +277,15 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     queries, scenes = scene_search(shots, round_no - revised_at,
                                                   [c.scene_role for c in candidates],
                                                   {s["query"] for s in searches if "query" in s})
+                    compare = (bool(reviews) and len(queries) == 1
+                               and len(reviews[-1]["rejected"]) == 1
+                               and sum(s["role"] == scenes[queries[0]]["role"] for s in shots) == 1)
                 else:
                     queries = retry_stock_queries(route["stock_queries"], round_no)
                 try:
                     fresh,logs=acquire_verified(runner.stock,queries,kind,batch,lambda:checkpoint(runner),
                         attempted_hashes,attempted_refs,search_round=round_no,
-                        video_limit=count,scenes=scenes,
+                        video_limit=count,scenes=scenes,compare=compare,
                         series_id=next((c.series_id for c in candidates if c.series_id), ""))
                 except SourceExhausted as exc:
                     fresh,logs=exc.candidates,exc.searches
@@ -290,11 +331,14 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                         tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     else:
                         edit=work/f"edit-{attempts}"
-                        review = None
+                        timeline = previous["editorial_timeline"] if rev else None
                         if review_enabled:
                             matched = [{**s, "query": shot_queries[c.sha256]} for s, c in zip(shots, choice)]
-                            review = partial(review_sequence, runner.router, prompt, matched,
-                                             [c.sha256 for c in choice], reviews)
+                            reserve = next((c for c in fresh if c in candidates and c not in choice), None) if compare else None
+                            choice, timeline = _review_cut(runner.router, prompt, matched, seconds, choice,
+                                                           reserve, source_cache, reviews)
+                            if reviews[-1]["comparison"].get("selected"):
+                                rank_score = None
                         style = rev["style"] if rev else {}
                         profile=style.get("profile") if rev else style.get("profile") or ("literary" if len(title)<=20 else "diary")
                         portrait=any(re.search(r"(?i)\b(portrait|face|woman|man|selfie)\b",f"{c.title} {c.tags}") for c in choice)
@@ -303,8 +347,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             title_profile=profile,color_look=style.get("grade"),
                             text_position=style.get("y") if rev or not portrait else 62,text_ink=style.get("ink"),
                             edit_plan=None if rev else edit_plan(shots),
-                            review_shots=review, source_cache=source_cache,
-                            locked_timeline=previous["editorial_timeline"] if rev else None,
+                            source_cache=source_cache, locked_timeline=timeline,
                             size_factor=style.get("size_factor",1),exposure=style.get("exposure",0))
                         if rev:
                             gate_assert(meta["cut_times"]==previous["cut_times"],"Изменились точки монтажа")
@@ -332,7 +375,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     gate_assert(bool(meta.get("title_bbox_pct"))==bool(policy["required"]),
                                 "Обязательная типографика не отрисована")
                     gate_assert(tech.passed,"Технический брак: "+"; ".join(tech.issues))
-                    gate_assert(path.stat().st_size<=19_000_000 and exact_hash(path)==tech.artifact_sha256,
+                    gate_assert(path.stat().st_size<=REEL_MAX_BYTES and exact_hash(path)==tech.artifact_sha256,
                                 "Лимит Telegram или SHA файла не подтверждён")
                     if kind=="video":
                         try:
