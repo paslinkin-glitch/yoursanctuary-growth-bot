@@ -1,0 +1,406 @@
+{
+  "update_id": 318525877,
+  "draft_id": "d318525877_57dcae40",
+  "prompt": "Сделай рилс на 10 секунд, 3 плана. Сначала кофейные зёрна, затем кофе наливают в чашку, в конце чашка с паром. Без титров",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "clouds passing ridge",
+      "fog lifting landscape",
+      "valley reveal slow drone"
+    ],
+    "visual_title": "",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "От едва заметного контура к масштабу тонкое пробуждение через ритуал кофе",
+    "brand_connection": "создаёт уютную атмосферу для наслаждения продуктом",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T16:14:52.675012+00:00"
+    },
+    "template_id": "R02"
+  },
+  "tokens_used": 5805,
+  "run_tokens_used": 5805,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2360,
+    "draft": 1712,
+    "qa_text": 1733
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 2247,
+      "completion_tokens": 113,
+      "total_tokens": 2360,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1676,
+      "completion_tokens": 36,
+      "total_tokens": 1712,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1665,
+      "completion_tokens": 68,
+      "total_tokens": 1733,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 131
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1733,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 5895239
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 5895239,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-xtqdrnvn/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          38,
+          86,
+          166
+        ],
+        "edge_energy": 5.37,
+        "bytes": 251455
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "daa28c59fac2c67b3a74cee8c319ac103da64910a9892dfec3f61907072768d1",
+  "stock_sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/blue-sky-with-clouds-moving-with-the-wind-26112/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "2d98e1796625fb5c9588c408e971be52b1705f94151c270de66b3c50c02d76d1"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-140028/",
+      "license": "Pixabay Content License",
+      "author": "DesignScape",
+      "sha256": "57d6485ecda689f7ddceee2735af5d7ab73aa1f152032c954f714442e8ca1192"
+    },
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/red-car-crossing-a-bridge-over-a-forested-valley-100334/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "21acd00c5e8eee9887d18b7e1e2504665823d92e57a8e5f45f72f8f34de112f9"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "clouds passing ridge"
+    },
+    {
+      "provider": "mixkit",
+      "query": "clouds passing ridge",
+      "search_url": "https://mixkit.co/free-stock-video/clouds/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/blue-sky-with-clouds-moving-with-the-wind-26112/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "2d98e1796625fb5c9588c408e971be52b1705f94151c270de66b3c50c02d76d1"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "clouds passing ridge",
+      "search_url": "https://pixabay.com/videos/search/?q=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "clouds passing ridge",
+      "search_url": "https://coverr.co/s?q=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "clouds passing ridge",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "clouds passing ridge",
+      "search_url": "https://dareful.com/?s=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "clouds passing ridge"
+    },
+    {
+      "provider": "beachfront",
+      "query": "clouds passing ridge",
+      "search_url": "https://www.beachfrontbroll.com/search?q=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "clouds passing ridge",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "fog lifting landscape",
+      "search_url": "https://coverr.co/s?q=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/a-settlement-in-the-mountains-sjg2gfyu0d",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "5b3259442f04468085052056a457ef891298656e3beeb91108774308b34e3ba6"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "fog lifting landscape",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "fog lifting landscape",
+      "search_url": "https://dareful.com/?s=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "fog lifting landscape"
+    },
+    {
+      "provider": "beachfront",
+      "query": "fog lifting landscape",
+      "search_url": "https://www.beachfrontbroll.com/search?q=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "fog lifting landscape",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "fog lifting landscape"
+    },
+    {
+      "provider": "mixkit",
+      "query": "fog lifting landscape",
+      "search_url": "https://mixkit.co/free-stock-video/fog/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "fog lifting landscape",
+      "search_url": "https://pixabay.com/videos/search/?q=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "valley reveal slow drone"
+    },
+    {
+      "provider": "beachfront",
+      "query": "valley reveal slow drone",
+      "search_url": "https://www.beachfrontbroll.com/search?q=valley+reveal+slow+drone",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 490
+}
