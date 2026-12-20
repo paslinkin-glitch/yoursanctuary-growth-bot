@@ -178,6 +178,15 @@ class ReelScenarioTests(unittest.TestCase):
         queries, _ = scene_search(shots, 2, ["opening", "bridging"], {"ocean sunset", "sea sunset"})
         self.assertEqual(queries, ["wave sunset"])
 
+    def test_last_search_can_drop_details_without_loosening_the_filter(self):
+        shots = classify_prompt("Рилс про море на закате", self.router)["scenes"]
+        shots[-1].update(query="sea coast sunset", fallback_query="sea coast",
+                         subjects=["sea"], context=["coast"])
+        queries, scenes = scene_search(shots, 2, ["opening", "bridging"], {"sea coast"})
+        self.assertEqual(queries, ["sea"])
+        self.assertFalse(matches_scene(clip("ending", "Sea sunset"), scenes["sea"], retry=True))
+        self.assertTrue(matches_scene(clip("ending", "Sea coast sunset"), scenes["sea"], retry=True))
+
     @patch("licensed_media.download_stock_file")
     @patch("licensed_media._cache_api")
     def test_downloads_follow_scenes_and_skip_used_sources(self, search, download):

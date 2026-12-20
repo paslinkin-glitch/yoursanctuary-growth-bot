@@ -27,8 +27,8 @@ def edit_plan(shots: list[Scene]) -> list[dict[str, float]]:
     return [{"weight": s["seconds_hint"], "start_fraction": 0.15} for s in shots]
 
 
-def _retry_query(scene: Scene, used: set[str]) -> str:
-    """При расширении поиска сохраняем объект и обязательное окружение."""
+def _retry_query(scene: Scene, used: set[str], *, broaden: bool) -> str:
+    """В последнем поиске убираем детали из запроса, сохраняя проверку условий по описанию."""
     subjects, context = scene["subjects"], scene["context"]
     fallback = scene["fallback_query"].split()
     for group in (subjects, context):
@@ -37,6 +37,9 @@ def _retry_query(scene: Scene, used: set[str]) -> str:
     variants = [" ".join(fallback)]
     details = context or scene["setting"] or [w for w in scene["query"].split() if w not in subjects]
     variants.extend(f"{subject} {detail}" for detail in details for subject in subjects if subject != detail)
+    if broaden:
+        variants.sort(key=lambda query: len(query.split()))
+        variants.extend(subjects)
     return next((q for q in variants if q not in used), scene["query"])
 
 
@@ -47,7 +50,7 @@ def scene_search(shots: list[Scene], attempt: int, available: list[str],
     used = {s["query"] for s in shots} | (searched or set())
     scenes: dict[str, Scene] = {}
     for scene in missing or shots:
-        query = _retry_query(scene, used) if attempt else scene["query"]
+        query = _retry_query(scene, used, broaden=attempt >= 2) if attempt else scene["query"]
         used.add(query)
         scenes[query] = scene
     return list(scenes), scenes

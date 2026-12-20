@@ -21,8 +21,6 @@ ENDPOINT = "https://openrouter.ai/api/v1/decisions"
 MIN_PLAN = 0.45
 MIN_STORY = 0.42
 MIN_SHOT = 0.35
-# Ниже середины между «чужой сюжет» и «тема близка» кадр не годится даже для черновика.
-MIN_DRAFT_SHOT = 0.5 / 3
 MIN_QUERY = 0.20
 STRONG_PLAN = 0.70
 MAX_REVIEWS = 2
@@ -166,15 +164,16 @@ def _assess(scores: dict[str, float], count: int, brief: str, outlier: int | Non
     matches = brief == "match"
     rejected, replan = rejected_shots(scores, count, outlier, matches_brief=matches)
     weakest = min(scores[f"shot_{i+1}"] for i in range(count))
-    eligible = matches and not replan and weakest >= MIN_DRAFT_SHOT
-    return {"scores": scores, "brief": brief, "eligible": eligible, "weakest_shot": weakest,
+    return {"scores": scores, "brief": brief, "weakest_shot": weakest,
             "outlier": outlier + 1 if outlier is not None else None,
             "rejected": [i + 1 for i in rejected], "replan": replan}
 
 
-def review_rank(review: dict[str, Any]) -> tuple[bool, bool, float, float]:
-    """Сначала допуск и полное одобрение, затем связность и качество слабейшего плана."""
-    return (review["eligible"], not review["rejected"], review["scores"]["story"], review["weakest_shot"])
+def review_rank(review: dict[str, Any]) -> tuple[bool, int, bool, int, float, float]:
+    """Даже при двух отказах предпочитаем вариант ближе к брифу с меньшим числом замечаний."""
+    brief = {"match": 2, "unclear": 1, "conflict": 0}[review["brief"]]
+    return (not review["rejected"], brief, not review["replan"], -len(review["rejected"]),
+            review["weakest_shot"], review["scores"]["story"])
 
 
 def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
@@ -214,7 +213,7 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
         key = f"shot_{index + 1}"
         revised = {**scores, "story": scores["alt_story"], key: scores["alt_shot"]}
         other = _assess(revised, len(shots), choices["alt_brief"], None)
-        if other["eligible"] and review_rank(other) > review_rank(primary):
+        if review_rank(other) > review_rank(primary):
             winner = other
         comparison = {"shot": index + 1, "selected": winner is other,
                       "primary_story": scores["story"], "primary_shot": scores[key],
@@ -242,24 +241,29 @@ def review_sequence(router: ModelRouter, prompt: str, shots: Sequence[Scene], ha
             ordered[index] = digest
     result.update(ordered_sha256=ordered, queries=[s["query"] for s in shots])
     reviews.append(result)
-    log.info("reel_review attempt=%d tokens=%d cost=%s seconds=%s rejected=%s replan=%s",
+    log.info("reel_review attempt=%d tokens=%d cost=%s seconds=%s rejected=%s replan=%s brief=%s weakest=%.3f",
              len(reviews), result["input_tokens"], result["cost_usd"], result["seconds"],
-             result["rejected"], result["replan"])
+             result["rejected"], result["replan"], result["brief"], result["weakest_shot"])
     return result
 
 
-def repair_plan(router: ModelRouter, prompt: str, route: dict[str, Any], roles: set[str]) -> None:
+def repair_plan(router: ModelRouter, prompt: str, route: dict[str, Any], roles: set[str]) -> bool:
     """Сохраняем уже проверенные сцены, подпись и титры при уточнении запросов."""
     old = route["scenes"]
     previous = "\n".join(f'{s["role"]}: {s["query"]} — {s["cue"]}' for s in old)
-    revised = plan_reel(
-        prompt, router, route.get("reel_signals", {}),
-        revision=f"Предыдущий план:\n{previous}\nИсправь только сцены {', '.join(sorted(roles))}. "
-                 "Их замысел или поисковые фразы расходятся с исходным поручением. Сохрани тему и титр.",
-    )
+    try:
+        revised = plan_reel(
+            prompt, router, route.get("reel_signals", {}),
+            revision=f"Предыдущий план:\n{previous}\nИсправь только сцены {', '.join(sorted(roles))}. "
+                     "Их замысел или поисковые фразы расходятся с исходным поручением. Сохрани тему и титр.",
+        )
+    except RuntimeError as exc:
+        log.warning("reel_repair unavailable=%s", type(exc).__name__)
+        return False
     by_role = {s["role"]: s for s in revised["scenes"]}
     scenes = [by_role[s["role"]] if s["role"] in roles else s for s in old]
     queries = [s["query"] for s in scenes]
     if len(set(queries)) != len(scenes):
-        raise RuntimeError("Не удалось уточнить сюжет. Укажите действия для каждой сцены.")
+        return False
     route.update(scenes=scenes, stock_queries=queries)
+    return True

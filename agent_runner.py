@@ -782,7 +782,7 @@ class InstantAgentRunner:
         used_hashes = set(extra_used_hashes or set())
 
         if kind in {"photo","video"} and not CLOUDFLARE_VISION_ENABLED:
-            from manual_media_preview import prepare_manual_preview
+            from manual_media_preview import prepare_manual_preview, preview_notice
             artifact_path,media_meta,stock_used,stock_logs,quality_path,prepared_commit,technical=prepare_manual_preview(
                 self,update_id,draft_id,effective_prompt,route_info,caption,text_qa,DRAFTS_MEDIA_DIR,used_hashes)
             sha=exact_hash(artifact_path)
@@ -794,7 +794,7 @@ class InstantAgentRunner:
                 self.d1.finish_task(update_id,"drafted",result_path=str(quality_path.relative_to(BASE_DIR)),commit_sha=prepared_commit)
                 delivery_stage = "checkpoint_before_send"
                 media_checkpoint(self)
-                notice="Черновик • художественная проверка вручную\n\n"
+                notice=preview_notice(media_meta)
                 owner_caption=notice+caption
                 while len(owner_caption.encode("utf-16-le"))//2>600:
                     owner_caption=owner_caption[:-1]
