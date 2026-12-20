@@ -1,0 +1,406 @@
+{
+  "update_id": 318525876,
+  "draft_id": "d318525876_36db7795",
+  "prompt": "Сделай атмосферный рилс на 10 секунд, 3 плана",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "morning table sunlight",
+      "leaf shadows fabric",
+      "sunlit branches breeze"
+    ],
+    "visual_title": "Тихий переход",
+    "visual_subtitle": "мгновение перемен",
+    "needs_text_caption": true,
+    "concept": "От неподвижного утра к первому движению эмоция спокойствия и внутреннего перехода",
+    "brand_connection": "создание атмосферы уюта и личного пространства",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T15:57:56.397682+00:00"
+    },
+    "template_id": "R07"
+  },
+  "tokens_used": 5768,
+  "run_tokens_used": 5768,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2348,
+    "draft": 1701,
+    "qa_text": 1719
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 2223,
+      "completion_tokens": 125,
+      "total_tokens": 2348,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1650,
+      "completion_tokens": 51,
+      "total_tokens": 1701,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1656,
+      "completion_tokens": 63,
+      "total_tokens": 1719,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 226
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 8,
+        "issues": [],
+        "tokens": 1719,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 13314228
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 13314228,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-1vd4scyk/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          51,
+          141,
+          202
+        ],
+        "edge_energy": 17.91,
+        "bytes": 471089
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "f3476d5b78892dd6de8ca1d169ed03c0af7b184db93a0192b538fe0afdccff15",
+  "stock_sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/sun-flares-seen-under-two-trees-51110/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "42bce114729c08e20a182ba4a1fcd7d1b445573966542293eae7c89c0015ce18"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/dried-leaf-urqodulopv",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "a0090427ee9999a250f3272ba56b7491f5e0c416d4d7c92cf1d8089799d3ee01"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-346395/",
+      "license": "Pixabay Content License",
+      "author": "JoshuaWoroniecki",
+      "sha256": "3f12ea1ffb4e7122235fc1df7d2457aa4c8a18b11c6df57ae851a6aa59aa4555"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "morning table sunlight"
+    },
+    {
+      "provider": "mixkit",
+      "query": "morning table sunlight",
+      "search_url": "https://mixkit.co/free-stock-video/morning/",
+      "completed": true,
+      "observation": "Official API returned 3 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/sun-flares-seen-under-two-trees-51110/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "42bce114729c08e20a182ba4a1fcd7d1b445573966542293eae7c89c0015ce18"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "morning table sunlight",
+      "search_url": "https://pixabay.com/videos/search/?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "morning table sunlight",
+      "search_url": "https://coverr.co/s?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "morning table sunlight",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "morning table sunlight",
+      "search_url": "https://dareful.com/?s=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "morning table sunlight"
+    },
+    {
+      "provider": "beachfront",
+      "query": "morning table sunlight",
+      "search_url": "https://www.beachfrontbroll.com/search?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "morning table sunlight",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "leaf shadows fabric",
+      "search_url": "https://coverr.co/s?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/dried-leaf-urqodulopv",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "a0090427ee9999a250f3272ba56b7491f5e0c416d4d7c92cf1d8089799d3ee01"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "leaf shadows fabric",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "leaf shadows fabric",
+      "search_url": "https://dareful.com/?s=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "leaf shadows fabric"
+    },
+    {
+      "provider": "beachfront",
+      "query": "leaf shadows fabric",
+      "search_url": "https://www.beachfrontbroll.com/search?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "leaf shadows fabric",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "leaf shadows fabric"
+    },
+    {
+      "provider": "mixkit",
+      "query": "leaf shadows fabric",
+      "search_url": "https://mixkit.co/free-stock-video/leaf/",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "leaf shadows fabric",
+      "search_url": "https://pixabay.com/videos/search/?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sunlit branches breeze"
+    },
+    {
+      "provider": "beachfront",
+      "query": "sunlit branches breeze",
+      "search_url": "https://www.beachfrontbroll.com/search?q=sunlit+branches+breeze",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 487
+}
