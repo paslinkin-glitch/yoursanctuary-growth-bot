@@ -1,4 +1,4 @@
-"""MDS template priority and bounded edits to a verified Telegram draft."""
+"""Точечные правки уже доставленного ролика с сохранением монтажа."""
 import json
 import re
 from pathlib import Path
@@ -11,46 +11,6 @@ def _read(path):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError,ValueError):
         return {}
-
-def choose(prompt,route,reports):
-    from design_reference import select_reel_template, REELS_DIR
-    index=_read(REELS_DIR/"index.json")
-    match=re.search(r"(?i)\b[RР](\d{1,2})\b",prompt)
-    explicit=f"R{int(match[1]):02d}" if match else route.get("template_id")
-    if not explicit:
-        explicit=next((c["id"] for c in index if c["name"].casefold() in prompt.casefold()),None)
-    mode="ad" if re.search(r"реклам|баннер|промо",prompt,re.I) else "organic"
-    card=select_reel_template(mode,prompt,route.get("concept",""),template_id=explicit)
-    if explicit and (not card or card["id"]!=f"R{int(str(explicit)[1:]):02d}"):
-        raise RuntimeError("Не найден указанный шаблон Reels")
-    recent=[]
-    for p in sorted(reports.glob("task-*-*.manual-review.json"),reverse=True):
-        d=_read(p)
-        if d.get("delivery_status")=="verified" and d.get("kind")=="video":
-            recent.append(d.get("render_meta",{}))
-        if len(recent)>=24:break
-    if not card:
-        used=[m.get("selection",{}).get("template") for m in recent[:4]]
-        pool=[c for c in index if c["mode"]==mode]
-        item=min(pool,key=lambda c:used.count(c["id"]))
-        card=select_reel_template(mode,prompt,template_id=item["id"])
-    if not card:raise RuntimeError("Шаблон Reels недоступен")
-    style=dict(card.get("style") or {})
-    learned={}
-    for meta in recent:
-        if meta.get("selection",{}).get("template")!=card["id"]:continue
-        for k,v in meta.get("template_feedback",{}).items():
-            if k in ("profile","y","ink","grade","size_factor","exposure"):
-                learned.setdefault(k,v)
-    style.update(learned)
-    return dict(card,style=style,learned=learned)
-
-def plan(card,count):
-    beats=card.get("beats",[])
-    weights=[b.get("seconds_hint",1) for b in beats]
-    if count==2:weights=card.get("compact_seconds_hint") or weights
-    if len(weights)!=count or not all(isinstance(w,(int,float)) and w>0 for w in weights):return None
-    return [{"weight":w,"start_fraction":.15} for w in weights]
 
 def revision(prompt,reports,uid):
     ids=set(re.findall(r"(?<!\d)(\d{9,12})(?!\d)",prompt))

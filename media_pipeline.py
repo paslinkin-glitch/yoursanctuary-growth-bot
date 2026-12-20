@@ -745,12 +745,13 @@ def build_video_reel(
             "frames": int(timeline[idx]["frames"]),
             "duration": round(seg_len, 6),
             "width": REEL_W, "height": REEL_H, "fps": 30,
+            "start_pts": 0,
             "grade": list(grade) if grade is not None else None,
             "look": look_name, "brightness": round(shift, 4),
         }, sort_keys=True).encode()).hexdigest()
         seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
-            REEL_CROP + ",fps=30,"
+            REEL_CROP + ",setpts=PTS-STARTPTS,fps=30,"
             + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None or exposure else "")
             + "format=yuv420p"
         )
@@ -763,7 +764,7 @@ def build_video_reel(
                     "-ss",
                     f"{timeline[idx]['start']:.3f}",
                     "-t",
-                    f"{seg_len:.6f}",
+                    f"{seg_len + .1:.6f}",
                     "-i",
                     str(clip_path),
                     "-map",

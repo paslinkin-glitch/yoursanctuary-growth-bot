@@ -18,6 +18,7 @@ from cloud_visual_qa import exact_hash
 from operator_contract import text_gate_passed
 from qa_gate import audit_photo, audit_video
 from reel_control import shot_count
+from reel_scenario import edit_plan, scene_search, shot_scenes
 from stock_media import OWNER_REJECTED_SHA256
 
 
@@ -72,8 +73,10 @@ def _art_signals(path, cuts):
     return {"measured":True,"flags":flags,"max_cut_luma_delta":round(jump,2),
             "end_dark_fraction":round(dark,3),"end_motion":round(motion,3)}
 
-def _rank_reels(candidates, count, queries, seconds, work, prompt, history=()):
-    """Bounded ranking using stock labels and existing 9:16 samples, never a visual verdict."""
+def _rank_reels(candidates, shots, seconds, work, prompt, history=()):
+    """Сохраняем порядок сцен при выборе совместимых по яркости и длительности клипов."""
+    count = len(shots)
+    queries = [shot["query"] for shot in shots]
     if len(candidates) < count:
         return
     from PIL import Image, ImageStat
@@ -111,11 +114,11 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=()):
         pool = []
         for score, seq in beam:
             for j, (tags, levels, match, base, still) in enumerate(rows):
-                if j in seq:
+                if j in seq or candidates[j].scene_role != shots[pos]["role"]:
                     continue
                 value = score + base
                 if match:
-                    value += 2 * match[round(pos*(len(match)-1)/(count-1))]
+                    value += 2 * match[pos]
                 if pos == 0 and tags & detail:
                     value += 3
                 if pos == count-1 and tags & nature:
@@ -132,10 +135,16 @@ def _rank_reels(candidates, count, queries, seconds, work, prompt, history=()):
                         value -= abs(light[-1]-levels[0])/30 * (1 + .4*weights["light_jump"])
                 pool.append((value,seq+(j,)))
         beam = sorted(pool,key=lambda item:-item[0])[:64]
-    # Preserve a duration-feasible fallback if the top sequences are too short.
-    longest = tuple(sorted(range(len(candidates)),key=lambda j:-candidates[j].duration)[:count])
-    if not any(set(seq)==set(longest) for _,seq in beam):
-        beam.append((None,longest))
+    # Запасной вариант также обязан сохранять порядок сцен.
+    longest = []
+    for shot in shots:
+        available = [i for i, c in enumerate(candidates)
+                     if i not in longest and c.scene_role == shot["role"]]
+        if not available:
+            return
+        longest.append(max(available, key=lambda i: candidates[i].duration))
+    if not any(set(seq) == set(longest) for _, seq in beam):
+        beam.append((None, tuple(longest)))
     for score, seq in beam:
         clips = tuple(candidates[j] for j in seq)
         if sum(max(0,c.duration-.12) for c in clips) >= seconds:
@@ -152,7 +161,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 "Карусель требует отдельного конвейера")
     kind=route["kind"]
     rev=route.get("_revision")
-    from reel_edits import choose,plan,restore
+    from reel_edits import restore
     gate_assert(kind in {"photo","video"},"Недопустимый тип медиа")
     if kind=="video":
         gate_assert(not re.search(r"(?i)(добавь музыку|с музыкой|озвучь|добавь звук)",prompt),
@@ -168,11 +177,10 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
             count=len(parent["sources"])
             title,subtitle=rev["title"],rev["subtitle"]
             policy={"required":bool(title or subtitle or rev["brand"])}
-            card={"id":rev["template"],"style":rev["style"]}
         else:
-            card=route.get("_card") or choose(prompt,route,REPORTS)
             if not m:seconds=12
-            if not shot_count(prompt):count=max(2,min(8,len(card.get("beats",[]))))
+            count = shot_count(prompt) or len(route["scenes"])
+            shots = shot_scenes(route["scenes"], count)
             title,subtitle,policy=resolve_video_typography(runner,prompt,route)
     else:
         title,subtitle,policy=resolve_photo_typography(runner,prompt,route)
@@ -215,10 +223,16 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 except Exception as error:
                     raise RuntimeError("Не удалось подтвердить исходные клипы. Новый ролик не создавался.") from None
             else:
+                scenes = None
+                if kind == "video":
+                    queries, scenes = scene_search(shots, round_no, [c.scene_role for c in candidates])
+                else:
+                    queries = retry_stock_queries(route["stock_queries"], round_no)
                 try:
-                    fresh,logs=acquire_verified(runner.stock,retry_stock_queries(route["stock_queries"],round_no),
-                        kind,batch,lambda:checkpoint(runner),attempted_hashes,attempted_refs,
-                        search_round=round_no,video_limit=min(8,max(5,count)))
+                    fresh,logs=acquire_verified(runner.stock,queries,kind,batch,lambda:checkpoint(runner),
+                        attempted_hashes,attempted_refs,search_round=round_no,
+                        video_limit=count,scenes=scenes,
+                        series_id=next((c.series_id for c in candidates if c.series_id), ""))
                 except SourceExhausted as exc:
                     fresh,logs=exc.candidates,exc.searches
             searches.extend(logs)
@@ -237,14 +251,13 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     failures.append(str(exc)[:180])
             if kind=="photo" and len(completed)<2:
                 continue
-            choices = (_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt,history)
-                       if kind=="video" else ((pair,None) for pair in itertools.combinations(candidates,count)))
             if rev:
                 gate_assert([c.sha256 for c in candidates]==[v["sha256"] for v in parent["sources"]],"Не удалось восстановить исходники")
                 choices=[(tuple(candidates),None)]
-            elif kind=="video" and round_no==2 and not shot_count(prompt) and 2<=len(candidates)<count:
-                count=len(candidates)
-                choices=_rank_reels(candidates,count,route["stock_queries"],seconds,work,prompt,history)
+            elif kind == "video":
+                choices = _rank_reels(candidates, shots, seconds, work, prompt, history)
+            else:
+                choices = ((pair, None) for pair in itertools.combinations(candidates, count))
             for choice,rank_score in choices:
                 key=tuple(sorted(c.sha256 for c in choice))
                 if key in tried:continue
@@ -261,14 +274,14 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                         tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     else:
                         edit=work/f"edit-{attempts}"
-                        style=card.get("style") or {}
+                        style = rev["style"] if rev else {}
                         profile=style.get("profile") if rev else style.get("profile") or ("literary" if len(title)<=20 else "diary")
                         portrait=any(re.search(r"(?i)\b(portrait|face|woman|man|selfie)\b",f"{c.title} {c.tags}") for c in choice)
                         meta=build_video_reel([c.local_path for c in choice],path,edit,
                             title=title,subtitle=subtitle,brand_line=brand,total_seconds=seconds,
                             title_profile=profile,color_look=style.get("grade"),
-                            text_position=style.get("y") if rev or not portrait or "y" in card.get("learned",{}) else 62,text_ink=style.get("ink"),
-                            edit_plan=None if rev else plan(card,count),
+                            text_position=style.get("y") if rev or not portrait else 62,text_ink=style.get("ink"),
+                            edit_plan=None if rev else edit_plan(shots),
                             locked_timeline=previous["editorial_timeline"] if rev else None,
                             size_factor=style.get("size_factor",1),exposure=style.get("exposure",0))
                         if rev:
@@ -276,9 +289,11 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             meta["parent_draft"]=parent["draft_id"]
                             meta["parent_sha256"]=parent["artifact_sha256"]
                             meta["template_feedback"]=rev["feedback"]
-                        meta["template_preferences"]=card.get("learned",{})
-                        meta["selection"]={"method":"locked_revision" if rev else "template_and_sample_luma","score":rank_score,
-                            "candidate_count":len(candidates),"template":card.get("id"),"title":title,"subtitle":subtitle,"brand":brand,
+                        if not rev:
+                            meta["scenes"] = route["scenes"]
+                        meta["selection"]={"method":"locked_revision" if rev else "scene_queries","score":rank_score,
+                            "candidate_count":len(candidates),"template":rev["template"] if rev else None,
+                            "title":title,"subtitle":subtitle,"brand":brand,
                             "size_factor":style.get("size_factor",1),"exposure":style.get("exposure",0),
                             "ordered_sha256":[c.sha256 for c in choice]}
                         info=probe_video(path)
@@ -307,6 +322,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     path.unlink(missing_ok=True)
                     failures.append(str(exc)[:180])
             if selected or attempts>=limit:break
+        if kind == "video" and not selected:
+            raise RuntimeError("Не удалось собрать все сцены из подходящих видео. Уточните сюжет или попробуйте позже.")
         gate_assert(selected is not None,"Не удалось собрать технически пригодный черновик: "+"; ".join(failures[-3:]))
         technical={k:v for k,v in tech.checks.items() if k!="vision_qa"}
         receipt={"mode":"manual_visual_review","status":"pending_owner_review",

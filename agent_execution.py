@@ -31,6 +31,10 @@ def requested_kind(prompt):
         return "video"
     if re.search(r"фото|картин|изображ|облож|визуал|баннер|постер|слайд", low):
         return "photo"
+    # Короткий бриф из нескольких тем без глагола или названия формата.
+    if (re.fullmatch(r"[а-яёa-z-]+(?:\s*,\s*[а-яёa-z-]+){2,4}[.!]?", low.strip())
+            and not re.search(r"\b(?:текст|пост|подпись|напиши|пиши|caption|post)\b", low)):
+        return "video"
     return "text"
 
 

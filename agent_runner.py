@@ -42,6 +42,7 @@ from qa_gate import QAResult, audit_photo, audit_text, audit_video, media_captio
 from operator_contract import load_contract, text_gate_passed
 from media_production import prepare_media, checkpoint as media_checkpoint, run_cli as media_cli, dump as media_dump, CAT as MEDIA_CATALOG, git_run as media_git, ReelBlocked, build_reel_blocker
 from reel_brief import parse_short_reel_brief
+from reel_scenario import plan_reel
 from cloud_visual_qa import exact_hash, VisualTransportError
 from stock_media import StockAggregator, StockCandidate
 from telegram_client import TelegramAPI, TelegramError, delivery_diagnostic
@@ -391,6 +392,16 @@ def nature_direction(prompt, kind):
 
 
 def classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
+    if CLOUDFLARE_VISION_ENABLED or not router.has_text_model:
+        return _classify_prompt(prompt, router)
+    if requested_kind(prompt) != "video":
+        route = _classify_prompt(prompt, router)
+        if route["kind"] != "video":
+            return route
+    return plan_reel(prompt, router, reel_signal_context(), _reel_editorial_hint())
+
+
+def _classify_prompt(prompt: str, router: ModelRouter) -> Dict[str, Any]:
     base = fallback_route_prompt(prompt)
     direction = nature_direction(prompt, base["kind"])
     hint = ""
@@ -462,7 +473,10 @@ def compact_media_caption(text: str, target: int = 450) -> str:
     """Use complete sentences only. Never silently cut words or fabricate text.
     The exact returned candidate still must pass independent text QA.
     """
-    clean=(text or "").strip()
+    clean = (text or "").strip()
+    wrapped = re.fullmatch(r"CAPTION_BEGIN\s*(.*?)\s*CAPTION_END", clean, re.DOTALL)
+    if wrapped:
+        clean = wrapped[1]
     units=lambda value:len(value.encode("utf-16-le"))//2
     if units(clean)<=target:
         return clean
@@ -671,11 +685,11 @@ class InstantAgentRunner:
         log.info("OPERATOR_MANIFEST_SHA256=%s", contract.sha256)
         tokens_before = self.router.tracker.used_tokens
         calls_before = len(self.router.tracker.history)
-        from reel_edits import is_edit,revision,choose
+        from reel_edits import is_edit, revision
         editing=is_edit(prompt)
         if editing and CLOUDFLARE_VISION_ENABLED:raise RuntimeError("Режим правки недоступен. Новый ролик не создавался.")
         rev=revision(prompt,REPORTS_DIR,update_id) if editing else None
-        short_brief = None if editing else parse_short_reel_brief(prompt)
+        short_brief = None if editing else parse_short_reel_brief(prompt, generate_copy=not CLOUDFLARE_VISION_ENABLED)
         source_prompt = short_brief.prompt if short_brief else prompt
         effective_prompt = source_prompt if not revision_context else f"{source_prompt}\n\n[Переделка]: {revision_context}"
         if editing:effective_prompt="Доработка Reels по замечаниям владельца"
@@ -721,13 +735,11 @@ class InstantAgentRunner:
             route_info=resume["route"]
         else:
             route_info = classify_prompt(effective_prompt, self.router)
-        if short_brief:
+        if short_brief and short_brief.title:
             route_info["visual_title"] = short_brief.title
             route_info["visual_subtitle"] = ""
-            if short_brief.template_id:
-                route_info["template_id"] = short_brief.template_id
-        if not editing and re.search(r"(?i)\b[RР]\d{1,2}\b",prompt) and route_info["kind"]=="text" and re.search(r"(?i)шаблон|рилс|reels|ролик",prompt):
-            route_info.update(kind="video",aspect="9:16")
+        if short_brief and short_brief.template_id and CLOUDFLARE_VISION_ENABLED:
+            route_info["template_id"] = short_brief.template_id
         kind = route_info["kind"]
         if short_brief and kind != "video":
             raise RuntimeError("Шаблон короткого поручения Reels требует видеомаршрут")
@@ -745,16 +757,6 @@ class InstantAgentRunner:
         if not self.d1 or self.d1.fetch_pending_tasks().get("paused") != 0:
             raise RuntimeError("Пауза или состояние агента неизвестно")
 
-        if kind=="video" and not editing and not CLOUDFLARE_VISION_ENABLED:
-            card=choose(prompt,route_info,REPORTS_DIR)
-            route_info["_card"]=card
-            route_info["template_id"]=card["id"]
-            queries=[b["query"] for b in card.get("beats",[]) if b.get("query")]
-            if not route_info.get("_nature"):
-                route_info["stock_queries"]=list(dict.fromkeys(queries+route_info["stock_queries"]))[:3]
-            route_info["concept"]=card.get("arc","")+" "+route_info.get("concept","")
-            if card.get("mode")=="ad" and not re.search(r"(?i)реклам|баннер|промо",effective_prompt):
-                effective_prompt+="\nРекламный шаблон "+card["id"]
         if editing:
             caption=rev["parent"]["caption"]
             text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,media_policy=media_caption_policy("реклама" if rev["brand"] else effective_prompt,kind))
@@ -764,7 +766,7 @@ class InstantAgentRunner:
             text_qa=audit_text(effective_prompt,caption,self.router,max_chars=600,
                                media_policy=media_caption_policy(effective_prompt,kind))
             if not text_gate_passed(text_qa):raise RuntimeError("Подпись требует новой проверки")
-        elif short_brief:
+        elif short_brief and short_brief.caption:
             caption,text_qa=self.repair_short_caption(effective_prompt,short_brief.caption,kind)
             if not text_gate_passed(text_qa):
                 raise RuntimeError("Подпись из короткого поручения не прошла обязательную проверку по манифесту: "+("; ".join(text_qa.issues) or "нет подтверждённой оценки"))

@@ -10,6 +10,7 @@ from urllib.parse import urlsplit,quote_plus,urlencode,urljoin
 from stock_media import (reel_pixels, StockCandidate, download_stock_file, USER_AGENT, PUBLIC_VIDEO_PROVIDERS,
                          enrich_video_candidate, video_pre_download_issues)
 from config import BASE_DIR
+from reel_scenario import Scene
 
 LICENSES={"pixabay":"https://pixabay.com/service/license-summary/",
           "pexels":"https://www.pexels.com/license/",
@@ -167,20 +168,53 @@ def rank_photo_candidates(found,query):
         return (relevant,crop,min(c.width,c.height))
     return sorted(found,key=score,reverse=True)
 
-def rank_video_candidates(found,query):
+def rank_video_candidates(found,query, *, scene=False, series_id=""):
     """Rank only provider metadata; source license and pixels are still independently checked."""
     ignored={"a","the","of","in","on","and","with","quiet","calm","cinematic","atmospheric","peaceful","beautiful","minimalist","soft","movement","wide"}
     def words(x):return {w for w in re.findall(r"[a-z0-9]+",str(x).lower()) if w not in ignored and len(w)>2}
     wanted=words(query)
+    terms = query.lower().split() if scene else []
+    phrases = [f" {a} {b} " for a, b in zip(terms, terms[1:])]
     def score(c):
-        tagged=words(str(c.title or "")+" "+str(c.tags or ""))
+        text = f"{c.title} {c.description}" if scene else f"{c.title} {c.tags}"
+        tagged = words(text)
         relevant=sum(any(w==q or (min(len(w),len(q))>=4 and (w.startswith(q) or q.startswith(w))) for w in tagged) for q in wanted)
+        # «Pouring coffee» точнее, чем «pouring sugar in a cup of coffee».
+        description = " " + re.sub("[^a-z0-9]+", " ", text.lower()) + " " if phrases else ""
+        adjacent = sum(phrase in description for phrase in phrases)
         ratio=c.width/c.height if c.width>0 and c.height>0 else 1.0
         crop=min(ratio/(9/16),(9/16)/ratio)
-        return relevant,min(reel_pixels(c.width,c.height),1080),crop
+        same_series = bool(series_id and c.series_id == series_id and relevant >= 2)
+        return same_series,relevant,adjacent,min(reel_pixels(c.width,c.height),1080),crop
     return sorted(found,key=score,reverse=True)
 
-def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5):
+_PEOPLE = set("person people man men woman women boy girl child children couple family tourist "
+              "surfer photographer model selfie portrait swimmer friend fisherman guy".split())
+
+
+def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = False) -> bool:
+    """Условия съёмки всегда подтверждаем по заголовку и описанию самого клипа."""
+    def words(text: str) -> set[str]:
+        tokens = set(re.findall(r"[a-z]+", text.lower()))
+        return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in tokens}
+
+    description = words(f"{candidate.title} {candidate.description}")
+    if description & words(" ".join(scene["exclude"])):
+        return False
+    if not scene["people"] and description & _PEOPLE:
+        return False
+    setting = words(" ".join(scene["setting"]))
+    if setting and not setting & description:
+        return False
+    subjects = words(" ".join(scene["subjects"]))
+    if subjects & description:
+        return True
+    # На повторном поиске «пляж на закате» подходит при подтверждённых тегах и моря, и волн.
+    return retry and bool(setting) and len(subjects & words(candidate.tags)) >= 2
+
+
+def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5,
+                     scenes: dict[str, Scene] | None = None, series_id: str = ""):
     """At most 3 owner-derived queries; require one licensed photo or at least two clips."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
@@ -201,7 +235,18 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         if kind=="video":
             shift=(position*3)%len(providers)
             ordered=providers[shift:]+providers[:shift]
+        scene = scenes[q] if scenes else None
+        if scene:
+            # Сначала источники с полнотекстовым поиском. NPS всегда выдаёт одну страницу Йосемити.
+            target = min(limit, len(candidates) + queries.count(q))
+            full_search = ("pexels", "pixabay", "coverr")
+            start = (position + search_round) % len(full_search)
+            ordered = full_search[start:] + full_search[:start]
+            if search_round >= 2:
+                ordered += ("mixkit", "wikimedia")
         for provider in ordered:
+            if scene and len(candidates) >= target:
+                break
             checkpoint()
             try:found,cached=_cache_api(stock,provider,q,kind)
             except Exception as e:
@@ -220,12 +265,19 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                 search_url=base+"?q="+quote_plus(q)
             rec={"provider":provider,"query":q,"search_url":search_url,
                  "completed":True,"observation":f"Official API returned {len(found)} candidates after basic filters; cache_24h={cached}. Only downloaded and visually inspected files may be eligible.","candidates":[]}
+            if scene:
+                rec["scene"] = scene["role"]
+                found = [c for c in found if matches_scene(c, scene, retry=search_round > 0)]
+                rec["matching_descriptions"] = len(found)
             searches.append(rec)
             if kind=="photo":
                 import logging
                 logging.getLogger("licensed_media").info("STOCK_SEARCH provider=%s query=%s discovered=%s cache=%s",provider," ".join(q.split())[:100],len(found),cached)
             # One retrieval from each source per query; no bulk downloads.
-            shortlisted=rank_photo_candidates(found,q) if kind=="photo" else rank_video_candidates(found,q)
+            if kind == "photo":
+                shortlisted = rank_photo_candidates(found, q)
+            else:
+                shortlisted = rank_video_candidates(found, q, scene=bool(scene), series_id=series_id)
             for cand in shortlisted[:16 if kind=="photo" else 12]:
                 if len(candidates)>=target:break
                 checkpoint()
@@ -261,6 +313,9 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                         try:cand.width,cand.height=verified_photo_dimensions(path)
                         except Exception:
                             reason_row["reason"]="Фактическое разрешение или декодирование не прошло проверку.";path.unlink(missing_ok=True);continue
+                    if scene:
+                        cand.scene_role = scene["role"]
+                        series_id = series_id or cand.series_id
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
                     reason_row.update(reason="Downloaded; independent source inspection still pending.",downloaded_sha256=sha)
@@ -272,5 +327,5 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         if len(candidates)>=limit and (kind=="video" or len(completed)>=2):break
     if kind=="photo" and len({s["provider"] for s in searches if s["completed"]})<2:
         raise SourceExhausted("Нет двух завершённых поисков по разным лицензированным фотобанкам",candidates,searches)
-    if len(candidates)<(1 if kind=="photo" else 2):raise SourceExhausted("Недостаточно разных скачанных источников с доказанными правами и происхождением",candidates,searches)
+    if len(candidates)<(1 if kind=="photo" or scenes else 2):raise SourceExhausted("Недостаточно разных скачанных источников с доказанными правами и происхождением",candidates,searches)
     return candidates,searches
