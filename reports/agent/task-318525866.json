@@ -1,0 +1,357 @@
+{
+  "update_id": 318525866,
+  "draft_id": "d318525866_02930eea",
+  "prompt": "Подготовь атмосферное изображение для поста в Инстаграм",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "serene natural landscape with soft light",
+      "quiet outdoor space with gentle weather",
+      "peaceful mood with calm atmosphere"
+    ],
+    "visual_title": "Тихая природная гармония",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "создать атмосферу спокойствия и уединения через природу",
+    "brand_connection": "передать ощущение личного пространства и внутреннего покоя"
+  },
+  "tokens_used": 5323,
+  "run_tokens_used": 5323,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2036,
+    "draft": 1593,
+    "qa_text": 1694
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1908,
+      "completion_tokens": 128,
+      "total_tokens": 2036,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1560,
+      "completion_tokens": 33,
+      "total_tokens": 1593,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1632,
+      "completion_tokens": 62,
+      "total_tokens": 1694,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 137
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 8,
+        "issues": [],
+        "tokens": 1694,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          74,
+          151,
+          211
+        ],
+        "edge_energy": 9.24,
+        "bytes": 1763616
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "77511b14649a0e4da757f47a2aad318ae5ba7f4646c563ecf365e75f801d566a",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/woman-sweater-nature-field-serene-10220209/",
+      "license": "Pixabay Content License",
+      "author": "videophotoart",
+      "sha256": "1ed6be1164440afe3c8c996c1765c936d332d9522cc944f0ff582992ba83ea54"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "serene natural landscape with soft light",
+      "search_url": "https://pixabay.com/images/search/?q=serene+natural+landscape+with+soft+light",
+      "completed": true,
+      "observation": "Official API returned 39 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/woman-sweater-nature-field-serene-10220209/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "1ed6be1164440afe3c8c996c1765c936d332d9522cc944f0ff582992ba83ea54"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "serene natural landscape with soft light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=serene+natural+landscape+with+soft+light",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Landscape_of_Bangladesh.%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6%E0%A7%87%E0%A6%B0_%E0%A6%AA%E0%A7%8D%E0%A6%B0%E0%A6%BE%E0%A6%95%E0%A7%83%E0%A6%A4%E0%A6%BF%E0%A6%95_%E0%A6%A6%E0%A7%83%E0%A6%B6%E0%A7%8D%E0%A6%AF.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:DFC_3893_Gentle_waves_wash_over_rocky_tidepools_as_pastel_light_from_the_setting_sun_paints_the_calm_sea_and_shoreline.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Muir_Woods,_Early_Light,_Walking_Among_the_Quiet_Giants_-_Flickr_-_dalecruse.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Trees_line_the_edge_of_a_grassy_field_under_a_clear_sky_in_early_spring.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Wooden_walkway_in_the_coastal_dunes_near_Vila_Praia_de_%C3%82ncora,_Viana_do_Castelo,_Portugal,_January_2024_(53522673232).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Sunset_View_of_Udaipur.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Ukraine,_Krym,_Myrne_-_Donuzlav_salt_lake_WMID5211568.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Ukraine,_Poltavska,_Myrhorod,_vulytsia_Ukrainska_-_Health_centre_Myrhorod_(Myrhorod)_WMID2610866.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Ukraine,_Odeska,_Novosilske_-_Lake_Cuhurlui_WMID5068115.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Winter_morning_nature_view_Bangladesh.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Rocky_ride._-_Flickr_-_simon_berger.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Isaiah-11-06.png",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:End_of_the_Day_Serenity_Praia_Tr%C3%AAs_Castelos_in_Portugal_(53022300154).jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:A_stambh_and_temple_at_the_sunset_point_of_Hemakuta_hill.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:A_Beacon_of_Faith_at_Sunset.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:DFC_6018_A_peaceful_temple_garden_in_Huai_Yai_Chon_Buri_where_ornate_rooftops_peek_through_lush_tropical_foliage.jpg",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        }
+      ]
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "serene natural landscape with soft light"
+    },
+    {
+      "provider": "pixabay",
+      "query": "quiet outdoor space with gentle weather",
+      "search_url": "https://pixabay.com/images/search/?q=quiet+outdoor+space+with+gentle+weather",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/sky-clouds-sun-rays-cumulus-cloudy-921366/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "68fb3f7927e5081c5de8d325c07eefa951a3d79d1c45492f82e8d0fedff96fa9"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle weather"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle weather"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle weather"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle weather"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "quiet outdoor space with gentle weather",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=quiet+outdoor+space+with+gentle+weather",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "quiet outdoor space with gentle weather"
+    },
+    {
+      "provider": "pixabay",
+      "query": "peaceful mood with calm atmosphere",
+      "search_url": "https://pixabay.com/images/search/?q=peaceful+mood+with+calm+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/sunrise-morning-mood-morning-sky-9456877/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "5b2494e996b3b815ddb17445e14bdaedc6c99a40f95513773382c7f5d372bb7d"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "peaceful mood with calm atmosphere"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "peaceful mood with calm atmosphere"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "peaceful mood with calm atmosphere"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "peaceful mood with calm atmosphere"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "peaceful mood with calm atmosphere",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=peaceful+mood+with+calm+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 23 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 460
+}
