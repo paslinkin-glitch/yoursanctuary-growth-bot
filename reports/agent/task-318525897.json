@@ -1,0 +1,436 @@
+{
+  "update_id": 318525897,
+  "draft_id": "d318525897_a696adb7",
+  "prompt": "Сделай атмосферный рилс. Без титров",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "concept": "Человек замечает опавший лист, поднимает его, затем отпускает, наблюдая за его полетом. Эмоциональный переход от внимания к спокойствию и легкости.",
+    "visual_title": "Лист в руках меняет взгляд",
+    "visual_subtitle": "От поднятия до отпуска и полета",
+    "brand_connection": "Легкость и внимание к мелочам природы в каждом кадре",
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Человек поднимает яркий осенний лист с земли, крупный план рук и листа, теплый свет",
+        "query": "hands autumn",
+        "fallback_query": "hands autumn",
+        "seconds_hint": 4,
+        "subjects": [
+          "hands",
+          "fingers"
+        ],
+        "context": [
+          "park",
+          "autumn"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "bridging",
+        "cue": "Лист в руках человека, смена масштаба на лицо, взгляд сосредоточенный и спокойный",
+        "query": "person holding leaf face park autumn",
+        "fallback_query": "face leaf",
+        "seconds_hint": 4,
+        "subjects": [
+          "person",
+          "individual"
+        ],
+        "context": [
+          "park",
+          "autumn"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "ending",
+        "cue": "Человек отпускает лист, он медленно падает на землю, съемка снизу вверх на падающий лист и небо",
+        "query": "falling autumn leaf sky park",
+        "fallback_query": "falling leaf",
+        "seconds_hint": 4,
+        "subjects": [
+          "leaf",
+          "autumnalleaf"
+        ],
+        "context": [
+          "park",
+          "autumn"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      }
+    ],
+    "stock_queries": [
+      "hands autumn",
+      "person holding leaf face park autumn",
+      "falling autumn leaf sky park"
+    ],
+    "kind": "video",
+    "aspect": "9:16",
+    "complex": false,
+    "needs_text_caption": true,
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T21:36:20.477258+00:00"
+    }
+  },
+  "tokens_used": 16274,
+  "run_tokens_used": 16274,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 5522,
+    "draft": 1712,
+    "rewrite": 1502,
+    "qa_text": 1713,
+    "reel_review": 5825
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5169,
+      "completion_tokens": 353,
+      "total_tokens": 5522,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1662,
+      "completion_tokens": 50,
+      "total_tokens": 1712,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1455,
+      "completion_tokens": 47,
+      "total_tokens": 1502,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1643,
+      "completion_tokens": 70,
+      "total_tokens": 1713,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2499,
+      "completion_tokens": 0,
+      "total_tokens": 2499,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 3326,
+      "completion_tokens": 0,
+      "total_tokens": 3326,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 2
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 157
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1713,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 7258698
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 7258698,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-mayy8800/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          14,
+          64,
+          153
+        ],
+        "edge_energy": 22.31,
+        "bytes": 595908
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "aac119b66a487a475d6ff2697acbd7e967d5133a63abdca836ef34128da86d22",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-231759/",
+      "license": "Pixabay Content License",
+      "author": "xBriantcx",
+      "sha256": "b049ad853f83f2c7ac22365fda4bc6ce1c015c15437c6849ad48702d78c5a77b"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-135048/",
+      "license": "Pixabay Content License",
+      "author": "MabelAmber",
+      "sha256": "e2d461e31f0f8f9309cad19e68d5c45b9704997419d5f00340ea35648ffd7945"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/black-dog-playing-in-a-garden-dcrz6rur0i",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "dac624a5f26c80b25643c702c78962003f2b754847e86b523e06d6ae2d59711a"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "hands picking autumn leaf park",
+      "search_url": "https://pixabay.com/videos/search/?q=hands+picking+autumn+leaf+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "hands picking autumn leaf park",
+      "search_url": "https://coverr.co/s?q=hands+picking+autumn+leaf+park",
+      "completed": true,
+      "observation": "Official API returned 29 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person holding leaf face park autumn",
+      "search_url": "https://pixabay.com/videos/search/?q=person+holding+leaf+face+park+autumn",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-135048/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e2d461e31f0f8f9309cad19e68d5c45b9704997419d5f00340ea35648ffd7945"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 1
+    },
+    {
+      "provider": "coverr",
+      "query": "falling autumn leaf sky park",
+      "search_url": "https://coverr.co/s?q=falling+autumn+leaf+sky+park",
+      "completed": true,
+      "observation": "Official API returned 25 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/black-dog-playing-in-a-garden-dcrz6rur0i",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "dac624a5f26c80b25643c702c78962003f2b754847e86b523e06d6ae2d59711a"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 1
+    },
+    {
+      "provider": "pixabay",
+      "query": "hands autumn",
+      "search_url": "https://pixabay.com/videos/search/?q=hands+autumn",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-231759/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b049ad853f83f2c7ac22365fda4bc6ce1c015c15437c6849ad48702d78c5a77b"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 18
+    },
+    {
+      "provider": "coverr",
+      "query": "leaf park",
+      "search_url": "https://coverr.co/s?q=leaf+park",
+      "completed": true,
+      "observation": "Official API returned 26 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "leaf park",
+      "search_url": "https://pixabay.com/videos/search/?q=leaf+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-137702/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "af8cf4a03ace011c94d4acc36cdb77ed5bd3dae175ec0f489210191c20cd24b5"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-13847/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ca7f92a7f65f572a1e7403b69236074a46c743eb7b9804af064a983cdbd8ec9d"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 14
+    }
+  ],
+  "telegram_message_id": 542
+}
