@@ -1,0 +1,455 @@
+{
+  "update_id": 318525893,
+  "draft_id": "d318525893_93986cb8",
+  "prompt": "Сделай атмосферный рилс",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "concept": "A person quietly closes a book, then looks out a window as light changes, ending with a calm smile reflecting a small personal moment.",
+    "visual_title": "Закрывает книгу, смотрит в окно",
+    "visual_subtitle": "Тихий жест, смена взгляда, улыбка",
+    "brand_connection": "Связь с продуктом через спокойствие и личное пространство",
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Человек закрывает книгу, руки плавно складывают её",
+        "query": "person closing book indoor hands gentle",
+        "fallback_query": "hands closingbook",
+        "seconds_hint": 4,
+        "subjects": [
+          "person",
+          "individual"
+        ],
+        "context": [
+          "indoor",
+          "inside"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "bridging",
+        "cue": "Рука отводит книгу, взгляд переводится на окно, свет меняется",
+        "query": "person looking window indoor light change",
+        "fallback_query": "window lightchange",
+        "seconds_hint": 4,
+        "subjects": [
+          "person",
+          "individual"
+        ],
+        "context": [
+          "indoor",
+          "inside"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "ending",
+        "cue": "Легкая улыбка на лице, спокойствие в глазах, смена настроения",
+        "query": "person indoor",
+        "fallback_query": "smiling calm",
+        "seconds_hint": 4,
+        "subjects": [
+          "person",
+          "individual"
+        ],
+        "context": [
+          "indoor",
+          "inside"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      }
+    ],
+    "stock_queries": [
+      "person closing book indoor hands gentle",
+      "person looking window indoor light change",
+      "person indoor"
+    ],
+    "kind": "video",
+    "aspect": "9:16",
+    "complex": false,
+    "needs_text_caption": true,
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T20:57:02.444779+00:00"
+    }
+  },
+  "tokens_used": 14630,
+  "run_tokens_used": 14630,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 5484,
+    "draft": 1685,
+    "qa_text": 1687,
+    "reel_review": 5774
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5164,
+      "completion_tokens": 320,
+      "total_tokens": 5484,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1643,
+      "completion_tokens": 42,
+      "total_tokens": 1685,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1626,
+      "completion_tokens": 61,
+      "total_tokens": 1687,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2473,
+      "completion_tokens": 0,
+      "total_tokens": 2473,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 3301,
+      "completion_tokens": 0,
+      "total_tokens": 3301,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 2
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 121
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1687,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 5474969
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 5474969,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-szgm6zq3/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          22,
+          99,
+          230
+        ],
+        "edge_energy": 5.74,
+        "bytes": 234882
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "5221c54629baef09f1df514eb288dcc95d877674b39ca689e22aa46e68241519",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-43459/",
+      "license": "Pixabay Content License",
+      "author": "Nicolas_Garay",
+      "sha256": "4f9b311ac019c61248235c5244c76afeabacd300b193391a0f063cca5fa2a81a"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-22592/",
+      "license": "Pixabay Content License",
+      "author": "serrats_ana",
+      "sha256": "39643e17091b705f2faf12fcf0261d6d8d1ccc9f7ec3a63ff2988347786a609f"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-2241/",
+      "license": "Pixabay Content License",
+      "author": "Maria_Briones",
+      "sha256": "52921788faa21765d60fd2dfb77797edfcf40424d2ab67c7c9e369860bd4fa86"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "person closing book indoor hands gentle",
+      "search_url": "https://pixabay.com/videos/search/?q=person+closing+book+indoor+hands+gentle",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-43459/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4f9b311ac019c61248235c5244c76afeabacd300b193391a0f063cca5fa2a81a"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 3
+    },
+    {
+      "provider": "pixabay",
+      "query": "person looking window indoor light change",
+      "search_url": "https://pixabay.com/videos/search/?q=person+looking+window+indoor+light+change",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-22592/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "39643e17091b705f2faf12fcf0261d6d8d1ccc9f7ec3a63ff2988347786a609f"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 3
+    },
+    {
+      "provider": "coverr",
+      "query": "person smiling calm indoor",
+      "search_url": "https://coverr.co/s?q=person+smiling+calm+indoor",
+      "completed": true,
+      "observation": "Official API returned 14 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person smiling calm indoor",
+      "search_url": "https://pixabay.com/videos/search/?q=person+smiling+calm+indoor",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-43459/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-33631/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "bbe62981e7af91389038abb18809f4a84d50107ac2691a35e7c1cc226fb5fb41"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 2
+    },
+    {
+      "provider": "pixabay",
+      "query": "smiling calm person indoor",
+      "search_url": "https://pixabay.com/videos/search/?q=smiling+calm+person+indoor",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-43459/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-33631/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 2
+    },
+    {
+      "provider": "coverr",
+      "query": "smiling calm person indoor",
+      "search_url": "https://coverr.co/s?q=smiling+calm+person+indoor",
+      "completed": true,
+      "observation": "Official API returned 14 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "person indoor",
+      "search_url": "https://coverr.co/s?q=person+indoor",
+      "completed": true,
+      "observation": "Official API returned 26 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person indoor",
+      "search_url": "https://pixabay.com/videos/search/?q=person+indoor",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-22592/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-2241/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "52921788faa21765d60fd2dfb77797edfcf40424d2ab67c7c9e369860bd4fa86"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-215096/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e7d7bbc61aa68c67207cfdf15ffa5944e2e790b2425c717af7bc13d388630efb"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 8
+    }
+  ],
+  "telegram_message_id": 530
+}
