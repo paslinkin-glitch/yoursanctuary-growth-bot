@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -500,5 +500,11 @@
       "author": "Engin_Akyurt",
       "sha256": "6d8cd03567a29d1d02905be986c9b6d5d8cd24c245839dd9bb37f0d57d09b423"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 481,
+    "sha256": "c9479b954668dd78842d0eb8a4311e4e44df25ccd412f81ee3526cbd3f6f6aef",
+    "verified_bytes": 14015995,
+    "private_chat_verified": true
+  }
 }
