@@ -1,0 +1,400 @@
+{
+  "update_id": 318525875,
+  "draft_id": "d318525875_3cd9acab",
+  "prompt": "Сделай атмосферный рилс на 10 секунд, 3 плана",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "first snow railing",
+      "falling snow detail",
+      "courtyard light snowfall"
+    ],
+    "visual_title": "Тихий переход",
+    "visual_subtitle": "мгновение перемен",
+    "needs_text_caption": true,
+    "concept": "От привычной поверхности к заметной смене сезона эмоция спокойствия и внутреннего изменения, передача переходного состояния через природные детали",
+    "brand_connection": "создание атмосферы уюта и личного пространства, поддержка идеи «Твое пространство»",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T15:53:15.779206+00:00"
+    },
+    "template_id": "R08"
+  },
+  "tokens_used": 5767,
+  "run_tokens_used": 5767,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2366,
+    "draft": 1695,
+    "qa_text": 1706
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 2220,
+      "completion_tokens": 146,
+      "total_tokens": 2366,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1656,
+      "completion_tokens": 39,
+      "total_tokens": 1695,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1640,
+      "completion_tokens": 66,
+      "total_tokens": 1706,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 135
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1706,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 8147038
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 8147038,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-5p93qci1/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          40,
+          121,
+          212
+        ],
+        "edge_energy": 10.12,
+        "bytes": 307949
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "62763e3b08e96f79808266252be5b435fb073a1bf1ec3df0562f8e667886ca34",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-246924/",
+      "license": "Pixabay Content License",
+      "author": "adege",
+      "sha256": "b6972af79f205c3edcd80d357dabeaaed868909251e16e110c5c0eb8c0f29d17"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/man-making-a-snowman-b59srknwx2",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "d406d84f9bacfc0ff411689b9a0c075d442eb91a176b830856deb4547b606512"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-63967/",
+      "license": "Pixabay Content License",
+      "author": "Matthias_Groeneveld",
+      "sha256": "13c2082385dfbed5b6e9ca4ba9f5e876be40e6fecb205f68bf1124f138d514c1"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "first snow railing"
+    },
+    {
+      "provider": "mixkit",
+      "query": "first snow railing",
+      "search_url": "https://mixkit.co/free-stock-video/first/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "first snow railing",
+      "search_url": "https://pixabay.com/videos/search/?q=first+snow+railing",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-246924/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b6972af79f205c3edcd80d357dabeaaed868909251e16e110c5c0eb8c0f29d17"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "first snow railing",
+      "search_url": "https://coverr.co/s?q=first+snow+railing",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "first snow railing",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=first+snow+railing",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "first snow railing",
+      "search_url": "https://dareful.com/?s=first+snow+railing",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "first snow railing"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "first snow railing"
+    },
+    {
+      "provider": "nps",
+      "query": "first snow railing",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "falling snow detail",
+      "search_url": "https://coverr.co/s?q=falling+snow+detail",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/man-making-a-snowman-b59srknwx2",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "d406d84f9bacfc0ff411689b9a0c075d442eb91a176b830856deb4547b606512"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "falling snow detail",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=falling+snow+detail",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "falling snow detail",
+      "search_url": "https://dareful.com/?s=falling+snow+detail",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "falling snow detail"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "falling snow detail"
+    },
+    {
+      "provider": "nps",
+      "query": "falling snow detail",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "falling snow detail"
+    },
+    {
+      "provider": "mixkit",
+      "query": "falling snow detail",
+      "search_url": "https://mixkit.co/free-stock-video/falling/",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "falling snow detail",
+      "search_url": "https://pixabay.com/videos/search/?q=falling+snow+detail",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "courtyard light snowfall"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "courtyard light snowfall"
+    }
+  ],
+  "telegram_message_id": 484
+}
