@@ -1,0 +1,110 @@
+{
+  "update_id": 318525869,
+  "draft_id": "d318525869_bac354db",
+  "prompt": "Не согласовано",
+  "kind": "text",
+  "status": "delivered",
+  "route": {
+    "kind": "text",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "minimalist light shadow",
+      "calm misty nature",
+      "quiet interior architecture"
+    ],
+    "visual_title": "",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "",
+    "brand_connection": ""
+  },
+  "tokens_used": 8758,
+  "run_tokens_used": 8758,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 1931,
+    "draft": 1647,
+    "qa_text": 3472,
+    "rewrite": 1708
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1896,
+      "completion_tokens": 35,
+      "total_tokens": 1931,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1429,
+      "completion_tokens": 218,
+      "total_tokens": 1647,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1683,
+      "completion_tokens": 163,
+      "total_tokens": 1846,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1607,
+      "completion_tokens": 101,
+      "total_tokens": 1708,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1566,
+      "completion_tokens": 60,
+      "total_tokens": 1626,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": true,
+  "qa_checks": {
+    "deterministic": {
+      "passed": true,
+      "issues": [],
+      "chars": 364
+    },
+    "ai_qa": {
+      "status": "pass",
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "score": 9,
+      "issues": [],
+      "tokens": 1626,
+      "review_scope": "text"
+    }
+  },
+  "artifact_sha256": "",
+  "stock_sources": [],
+  "stock_search_summary": [],
+  "telegram_message_id": 469
+}
