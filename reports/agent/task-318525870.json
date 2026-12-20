@@ -1,0 +1,400 @@
+{
+  "update_id": 318525870,
+  "draft_id": "d318525870_aa580a4e",
+  "prompt": "Сделай атмосферный рилс",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "waiting hand gesture",
+      "soft glowing window light",
+      "spring orchard"
+    ],
+    "visual_title": "Жду, пока загорится свет",
+    "visual_subtitle": "весенний ветер в саду",
+    "needs_text_caption": true,
+    "concept": "От привычной поверхности к заметной смене сезона эмоция ожидания и тихого перехода, атмосфера домашнего уюта и природы",
+    "brand_connection": "создаёт ощущение личного пространства и спокойствия, подчёркивая уют и связь с природой",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T15:13:21.127244+00:00"
+    },
+    "template_id": "R08"
+  },
+  "tokens_used": 6001,
+  "run_tokens_used": 6001,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2500,
+    "draft": 1788,
+    "qa_text": 1713
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 2330,
+      "completion_tokens": 170,
+      "total_tokens": 2500,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1731,
+      "completion_tokens": 57,
+      "total_tokens": 1788,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1649,
+      "completion_tokens": 64,
+      "total_tokens": 1713,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 189
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1713,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 9356373
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 9356373,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-zo5o6x7j/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          7,
+          94,
+          179
+        ],
+        "edge_energy": 9.97,
+        "bytes": 352066
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "9f0a5af49f009baaadf6f769ee6f3bfd43c79cb6277601d7e78defb01bb4e808",
+  "stock_sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/girl-using-her-cell-phone-in-her-bed-waiting-to-51395/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "c073821404a074d9110f4c638bb7f526b95cf717acd783eefe34308b182d7a94"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-345062/",
+      "license": "Pixabay Content License",
+      "author": "adege",
+      "sha256": "99031611f12ab4b3e0cbc3f735edf9817ccc17a12cb762553ba0836ea02171bb"
+    },
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/aerial-journey-over-a-mountain-range-covered-with-vegetation-41386/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "12baee2879478dd17f27a7fc418b5990b2f5361ec7741f5f1caf6b9c47dca818"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "waiting hand gesture"
+    },
+    {
+      "provider": "mixkit",
+      "query": "waiting hand gesture",
+      "search_url": "https://mixkit.co/free-stock-video/waiting/",
+      "completed": true,
+      "observation": "Official API returned 1 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/girl-using-her-cell-phone-in-her-bed-waiting-to-51395/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "c073821404a074d9110f4c638bb7f526b95cf717acd783eefe34308b182d7a94"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "waiting hand gesture",
+      "search_url": "https://pixabay.com/videos/search/?q=waiting+hand+gesture",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "waiting hand gesture",
+      "search_url": "https://coverr.co/s?q=waiting+hand+gesture",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "waiting hand gesture",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=waiting+hand+gesture",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "waiting hand gesture",
+      "search_url": "https://dareful.com/?s=waiting+hand+gesture",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "waiting hand gesture"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "waiting hand gesture"
+    },
+    {
+      "provider": "nps",
+      "query": "waiting hand gesture",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "soft glowing window light",
+      "search_url": "https://coverr.co/s?q=soft+glowing+window+light",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/serenity-in-the-skies",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "2f2e6f72463a04c4b0c0d7a2f17c4263d4acbde704d290d9ac04855763465424"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "soft glowing window light",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=soft+glowing+window+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "soft glowing window light",
+      "search_url": "https://dareful.com/?s=soft+glowing+window+light",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "soft glowing window light"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "soft glowing window light"
+    },
+    {
+      "provider": "nps",
+      "query": "soft glowing window light",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "soft glowing window light"
+    },
+    {
+      "provider": "mixkit",
+      "query": "soft glowing window light",
+      "search_url": "https://mixkit.co/free-stock-video/glowing/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "soft glowing window light",
+      "search_url": "https://pixabay.com/videos/search/?q=soft+glowing+window+light",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "spring orchard"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "spring orchard"
+    }
+  ],
+  "telegram_message_id": 472
+}
