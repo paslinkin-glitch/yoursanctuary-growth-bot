@@ -32,13 +32,17 @@ def reserve(seconds, title, clips=3):
     return (groups + critical) * 1650 + 2800
 
 
-def shot_count(prompt):
+def shot_count(prompt: str) -> int | None:
     import re
-    # A range such as «2–8 планов» is a permission, not a demand for 8 plans.
-    if re.search(r"(?i)\b\d+\s*[-–—]\s*\d+\s*(?:план(?:а|ов)?|клип(?:а|ов)?)\b",str(prompt or "")):
+    # Диапазон «2–8 планов» не задаёт точное количество.
+    text = str(prompt or "").casefold()
+    units = r"(?:план(?:а|ов)?|клип(?:а|ов)?|сцен(?:а|ы|у)?)\b"
+    text = re.sub(rf"\b\d+\s*[-–—]\s*\d+\s*{units}", "", text)
+    numbers = {"два": 2, "две": 2, "три": 3, "четыре": 4, "пять": 5, "шесть": 6, "семь": 7, "восемь": 8}
+    match = re.search(rf"\b(\d+|{'|'.join(numbers)})\s*{units}", text)
+    if not match:
         return None
-    match=re.search(r"(?i)\b(\d+)\s*(?:план(?:а|ов)?|клип(?:а|ов)?)\b",str(prompt or ""))
-    return int(match[1]) if match else None
+    return int(match[1]) if match[1].isdigit() else numbers[match[1]]
 
 
 def repair_reserve():

@@ -13,6 +13,7 @@ from PIL import Image
 import manual_media_preview as preview
 from ai_client import ModelRouter, TokenBudgetExceeded
 from media_pipeline import ReelSourceCache, sample_reel_shot
+from media_production import ReelBlocked
 from reel_review import (ENDPOINT, MODEL, ReviewUnavailable, rejected_shots,
                          repair_plan, review_sequence)
 from reel_scenario import ROLES, Scene
@@ -60,7 +61,6 @@ class ReelReviewTests(unittest.TestCase):
     def test_retry_bound_and_weak_clip(self):
         self.answers["shot_2"]["score"] = 0.2
         self.review()
-        self.assertFalse(self.reviews[0]["eligible"])
         self.assertFalse(self.reviews[0]["replan"])
         self.assertEqual(self.reviews[0]["rejected"], [2])
         self.answers["shot_2"]["score"] = 2.9
@@ -79,7 +79,6 @@ class ReelReviewTests(unittest.TestCase):
         self.answers["outlier"]["choice"] = "shot_3"
         self.review()
         self.assertEqual(self.reviews[0]["rejected"], [3])
-        self.assertTrue(self.reviews[0]["eligible"])
         self.assertFalse(self.reviews[0]["replan"])
 
     def test_repair_preserves_unaffected_scenes_and_title(self):
@@ -90,11 +89,11 @@ class ReelReviewTests(unittest.TestCase):
         self.assertEqual(route["stock_queries"], ["sea waves", "sea foam beach", "sea horizon"])
         self.assertEqual(route["visual_title"], "Тишина")
 
-    def test_missing_or_uncertain_compliance_is_never_enough(self):
+    def test_uncertain_compliance_triggers_a_retry_and_missing_verdict_is_unavailable(self):
         for value in ("unclear", "conflict"):
             self.answers["brief"]["choice"] = value
             self.review()
-            self.assertFalse(self.reviews[-1]["eligible"])
+            self.assertEqual(self.reviews[-1]["brief"], value)
             self.assertTrue(self.reviews[-1]["rejected"])
         self.reviews.clear()
         del self.answers["brief"]
@@ -114,20 +113,21 @@ class ReelReviewTests(unittest.TestCase):
         self.answers["alt_story"]["score"] = 1.1
         result = compare()
         self.assertEqual(result["ordered_sha256"], ["a", "extra", "c"])
-        self.assertTrue(result["eligible"])
+        self.assertEqual(result["brief"], "match")
         self.assertTrue(result["rejected"])
 
     @patch.dict(os.environ, GITHUB_ACTIONS="true", GITHUB_REF_NAME="main")
-    def _preview(self, *, missing=False, broken=False, fail_first_export=False):
+    def _preview(self, *, missing=False, broken=False, fail_first_export=False,
+                 prompt="Море", roles=ROLES, replace=("bridging",)):
 
         def clip(role, name):
             return StockCandidate("coverr", "video", "Sea", name, name, "Free", "Author",
                                   duration=8, origin_verified=True, license_url="license",
                                   scene_role=role, local_path=name, sha256=name)
 
-        first = [clip(role, role) for role in ROLES]
-        replacement = [] if missing else [clip("bridging", "replacement")]
-        acquire = Mock(side_effect=[(first, []), *[(replacement, [])] * 3])
+        first = [clip(role, role) for role in roles]
+        replacement = [] if missing else [clip(role, "replacement" if len(replace) == 1 else role+"2") for role in replace]
+        acquire = Mock(side_effect=[(first, []), (replacement, []), ([], []), ([], [])])
         sources = Mock()
         sources.probe.return_value = {"width": 1080, "height": 1920, "duration": 8}
         sources.clips.side_effect = lambda paths: [(Path(p), 8) for p in paths]
@@ -138,7 +138,7 @@ class ReelReviewTests(unittest.TestCase):
             if fail_first_export and self.build.call_count == 1:
                 raise OSError("Ошибка кодирования")
             path.write_bytes(b"mp4")
-            return {"clips_used": 3, "continuity": {"black_intervals": []}, "cut_times": [4, 8]}
+            return {"clips_used": len(paths), "continuity": {"black_intervals": []}, "cut_times": [4, 8]}
         build = Mock(side_effect=export)
         self.build, self.acquire = build, acquire
 
@@ -160,19 +160,20 @@ class ReelReviewTests(unittest.TestCase):
                                 resolve_video_typography=Mock(return_value=("", "", {"required": False}))):
                 tech.artifact_sha256 = "sha"
                 try:
-                    result = preview.prepare_manual_preview(Mock(router=self.router), 1, "draft", "Море",
+                    result = preview.prepare_manual_preview(Mock(router=self.router), 1, "draft", prompt,
                                                             {"kind": "video", "scenes": self.shots}, "", Mock(), root)
                     return json.loads(result[4].read_text(encoding="utf-8"))
                 finally:
                     legacy_sheet.assert_not_called()
-                    self.assertEqual(sources.probe.call_count, 3 if missing else 4)
+                    self.assertEqual(sources.probe.call_count, len(first) + (len(replacement) if acquire.call_count > 1 else 0))
 
-    def test_second_hard_rejection_stops_before_encoding_or_saving(self):
+    def test_two_weak_clips_still_yield_a_single_private_draft(self):
         self.answers["shot_2"]["score"] = 0.1
-        with self.assertRaisesRegex(RuntimeError, "связный видеоряд"):
-            self._preview()
-        self.git.assert_not_called()
-        self.build.assert_not_called()
+        receipt = self._preview()
+        self.assertFalse(receipt["publication_authorized"])
+        self.assertTrue(receipt["render_meta"]["manual_fallback"])
+        self.assertIn("2", preview.preview_notice(receipt["render_meta"]))
+        self.build.assert_called_once()
         self.assertFalse(self.acquire.call_args_list[0].kwargs["compare"])
         self.assertTrue(self.acquire.call_args.kwargs["compare"])
         self.assertEqual(self.acquire.call_args.args[1], ["ocean foam"])
@@ -202,15 +203,15 @@ class ReelReviewTests(unittest.TestCase):
                 self.assertEqual(self.build.call_args.args[0], hashes)
                 self.assertEqual(self.build.call_args.kwargs["locked_timeline"][1]["start"], selected - 1)
 
-    def test_high_scores_cannot_override_a_mandatory_requirement(self):
+    def test_conflict_keeps_the_better_cut_with_a_warning(self):
         self.answers["brief"]["choice"] = "conflict"
-        self.answers["outlier"]["choice"] = "shot_2"
-        with self.assertRaisesRegex(RuntimeError, "связный видеоряд"):
-            self._preview()
-        self.build.assert_not_called()
-        self.git.assert_not_called()
+        self._story_results(0.8, 2.1)
+        meta = self._preview()["render_meta"]
+        self.assertTrue(meta["manual_fallback"])
+        self.assertEqual(meta["selected_review"], 2)
+        self.assertIn("расхождения", preview.preview_notice(meta))
 
-    def test_blocked_replacement_cannot_displace_an_eligible_draft(self):
+    def test_match_outranks_conflict_even_if_story_score_is_lower(self):
         self.answers["outlier"]["choice"] = "shot_2"
         self.response.json.side_effect = [
             {**self.payload, "answers": dict(self.answers, story={"type": "score", "score": 1.0})},
@@ -219,13 +220,93 @@ class ReelReviewTests(unittest.TestCase):
         meta = self._preview()["render_meta"]
         self.assertEqual(meta["selected_review"], 1)
         self.assertTrue(meta["manual_fallback"])
-        self.assertFalse(meta["scene_reviews"][1]["eligible"])
+        self.assertEqual(meta["scene_reviews"][1]["brief"], "conflict")
 
     def test_no_replacement_uses_the_only_checked_draft(self):
         self._story_results(0.8)
         meta = self._preview(missing=True)["render_meta"]
         self.assertTrue(meta["manual_fallback"])
         self.assertEqual(meta["selected_review"], 1)
+        self.router.session.post.assert_called_once()
+
+    def test_coffee_two_rejections_keep_the_attempt_with_one_weak_scene(self):
+        weak = {"type": "score", "score": 0.1}
+        answers = dict(self.answers, brief={"type": "choice", "choice": "conflict"}, shot_3=weak)
+        self.response.json.side_effect = [
+            {**self.payload, "answers": dict(answers, shot_1=weak)},
+            {**self.payload, "answers": answers},
+        ]
+        meta = self._preview(prompt="Кофе, 3 плана", replace=("opening", "ending"))["render_meta"]
+        self.assertEqual([r["rejected"] for r in meta["scene_reviews"]], [[1, 3], [3]])
+        self.assertEqual(meta["selected_review"], 2)
+        self.assertEqual(self.build.call_args.args[0], ["opening2", "bridging", "ending2"])
+        self.assertIn("3", preview.preview_notice(meta))
+        self.build.assert_called_once()
+
+    def test_failed_review_keeps_unverified_draft_without_leaking_details(self):
+        self.router.session.post.side_effect = requests.Timeout("private status=403")
+        receipt = self._preview()
+        meta = receipt["render_meta"]
+        self.assertTrue(meta["manual_fallback"])
+        self.assertIsNone(meta["selected_review"])
+        self.assertEqual(meta["scene_reviews"], [])
+        self.assertIn("не проверены", preview.preview_notice(meta))
+        self.assertNotIn("403", json.dumps(receipt))
+        self.assertFalse(receipt["publication_authorized"])
+        self.build.assert_called_once()
+        self.router.session.post.assert_called_once()
+
+    def test_failed_second_review_prefers_the_known_cut(self):
+        self._story_results(0.7)
+        self.router.session.post.side_effect = [self.response, requests.Timeout()]
+        meta = self._preview()["render_meta"]
+        self.assertEqual(meta["selected_review"], 1)
+        self.assertTrue(meta["manual_fallback"])
+        self.assertEqual(self.build.call_args.args[0], list(ROLES))
+
+    def test_bad_plan_and_unavailable_rewrite_cannot_lose_existing_cut(self):
+        self.answers["plan"]["score"] = 0.2
+        with patch("reel_review.plan_reel", side_effect=RuntimeError("private details")):
+            receipt = self._preview(missing=True)
+        self.assertEqual(receipt["render_meta"]["selected_review"], 1)
+        self.assertTrue(receipt["render_meta"]["manual_fallback"])
+        self.assertNotIn("private details", json.dumps(receipt))
+        self.build.assert_called_once()
+
+    def test_refused_review_does_not_override_technical_checks(self):
+        self.response.status_code = 403
+        with self.assertRaises(ReelBlocked) as blocked:
+            self._preview(broken=True)
+        self.assertEqual(blocked.exception.summary["attempts"]["assembly_attempts"], 1)
+        self.assertEqual(blocked.exception.summary["stop_reason"], "technical")
+        self.git.assert_not_called()
+
+    def test_fewer_scenes_only_after_search_and_without_a_fixed_count(self):
+        meta = self._preview(roles=("opening", "ending"), missing=True)["render_meta"]
+        self.assertEqual(self.acquire.call_count, 3)
+        self.assertEqual(self.build.call_args.args[0], ["opening", "ending"])
+        self.assertEqual(self.build.call_args.kwargs["total_seconds"], 12)
+        self.assertEqual(len(self.build.call_args.kwargs["edit_plan"]), 2)
+        self.assertIn("2 из 3", preview.preview_notice(meta))
+        self.assertEqual(len(meta["scenes"]), 2)
+
+    def test_search_limit_preserves_explicit_count_and_minimum_two_clips(self):
+        for prompt, roles in (("Море, 3 плана", ("opening", "ending")),
+                              ("Море, три сцены", ("opening", "ending")),
+                              ("Море", ("ending",))):
+            with self.subTest(prompt=prompt), self.assertRaises(ReelBlocked) as blocked:
+                self._preview(prompt=prompt, roles=roles, missing=True)
+            self.assertEqual(blocked.exception.summary["attempts"]["search_rounds"], 3)
+            self.assertEqual(blocked.exception.summary["stop_reason"], "search_limit")
+            self.build.assert_not_called()
+            self.router.session.post.assert_not_called()
+
+    def test_approved_first_cut_needs_no_warning_or_second_call(self):
+        meta = self._preview()["render_meta"]
+        self.assertFalse(meta["manual_fallback"])
+        self.assertEqual(preview.preview_notice(meta), "Черновик • художественная проверка вручную\n\n")
+        self.acquire.assert_called_once()
+        self.build.assert_called_once()
         self.router.session.post.assert_called_once()
 
     def test_failed_export_uses_the_next_reviewed_cut_without_new_search(self):
@@ -240,10 +321,11 @@ class ReelReviewTests(unittest.TestCase):
 
     def test_technical_defect_still_blocks_a_fallback(self):
         self._story_results(1.0, 0.5)
-        with self.assertRaisesRegex(RuntimeError, "обработать видео"):
+        with self.assertRaisesRegex(ReelBlocked, "обработать видео") as blocked:
             self._preview(broken=True)
         self.git.assert_not_called()
         self.assertEqual(self.build.call_count, 2)
+        self.assertEqual(blocked.exception.summary["attempts"]["assembly_attempts"], 2)
 
     @patch.dict(os.environ, GITHUB_ACTIONS="true", GITHUB_REF_NAME="main")
     def test_old_draft_reuses_cuts_and_reports_export_failure(self):
