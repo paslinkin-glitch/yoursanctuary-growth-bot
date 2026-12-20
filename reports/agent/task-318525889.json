@@ -1,0 +1,451 @@
+{
+  "update_id": 318525889,
+  "draft_id": "d318525889_428e1bc5",
+  "prompt": "Сделай атмосферный рилс",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "concept": "A person pauses to watch a small bird, then gently smiles as the bird takes flight, capturing a moment of calm connection.",
+    "visual_title": "Тихий вечер в парке",
+    "visual_subtitle": "Мгновение покоя и легкая улыбка",
+    "brand_connection": "Показать спокойствие и связь с природой через простое действие и эмоцию",
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Человек протягивает руку к птице",
+        "query": "hand reaching small bird park",
+        "fallback_query": "hand bird",
+        "seconds_hint": 4,
+        "subjects": [
+          "hand",
+          "palm"
+        ],
+        "context": [
+          "park",
+          "greenery"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "bridging",
+        "cue": "Птица садится на руку, смена масштаба на лицо человека",
+        "query": "bird park",
+        "fallback_query": "bird hand",
+        "seconds_hint": 4,
+        "subjects": [
+          "bird",
+          "smallbird"
+        ],
+        "context": [
+          "park",
+          "greenery"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "ending",
+        "cue": "Птица взлетает, человек улыбается",
+        "query": "bird flying park",
+        "fallback_query": "bird flying",
+        "seconds_hint": 4,
+        "subjects": [
+          "bird",
+          "smallbird"
+        ],
+        "context": [
+          "park",
+          "greenery"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      }
+    ],
+    "stock_queries": [
+      "hand reaching small bird park",
+      "bird park",
+      "bird flying park"
+    ],
+    "kind": "video",
+    "aspect": "9:16",
+    "complex": false,
+    "needs_text_caption": true,
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T19:38:23.456762+00:00"
+    }
+  },
+  "tokens_used": 20088,
+  "run_tokens_used": 20088,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 10955,
+    "draft": 1684,
+    "qa_text": 1698,
+    "reel_review": 5751
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5166,
+      "completion_tokens": 309,
+      "total_tokens": 5475,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 5181,
+      "completion_tokens": 299,
+      "total_tokens": 5480,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1643,
+      "completion_tokens": 41,
+      "total_tokens": 1684,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1625,
+      "completion_tokens": 73,
+      "total_tokens": 1698,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2463,
+      "completion_tokens": 0,
+      "total_tokens": 2463,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 3288,
+      "completion_tokens": 0,
+      "total_tokens": 3288,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 2
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 122
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 8,
+        "issues": [],
+        "tokens": 1698,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 7097383
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 7097383,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-lj_5pedk/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          24,
+          61,
+          186
+        ],
+        "edge_energy": 5.96,
+        "bytes": 252528
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "b8a93f45e2bf637557dae92e473cf26cf783a95997582ae8d5b956ee0a960866",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-63771/",
+      "license": "Pixabay Content License",
+      "author": "Close-UpStock",
+      "sha256": "cbbd63daa0c7c291ff3039f25a441871cd7b38cdceadcf8d2aad70c12384f7a2"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-176715/",
+      "license": "Pixabay Content License",
+      "author": "19168820",
+      "sha256": "1be55e8c8bafdee6aa88796aac131d308cafbc117a3d27b94a944a8fde588876"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-229411/",
+      "license": "Pixabay Content License",
+      "author": "Orioto",
+      "sha256": "6e5b96c7b9d73f00d62ca98ccdc77eefb1cfe25df6ba835f0448514426a98e64"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "hand reaching small bird park",
+      "search_url": "https://pixabay.com/videos/search/?q=hand+reaching+small+bird+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-63771/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "cbbd63daa0c7c291ff3039f25a441871cd7b38cdceadcf8d2aad70c12384f7a2"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 1
+    },
+    {
+      "provider": "pixabay",
+      "query": "small bird sitting hand face person park",
+      "search_url": "https://pixabay.com/videos/search/?q=small+bird+sitting+hand+face+person+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-63771/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-1287/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "f753b177726eb4e31bc991cd42170f7c5f68cdfe7b8541c3158c9ed1c2a69531"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 2
+    },
+    {
+      "provider": "coverr",
+      "query": "bird flying away person smiling park",
+      "search_url": "https://coverr.co/s?q=bird+flying+away+person+smiling+park",
+      "completed": true,
+      "observation": "Official API returned 34 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "bird flying away person smiling park",
+      "search_url": "https://pixabay.com/videos/search/?q=bird+flying+away+person+smiling+park",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-1287/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 1
+    },
+    {
+      "provider": "pixabay",
+      "query": "bird flying park",
+      "search_url": "https://pixabay.com/videos/search/?q=bird+flying+park",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-229411/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "6e5b96c7b9d73f00d62ca98ccdc77eefb1cfe25df6ba835f0448514426a98e64"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 5
+    },
+    {
+      "provider": "coverr",
+      "query": "bird park",
+      "search_url": "https://coverr.co/s?q=bird+park",
+      "completed": true,
+      "observation": "Official API returned 35 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "bridging",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "bird park",
+      "search_url": "https://pixabay.com/videos/search/?q=bird+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-63771/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-372799/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "478f34218b8bbd160dd67414676116e86b9b9b5b71a0aebfa2454f0106f8d672"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-176715/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "1be55e8c8bafdee6aa88796aac131d308cafbc117a3d27b94a944a8fde588876"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 15
+    }
+  ],
+  "telegram_message_id": 521
+}
