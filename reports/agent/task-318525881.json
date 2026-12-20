@@ -1,0 +1,104 @@
+{
+  "update_id": 318525881,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Ролик №318525881 не получился.\nОстановился: технический сбой.\nПопробовал: поисковых циклов 0, планов 0, сборок 0.\nПричина: Не удалось подобрать связный видеоряд. Уточните сюжет и попробуйте снова..\nНужно проверить техническую ошибку и повторить запуск.",
+  "tokens_used": 13849,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5203,
+      "completion_tokens": 274,
+      "total_tokens": 5477,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1668,
+      "completion_tokens": 29,
+      "total_tokens": 1697,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1658,
+      "completion_tokens": 23,
+      "total_tokens": 1681,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2497,
+      "completion_tokens": 0,
+      "total_tokens": 2497,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 2497,
+      "completion_tokens": 0,
+      "total_tokens": 2497,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 2
+    }
+  ],
+  "stage_totals": {
+    "route": 5477,
+    "draft": 1697,
+    "qa_text": 1681,
+    "reel_review": 4994
+  },
+  "run_tokens_used": 13849,
+  "token_budget": 80000,
+  "remaining_run_tokens": 66151,
+  "daily_tokens_used": 114540,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 185460,
+  "kind": "video",
+  "blocker": {
+    "uid": 318525881,
+    "stop_reason": "technical",
+    "reason": "Не удалось подобрать связный видеоряд. Уточните сюжет и попробуйте снова.",
+    "mode": "story",
+    "limits": {
+      "search_rounds": 3,
+      "assembly_attempts": 2
+    },
+    "attempts": {
+      "search_rounds": 0,
+      "plan_attempts": 0,
+      "assembly_attempts": 0,
+      "inspected": 0,
+      "usable": 0,
+      "queries": []
+    },
+    "plan_rejections": [],
+    "recovery": [],
+    "rejected": [],
+    "title_required": true,
+    "owner_message": "Ролик №318525881 не получился.\nОстановился: технический сбой.\nПопробовал: поисковых циклов 0, планов 0, сборок 0.\nПричина: Не удалось подобрать связный видеоряд. Уточните сюжет и попробуйте снова..\nНужно проверить техническую ошибку и повторить запуск."
+  },
+  "causes": [
+    "story",
+    "source"
+  ]
+}
