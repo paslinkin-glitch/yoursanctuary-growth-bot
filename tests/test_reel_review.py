@@ -24,7 +24,7 @@ class ReelReviewTests(unittest.TestCase):
     def setUp(self):
         self.router = ModelRouter(session=Mock())
         self.shots = [Scene(role=role, cue="Волны у берега", query=f"sea {detail}", seconds_hint=3,
-                            fallback_query=f"ocean {detail}", subjects=["sea"], setting=[], exclude=[], people=False)
+                            fallback_query=f"ocean {detail}", subjects=["sea", "ocean"], context=[], setting=[], exclude=[], people=False)
                       for role, detail in zip(ROLES, ("waves", "foam", "horizon"))]
         self.strips = [Image.new("RGB", (540, 320)) for _ in self.shots]
         self.scores = dict.fromkeys(("plan", "story", "query_1", "query_2", "query_3",
@@ -102,6 +102,7 @@ class ReelReviewTests(unittest.TestCase):
         first = [clip(role, role) for role in ROLES]
         acquire = Mock(side_effect=[(first, []), ([clip("bridging", "replacement")], [])])
         sources = Mock()
+        sources.probe.return_value = {"width": 1080, "height": 1920, "duration": 8}
         sources.clips.side_effect = lambda paths: [(Path(p), 8) for p in paths]
         sources.timeline.side_effect = lambda *args: [{"start": 0, "duration": 4} for _ in self.shots]
         sources.sample.return_value = self.strips[0], 120
@@ -112,8 +113,9 @@ class ReelReviewTests(unittest.TestCase):
             catalog = root / "catalog.json"
             catalog.write_text('{"entries":[]}', encoding="utf-8")
             git = Mock()
+            legacy_sheet = Mock()
             with patch.multiple(preview, REPORTS=root, CAT=catalog, git_run=git, run_cli=Mock(),
-                                checkpoint=Mock(), source_view=Mock(), acquire_verified=acquire,
+                                checkpoint=Mock(), source_view=legacy_sheet, acquire_verified=acquire,
                                 exact_hash=str, build_video_reel=build, ReelSourceCache=Mock(return_value=sources),
                                 text_gate_passed=Mock(return_value=True),
                                 resolve_video_typography=Mock(return_value=("", "", {"required": False}))):
@@ -121,6 +123,8 @@ class ReelReviewTests(unittest.TestCase):
                     preview.prepare_manual_preview(Mock(router=self.router), 1, "draft", "Море",
                                                    {"kind": "video", "scenes": self.shots}, "", Mock(), root)
             git.assert_not_called()
+            legacy_sheet.assert_not_called()
+            self.assertEqual(sources.probe.call_count, 4)
         build.assert_not_called()
         self.assertEqual([call.args[0] for call in sources.clips.call_args_list],
                          [list(ROLES), ["opening", "replacement", "ending"]])
@@ -128,6 +132,31 @@ class ReelReviewTests(unittest.TestCase):
         self.assertTrue(acquire.call_args.kwargs["compare"])
         self.assertEqual(acquire.call_args.args[1], ["ocean foam"])
         self.assertEqual(self.router.session.post.call_count, 2)
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="true", GITHUB_REF_NAME="main")
+    def test_old_draft_reuses_cuts_and_reports_export_failure(self):
+        clips = [StockCandidate("coverr", "video", "Sea", name, name, "Free", "Author",
+                                origin_verified=True, duration=6, license_url="license", local_path=name, sha256=name)
+                 for name in ("first", "last")]
+        cuts = [{"start": 1, "duration": 4}, {"start": 0, "duration": 4}]
+        parent = {"sources": [{"sha256": c.sha256} for c in clips],
+                  "render_meta": {"duration": 8, "editorial_timeline": cuts}}
+        revision = {"parent": parent, "title": "", "subtitle": "", "brand": "", "style": {}}
+        build = Mock(side_effect=OSError("ffmpeg: internal details"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            catalog = root / "catalog.json"
+            catalog.write_text('{"entries":[]}', encoding="utf-8")
+            with patch("reel_edits.restore", return_value=clips), patch.multiple(
+                preview, REPORTS=root, CAT=catalog, git_run=Mock(), run_cli=Mock(), checkpoint=Mock(),
+                source_view=Mock(), exact_hash=str, build_video_reel=build, text_gate_passed=Mock(return_value=True)
+            ):
+                with self.assertRaisesRegex(RuntimeError, "обработать видео") as raised:
+                    preview.prepare_manual_preview(Mock(router=self.router), 2, "draft", "Доработка",
+                                                   {"kind": "video", "_revision": revision}, "", Mock(), root)
+        self.assertNotIn("ffmpeg", str(raised.exception))
+        self.assertEqual(build.call_args.kwargs["locked_timeline"], cuts)
+        self.router.session.post.assert_not_called()
 
     def test_compare_once_and_lock_the_exact_winning_cut(self):
         self.answers.update(alt_shot={"type": "score", "score": 2.8},

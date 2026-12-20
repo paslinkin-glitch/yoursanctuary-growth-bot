@@ -16,12 +16,12 @@ from media_pipeline import (REEL_MAX_BYTES, ReelSourceCache, VideoContinuityErro
                             render_editorial_photo, probe_video)
 from media_production import (CAT, REPORTS, checkpoint, dump, gate_assert, git_run,
     run_cli, forbidden_capture_request, resolve_photo_typography, resolve_video_typography,
-    source_view, retry_stock_queries)
+    source_view, retry_stock_queries, validate_video_source)
 from cloud_visual_qa import exact_hash
 from operator_contract import text_gate_passed
 from qa_gate import audit_photo, audit_video
 from reel_control import shot_count
-from reel_scenario import Scene, edit_plan, scene_search, shot_scenes
+from reel_scenario import Scene, edit_plan, scene_search
 from reel_review import ChangeShots, ReviewUnavailable, repair_plan, review_sequence
 from stock_media import OWNER_REJECTED_SHA256, StockCandidate
 
@@ -82,6 +82,12 @@ def _rank_reels(candidates, shots, seconds, work, prompt, history=()):
     count = len(shots)
     queries = [shot["query"] for shot in shots]
     if len(candidates) < count:
+        return
+    by_role = {c.scene_role: c for c in candidates}
+    if len(candidates) == count and all(s["role"] in by_role for s in shots):
+        clips = tuple(by_role[s["role"]] for s in shots)
+        if sum(max(0, c.duration - .12) for c in clips) >= seconds:
+            yield clips, None
         return
     from PIL import Image, ImageStat
     def words(value):
@@ -219,8 +225,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
             policy={"required":bool(title or subtitle or rev["brand"])}
         else:
             if not m:seconds=12
-            count = shot_count(prompt) or len(route["scenes"])
-            shots = shot_scenes(route["scenes"], count)
+            shots = route["scenes"]
+            count = len(shots)
             title,subtitle,policy=resolve_video_typography(runner,prompt,route)
     else:
         title,subtitle,policy=resolve_photo_typography(runner,prompt,route)
@@ -257,6 +263,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     shot_queries: dict[str, str] = {}
     revised_at = 0
     selected=None
+    processing_failed = False
     with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
         work=Path(tmp)
         # Один резервный поиск, если первый полный набор нашли лишь на третьем круге.
@@ -277,9 +284,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     queries, scenes = scene_search(shots, round_no - revised_at,
                                                   [c.scene_role for c in candidates],
                                                   {s["query"] for s in searches if "query" in s})
-                    compare = (bool(reviews) and len(queries) == 1
-                               and len(reviews[-1]["rejected"]) == 1
-                               and sum(s["role"] == scenes[queries[0]]["role"] for s in shots) == 1)
+                    compare = bool(reviews) and len(queries) == 1 and len(reviews[-1]["rejected"]) == 1
                 else:
                     queries = retry_stock_queries(route["stock_queries"], round_no)
                 try:
@@ -302,7 +307,11 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                                 "Не подтверждены права или точный исходник")
                     if kind=="video":
                         gate_assert(c.origin_verified is True and not c.ai_generated,"Камерное происхождение не подтверждено")
-                    source_view(c,work)  # only real decoding/metrics; no inference
+                    if source_cache is not None:
+                        # Gemini смотрит точные отрезки монтажа. Общий лист кадров ему не нужен.
+                        validate_video_source(c, source_cache.probe(Path(c.local_path)))
+                    else:
+                        source_view(c, work)
                     candidates.append(c)
                 except Exception as exc:
                     failures.append(str(exc)[:180])
@@ -396,16 +405,19 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                         roles = {shots[i]["role"] for i in change.indexes}
                         repair_plan(runner.router, prompt, route, roles)
                         revised_at = round_no + 1
-                        shots = shot_scenes(route["scenes"], count)
+                        shots = route["scenes"]
                         rejected.update(c.sha256 for c in candidates if c.scene_role in roles)
                     candidates = [c for c in candidates if c.sha256 not in rejected]
                     break
                 except Exception as exc:
+                    processing_failed = True
                     path.unlink(missing_ok=True)
                     failures.append(str(exc)[:180])
             if selected or attempts>=limit:break
         if kind == "video" and not selected:
-            raise RuntimeError("Не удалось собрать все сцены из подходящих видео. Уточните сюжет или попробуйте позже.")
+            if processing_failed:
+                raise RuntimeError("Не удалось обработать видео или проверить готовый файл. Попробуйте ещё раз позже.")
+            raise RuntimeError("Не удалось найти подходящие видео для всех сцен. Уточните сюжет или попробуйте позже.")
         gate_assert(selected is not None,"Не удалось собрать технически пригодный черновик: "+"; ".join(failures[-3:]))
         technical={k:v for k,v in tech.checks.items() if k!="vision_qa"}
         receipt={"mode":"manual_visual_review","status":"pending_owner_review",

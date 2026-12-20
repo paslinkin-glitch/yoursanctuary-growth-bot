@@ -11,11 +11,12 @@ import base64, io
 from cloud_visual_qa import MODEL, DESIGN_HASH
 import copy,hashlib,json,re,subprocess,tempfile,logging,itertools
 from pathlib import Path
+from typing import Any
 from PIL import Image, ImageOps
 from config import BASE_DIR,env
 from cloud_visual_qa import CloudVisualReviewer,review_photo,review_video,image_uri,exact_hash,PhotoReviewRejected,VideoReviewRejected,VideoTypographyRejected,ReviewServiceUnavailable,design_issue,set_reviewer_stage,artistic_prompt,final_reel_review
 from licensed_media import acquire_verified,SourceExhausted
-from stock_media import video_file_quality_issues, video_orientation
+from stock_media import StockCandidate, video_file_quality_issues, video_orientation
 from imagegen_bridge import request_imagegen
 from media_pipeline import DESIGN,render_editorial_photo,build_video_reel,probe_video,VideoContinuityError,sharpness_metrics,sharpness_metrics_from_frames,reel_plan_preview
 from qa_gate import audit_photo
@@ -232,6 +233,18 @@ def benchmark(kind):
     ctx={k:b[k] for k in keys if k in b}
     ctx["archived_observations"]={k:b[k] for k in ("composition_observation","typography_observation","motion_observation") if k in b}
     return ctx
+
+def validate_video_source(c: StockCandidate, meta: dict[str, Any]) -> None:
+    """Проверяем размеры и длительность по реальному файлу до монтажа."""
+    c.width,c.height=int(meta.get("width") or 0),int(meta.get("height") or 0)
+    c.duration=float(meta.get("duration") or 0)
+    issues=video_file_quality_issues(meta)
+    if issues:
+        log.warning("SOURCE_QUALITY_REJECTED provider=%s url=%s sha=%s width=%s height=%s duration=%s issues=%s",
+                    c.provider,c.page_url,c.sha256[:12],c.width,c.height,c.duration,"; ".join(issues))
+        raise SourceQualityRejected(c,meta,issues)
+
+
 def source_view(c,work):
     if c.kind=="photo":
         with Image.open(c.local_path) as im:
@@ -245,13 +258,7 @@ def source_view(c,work):
     if exact_hash(c.local_path)!=c.sha256:raise RuntimeError("Изменился исходный файл")
     if cache.is_file():return cache.read_text()
     meta=probe_video(c.local_path)
-    c.width,c.height=int(meta.get("width") or 0),int(meta.get("height") or 0)
-    c.duration=float(meta.get("duration") or 0)
-    issues=video_file_quality_issues(meta)
-    if issues:
-        log.warning("SOURCE_QUALITY_REJECTED provider=%s url=%s sha=%s width=%s height=%s duration=%s issues=%s",
-                    c.provider,c.page_url,c.sha256[:12],c.width,c.height,c.duration,"; ".join(issues))
-        raise SourceQualityRejected(c,meta,issues)
+    validate_video_source(c, meta)
     sheet=Image.new("RGB",(1080,480))
     sample_paths=[]
     for i,t in enumerate((.1,min(.8,meta["duration"]*.25),meta["duration"]*.5,max(.1,meta["duration"]-.15))):

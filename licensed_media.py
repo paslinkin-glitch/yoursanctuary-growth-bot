@@ -168,17 +168,28 @@ def rank_photo_candidates(found,query):
         return (relevant,crop,min(c.width,c.height))
     return sorted(found,key=score,reverse=True)
 
+def _scene_words(text: str) -> set[str]:
+    tokens = set(re.findall(r"[a-z]+", text.lower()))
+    return {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in tokens}
+
+
 def rank_video_candidates(found,query, *, scene=False, series_id=""):
     """Rank only provider metadata; source license and pixels are still independently checked."""
     ignored={"a","the","of","in","on","and","with","quiet","calm","cinematic","atmospheric","peaceful","beautiful","minimalist","soft","movement","wide"}
-    def words(x):return {w for w in re.findall(r"[a-z0-9]+",str(x).lower()) if w not in ignored and len(w)>2}
+    def words(x):
+        if scene:
+            return _scene_words(x) - ignored
+        return {w for w in re.findall(r"[a-z0-9]+",str(x).lower()) if w not in ignored and len(w)>2}
     wanted=words(query)
     terms = query.lower().split() if scene else []
     phrases = [f" {a} {b} " for a, b in zip(terms, terms[1:])]
     def score(c):
         text = f"{c.title} {c.description}" if scene else f"{c.title} {c.tags}"
         tagged = words(text)
-        relevant=sum(any(w==q or (min(len(w),len(q))>=4 and (w.startswith(q) or q.startswith(w))) for w in tagged) for q in wanted)
+        relevant = len(wanted & tagged) if scene else sum(
+            any(w == q or (min(len(w), len(q)) >= 4 and (w.startswith(q) or q.startswith(w))) for w in tagged)
+            for q in wanted
+        )
         # «Pouring coffee» точнее, чем «pouring sugar in a cup of coffee».
         description = " " + re.sub("[^a-z0-9]+", " ", text.lower()) + " " if phrases else ""
         adjacent = sum(phrase in description for phrase in phrases)
@@ -187,8 +198,10 @@ def rank_video_candidates(found,query, *, scene=False, series_id=""):
         same_series = bool(series_id and c.series_id == series_id and relevant >= 2)
         # При равном покрытии слов предпочитаем точный объект в названии,
         # а не совпадение по фону из длинного описания.
-        in_title = len(wanted & words(c.title)) if scene else 0
-        return same_series,relevant,adjacent,in_title,min(reel_pixels(c.width,c.height),1080),crop
+        # У Pixabay заголовком служит длинный список тегов, первые лучше отражают основной сюжет.
+        title = ",".join(c.title.split(",", 5)[:5]) if scene and c.provider == "pixabay" else c.title
+        in_title = len(wanted & words(title)) if scene else 0
+        return same_series,relevant,in_title,adjacent,min(reel_pixels(c.width,c.height),1080),crop
     return sorted(found,key=score,reverse=True)
 
 _PEOPLE = set("person people man men woman women boy girl child children couple family tourist "
@@ -197,32 +210,31 @@ _PEOPLE = set("person people man men woman women boy girl child children couple 
 
 def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = False) -> bool:
     """Условия съёмки всегда подтверждаем по заголовку и описанию самого клипа."""
-    def words(text: str) -> set[str]:
-        tokens = set(re.findall(r"[a-z]+", text.lower()))
-        return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in tokens}
-
     def actions(tokens: set[str]) -> set[str]:
         # Формы глагола в описании стока могут различаться, например poured и pouring.
         return {re.sub(r"^([a-z]{3,})(?:ing|ed)$", r"\1", token) for token in tokens}
 
-    description = words(f"{candidate.title} {candidate.description}")
-    if scene["exclude"] and actions(description) & actions(words(" ".join(scene["exclude"]))):
+    description = _scene_words(f"{candidate.title} {candidate.description}")
+    if scene["exclude"] and actions(description) & actions(_scene_words(" ".join(scene["exclude"]))):
         return False
     if not scene["people"] and description & _PEOPLE:
         return False
-    setting = words(" ".join(scene["setting"]))
+    setting = _scene_words(" ".join(scene["setting"]))
     if setting and not setting & description:
         return False
-    subjects = words(" ".join(scene["subjects"]))
+    context = _scene_words(" ".join(scene["context"]))
+    if context and not actions(context) & actions(description):
+        return False
+    subjects = _scene_words(" ".join(scene["subjects"]))
     if subjects & description:
         return True
     # На повторном поиске «пляж на закате» подходит при подтверждённых тегах и моря, и волн.
-    return retry and bool(setting) and len(subjects & words(candidate.tags)) >= 2
+    return retry and not context and bool(setting) and len(subjects & _scene_words(candidate.tags)) >= 2
 
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5,
                      scenes: dict[str, Scene] | None = None, series_id: str = "", compare: bool = False):
-    """At most 3 owner-derived queries; require one licensed photo or at least two clips."""
+    """Для нового ролика ищем по одному исходнику на каждый запрошенный план."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
     excluded_u|={normalize_source(u) for u in stock.used_urls if u.startswith("https://")}
@@ -230,7 +242,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
     # Unsplash and the open video catalogs are owner-authorized and still need
     # an exact official file, license proof and independent visual inspection.
     limit=max(1,min(8,video_limit)) if kind=="video" else 3  # bounded shortlist; each candidate still gets an independent review
-    unique_queries=list(dict.fromkeys(q for q in queries if q.strip()))[:3]
+    unique_queries = list(dict.fromkeys(q for q in queries if q.strip()))[:limit if scenes else 3]
     providers=VIDEO_PROVIDERS if kind=="video" else ("pixabay","pexels","unsplash","wordpress","flickr","wikimedia","stocksnap")
     if search_round:
         offset=(2*search_round if kind=="photo" else 3*search_round)%len(providers)
@@ -245,7 +257,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         scene = scenes[q] if scenes else None
         if scene:
             # Сначала источники с полнотекстовым поиском. NPS всегда выдаёт одну страницу Йосемити.
-            target = min(limit, len(candidates) + queries.count(q))
+            target = min(limit, len(candidates) + 1)
             full_search = ("pexels", "pixabay", "coverr")
             start = (position + search_round) % len(full_search)
             ordered = full_search[start:] + full_search[:start]
