@@ -1,0 +1,554 @@
+{
+  "update_id": 318525885,
+  "draft_id": "d318525885_b17f19bd",
+  "prompt": "Сделай рилс на 10 секунд, 3 плана",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "concept": "A person closes a book thoughtfully, then looks up as the light changes, ending with a calm smile reflecting inner peace.",
+    "visual_title": "Закрывает книгу и улыбается",
+    "visual_subtitle": "Тихий вечер в парке, смена настроения",
+    "brand_connection": "book closing, calm smile",
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Человек закрывает книгу, задумчиво опуская руку",
+        "query": "person closing book urban park",
+        "fallback_query": "person closingbook",
+        "seconds_hint": 3,
+        "subjects": [
+          "person",
+          "reader"
+        ],
+        "context": [
+          "urbanpark",
+          "park"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "bridging",
+        "cue": "Свет меняется, человек поднимает взгляд вверх",
+        "query": "person looking up light change park",
+        "fallback_query": "person lookingup",
+        "seconds_hint": 3,
+        "subjects": [
+          "person",
+          "reader"
+        ],
+        "context": [
+          "urbanpark",
+          "park"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "ending",
+        "cue": "Человек улыбается, сидя на скамейке в парке",
+        "query": "person smiling sitting bench park",
+        "fallback_query": "person smilebench",
+        "seconds_hint": 4,
+        "subjects": [
+          "person",
+          "reader"
+        ],
+        "context": [
+          "urbanpark",
+          "park"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      }
+    ],
+    "stock_queries": [
+      "person closing book urban park",
+      "person looking up light change park",
+      "person smiling sitting bench park"
+    ],
+    "kind": "video",
+    "aspect": "9:16",
+    "complex": false,
+    "needs_text_caption": true,
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T19:32:54.048663+00:00"
+    }
+  },
+  "tokens_used": 12792,
+  "run_tokens_used": 12792,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 5466,
+    "draft": 1701,
+    "rewrite": 1491,
+    "qa_text": 1662,
+    "reel_review": 2472
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5172,
+      "completion_tokens": 294,
+      "total_tokens": 5466,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1648,
+      "completion_tokens": 53,
+      "total_tokens": 1701,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1451,
+      "completion_tokens": 40,
+      "total_tokens": 1491,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1639,
+      "completion_tokens": 23,
+      "total_tokens": 1662,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2472,
+      "completion_tokens": 0,
+      "total_tokens": 2472,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 141
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1662,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 7217774
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 7217774,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-a3qoxsq3/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          17,
+          76,
+          221
+        ],
+        "edge_energy": 22.83,
+        "bytes": 517679
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "10ade7d663a517d5e16d8a090fb4556bf0b84f68f198b1456d9a29f232fe8cfc",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-204535/",
+      "license": "Pixabay Content License",
+      "author": "Lusosky",
+      "sha256": "813922c45c8dd1c16beae28644696c46f856db0a801138adb8ec8a4b2832afba"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-181225/",
+      "license": "Pixabay Content License",
+      "author": "J__ph",
+      "sha256": "e1779ffe54f07e033ad7a56c7d38083418e282a9292360561a2ddfd70d8d2a28"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-132300/",
+      "license": "Pixabay Content License",
+      "author": "GIUSEPPE-DE-BERGOLIS",
+      "sha256": "ec59cd12458449e32f3199d204d016acf5d5a694aaf099f34f73349cb4508e4d"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "person closing book urban park",
+      "search_url": "https://pixabay.com/videos/search/?q=person+closing+book+urban+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-204535/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "813922c45c8dd1c16beae28644696c46f856db0a801138adb8ec8a4b2832afba"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 6
+    },
+    {
+      "provider": "pixabay",
+      "query": "person looking up light change park",
+      "search_url": "https://pixabay.com/videos/search/?q=person+looking+up+light+change+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-181225/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e1779ffe54f07e033ad7a56c7d38083418e282a9292360561a2ddfd70d8d2a28"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 2
+    },
+    {
+      "provider": "coverr",
+      "query": "person smiling sitting bench park",
+      "search_url": "https://coverr.co/s?q=person+smiling+sitting+bench+park",
+      "completed": true,
+      "observation": "Official API returned 31 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person smiling sitting bench park",
+      "search_url": "https://pixabay.com/videos/search/?q=person+smiling+sitting+bench+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-204535/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-132300/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ec59cd12458449e32f3199d204d016acf5d5a694aaf099f34f73349cb4508e4d"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 2
+    },
+    {
+      "provider": "pixabay",
+      "query": "person closingbook urbanpark",
+      "search_url": "https://pixabay.com/videos/search/?q=person+closingbook+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 18 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "person closingbook urbanpark",
+      "search_url": "https://coverr.co/s?q=person+closingbook+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 30 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "person lookingup urbanpark",
+      "search_url": "https://coverr.co/s?q=person+lookingup+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 31 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "bridging",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person lookingup urbanpark",
+      "search_url": "https://pixabay.com/videos/search/?q=person+lookingup+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "bridging",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person smilebench urbanpark",
+      "search_url": "https://pixabay.com/videos/search/?q=person+smilebench+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "person smilebench urbanpark",
+      "search_url": "https://coverr.co/s?q=person+smilebench+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 24 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "person urbanpark",
+      "search_url": "https://coverr.co/s?q=person+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 30 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person urbanpark",
+      "search_url": "https://pixabay.com/videos/search/?q=person+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "mixkit",
+      "query": "person urbanpark",
+      "search_url": "https://mixkit.co/free-stock-video/person/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "wikimedia",
+      "query": "person urbanpark",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=person+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "reader urbanpark",
+      "search_url": "https://pixabay.com/videos/search/?q=reader+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "bridging",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "reader urbanpark",
+      "search_url": "https://coverr.co/s?q=reader+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 28 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "bridging",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "mixkit",
+      "query": "reader urbanpark",
+      "search_url": "https://mixkit.co/free-stock-video/reader/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "bridging",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "wikimedia",
+      "query": "reader urbanpark",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=reader+urbanpark",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "bridging",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person park",
+      "search_url": "https://pixabay.com/videos/search/?q=person+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-216452/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "75631c5c943f8a5c6fb34ba2459ff9d2ea5d480ce5cdfe057fe10074fe91e316"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 19
+    },
+    {
+      "provider": "pixabay",
+      "query": "reader park",
+      "search_url": "https://pixabay.com/videos/search/?q=reader+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    }
+  ],
+  "telegram_message_id": 514
+}
