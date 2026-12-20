@@ -18,7 +18,8 @@ from stock_media import StockCandidate
 
 def scenario():
     def scene(query, seconds):
-        return {"cue": "Волна на закате", "query": query, "people": False, "seconds_hint": seconds, "exclude": []}
+        return {"cue": "Волна на закате", "query": query, "fallback_query": "ocean sunset",
+                "people": False, "seconds_hint": seconds, "exclude": []}
 
     return {"concept": "Вечер у моря", "visual_title": "Последний луч",
             "visual_subtitle": "", "brand_connection": "", "subjects": ["sea", "wave"],
@@ -103,6 +104,13 @@ class ReelScenarioTests(unittest.TestCase):
             self.assertEqual(len(edit_plan(expanded)), count)
             self.assertEqual((expanded[0]["role"], expanded[-1]["role"]), ("opening", "ending"))
 
+    def test_search_tries_an_unused_synonym_for_the_missing_scene(self):
+        shots = classify_prompt("Рилс про море на закате", self.router)["scenes"]
+        queries, _ = scene_search(shots, 1, ["opening", "bridging"])
+        self.assertEqual(queries, ["ocean sunset"])
+        queries, _ = scene_search(shots, 2, ["opening", "bridging"], {"ocean sunset", "sea sunset"})
+        self.assertEqual(queries, ["wave sunset"])
+
     @patch("licensed_media.download_stock_file")
     @patch("licensed_media._cache_api")
     def test_downloads_follow_scenes_and_skip_used_sources(self, search, download):
@@ -171,6 +179,8 @@ class ReelScenarioTests(unittest.TestCase):
         self.assertEqual(ending["setting"], [])
         self.assertTrue(matches_scene(clip("ending", "Sea at noon"), ending))
         self.assertFalse(matches_scene(clip("ending", "Sailing at sea"), ending))
+        ending["exclude"] = ["pouring"]
+        self.assertFalse(matches_scene(clip("ending", "Water poured into the sea"), ending))
 
     def test_short_topic_and_explicit_copy(self):
         self.assertEqual(compact_media_caption("CAPTION_BEGIN  \nМоре.\n CAPTION_END"), "Море.")

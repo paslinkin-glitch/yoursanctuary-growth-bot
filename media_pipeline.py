@@ -5,8 +5,9 @@ import hashlib
 import json
 import re
 import subprocess
+from functools import cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
@@ -641,6 +642,35 @@ def reel_timeline(clips, seconds, plan=None):
     return rows
 
 
+def sample_reel_shot(path: Path, start: float, duration: float, frames: int = 3) -> tuple[Image.Image, float]:
+    """Один проход по отрезку монтажа даёт и кадры 9:16, и среднюю яркость."""
+    width, height = 180, 320
+    filters = (f"setpts=PTS-STARTPTS,fps={frames / duration:.8f},"
+               f"scale={width}:{height}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+               f"crop={width}:{height},format=rgb24")
+    raw = subprocess.check_output([
+        "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-ss", str(start), "-t", str(duration),
+        "-i", str(path), "-an", "-vf", filters, "-frames:v", str(frames), "-f", "rawvideo", "-"
+    ], timeout=45)
+    size = width * height * 3
+    if len(raw) != size * frames:
+        raise VideoContinuityError("Не удалось получить все кадры монтажного отрезка.")
+    strip = Image.new("RGB", (width * frames, height))
+    for i in range(frames):
+        image = Image.frombytes("RGB", (width, height), raw[i * size:(i + 1) * size])
+        strip.paste(image, (i * width, 0))
+    return strip, ImageStat.Stat(strip.convert("L")).mean[0]
+
+
+class ReelSourceCache:
+    """Временные исходники неизменны в пределах одного задания, включая замену сцен."""
+
+    def __init__(self) -> None:
+        self.probe = cache(probe_video)
+        self.scan = cache(black_intervals)
+        self.sample = cache(sample_reel_shot)
+
+
 def build_video_reel(
     clip_paths: Sequence[Path | str],
     output_path: Path | str,
@@ -652,6 +682,8 @@ def build_video_reel(
     total_seconds: float = 10.0,
     edit_plan=None,
     locked_timeline=None,
+    review_shots: Optional[Callable[[Sequence[Image.Image]], None]] = None,
+    source_cache: ReelSourceCache | None = None,
     size_factor=1.0,
     exposure=0.0,
     edit_revision=0,
@@ -673,12 +705,13 @@ def build_video_reel(
     if cache:
         cache.mkdir(parents=True, exist_ok=True)
 
+    sources = source_cache or ReelSourceCache()
     valid_clips: List[Tuple[Path, float]] = []
     for raw_p in clip_paths:
         p = Path(raw_p)
         if not p.is_file():
             continue
-        meta = probe_video(p)
+        meta = sources.probe(p)
         if meta["duration"] >= 1.5 and meta["width"] >= 240 and meta["height"] >= 240:
             valid_clips.append((p, meta["duration"]))
     if not valid_clips:
@@ -694,7 +727,7 @@ def build_video_reel(
             if row["start"]<0 or row["start"]+row["duration"]>length+.05 or abs(row["duration"]*30-row["frames"])>.05:
                 raise RuntimeError("Исходная точка монтажа недоступна")
     else:
-        scans=[black_intervals(p,source=True,duration=duration,look=color_look) for p,duration in valid_clips]
+        scans=[sources.scan(p,source=True,duration=duration,look=color_look) for p,duration in valid_clips]
         windows=[longest_clean_window(scan) for scan in scans]
         clean_clips=[(p,b-a) for (p,_),(a,b) in zip(valid_clips,windows)]
         if edit_revision and edit_plan:
@@ -720,6 +753,14 @@ def build_video_reel(
             row["start"]=round(row["start"]+a,3)
             row["source_clean_window"]=[round(a,3),round(b,3)]
             row["source_black_intervals"]=scan["black_intervals"]
+    lights = []
+    if review_shots:
+        strips = []
+        for (clip_path, _), row in zip(valid_clips, timeline):
+            strip, light = sources.sample(clip_path, row["start"], row["duration"])
+            strips.append(strip)
+            lights.append(light)
+        review_shots(strips)
     segments: List[Path] = []
     boundaries: List[float] = []
     cache_hits = 0
@@ -728,11 +769,16 @@ def build_video_reel(
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
         seg_len = timeline[idx]["duration"]
         # Match nearby exposures gently, preserving deliberate night/day differences.
-        raw_luma=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-ss",str(timeline[idx]["start"]),
-            "-t",str(seg_len),"-i",str(clip_path),"-an","-vf","fps=2,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
-            "-f","rawvideo","-"],timeout=45)
-        if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
-        light=sum(raw_luma)/len(raw_luma)
+        if lights:
+            light = lights[idx]
+        elif locked_timeline is not None and "mean_luma" in timeline[idx]:
+            light = timeline[idx]["mean_luma"]
+        else:
+            raw_luma=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-ss",str(timeline[idx]["start"]),
+                "-t",str(seg_len),"-i",str(clip_path),"-an","-vf","fps=2,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
+                "-f","rawvideo","-"],timeout=45)
+            if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
+            light=sum(raw_luma)/len(raw_luma)
         if not idx:anchor_light=light
         shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None else 0.0
         shift+=exposure

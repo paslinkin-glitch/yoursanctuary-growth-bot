@@ -1,4 +1,4 @@
-"""Owner-authorized technical-only private drafts. No visual verdict or publication."""
+"""Приватные черновики с технической проверкой и ручным одобрением владельца."""
 from __future__ import annotations
 
 import itertools
@@ -6,11 +6,13 @@ import json
 import re
 import subprocess
 import tempfile
+from functools import partial
 from pathlib import Path
 
+from ai_client import TokenBudgetExceeded
 from config import BASE_DIR, env
 from licensed_media import acquire_verified, SourceExhausted
-from media_pipeline import build_video_reel, render_editorial_photo, probe_video
+from media_pipeline import ReelSourceCache, build_video_reel, render_editorial_photo, probe_video
 from media_production import (CAT, REPORTS, checkpoint, dump, gate_assert, git_run,
     run_cli, forbidden_capture_request, resolve_photo_typography, resolve_video_typography,
     source_view, retry_stock_queries)
@@ -19,6 +21,7 @@ from operator_contract import text_gate_passed
 from qa_gate import audit_photo, audit_video
 from reel_control import shot_count
 from reel_scenario import edit_plan, scene_search, shot_scenes
+from reel_review import ChangeShots, ReviewUnavailable, repair_plan, review_sequence
 from stock_media import OWNER_REJECTED_SHA256
 
 
@@ -211,21 +214,31 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     attempted_hashes=set(excluded); attempted_refs=list(refs)
     limit=2 if kind=="video" else 3
     history = _recent_reels() if kind=="video" else []
+    review_enabled = kind == "video" and not rev and bool(env("OPENROUTER_API_KEY"))
+    source_cache = ReelSourceCache() if review_enabled else None
+    reviews = []
+    shot_queries: dict[str, str] = {}
+    revised_at = 0
     selected=None
     with tempfile.TemporaryDirectory(prefix="ys-manual-preview-") as tmp:
         work=Path(tmp)
-        for round_no in range(1 if rev else 3):
+        # Один резервный поиск, если первый полный набор нашли лишь на третьем круге.
+        for round_no in range(1 if rev else 3 + int(review_enabled)):
+            if round_no >= 3 and not reviews:
+                break
             checkpoint(runner)
             batch=work/f"batch-{round_no}"
+            scenes = None
             if rev:
                 try:
                     fresh,logs=restore(runner,rev,work,checkpoint),[]
                 except Exception as error:
                     raise RuntimeError("Не удалось подтвердить исходные клипы. Новый ролик не создавался.") from None
             else:
-                scenes = None
                 if kind == "video":
-                    queries, scenes = scene_search(shots, round_no, [c.scene_role for c in candidates])
+                    queries, scenes = scene_search(shots, round_no - revised_at,
+                                                  [c.scene_role for c in candidates],
+                                                  {s["query"] for s in searches if "query" in s})
                 else:
                     queries = retry_stock_queries(route["stock_queries"], round_no)
                 try:
@@ -237,6 +250,9 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     fresh,logs=exc.candidates,exc.searches
             searches.extend(logs)
             completed.update(r["provider"] for r in logs if r.get("completed"))
+            if review_enabled and scenes:
+                by_role = {scene["role"]: query for query, scene in scenes.items()}
+                shot_queries.update({c.sha256: by_role[c.scene_role] for c in fresh})
             for c in fresh:
                 attempted_hashes.add(c.sha256)
                 attempted_refs.extend([c.page_url,c.download_url])
@@ -274,6 +290,11 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                         tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     else:
                         edit=work/f"edit-{attempts}"
+                        review = None
+                        if review_enabled:
+                            matched = [{**s, "query": shot_queries[c.sha256]} for s, c in zip(shots, choice)]
+                            review = partial(review_sequence, runner.router, prompt, matched,
+                                             [c.sha256 for c in choice], reviews)
                         style = rev["style"] if rev else {}
                         profile=style.get("profile") if rev else style.get("profile") or ("literary" if len(title)<=20 else "diary")
                         portrait=any(re.search(r"(?i)\b(portrait|face|woman|man|selfie)\b",f"{c.title} {c.tags}") for c in choice)
@@ -282,6 +303,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             title_profile=profile,color_look=style.get("grade"),
                             text_position=style.get("y") if rev or not portrait else 62,text_ink=style.get("ink"),
                             edit_plan=None if rev else edit_plan(shots),
+                            review_shots=review, source_cache=source_cache,
                             locked_timeline=previous["editorial_timeline"] if rev else None,
                             size_factor=style.get("size_factor",1),exposure=style.get("exposure",0))
                         if rev:
@@ -291,6 +313,8 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             meta["template_feedback"]=rev["feedback"]
                         if not rev:
                             meta["scenes"] = route["scenes"]
+                        if reviews:
+                            meta["scene_reviews"] = reviews
                         meta["selection"]={"method":"locked_revision" if rev else "scene_queries","score":rank_score,
                             "candidate_count":len(candidates),"template":rev["template"] if rev else None,
                             "title":title,"subtitle":subtitle,"brand":brand,
@@ -317,6 +341,21 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             meta["art_signals"]={"measured":False,"flags":[]}
                         meta["history_weights"]=_weights(history)
                     selected=list(choice)
+                    break
+                except (ReviewUnavailable, TokenBudgetExceeded):
+                    raise
+                except ChangeShots as change:
+                    if attempts >= limit:
+                        raise RuntimeError("Не удалось подобрать связный видеоряд. Уточните сюжет и попробуйте снова.") from None
+                    checkpoint(runner)
+                    rejected = {choice[i].sha256 for i in change.indexes}
+                    if change.replan:
+                        roles = {shots[i]["role"] for i in change.indexes}
+                        repair_plan(runner.router, prompt, route, roles)
+                        revised_at = round_no + 1
+                        shots = shot_scenes(route["scenes"], count)
+                        rejected.update(c.sha256 for c in candidates if c.scene_role in roles)
+                    candidates = [c for c in candidates if c.sha256 not in rejected]
                     break
                 except Exception as exc:
                     path.unlink(missing_ok=True)

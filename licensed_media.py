@@ -198,8 +198,12 @@ def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = Fals
         tokens = set(re.findall(r"[a-z]+", text.lower()))
         return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in tokens}
 
+    def actions(tokens: set[str]) -> set[str]:
+        # Формы глагола в описании стока могут различаться, например poured и pouring.
+        return {re.sub(r"^([a-z]{3,})(?:ing|ed)$", r"\1", token) for token in tokens}
+
     description = words(f"{candidate.title} {candidate.description}")
-    if description & words(" ".join(scene["exclude"])):
+    if scene["exclude"] and actions(description) & actions(words(" ".join(scene["exclude"]))):
         return False
     if not scene["people"] and description & _PEOPLE:
         return False

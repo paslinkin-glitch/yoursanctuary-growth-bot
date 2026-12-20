@@ -14,6 +14,7 @@ class Scene(TypedDict):
     role: str
     cue: str
     query: str
+    fallback_query: str
     seconds_hint: int
     subjects: list[str]
     setting: list[str]
@@ -32,26 +33,26 @@ def edit_plan(shots: list[Scene]) -> list[dict[str, float]]:
     return [{"weight": weight, "start_fraction": 0.15} for weight in weights]
 
 
-def scene_search(shots: list[Scene], attempt: int, available: list[str]) -> tuple[list[str], dict[str, Scene]]:
+def scene_search(shots: list[Scene], attempt: int, available: list[str],
+                 searched: set[str] | None = None) -> tuple[list[str], dict[str, Scene]]:
     """Повторяем поиск для недостающих планов. Сохраняем связь запроса со сценой."""
     required = Counter(s["role"] for s in shots)
     missing = required - Counter(available)
     original = {s["query"]: s for s in shots}
     queries: list[str] = []
     scenes: dict[str, Scene] = {}
-    for index, (query, scene) in enumerate(original.items()):
+    for query, scene in original.items():
         count = (missing or required)[scene["role"]]
         if not count:
             continue
         if attempt:
             terms = scene["subjects"]
             context = scene["setting"] or [w for w in query.split() if w not in terms] or query.split()
-            for offset in range(len(terms)):
-                subject = terms[(index + attempt - 1 + offset) % len(terms)]
-                variant = f"{subject} {context[0]}"
-                if subject != context[0] and variant not in original and variant not in scenes:
-                    query = variant
-                    break
+            # Сначала пробуем синонимы, сохраняя обязательное условие съёмки.
+            variants = [scene.get("fallback_query", "")]
+            variants.extend(f"{subject} {word}" for word in context for subject in terms if subject != word)
+            used = set(original) | set(scenes) | (searched or set())
+            query = next((v for v in variants if v and v not in used), query)
         scenes[query] = scene
         queries.extend([query] * count)
     return queries, scenes
@@ -74,13 +75,18 @@ SYSTEM = """Ты режиссёр коротких вертикальных Reel
 Каждый query выполняется отдельно. В каждом повтори ключевой объект и важные условия,
 включая время суток. Варьируй действие, деталь или крупность. Самые важные слова ставь
 первыми. Используй короткую английскую фразу, отделяя слова пробелом.
-Крупность, стиль и работу камеры указывай только в cue. Не включай запрещённые объекты,
+В fallback_query дай всего два ключевых слова для более широкого поиска той же сцены:
+предмет и действие либо другую формулировку предмета, например tea mug для tea cup steam.
+Сохрани обязательные условия брифа, убери придуманные детали.
+В cue сначала опиши, кто что делает в кадре, затем крупность и движение камеры.
+В запросе не указывай работу камеры и стиль. Не включай запрещённые объекты,
 абстракции и отрицания в запросы. Каждый кадр должен существовать
 как отдельная стоковая съёмка. Распредели секунды по заданной длине, по умолчанию 12.
 Титр передаёт ощущение одной естественной короткой русской фразой, без длительности,
 пересказа задания и технических слов. Вторую строку оставляй пустой, если её не просили.
 Сток фильтруется по двум общим спискам английских слов. Для subjects подбери от 1 до 6 точных
-названий главного объекта и синонимов. Каждое слово само по себе должно
+названий главного объекта и синонимов. Если есть точный синоним, обязательно добавь его
+для повторного поиска, например sea и ocean. Каждое слово само по себе должно
 однозначно указывать на тему. Исключи абстракции, настроение, фон и свет из subjects.
 В setting укажи варианты одного явно требуемого условия света или сезона, общего для
 всего ролика. Если оно меняется или не задано, верни []. Для «сосны зимой» подходят
@@ -101,6 +107,8 @@ SCENE_SCHEMA = _object({
     "cue": {"type": "string", "pattern": "^[А-Яа-яЁё].+", "description": "Коротко по-русски опиши видимое действие и крупность."},
     "query": {"type": "string", "pattern": QUERY_PATTERN,
               "description": "Поиск на стоке. Предмет и конкретное действие или деталь через пробел. Без типа плана."},
+    "fallback_query": {"type": "string", "pattern": "^[a-z]+ [a-z]+$",
+                       "description": "Два ключевых слова для той же сцены."},
     "people": {"type": "boolean", "description": "Нужны ли люди в кадре по замыслу. Для чистого пейзажа false."},
     "seconds_hint": {"type": "integer", "minimum": 1, "maximum": 18,
                      "description": "Желаемая длительность сцены в секундах."},
@@ -127,6 +135,14 @@ def _words(words: Any) -> list[str]:
     return list(dict.fromkeys(words))
 
 
+def _search_phrase(raw: Any, role: str) -> str:
+    query = " ".join(raw.lower().split()) if isinstance(raw, str) else ""
+    if len(query) > 90 or len(query.split()) > 8 or not re.fullmatch(QUERY_PATTERN, query):
+        raise ValueError(f"Для {role} нужны 2–8 английских слов без пунктуации.")
+    terms = CAMERA_TERMS.sub("", query).split()
+    return " ".join(terms) if len(terms) >= 2 else query
+
+
 def _parse_plan(text: str, prompt: str) -> dict[str, Any]:
     data = json.loads(text)
     if not isinstance(data, dict) or data.keys() != SCHEMA["properties"].keys():
@@ -149,20 +165,16 @@ def _parse_plan(text: str, prompt: str) -> dict[str, Any]:
         row = data[role]
         if not isinstance(row, dict) or row.keys() != SCENE_SCHEMA["properties"].keys():
             raise ValueError(f"Заполни все поля сцены {role}.")
-        cue, query, seconds = row["cue"], row["query"], row["seconds_hint"]
+        cue, seconds = row["cue"], row["seconds_hint"]
         if not isinstance(cue, str) or not re.match(r"^[А-Яа-яЁё].+", cue) or type(seconds) is not int or not 1 <= seconds <= 18:
             raise ValueError(f"Для {role} нужны описание и целая длительность от 1 до 18.")
-        query = " ".join(query.lower().split()) if isinstance(query, str) else ""
-        if len(query) > 90 or len(query.split()) > 8 or not re.fullmatch(QUERY_PATTERN, query):
-            raise ValueError(f"Для {role} нужны 2–8 английских слов без пунктуации.")
-        terms = CAMERA_TERMS.sub("", query).split()
-        if len(terms) >= 2:
-            query = " ".join(terms)
+        query = _search_phrase(row["query"], role)
+        fallback = _search_phrase(row["fallback_query"], role)
         if type(row["people"]) is not bool:
             raise ValueError("Укажи, нужны ли люди в кадре.")
         required = set(subjects + setting + query.split())
         exclude = [word for word in _words(row["exclude"]) if word not in required]
-        scenes.append(Scene(role=role, cue=cue.strip(), query=query, seconds_hint=seconds,
+        scenes.append(Scene(role=role, cue=cue.strip(), query=query, fallback_query=fallback, seconds_hint=seconds,
                             subjects=subjects, setting=setting, exclude=exclude, people=row["people"]))
     queries = [scene["query"] for scene in scenes]
     if len(set(queries)) != len(queries):
@@ -171,18 +183,23 @@ def _parse_plan(text: str, prompt: str) -> dict[str, Any]:
             "aspect": "9:16", "complex": False, "needs_text_caption": True}
 
 
-def plan_reel(prompt: str, router: ModelRouter, signals: dict[str, Any], hint: str = "") -> dict[str, Any]:
+def plan_reel(prompt: str, router: ModelRouter, signals: dict[str, Any], hint: str = "",
+              *, revision: str = "") -> dict[str, Any]:
     """Один вызов маршрутизатора и одна повторная попытка при ошибке формата."""
     roles = "\n".join(f"{role} — {description}" for role, description in ROLES.items())
     system = load_contract().prompt(f"{SYSTEM}\n{roles}\n{hint}", "3")
     task = "Поручение владельца: " + prompt
+    if revision:
+        task += "\n" + revision
     if signals:
         task += "\nФактические сигналы Reels: " + json.dumps(signals, ensure_ascii=False)
     task += (
         "\nВерни три разных сцены. В query пиши обычные английские слова через пробел. "
         "Предпочтительны 2–4 слова. Никогда не склеивай слова. "
         'Для чая достаточно subjects=["tea"], запросы "tea leaves", "pouring tea", "tea cup". '
-        "В ending исключи завершённое действие из bridging через exclude, если действие сменилось. "
+        "Только если поручение явно задаёт последовательность разных действий, в ending исключи "
+        "завершённое действие из bridging через exclude. Не исключай продолжающееся действие "
+        "и обязательные детали поручения. "
         "Закат, рассвет, ночь, снег из поручения относятся к setting, не к subjects. "
         "Если их или других условий света и сезона нет, setting=[]. "
         "Оставь подзаголовок пустым, если его не заказали."
