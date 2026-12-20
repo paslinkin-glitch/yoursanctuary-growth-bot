@@ -439,7 +439,9 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             edit_plan=None if rev else edit_plan(shots),
                             source_cache=source_cache, locked_timeline=timeline,
                             cache_dir=work / "segments" if len(cuts) > 1 else None,
-                            size_factor=style.get("size_factor",1),exposure=style.get("exposure",0))
+                            size_factor=style.get("size_factor",1),exposure=style.get("exposure",0),
+                            preserve_color=bool(rev),
+                            previous_exposure=previous.get("selection",{}).get("exposure",0) if rev else 0)
                         if rev:
                             gate_assert(meta["cut_times"]==previous["cut_times"],"Изменились точки монтажа")
                             meta["parent_draft"]=parent["draft_id"]

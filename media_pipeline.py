@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
 from config import BASE_DIR
+from color_correction import adaptive_grade, color_stats, grade_photo
 from design_reference import REEL_STYLE_PATH
 
 FONTS_DIR = BASE_DIR / "assets" / "fonts"
@@ -226,7 +227,7 @@ def render_editorial_photo(
     subtitle: str = "",
     brand_line: str = "",
     crop_anchor: str = "center",
-    color_grade: str = "muted",
+    color_grade: str = "neutral",
     layout_revision: int = 0,
     layout_hints: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
@@ -246,13 +247,8 @@ def render_editorial_photo(
             raise RuntimeError(f"Исходное фото слишком маленькое: {orig_w}x{orig_h}")
         fitted = ImageOps.fit(im.convert("RGB"), (target_w, target_h), method=Image.Resampling.LANCZOS, centering=anchors[crop_anchor])
 
-    # Мягкая редакционная коррекция Quiet Luxury без перешарпа.
-    contrast,saturation,brightness=grades[color_grade]
-    mean_light=ImageStat.Stat(fitted.convert("L")).mean[0]
-    brightness=max(brightness,1.0) if mean_light<65 else min(brightness,1.0) if mean_light>195 else brightness
-    fitted = ImageEnhance.Contrast(fitted).enhance(contrast)
-    fitted = ImageEnhance.Color(fitted).enhance(saturation)
-    fitted = ImageEnhance.Brightness(fitted).enhance(brightness)
+    # Индивидуальная коррекция фактического кадра; профиль — только подсказка.
+    fitted, color_recipe = grade_photo(fitted, grades[color_grade])
 
     clean_title = (title or "").strip()
     clean_sub = (subtitle or "").strip()
@@ -327,7 +323,7 @@ def render_editorial_photo(
         "width": target_w,
         "height": target_h,
         "title_bbox_pct": _bbox_pct(text_boxes,target_w,target_h),
-        "crop_anchor":crop_anchor,"color_grade":color_grade,"type_layout":layout_name,"authored_title":clean_title,
+        "crop_anchor":crop_anchor,"color_grade":color_grade,"color_correction":color_recipe,"type_layout":layout_name,"authored_title":clean_title,
         "authored_subtitle":clean_sub,"authored_brand":clean_brand,"layout_revision":layout_revision,
         "text_boxes_px":[list(b) for b in text_boxes],"text_contrast_p10":contrast_scores,
         "source_width": orig_w,
@@ -572,16 +568,13 @@ def black_intervals(path, *, source=False, duration=None, look=None, start=0.0):
     """Decode real frames, flag near-black full screens, never interpret lighting as a story.
 
     98% of the image below the normalized 5% luminance threshold; minimum
-    interval zero. The source scan uses the output crop and grade before analysis.
+    interval zero. The source scan uses the output crop before adaptive grading;
+    the final export is separately decoded and checked for black intervals.
     """
     limit=float(duration or probe_video(path)["duration"])
     if source:limit=min(limit,60.0)
-    grade,_=_reel_look(look)
-    eq=(f"eq=contrast={grade[0]}:saturation={grade[1]}:brightness={grade[2]},"
-        if grade is not None else "")
     vf=("fps=30,scale=90:160:force_original_aspect_ratio=increase:force_divisible_by=2,"
-        "crop=90:160,"+eq
-        if source else "scale=90:160,")+ "blackdetect=d=0:pix_th=0.05:pic_th=0.98"
+        "crop=90:160," if source else "scale=90:160,")+ "blackdetect=d=0:pix_th=0.05:pic_th=0.98"
     seek = ["-ss", f"{start:.6f}"] if start else []
     p=subprocess.run(["ffmpeg","-nostdin","-v","info","-xerror",*seek,"-i",str(path),"-t",f"{limit:.6f}",
                       "-map","0:v:0","-an","-vf",vf,"-f","null","-"],capture_output=True,text=True,timeout=100)
@@ -775,6 +768,8 @@ def build_video_reel(
     color_look=None,
     text_position=None,
     text_ink=None,
+    preserve_color=False,
+    previous_exposure=0.0,
 ) -> Dict[str, Any]:
     """Монтирует вертикальный 1080x1920 30fps H.264 без аудиопотока (OPERATOR §4–5)."""
     if not clip_paths:
@@ -805,22 +800,35 @@ def build_video_reel(
     boundaries: List[float] = []
     cache_hits = 0
 
-    contrast,saturation,brightness = grade if grade is not None else (1.0,1.0,0.0)
+    previous_light = None
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
         seg_len = timeline[idx]["duration"]
-        # Match nearby exposures gently, preserving deliberate night/day differences.
-        if locked_timeline is not None and "mean_luma" in timeline[idx]:
-            light = timeline[idx]["mean_luma"]
+        row = timeline[idx]
+        if preserve_color and "brightness" in row:
+            # Preserve existing edits unless the owner requested exposure changes.
+            prior = row.get("color_correction", {})
+            contrast = float(prior.get("contrast", grade[0] if grade is not None else 1.0))
+            saturation = float(prior.get("saturation", grade[1] if grade is not None else 1.0))
+            shift = float(row["brightness"]) - float(previous_exposure) + exposure
+            light = float(row.get("mean_luma", 0))
+            recipe = {**prior, "policy": prior.get("policy", "preserved-legacy"),
+                      "contrast": contrast, "saturation": saturation}
+        elif grade is None:
+            contrast, saturation, shift = 1.0, 1.0, exposure
+            light = float(row.get("mean_luma", 0))
+            recipe = {"policy": "original", "contrast": contrast, "saturation": saturation}
         else:
-            raw_luma=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-ss",str(timeline[idx]["start"]),
-                "-t",str(seg_len),"-i",str(clip_path),"-an","-vf","fps=2,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
-                "-f","rawvideo","-"],timeout=45)
-            if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
-            light=sum(raw_luma)/len(raw_luma)
-        if not idx:anchor_light=light
-        shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None else 0.0
-        shift+=exposure
-        timeline[idx].update(mean_luma=round(light,1),brightness=round(shift,4))
+            strip, _ = sources.sample(clip_path, row["start"], seg_len)
+            stats = color_stats(strip)
+            contrast, saturation, shift = adaptive_grade(stats, grade, previous=previous_light)
+            shift += exposure
+            light = stats["mean"] * 255
+            previous_light = stats["mean"]
+            recipe = {"policy": "adaptive-v1", "source": {k: round(v, 4) for k, v in stats.items()},
+                      "contrast": contrast, "saturation": saturation}
+        shift = round(shift, 4)
+        recipe["brightness"] = shift
+        row.update(mean_luma=round(light, 1), brightness=shift, color_correction=recipe)
         # A byte-identical render recipe has the same segment; reuse it across
         # a title-only or one-shot repair instead of re-encoding every clip.
         seg_key = hashlib.sha256(json.dumps({
@@ -830,13 +838,13 @@ def build_video_reel(
             "duration": round(seg_len, 6),
             "width": REEL_W, "height": REEL_H, "fps": 30,
             "start_pts": 0, "rate": rate, "preset": "veryfast",
-            "grade": list(grade) if grade is not None else None,
+            "grade": [contrast, saturation, shift],
             "look": look_name, "brightness": round(shift, 4),
         }, sort_keys=True).encode()).hexdigest()
         seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
             REEL_CROP + ",setpts=PTS-STARTPTS,fps=30,"
-            + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None or exposure else "")
+            + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if (contrast, saturation, shift) != (1.0, 1.0, 0.0) else "")
             + "format=yuv420p"
         )
         if cache and seg_path.is_file():
@@ -977,6 +985,7 @@ def build_video_reel(
         "title_start": t_start if with_title else None,
         "render_cache": {"segment_hits": cache_hits, "merged_hit": merged_hit},
         "style_recipe": {"look": look_name, "grade": list(grade) if grade is not None else None,
+                          "color_policy": "preserved" if preserve_color else ("original" if grade is None else "adaptive-v1"),
                          "title_profile": profile["name"] if profile else None,
                          "font": FONTS[profile["font_key"]] if profile else FONTS["action"],
                          "text_position": text_position, "text_ink": text_ink},
@@ -1001,13 +1010,24 @@ def reel_plan_preview(
     out.mkdir(parents=True, exist_ok=True)
     frames = []
     grade,look_name=_reel_look(color_look)
+    previous_light = None
+    preview_grades = []
     for index, raw_clip in enumerate(clip_paths):
         meta = probe_video(raw_clip)
         fraction = float(plan[index].get("start_fraction", .15)) if plan else .15
         usable = max(.2, meta["duration"] - 1.2)
         at = max(.15, min(meta["duration"] - .15, .15 + fraction * usable))
         dest = out / f"plan-shot-{index + 1}.jpg"
-        contrast, saturation, brightness = grade if grade is not None else (1.0,1.0,0.0)
+        if grade is None:
+            contrast, saturation, brightness = 1.0, 1.0, 0.0
+        else:
+            sample_start = min(at, max(0.0, meta["duration"] - 1.0))
+            sample_duration = min(1.0, meta["duration"] - sample_start)
+            strip, _ = sample_reel_shot(Path(raw_clip), sample_start, sample_duration)
+            stats = color_stats(strip)
+            contrast, saturation, brightness = adaptive_grade(stats, grade, previous=previous_light)
+            previous_light = stats["mean"]
+        preview_grades.append([contrast, saturation, brightness])
         _run_ffmpeg([
             "-ss", f"{at:.3f}", "-i", str(raw_clip), "-frames:v", "1",
             "-vf", (
@@ -1054,6 +1074,7 @@ def reel_plan_preview(
     profile = _reel_profile(title_profile)
     return {"storyboard": str(storyboard), "title": str(title_preview) if title_preview else None, "frames": [str(x) for x in frames],
             "style_recipe": {"look": look_name, "grade": list(grade) if grade is not None else None,
+                              "color_policy": "original" if grade is None else "adaptive-v1", "preview_grades": preview_grades,
                              "title_profile": profile["name"] if profile else None,
                              "font": FONTS[profile["font_key"]] if profile else FONTS["action"],
                              "text_position": text_position, "text_ink": text_ink}}
