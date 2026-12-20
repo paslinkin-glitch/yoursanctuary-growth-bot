@@ -1,0 +1,93 @@
+{
+  "update_id": 318525880,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Ролик №318525880 не получился.\nОстановился: технический сбой.\nПопробовал: поисковых циклов 0, планов 0, сборок 0.\nПричина: Не удалось проверить сцены ролика. Попробуйте ещё раз позже..\nНужно проверить техническую ошибку и повторить запуск.",
+  "tokens_used": 10304,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5164,
+      "completion_tokens": 294,
+      "total_tokens": 5458,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1636,
+      "completion_tokens": 45,
+      "total_tokens": 1681,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1434,
+      "completion_tokens": 35,
+      "total_tokens": 1469,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "rewrite",
+      "estimated": false,
+      "stage": "rewrite",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1625,
+      "completion_tokens": 71,
+      "total_tokens": 1696,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 5458,
+    "draft": 1681,
+    "rewrite": 1469,
+    "qa_text": 1696
+  },
+  "run_tokens_used": 10304,
+  "token_budget": 80000,
+  "remaining_run_tokens": 69696,
+  "daily_tokens_used": 100691,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 199309,
+  "kind": "video",
+  "blocker": {
+    "uid": 318525880,
+    "stop_reason": "technical",
+    "reason": "Не удалось проверить сцены ролика. Попробуйте ещё раз позже.",
+    "mode": "story",
+    "limits": {
+      "search_rounds": 3,
+      "assembly_attempts": 2
+    },
+    "attempts": {
+      "search_rounds": 0,
+      "plan_attempts": 0,
+      "assembly_attempts": 0,
+      "inspected": 0,
+      "usable": 0,
+      "queries": []
+    },
+    "plan_rejections": [],
+    "recovery": [],
+    "rejected": [],
+    "title_required": true,
+    "owner_message": "Ролик №318525880 не получился.\nОстановился: технический сбой.\nПопробовал: поисковых циклов 0, планов 0, сборок 0.\nПричина: Не удалось проверить сцены ролика. Попробуйте ещё раз позже..\nНужно проверить техническую ошибку и повторить запуск."
+  },
+  "causes": [
+    "story",
+    "source"
+  ]
+}
