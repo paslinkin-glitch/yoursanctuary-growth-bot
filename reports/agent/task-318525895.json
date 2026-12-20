@@ -1,0 +1,396 @@
+{
+  "update_id": 318525895,
+  "draft_id": "d318525895_788a3027",
+  "prompt": "Сделай атмосферный Reels на 12 секунд, 3 плана. Утренний туман над рекой. Индивидуальная цветокоррекция. Без шаблонов и титров.",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "concept": "Плавное пробуждение природы в утреннем тумане над рекой, передача атмосферы через свет и движение воды",
+    "visual_title": "",
+    "visual_subtitle": "",
+    "brand_connection": "атмосферный видеоряд для Reels проекта Твое пространство",
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Туман медленно поднимается над рекой, легкое движение воды и отражение света",
+        "query": "morning fog river water reflection slow movement",
+        "fallback_query": "fog river",
+        "seconds_hint": 4,
+        "subjects": [
+          "fog",
+          "mist"
+        ],
+        "context": [
+          "river",
+          "stream"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "bridging",
+        "cue": "Легкий ветер колышет траву на берегу, туман слегка рассеивается",
+        "query": "grass moving wind fog dissipating riverbank",
+        "fallback_query": "grass wind",
+        "seconds_hint": 4,
+        "subjects": [
+          "grass",
+          "plants"
+        ],
+        "context": [
+          "riverbank",
+          "shore"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "ending",
+        "cue": "Вода реки становится яснее, туман почти исчез, свет усиливается",
+        "query": "river water morning",
+        "fallback_query": "river water",
+        "seconds_hint": 4,
+        "subjects": [
+          "river",
+          "stream"
+        ],
+        "context": [
+          "morning",
+          "dawn"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      }
+    ],
+    "stock_queries": [
+      "morning fog river water reflection slow movement",
+      "grass moving wind fog dissipating riverbank",
+      "river water morning"
+    ],
+    "kind": "video",
+    "aspect": "9:16",
+    "complex": false,
+    "needs_text_caption": true,
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T21:20:46.071060+00:00"
+    }
+  },
+  "tokens_used": 13221,
+  "run_tokens_used": 13221,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 5620,
+    "draft": 3182,
+    "qa_text": 1747,
+    "reel_review": 2672
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5304,
+      "completion_tokens": 316,
+      "total_tokens": 5620,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1694,
+      "completion_tokens": 34,
+      "total_tokens": 1728,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1672,
+      "completion_tokens": 75,
+      "total_tokens": 1747,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1421,
+      "completion_tokens": 33,
+      "total_tokens": 1454,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2672,
+      "completion_tokens": 0,
+      "total_tokens": 2672,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    }
+  ],
+  "operator_manifest_sha256": "f59ca72108d64f14753a337ddc422931d2ebc56c7c578629ab38142b3c37e364",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 138
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1747,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 11818835
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 11818835,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-rym9hyzb/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          31,
+          104,
+          231
+        ],
+        "edge_energy": 18.92,
+        "bytes": 444817
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "707d4ed74117bbd70518aaa0a44fbbd2f4404f6cea190b3faeda4e6d0f22d629",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-168742/",
+      "license": "Pixabay Content License",
+      "author": "KIMDAEJEUNG",
+      "sha256": "e60726e2953f8f3a1d57d6e52e2194bed5908f4d16d9c352fe277d39f216a568"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-91392/",
+      "license": "Pixabay Content License",
+      "author": "KIMDAEJEUNG",
+      "sha256": "4c87be713a856344f0899eae3e97371f06e72e6c501272cbb6f5762c54a4699b"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-227657/",
+      "license": "Pixabay Content License",
+      "author": "u_sfwugbo6o3",
+      "sha256": "22675e4d37fcbb87b275d106aa5f555b3c5e3581a9ede5421fe5b9cdea99edd9"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "morning fog river water reflection slow movement",
+      "search_url": "https://pixabay.com/videos/search/?q=morning+fog+river+water+reflection+slow+movement",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-168742/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e60726e2953f8f3a1d57d6e52e2194bed5908f4d16d9c352fe277d39f216a568"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 3
+    },
+    {
+      "provider": "pixabay",
+      "query": "grass moving wind fog dissipating riverbank",
+      "search_url": "https://pixabay.com/videos/search/?q=grass+moving+wind+fog+dissipating+riverbank",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-91392/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4c87be713a856344f0899eae3e97371f06e72e6c501272cbb6f5762c54a4699b"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 3
+    },
+    {
+      "provider": "coverr",
+      "query": "river water clear fog lifting morning light",
+      "search_url": "https://coverr.co/s?q=river+water+clear+fog+lifting+morning+light",
+      "completed": true,
+      "observation": "Official API returned 22 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "river water clear fog lifting morning light",
+      "search_url": "https://pixabay.com/videos/search/?q=river+water+clear+fog+lifting+morning+light",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "river water morning",
+      "search_url": "https://pixabay.com/videos/search/?q=river+water+morning",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-168742/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-227657/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "22675e4d37fcbb87b275d106aa5f555b3c5e3581a9ede5421fe5b9cdea99edd9"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 15
+    }
+  ],
+  "telegram_message_id": 536
+}
