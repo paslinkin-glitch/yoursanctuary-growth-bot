@@ -1,0 +1,360 @@
+{
+  "update_id": 318525883,
+  "draft_id": "d318525883_71047b35",
+  "prompt": "Сделай рилс на 10 секунд, 3 плана. Сначала кофейные зёрна, затем кофе наливают в чашку, в конце чашка с паром. Без титров",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "concept": "A simple coffee ritual showing transformation from raw beans to a steaming cup, evoking warmth and calm.",
+    "visual_title": "Кофе в деталях",
+    "visual_subtitle": "От зерен до чашки с паром",
+    "brand_connection": "Связь с продуктом через показ процесса приготовления кофе.",
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Крупный план кофейных зерен, естественное освещение, текстура и цвет зерен.",
+        "query": "coffee beans natural light texture",
+        "fallback_query": "coffee beans",
+        "seconds_hint": 3,
+        "subjects": [
+          "coffee",
+          "beans"
+        ],
+        "context": [
+          "closeup",
+          "macro"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "bridging",
+        "cue": "Наливание свежесваренного кофе в чашку, вид сбоку, капли и поток жидкости.",
+        "query": "pouring coffee cup side view fresh",
+        "fallback_query": "coffee pouring",
+        "seconds_hint": 4,
+        "subjects": [
+          "coffee",
+          "liquid"
+        ],
+        "context": [
+          "pouring",
+          "filling"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "ending",
+        "cue": "Чашка с паром на столе, пар поднимается, мягкий свет, спокойная атмосфера.",
+        "query": "steaming coffee cup table soft light",
+        "fallback_query": "coffee cup",
+        "seconds_hint": 3,
+        "subjects": [
+          "cup",
+          "mug"
+        ],
+        "context": [
+          "steaming",
+          "hot"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      }
+    ],
+    "stock_queries": [
+      "coffee beans natural light texture",
+      "pouring coffee cup side view fresh",
+      "steaming coffee cup table soft light"
+    ],
+    "kind": "video",
+    "aspect": "9:16",
+    "complex": false,
+    "needs_text_caption": true,
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T19:28:50.551057+00:00"
+    }
+  },
+  "tokens_used": 11486,
+  "run_tokens_used": 11486,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 5522,
+    "draft": 1726,
+    "qa_text": 1703,
+    "reel_review": 2535
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5203,
+      "completion_tokens": 319,
+      "total_tokens": 5522,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1675,
+      "completion_tokens": 51,
+      "total_tokens": 1726,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1680,
+      "completion_tokens": 23,
+      "total_tokens": 1703,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2535,
+      "completion_tokens": 0,
+      "total_tokens": 2535,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 193
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1703,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 4281525
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 4281525,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-hhhaz63h/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          2,
+          25,
+          154
+        ],
+        "edge_energy": 3.66,
+        "bytes": 203497
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "49a07079a6ef162f4f506dd4c5fda6d9ee0d9521cebb6dd10e0a225d2786b50f",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-40166/",
+      "license": "Pixabay Content License",
+      "author": "gziku",
+      "sha256": "e31a39ede1a78f381fef4f128ba69ed89397d3db2d6fb0c392ee7b2d6a793e3d"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-31673/",
+      "license": "Pixabay Content License",
+      "author": "kelvinreislavras",
+      "sha256": "4353296a733fe0aeb0f493846f08efd3bc71f04f689da07dfd98d451a57a4966"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/a-transparent-cup-with-a-hot-beverage-nll4nxjtqo",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "d9cb7d6d3234ab5f3a409edc78037ad6a5f90dff3c0ec0f9791f269024ab3164"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "coffee beans natural light texture",
+      "search_url": "https://pixabay.com/videos/search/?q=coffee+beans+natural+light+texture",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-40166/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e31a39ede1a78f381fef4f128ba69ed89397d3db2d6fb0c392ee7b2d6a793e3d"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 15
+    },
+    {
+      "provider": "pixabay",
+      "query": "pouring coffee cup side view fresh",
+      "search_url": "https://pixabay.com/videos/search/?q=pouring+coffee+cup+side+view+fresh",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-31673/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4353296a733fe0aeb0f493846f08efd3bc71f04f689da07dfd98d451a57a4966"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 11
+    },
+    {
+      "provider": "coverr",
+      "query": "steaming coffee cup table soft light",
+      "search_url": "https://coverr.co/s?q=steaming+coffee+cup+table+soft+light",
+      "completed": true,
+      "observation": "Official API returned 11 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/a-transparent-cup-with-a-hot-beverage-nll4nxjtqo",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "d9cb7d6d3234ab5f3a409edc78037ad6a5f90dff3c0ec0f9791f269024ab3164"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 1
+    }
+  ],
+  "telegram_message_id": 511
+}
