@@ -1,0 +1,504 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "daa28c59fac2c67b3a74cee8c319ac103da64910a9892dfec3f61907072768d1",
+  "update_id": 318525877,
+  "draft_id": "d318525877_57dcae40",
+  "kind": "video",
+  "caption": "В зернах — начало утра, в чашке — тепло, что медленно раскрывается. Каждое движение — шаг к ясности, где простое становится важным.",
+  "technical_checks": {
+    "technical": {
+      "ok": true,
+      "failures": [],
+      "checks": [
+        {
+          "code": "FILE_PRESENT",
+          "ok": true,
+          "value": null
+        },
+        {
+          "code": "SIZE_UNDER_50MB",
+          "ok": true,
+          "value": 5895239
+        },
+        {
+          "code": "DURATION_IN_RANGE",
+          "ok": true,
+          "value": 10.0
+        },
+        {
+          "code": "WIDTH_1080",
+          "ok": true,
+          "value": 1080
+        },
+        {
+          "code": "HEIGHT_1920",
+          "ok": true,
+          "value": 1920
+        },
+        {
+          "code": "FPS_30",
+          "ok": true,
+          "value": 30.0
+        },
+        {
+          "code": "CODEC_H264",
+          "ok": true,
+          "value": "h264"
+        },
+        {
+          "code": "PIX_FMT_YUV420P",
+          "ok": true,
+          "value": "yuv420p"
+        },
+        {
+          "code": "AUDIO_MODE_SILENT",
+          "ok": true,
+          "value": "silent"
+        },
+        {
+          "code": "FASTSTART",
+          "ok": true,
+          "value": true
+        },
+        {
+          "code": "DECODE_CLEAN",
+          "ok": true,
+          "value": 0
+        },
+        {
+          "code": "NO_BLACK_FRAMES",
+          "ok": true,
+          "value": []
+        },
+        {
+          "code": "NO_FROZEN_FRAMES",
+          "ok": true,
+          "value": []
+        }
+      ],
+      "metadata": {
+        "duration": 10.0,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30.0,
+        "video_codec": "h264",
+        "pix_fmt": "yuv420p",
+        "profile": "High",
+        "audio_codec": null,
+        "audio_sample_rate": 0,
+        "audio_channels": 0,
+        "bytes": 5895239,
+        "faststart": true,
+        "nb_frames": 300
+      }
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    },
+    "contact_sheet": {
+      "path": "/tmp/ys-manual-preview-xtqdrnvn/edit-1/qa_contact_sheet.jpg",
+      "width": 1080,
+      "height": 1920,
+      "luma_p10_p50_p90": [
+        38,
+        86,
+        166
+      ],
+      "edge_energy": 5.37,
+      "bytes": 251455
+    }
+  },
+  "editorial_direction": "",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525877_57dcae40.mp4",
+    "width": 1080,
+    "height": 1920,
+    "duration": 10.0,
+    "bytes": 5895239,
+    "sha256": "daa28c59fac2c67b3a74cee8c319ac103da64910a9892dfec3f61907072768d1",
+    "clips_used": 3,
+    "editorial_timeline": [
+      {
+        "start": 1.347,
+        "frames": 75,
+        "duration": 2.5,
+        "role": "hook",
+        "motion_adjustment_seconds": 0.0,
+        "source_clean_window": [
+          0.0,
+          11.583
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 95.9,
+        "brightness": 0.006
+      },
+      {
+        "start": 2.026,
+        "frames": 100,
+        "duration": 3.3333333333333335,
+        "role": "transition",
+        "source_clean_window": [
+          0.0,
+          16.938
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 120.4,
+        "brightness": -0.018
+      },
+      {
+        "start": 5.623,
+        "frames": 125,
+        "duration": 4.166666666666667,
+        "role": "resolution",
+        "source_clean_window": [
+          0.0,
+          41.75
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 93.0,
+        "brightness": 0.0089
+      }
+    ],
+    "continuity": {
+      "scan_seconds": 10.0,
+      "black_intervals": [],
+      "threshold_pct": 98,
+      "normalized_pixel_threshold": 0.05
+    },
+    "title_bbox_pct": null,
+    "cut_times": [
+      2.5,
+      5.833333
+    ],
+    "title_start": null,
+    "render_cache": {
+      "segment_hits": 0,
+      "merged_hit": false
+    },
+    "style_recipe": {
+      "look": "mist",
+      "grade": [
+        1.02,
+        0.95,
+        0.006
+      ],
+      "title_profile": "quiet",
+      "font": "Inter-Regular.ttf",
+      "text_position": 62,
+      "text_ink": "light"
+    },
+    "template_preferences": {},
+    "selection": {
+      "method": "template_and_sample_luma",
+      "score": 45.87,
+      "candidate_count": 4,
+      "template": "R02",
+      "title": "",
+      "subtitle": "",
+      "brand": "",
+      "size_factor": 1,
+      "exposure": 0,
+      "ordered_sha256": [
+        "2d98e1796625fb5c9588c408e971be52b1705f94151c270de66b3c50c02d76d1",
+        "57d6485ecda689f7ddceee2735af5d7ab73aa1f152032c954f714442e8ca1192",
+        "21acd00c5e8eee9887d18b7e1e2504665823d92e57a8e5f45f72f8f34de112f9"
+      ]
+    },
+    "art_signals": {
+      "measured": true,
+      "flags": [],
+      "max_cut_luma_delta": 20.81,
+      "end_dark_fraction": 0.131,
+      "end_motion": 0.781
+    },
+    "history_weights": {
+      "light_jump": 2,
+      "dark_end": 0,
+      "still_end": 0,
+      "portrait_overlap": 0
+    }
+  },
+  "searches": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "clouds passing ridge"
+    },
+    {
+      "provider": "mixkit",
+      "query": "clouds passing ridge",
+      "search_url": "https://mixkit.co/free-stock-video/clouds/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/blue-sky-with-clouds-moving-with-the-wind-26112/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "2d98e1796625fb5c9588c408e971be52b1705f94151c270de66b3c50c02d76d1"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "clouds passing ridge",
+      "search_url": "https://pixabay.com/videos/search/?q=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "clouds passing ridge",
+      "search_url": "https://coverr.co/s?q=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "clouds passing ridge",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "clouds passing ridge",
+      "search_url": "https://dareful.com/?s=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "clouds passing ridge"
+    },
+    {
+      "provider": "beachfront",
+      "query": "clouds passing ridge",
+      "search_url": "https://www.beachfrontbroll.com/search?q=clouds+passing+ridge",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "clouds passing ridge",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "fog lifting landscape",
+      "search_url": "https://coverr.co/s?q=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/a-settlement-in-the-mountains-sjg2gfyu0d",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "5b3259442f04468085052056a457ef891298656e3beeb91108774308b34e3ba6"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "fog lifting landscape",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "fog lifting landscape",
+      "search_url": "https://dareful.com/?s=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "fog lifting landscape"
+    },
+    {
+      "provider": "beachfront",
+      "query": "fog lifting landscape",
+      "search_url": "https://www.beachfrontbroll.com/search?q=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "fog lifting landscape",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "fog lifting landscape"
+    },
+    {
+      "provider": "mixkit",
+      "query": "fog lifting landscape",
+      "search_url": "https://mixkit.co/free-stock-video/fog/",
+      "completed": true,
+      "observation": "Official API returned 4 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "fog lifting landscape",
+      "search_url": "https://pixabay.com/videos/search/?q=fog+lifting+landscape",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "valley reveal slow drone"
+    },
+    {
+      "provider": "beachfront",
+      "query": "valley reveal slow drone",
+      "search_url": "https://www.beachfrontbroll.com/search?q=valley+reveal+slow+drone",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "valley reveal slow drone",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "897337bfc9c595c03ad13b88aae48e9663afdd2748f040c330d2798ee9cc0ae5"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "valley reveal slow drone"
+    },
+    {
+      "provider": "mixkit",
+      "query": "valley reveal slow drone",
+      "search_url": "https://mixkit.co/free-stock-video/valley/",
+      "completed": true,
+      "observation": "Official API returned 1 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/red-car-crossing-a-bridge-over-a-forested-valley-100334/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "21acd00c5e8eee9887d18b7e1e2504665823d92e57a8e5f45f72f8f34de112f9"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "valley reveal slow drone",
+      "search_url": "https://pixabay.com/videos/search/?q=valley+reveal+slow+drone",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-140028/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "57d6485ecda689f7ddceee2735af5d7ab73aa1f152032c954f714442e8ca1192"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "valley reveal slow drone",
+      "search_url": "https://coverr.co/s?q=valley+reveal+slow+drone",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "valley reveal slow drone",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=valley+reveal+slow+drone",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "valley reveal slow drone",
+      "search_url": "https://dareful.com/?s=valley+reveal+slow+drone",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/blue-sky-with-clouds-moving-with-the-wind-26112/",
+      "download_url": "https://assets.mixkit.co/videos/26112/26112-1080.mp4",
+      "license_url": "https://mixkit.co/license/#videoFree",
+      "license_name": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "2d98e1796625fb5c9588c408e971be52b1705f94151c270de66b3c50c02d76d1"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-140028/",
+      "download_url": "https://cdn.pixabay.com/video/2022/11/22/140028-774012785_medium.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "DesignScape",
+      "sha256": "57d6485ecda689f7ddceee2735af5d7ab73aa1f152032c954f714442e8ca1192"
+    },
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/red-car-crossing-a-bridge-over-a-forested-valley-100334/",
+      "download_url": "https://assets.mixkit.co/active_storage/video_items/100334/1723054727/100334-video-1080.mp4",
+      "license_url": "https://mixkit.co/license/#videoFree",
+      "license_name": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "21acd00c5e8eee9887d18b7e1e2504665823d92e57a8e5f45f72f8f34de112f9"
+    }
+  ]
+}
