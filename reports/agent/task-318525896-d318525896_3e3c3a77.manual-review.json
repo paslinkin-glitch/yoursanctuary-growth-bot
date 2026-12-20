@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -485,5 +485,11 @@
       "author": "Life-Of-Vids",
       "sha256": "c77d2674ca5d9357d0c373779e0b74d6479a188ce8bd1929416bd2a46616e4f4"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 539,
+    "sha256": "d1c7f6f29d7aa86f2d578c934c3b0e21f1ba09ec15b079e00a6101a3d57822c5",
+    "verified_bytes": 4908083,
+    "private_chat_verified": true
+  }
 }
