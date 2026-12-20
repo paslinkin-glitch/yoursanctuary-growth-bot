@@ -1,0 +1,472 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "707d4ed74117bbd70518aaa0a44fbbd2f4404f6cea190b3faeda4e6d0f22d629",
+  "update_id": 318525895,
+  "draft_id": "d318525895_788a3027",
+  "kind": "video",
+  "caption": "Река медленно раскрывает утро в легком тумане, где каждый вздох воздуха словно приглашает остановиться и просто быть рядом с этим началом.",
+  "technical_checks": {
+    "technical": {
+      "ok": true,
+      "failures": [],
+      "checks": [
+        {
+          "code": "FILE_PRESENT",
+          "ok": true,
+          "value": null
+        },
+        {
+          "code": "SIZE_UNDER_50MB",
+          "ok": true,
+          "value": 11818835
+        },
+        {
+          "code": "DURATION_IN_RANGE",
+          "ok": true,
+          "value": 12.0
+        },
+        {
+          "code": "WIDTH_1080",
+          "ok": true,
+          "value": 1080
+        },
+        {
+          "code": "HEIGHT_1920",
+          "ok": true,
+          "value": 1920
+        },
+        {
+          "code": "FPS_30",
+          "ok": true,
+          "value": 30.0
+        },
+        {
+          "code": "CODEC_H264",
+          "ok": true,
+          "value": "h264"
+        },
+        {
+          "code": "PIX_FMT_YUV420P",
+          "ok": true,
+          "value": "yuv420p"
+        },
+        {
+          "code": "AUDIO_MODE_SILENT",
+          "ok": true,
+          "value": "silent"
+        },
+        {
+          "code": "FASTSTART",
+          "ok": true,
+          "value": true
+        },
+        {
+          "code": "DECODE_CLEAN",
+          "ok": true,
+          "value": 0
+        },
+        {
+          "code": "NO_BLACK_FRAMES",
+          "ok": true,
+          "value": []
+        },
+        {
+          "code": "NO_FROZEN_FRAMES",
+          "ok": true,
+          "value": []
+        }
+      ],
+      "metadata": {
+        "duration": 12.0,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30.0,
+        "video_codec": "h264",
+        "pix_fmt": "yuv420p",
+        "profile": "High",
+        "audio_codec": null,
+        "audio_sample_rate": 0,
+        "audio_channels": 0,
+        "bytes": 11818835,
+        "faststart": true,
+        "nb_frames": 360
+      }
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    },
+    "contact_sheet": {
+      "path": "/tmp/ys-manual-preview-rym9hyzb/edit-1/qa_contact_sheet.jpg",
+      "width": 1080,
+      "height": 1920,
+      "luma_p10_p50_p90": [
+        31,
+        104,
+        231
+      ],
+      "edge_energy": 18.92,
+      "bytes": 444817
+    }
+  },
+  "editorial_direction": "",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525895_788a3027.mp4",
+    "width": 1080,
+    "height": 1920,
+    "duration": 12.0,
+    "bytes": 11818835,
+    "sha256": "707d4ed74117bbd70518aaa0a44fbbd2f4404f6cea190b3faeda4e6d0f22d629",
+    "clips_used": 3,
+    "editorial_timeline": [
+      {
+        "start": 4.986,
+        "frames": 120,
+        "duration": 4.0,
+        "role": "hook",
+        "source_clean_window": [
+          3.736,
+          10.236
+        ],
+        "source_black_intervals": [],
+        "motion_adjustment_seconds": 0.0,
+        "mean_luma": 213.7,
+        "brightness": -0.009,
+        "color_correction": {
+          "policy": "adaptive-v1",
+          "source": {
+            "mean": 0.8381,
+            "shadow": 0.2196,
+            "highlight": 1.0,
+            "saturation": 0.061
+          },
+          "contrast": 0.9733,
+          "saturation": 1.0,
+          "brightness": -0.009
+        }
+      },
+      {
+        "start": 8.385,
+        "frames": 120,
+        "duration": 4.0,
+        "role": "transition",
+        "source_clean_window": [
+          8.235,
+          12.535
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 104.2,
+        "brightness": 0.0,
+        "color_correction": {
+          "policy": "adaptive-v1",
+          "source": {
+            "mean": 0.4085,
+            "shadow": 0.0039,
+            "highlight": 0.7333,
+            "saturation": 0.4111
+          },
+          "contrast": 0.9778,
+          "saturation": 0.9618,
+          "brightness": 0.0
+        }
+      },
+      {
+        "start": 2.388,
+        "frames": 120,
+        "duration": 4.0,
+        "role": "resolution",
+        "source_clean_window": [
+          2.238,
+          6.538
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 138.0,
+        "brightness": 0,
+        "color_correction": {
+          "policy": "adaptive-v1",
+          "source": {
+            "mean": 0.5412,
+            "shadow": 0.0235,
+            "highlight": 0.9216,
+            "saturation": 0.0853
+          },
+          "contrast": 0.9628,
+          "saturation": 1.0,
+          "brightness": 0
+        }
+      }
+    ],
+    "continuity": {
+      "scan_seconds": 12.0,
+      "black_intervals": [],
+      "threshold_pct": 98,
+      "normalized_pixel_threshold": 0.05
+    },
+    "title_bbox_pct": [
+      27.3148,
+      56.7708,
+      45.0926,
+      11.0417
+    ],
+    "cut_times": [
+      4.0,
+      8.0
+    ],
+    "title_start": 0.0,
+    "render_cache": {
+      "segment_hits": 0,
+      "merged_hit": false
+    },
+    "style_recipe": {
+      "look": "mds",
+      "grade": [
+        1.04,
+        0.92,
+        -0.02
+      ],
+      "color_policy": "adaptive-v1",
+      "title_profile": "literary",
+      "font": "CormorantGaramond-Regular.ttf",
+      "text_position": null,
+      "text_ink": null
+    },
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Туман медленно поднимается над рекой, легкое движение воды и отражение света",
+        "query": "morning fog river water reflection slow movement",
+        "fallback_query": "fog river",
+        "seconds_hint": 4,
+        "subjects": [
+          "fog",
+          "mist"
+        ],
+        "context": [
+          "river",
+          "stream"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "bridging",
+        "cue": "Легкий ветер колышет траву на берегу, туман слегка рассеивается",
+        "query": "grass moving wind fog dissipating riverbank",
+        "fallback_query": "grass wind",
+        "seconds_hint": 4,
+        "subjects": [
+          "grass",
+          "plants"
+        ],
+        "context": [
+          "riverbank",
+          "shore"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "ending",
+        "cue": "Вода реки становится яснее, туман почти исчез, свет усиливается",
+        "query": "river water morning",
+        "fallback_query": "river water",
+        "seconds_hint": 4,
+        "subjects": [
+          "river",
+          "stream"
+        ],
+        "context": [
+          "morning",
+          "dawn"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      }
+    ],
+    "scene_reviews": [
+      {
+        "scores": {
+          "plan": 0.7690811697102884,
+          "story": 0.45798376568297544,
+          "query_1": 0.7663324152273138,
+          "shot_1": 0.6169589234379524,
+          "query_2": 0.710888102909796,
+          "shot_2": 0.5778521905000449,
+          "query_3": 0.5017956203224995,
+          "shot_3": 0.4913200250718515
+        },
+        "brief": "match",
+        "weakest_shot": 0.4913200250718515,
+        "outlier": 3,
+        "rejected": [],
+        "replan": false,
+        "model": "google/gemini-decision-2",
+        "attempt": 1,
+        "input_tokens": 2672,
+        "comparison": {},
+        "cost_usd": 0.0002672,
+        "seconds": 0.915,
+        "ordered_sha256": [
+          "e60726e2953f8f3a1d57d6e52e2194bed5908f4d16d9c352fe277d39f216a568",
+          "4c87be713a856344f0899eae3e97371f06e72e6c501272cbb6f5762c54a4699b",
+          "22675e4d37fcbb87b275d106aa5f555b3c5e3581a9ede5421fe5b9cdea99edd9"
+        ],
+        "queries": [
+          "morning fog river water reflection slow movement",
+          "grass moving wind fog dissipating riverbank",
+          "river water morning"
+        ]
+      }
+    ],
+    "selected_review": 1,
+    "manual_fallback": false,
+    "selection": {
+      "method": "scene_queries",
+      "score": null,
+      "candidate_count": 3,
+      "template": null,
+      "title": "Тишина просыпается",
+      "subtitle": "Утро в объятиях тумана",
+      "brand": "",
+      "size_factor": 1,
+      "exposure": 0,
+      "ordered_sha256": [
+        "e60726e2953f8f3a1d57d6e52e2194bed5908f4d16d9c352fe277d39f216a568",
+        "4c87be713a856344f0899eae3e97371f06e72e6c501272cbb6f5762c54a4699b",
+        "22675e4d37fcbb87b275d106aa5f555b3c5e3581a9ede5421fe5b9cdea99edd9"
+      ]
+    },
+    "art_signals": {
+      "measured": true,
+      "flags": [
+        "light_jump"
+      ],
+      "max_cut_luma_delta": 94.86,
+      "end_dark_fraction": 0.139,
+      "end_motion": 2.428
+    },
+    "history_weights": {
+      "light_jump": 0,
+      "dark_end": 0,
+      "still_end": 1,
+      "portrait_overlap": 0
+    }
+  },
+  "searches": [
+    {
+      "provider": "pixabay",
+      "query": "morning fog river water reflection slow movement",
+      "search_url": "https://pixabay.com/videos/search/?q=morning+fog+river+water+reflection+slow+movement",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-168742/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e60726e2953f8f3a1d57d6e52e2194bed5908f4d16d9c352fe277d39f216a568"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 3
+    },
+    {
+      "provider": "pixabay",
+      "query": "grass moving wind fog dissipating riverbank",
+      "search_url": "https://pixabay.com/videos/search/?q=grass+moving+wind+fog+dissipating+riverbank",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-91392/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4c87be713a856344f0899eae3e97371f06e72e6c501272cbb6f5762c54a4699b"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 3
+    },
+    {
+      "provider": "coverr",
+      "query": "river water clear fog lifting morning light",
+      "search_url": "https://coverr.co/s?q=river+water+clear+fog+lifting+morning+light",
+      "completed": true,
+      "observation": "Official API returned 22 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "river water clear fog lifting morning light",
+      "search_url": "https://pixabay.com/videos/search/?q=river+water+clear+fog+lifting+morning+light",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "river water morning",
+      "search_url": "https://pixabay.com/videos/search/?q=river+water+morning",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-168742/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-227657/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "22675e4d37fcbb87b275d106aa5f555b3c5e3581a9ede5421fe5b9cdea99edd9"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 15
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-168742/",
+      "download_url": "https://cdn.pixabay.com/video/2023/06/25/168742-839542549_medium.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "KIMDAEJEUNG",
+      "sha256": "e60726e2953f8f3a1d57d6e52e2194bed5908f4d16d9c352fe277d39f216a568"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-91392/",
+      "download_url": "https://cdn.pixabay.com/video/2021/10/08/91392-629589235_medium.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "KIMDAEJEUNG",
+      "sha256": "4c87be713a856344f0899eae3e97371f06e72e6c501272cbb6f5762c54a4699b"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-227657/",
+      "download_url": "https://cdn.pixabay.com/video/2024/08/21/227657_medium.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "u_sfwugbo6o3",
+      "sha256": "22675e4d37fcbb87b275d106aa5f555b3c5e3581a9ede5421fe5b9cdea99edd9"
+    }
+  ]
+}
