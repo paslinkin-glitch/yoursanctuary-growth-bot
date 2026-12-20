@@ -1,0 +1,81 @@
+{
+  "update_id": 318525882,
+  "status": "blocked",
+  "qa_passed": false,
+  "reason": "Ролик №318525882 не получился.\nОстановился: технический сбой.\nПопробовал: поисковых циклов 0, планов 0, сборок 0.\nПричина: Не удалось найти подходящие видео для всех сцен. Уточните сюжет или попробуйте позже..\nНужно проверить техническую ошибку и повторить запуск.",
+  "tokens_used": 8856,
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5173,
+      "completion_tokens": 316,
+      "total_tokens": 5489,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1655,
+      "completion_tokens": 28,
+      "total_tokens": 1683,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1619,
+      "completion_tokens": 65,
+      "total_tokens": 1684,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "stage_totals": {
+    "route": 5489,
+    "draft": 1683,
+    "qa_text": 1684
+  },
+  "run_tokens_used": 8856,
+  "token_budget": 80000,
+  "remaining_run_tokens": 71144,
+  "daily_tokens_used": 123396,
+  "daily_token_budget": 300000,
+  "remaining_daily_tokens": 176604,
+  "kind": "video",
+  "blocker": {
+    "uid": 318525882,
+    "stop_reason": "technical",
+    "reason": "Не удалось найти подходящие видео для всех сцен. Уточните сюжет или попробуйте позже.",
+    "mode": "story",
+    "limits": {
+      "search_rounds": 3,
+      "assembly_attempts": 2
+    },
+    "attempts": {
+      "search_rounds": 0,
+      "plan_attempts": 0,
+      "assembly_attempts": 0,
+      "inspected": 0,
+      "usable": 0,
+      "queries": []
+    },
+    "plan_rejections": [],
+    "recovery": [],
+    "rejected": [],
+    "title_required": true,
+    "owner_message": "Ролик №318525882 не получился.\nОстановился: технический сбой.\nПопробовал: поисковых циклов 0, планов 0, сборок 0.\nПричина: Не удалось найти подходящие видео для всех сцен. Уточните сюжет или попробуйте позже..\nНужно проверить техническую ошибку и повторить запуск."
+  },
+  "causes": [
+    "story",
+    "source"
+  ]
+}
