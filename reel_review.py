@@ -21,6 +21,8 @@ ENDPOINT = "https://openrouter.ai/api/v1/decisions"
 MIN_PLAN = 0.45
 MIN_STORY = 0.42
 MIN_SHOT = 0.35
+# Ниже середины между «чужой сюжет» и «тема близка» кадр не годится даже для черновика.
+MIN_DRAFT_SHOT = 0.5 / 3
 MIN_QUERY = 0.20
 STRONG_PLAN = 0.70
 MAX_REVIEWS = 2
@@ -32,15 +34,6 @@ class ReviewUnavailable(RuntimeError):
 
     def __init__(self):
         super().__init__("Не удалось проверить сцены ролика. Попробуйте ещё раз позже.")
-
-
-class ChangeShots(RuntimeError):
-    """Проверка отклонила конкретные планы до кодирования видео."""
-
-    def __init__(self, indexes: list[int], replan: bool):
-        super().__init__("Нужно уточнить сюжет или подобрать другие кадры.")
-        self.indexes = indexes
-        self.replan = replan
 
 
 def _score(instructions: str, *criteria: str) -> dict[str, Any]:
@@ -72,6 +65,17 @@ def _request(prompt: str, shots: Sequence[Scene], strips: Sequence[Image.Image],
                         "достаточно смены света, движения или планов одной темы.",
                         "Кадры не связаны", "Смена героев или повтор разрушает историю",
                         "Связная последовательность", "Ясный сюжет, ощущение и финал"),
+        "brief": {
+            "type": "choice",
+            "instructions": "Соблюдены ли буквальные визуальные требования исходного брифа во всём ролике? "
+                            "Игнорируй придуманный план, поисковые фразы, титры и звук. Каждое заказанное "
+                            "действие достаточно увидеть один раз, в заданном порядке. Вставки с деталями "
+                            "места допустимы без героя. Запреты действуют в каждом ряду. Смена актёров, "
+                            "слабый переход и настроение оцениваются только в story.",
+            "criteria": {"match": "Видна нужная тема, все заказанные действия показаны хотя бы раз, запреты соблюдены.",
+                         "conflict": "Другая тема, нарушен явный запрет или нужного действия нет во всём ролике.",
+                         "unclear": "Кадры неразборчивы, предмет или обязательное действие нельзя распознать."},
+        },
         "outlier": {
             "type": "choice",
             "instructions": "Какой ряд сильнее всего разрушает историю? Ищи смену героев, места, "
@@ -99,13 +103,17 @@ def _request(prompt: str, shots: Sequence[Scene], strips: Sequence[Image.Image],
         number = index + 1
         state.extend([
             f"Вариант Б вместо ряда {number}. Это замена, а не продолжение. "
-            "Во всех вопросах, кроме двух про Б, оцени только исходные пронумерованные ряды.",
+            "Во всех вопросах, кроме вопросов про Б, оцени только исходные пронумерованные ряды.",
             {"type": "image_url", "image_url": {"url": image_uri(strip), "detail": "low"}},
         ])
         questions["alt_shot"] = {
             **questions[f"shot_{number}"],
             "instructions": f"Оцени только Б для сцены {number}. Сверь действие, героя, сезон и запреты. "
                             "Не засчитывай повтор завершённого действия вместо результата.",
+        }
+        questions["alt_brief"] = {
+            **questions["brief"],
+            "instructions": f"Замени ряд {number} вариантом Б. " + questions["brief"]["instructions"],
         }
         questions["alt_story"] = {
             **questions["story"],
@@ -115,7 +123,8 @@ def _request(prompt: str, shots: Sequence[Scene], strips: Sequence[Image.Image],
     return {"model": MODEL, "state": state, "questions": questions}
 
 
-def rejected_shots(scores: dict[str, float], count: int, outlier: int | None = None) -> tuple[list[int], bool]:
+def rejected_shots(scores: dict[str, float], count: int, outlier: int | None = None,
+                   *, matches_brief: bool = True) -> tuple[list[int], bool]:
     """Плохой план требует нового сценария. При визуальной ошибке меняем только слабые клипы."""
     if scores["plan"] < MIN_PLAN:
         return list(range(count)), True
@@ -125,46 +134,47 @@ def rejected_shots(scores: dict[str, float], count: int, outlier: int | None = N
     if scores["plan"] >= STRONG_PLAN:
         weak_queries = {i for i in weak_queries if quality[i] >= MIN_SHOT}
     rejected = weak_queries | {i for i, value in enumerate(quality) if value < MIN_SHOT}
-    if not rejected and scores["story"] < MIN_STORY:
+    if not rejected and (not matches_brief or scores["story"] < MIN_STORY):
         rejected.add(outlier if outlier is not None else quality.index(min(quality)))
     return sorted(rejected), bool(weak_queries)
 
 
-def _verdict(answers: Any, questions: dict[str, Any]) -> tuple[dict[str, float], int | None]:
+def _verdict(answers: Any, questions: dict[str, Any]) -> tuple[dict[str, float], dict[str, str]]:
     if not isinstance(answers, dict):
         raise ReviewUnavailable
     scores = {}
-    outlier = None
+    choices = {}
     for name, spec in questions.items():
         answer = answers.get(name)
         if not isinstance(answer, dict) or answer.get("type") != spec["type"]:
             raise ReviewUnavailable
-        if name == "outlier":
+        if spec["type"] == "choice":
             choice = answer.get("choice")
             if not isinstance(choice, str) or choice not in spec["criteria"]:
                 raise ReviewUnavailable
-            if choice != "none":
-                outlier = int(choice.removeprefix("shot_")) - 1
+            choices[name] = choice
             continue
         value = answer.get("score")
         maximum = len(spec["criteria"]) - 1
         if type(value) not in (float, int) or not 0 <= value <= maximum:
             raise ReviewUnavailable
         scores[name] = value / maximum
-    return scores, outlier
+    return scores, choices
 
 
-def _prefer_alternative(scores: dict[str, float], count: int, index: int,
-                        outlier: int | None) -> bool:
-    """Сначала проверяем пороги обеих версий. При равенстве оставляем основной монтаж."""
-    revised = dict(scores, story=scores["alt_story"])
-    key = f"shot_{index + 1}"
-    revised[key] = scores["alt_shot"]
-    if rejected_shots(revised, count)[0]:
-        return False
-    if rejected_shots(scores, count, outlier)[0]:
-        return True
-    return (revised["story"], revised[key]) > (scores["story"], scores[key])
+def _assess(scores: dict[str, float], count: int, brief: str, outlier: int | None) -> dict[str, Any]:
+    matches = brief == "match"
+    rejected, replan = rejected_shots(scores, count, outlier, matches_brief=matches)
+    weakest = min(scores[f"shot_{i+1}"] for i in range(count))
+    eligible = matches and not replan and weakest >= MIN_DRAFT_SHOT
+    return {"scores": scores, "brief": brief, "eligible": eligible, "weakest_shot": weakest,
+            "outlier": outlier + 1 if outlier is not None else None,
+            "rejected": [i + 1 for i in rejected], "replan": replan}
+
+
+def review_rank(review: dict[str, Any]) -> tuple[bool, bool, float, float]:
+    """Сначала допуск и полное одобрение, затем связность и качество слабейшего плана."""
+    return (review["eligible"], not review["rejected"], review["scores"]["story"], review["weakest_shot"])
 
 
 def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
@@ -193,29 +203,31 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
         raise ReviewUnavailable
     router.tracker.record({"prompt_tokens": tokens, "completion_tokens": 0, "total_tokens": tokens},
                           model=MODEL, provider="openrouter", role="reel_review", attempt=attempt)
-    scores, outlier = _verdict(data.get("answers"), payload["questions"])
+    scores, choices = _verdict(data.get("answers"), payload["questions"])
+    outlier = choices["outlier"]
+    primary = _assess(scores, len(shots), choices["brief"],
+                      None if outlier == "none" else int(outlier.removeprefix("shot_")) - 1)
+    winner = primary
     comparison = {}
     if alternative is not None:
         index = alternative[0]
-        use_alt = _prefer_alternative(scores, len(shots), index, outlier)
         key = f"shot_{index + 1}"
-        comparison = {"shot": index + 1, "selected": use_alt,
-                      "primary_story": scores["story"], "primary_shot": scores[key]}
-        if use_alt:
-            scores["story"], scores[key] = scores["alt_story"], scores["alt_shot"]
-            outlier = None
-    rejected, replan = rejected_shots(scores, len(shots), outlier)
+        revised = {**scores, "story": scores["alt_story"], key: scores["alt_shot"]}
+        other = _assess(revised, len(shots), choices["alt_brief"], None)
+        if other["eligible"] and review_rank(other) > review_rank(primary):
+            winner = other
+        comparison = {"shot": index + 1, "selected": winner is other,
+                      "primary_story": scores["story"], "primary_shot": scores[key],
+                      "primary_brief": choices["brief"], "alternate_brief": choices["alt_brief"]}
     cost = usage.get("cost")
-    return {"model": MODEL, "scores": scores, "input_tokens": tokens, "comparison": comparison,
-            "outlier": outlier + 1 if outlier is not None else None,
-            "rejected": [i + 1 for i in rejected], "replan": replan,
+    return {**winner, "model": MODEL, "attempt": attempt, "input_tokens": tokens, "comparison": comparison,
             "cost_usd": cost if type(cost) in (int, float) and math.isfinite(cost) and cost >= 0 else None,
             "seconds": round(time.perf_counter() - started, 3)}
 
 
 def review_sequence(router: ModelRouter, prompt: str, shots: Sequence[Scene], hashes: list[str],
                     reviews: list[dict[str, Any]], strips: Sequence[Image.Image], *,
-                    alternative: tuple[int, str, Image.Image] | None = None) -> bool:
+                    alternative: tuple[int, str, Image.Image] | None = None) -> dict[str, Any]:
     """Проверка относится только к конкретному порядку исходников."""
     if len(reviews) >= MAX_REVIEWS:
         raise ReviewUnavailable
@@ -233,9 +245,7 @@ def review_sequence(router: ModelRouter, prompt: str, shots: Sequence[Scene], ha
     log.info("reel_review attempt=%d tokens=%d cost=%s seconds=%s rejected=%s replan=%s",
              len(reviews), result["input_tokens"], result["cost_usd"], result["seconds"],
              result["rejected"], result["replan"])
-    if result["rejected"]:
-        raise ChangeShots([i - 1 for i in result["rejected"]], result["replan"])
-    return use_alt
+    return result
 
 
 def repair_plan(router: ModelRouter, prompt: str, route: dict[str, Any], roles: set[str]) -> None:

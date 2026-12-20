@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from typing import Any, Sequence
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from operator_contract import text_gate_passed
 from qa_gate import audit_photo, audit_video
 from reel_control import shot_count
 from reel_scenario import Scene, edit_plan, scene_search
-from reel_review import ChangeShots, ReviewUnavailable, repair_plan, review_sequence
+from reel_review import MAX_REVIEWS, ReviewUnavailable, repair_plan, review_rank, review_sequence
 from stock_media import OWNER_REJECTED_SHA256, StockCandidate
 
 
@@ -160,10 +161,18 @@ def _rank_reels(candidates, shots, seconds, work, prompt, history=()):
         if sum(max(0,c.duration-.12) for c in clips) >= seconds:
             yield clips, round(score,2) if score is not None else None
 
+@dataclass(frozen=True)
+class ReviewedCut:
+    """Проверенный порядок клипов и точные границы вырезок до экспорта."""
+    clips: list[StockCandidate]
+    timeline: list[dict[str, Any]]
+    review: dict[str, Any]
+
+
 def _review_cut(router: ModelRouter, prompt: str, shots: list[Scene], seconds: float,
                 choice: Sequence[StockCandidate], reserve: StockCandidate | None,
                 sources: ReelSourceCache, reviews: list[dict[str, Any]],
-                ) -> tuple[list[StockCandidate], list[dict[str, Any]]]:
+                ) -> ReviewedCut:
     """Отбираем замену до кодирования. Проверяем и монтируем одни и те же отрезки."""
     chosen = list(choice)
     plan = edit_plan(shots)
@@ -186,14 +195,14 @@ def _review_cut(router: ModelRouter, prompt: str, shots: list[Scene], seconds: f
         except (VideoContinuityError, OSError, subprocess.SubprocessError):
             # Неисправный резерв не препятствует проверке основной версии.
             pass
-    use_alt = review_sequence(router, prompt, shots, [c.sha256 for c in chosen],
-                              reviews, strips, alternative=alternative)
-    if use_alt and reserve and alternative:
+    review = review_sequence(router, prompt, shots, [c.sha256 for c in chosen],
+                             reviews, strips, alternative=alternative)
+    if review["comparison"].get("selected") and reserve and alternative:
         chosen[index] = reserve
         timeline[index] = other
-    gate_assert([c.sha256 for c in chosen] == reviews[-1]["ordered_sha256"],
+    gate_assert([c.sha256 for c in chosen] == review["ordered_sha256"],
                 "Не удалось подтвердить выбранную последовательность кадров")
-    return chosen, timeline
+    return ReviewedCut(chosen, timeline, review)
 
 
 def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_qa,
@@ -260,6 +269,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
     review_enabled = kind == "video" and not rev and bool(env("OPENROUTER_API_KEY"))
     source_cache = ReelSourceCache() if review_enabled else None
     reviews = []
+    reviewed: list[ReviewedCut] = []
     shot_queries: dict[str, str] = {}
     revised_at = 0
     selected=None
@@ -324,13 +334,51 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                 choices = _rank_reels(candidates, shots, seconds, work, prompt, history)
             else:
                 choices = ((pair, None) for pair in itertools.combinations(candidates, count))
-            for choice,rank_score in choices:
-                key=tuple(sorted(c.sha256 for c in choice))
-                if key in tried:continue
-                if kind=="video" and sum(max(0,c.duration-.12) for c in choice)<seconds:
+            if review_enabled:
+                ranked = next(choices, None)
+                if ranked is not None:
+                    choice, _ = ranked
+                    checkpoint(runner)
+                    matched = [{**s, "query": shot_queries[c.sha256]} for s, c in zip(shots, choice)]
+                    reserve = next((c for c in fresh if c in candidates and c not in choice), None) if compare else None
+                    try:
+                        current = _review_cut(runner.router, prompt, matched, seconds, choice,
+                                              reserve, source_cache, reviews)
+                    except (ReviewUnavailable, TokenBudgetExceeded):
+                        raise
+                    except (OSError, subprocess.SubprocessError, RuntimeError):
+                        raise RuntimeError("Не удалось обработать видео. Попробуйте ещё раз позже.") from None
+                    attempts = len(reviews)
+                    review = current.review
+                    if review["eligible"]:
+                        reviewed.append(current)
+                    if review["rejected"] and attempts < MAX_REVIEWS:
+                        checkpoint(runner)
+                        roles = {shots[i - 1]["role"] for i in review["rejected"]}
+                        if review["replan"]:
+                            repair_plan(runner.router, prompt, route, roles)
+                            revised_at = round_no + 1
+                            shots = route["scenes"]
+                        candidates = [c for c in candidates if c.scene_role not in roles]
+                        continue
+                elif round_no < 3:
                     continue
-                if attempts>=limit:break
-                tried.add(key);attempts+=1
+                if not reviewed:
+                    raise RuntimeError("Не удалось подобрать связный видеоряд. Уточните сюжет и попробуйте снова.")
+                # До следующего варианта доходим только при техническом браке предыдущего.
+                reviewed.sort(key=lambda cut: review_rank(cut.review), reverse=True)
+                exports = ((cut.clips, None, cut) for cut in reviewed)
+            else:
+                exports = ((clips, score, None) for clips, score in choices)
+
+            for choice, rank_score, cut in exports:
+                if cut is None:
+                    key=tuple(sorted(c.sha256 for c in choice))
+                    if key in tried:continue
+                    if kind=="video" and sum(max(0,c.duration-.12) for c in choice)<seconds:
+                        continue
+                    if attempts>=limit:break
+                    tried.add(key);attempts+=1
                 checkpoint(runner)
                 try:
                     if kind=="photo":
@@ -339,15 +387,10 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                                                    subtitle=subtitle,brand_line=brand)
                         tech=audit_photo(path,prompt,caption,None,expected_size=size,used_hashes=excluded)
                     else:
-                        edit=work/f"edit-{attempts}"
+                        edit = work / f"edit-{cut.review['attempt'] if cut else attempts}"
                         timeline = previous["editorial_timeline"] if rev else None
-                        if review_enabled:
-                            matched = [{**s, "query": shot_queries[c.sha256]} for s, c in zip(shots, choice)]
-                            reserve = next((c for c in fresh if c in candidates and c not in choice), None) if compare else None
-                            choice, timeline = _review_cut(runner.router, prompt, matched, seconds, choice,
-                                                           reserve, source_cache, reviews)
-                            if reviews[-1]["comparison"].get("selected"):
-                                rank_score = None
+                        if cut is not None:
+                            timeline = cut.timeline
                         style = rev["style"] if rev else {}
                         profile=style.get("profile") if rev else style.get("profile") or ("literary" if len(title)<=20 else "diary")
                         portrait=any(re.search(r"(?i)\b(portrait|face|woman|man|selfie)\b",f"{c.title} {c.tags}") for c in choice)
@@ -357,6 +400,7 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             text_position=style.get("y") if rev or not portrait else 62,text_ink=style.get("ink"),
                             edit_plan=None if rev else edit_plan(shots),
                             source_cache=source_cache, locked_timeline=timeline,
+                            cache_dir=work / "segments" if len(reviewed) > 1 else None,
                             size_factor=style.get("size_factor",1),exposure=style.get("exposure",0))
                         if rev:
                             gate_assert(meta["cut_times"]==previous["cut_times"],"Изменились точки монтажа")
@@ -365,8 +409,10 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                             meta["template_feedback"]=rev["feedback"]
                         if not rev:
                             meta["scenes"] = route["scenes"]
-                        if reviews:
+                        if cut is not None:
                             meta["scene_reviews"] = reviews
+                            meta["selected_review"] = cut.review["attempt"]
+                            meta["manual_fallback"] = bool(cut.review["rejected"])
                         meta["selection"]={"method":"locked_revision" if rev else "scene_queries","score":rank_score,
                             "candidate_count":len(candidates),"template":rev["template"] if rev else None,
                             "title":title,"subtitle":subtitle,"brand":brand,
@@ -396,24 +442,11 @@ def prepare_manual_preview(runner, uid, draft_id, prompt, route, caption, text_q
                     break
                 except (ReviewUnavailable, TokenBudgetExceeded):
                     raise
-                except ChangeShots as change:
-                    if attempts >= limit:
-                        raise RuntimeError("Не удалось подобрать связный видеоряд. Уточните сюжет и попробуйте снова.") from None
-                    checkpoint(runner)
-                    rejected = {choice[i].sha256 for i in change.indexes}
-                    if change.replan:
-                        roles = {shots[i]["role"] for i in change.indexes}
-                        repair_plan(runner.router, prompt, route, roles)
-                        revised_at = round_no + 1
-                        shots = route["scenes"]
-                        rejected.update(c.sha256 for c in candidates if c.scene_role in roles)
-                    candidates = [c for c in candidates if c.sha256 not in rejected]
-                    break
                 except Exception as exc:
                     processing_failed = True
                     path.unlink(missing_ok=True)
                     failures.append(str(exc)[:180])
-            if selected or attempts>=limit:break
+            if selected or review_enabled or attempts>=limit:break
         if kind == "video" and not selected:
             if processing_failed:
                 raise RuntimeError("Не удалось обработать видео или проверить готовый файл. Попробуйте ещё раз позже.")

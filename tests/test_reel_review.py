@@ -13,7 +13,7 @@ from PIL import Image
 import manual_media_preview as preview
 from ai_client import ModelRouter, TokenBudgetExceeded
 from media_pipeline import ReelSourceCache, sample_reel_shot
-from reel_review import (ENDPOINT, MODEL, ChangeShots, ReviewUnavailable, rejected_shots,
+from reel_review import (ENDPOINT, MODEL, ReviewUnavailable, rejected_shots,
                          repair_plan, review_sequence)
 from reel_scenario import ROLES, Scene
 from stock_media import StockCandidate
@@ -31,6 +31,7 @@ class ReelReviewTests(unittest.TestCase):
                                      "shot_1", "shot_2", "shot_3"), 0.8)
         self.answers = {k: {"type": "score", "score": v * 3} for k, v in self.scores.items()}
         self.answers["outlier"] = {"type": "choice", "choice": "none"}
+        self.answers["brief"] = {"type": "choice", "choice": "match"}
         self.payload = {"answers": self.answers, "usage": {"input_tokens": 2050, "cost": 0.000205}}
         self.response = self.router.session.post.return_value
         self.response.status_code = 200
@@ -58,10 +59,9 @@ class ReelReviewTests(unittest.TestCase):
 
     def test_retry_bound_and_weak_clip(self):
         self.answers["shot_2"]["score"] = 0.2
-        with self.assertRaises(ChangeShots) as raised:
-            self.review()
-        self.assertEqual(raised.exception.indexes, [1])
-        self.assertFalse(raised.exception.replan)
+        self.review()
+        self.assertFalse(self.reviews[0]["eligible"])
+        self.assertFalse(self.reviews[0]["replan"])
         self.assertEqual(self.reviews[0]["rejected"], [2])
         self.answers["shot_2"]["score"] = 2.9
         self.review()
@@ -77,10 +77,10 @@ class ReelReviewTests(unittest.TestCase):
     def test_story_break_uses_selected_scene_even_if_individual_shots_match(self):
         self.answers["story"]["score"] = 0.4
         self.answers["outlier"]["choice"] = "shot_3"
-        with self.assertRaises(ChangeShots) as error:
-            self.review()
-        self.assertEqual(error.exception.indexes, [2])
-        self.assertFalse(error.exception.replan)
+        self.review()
+        self.assertEqual(self.reviews[0]["rejected"], [3])
+        self.assertTrue(self.reviews[0]["eligible"])
+        self.assertFalse(self.reviews[0]["replan"])
 
     def test_repair_preserves_unaffected_scenes_and_title(self):
         route = {"scenes": self.shots, "visual_title": "Тишина"}
@@ -90,9 +90,35 @@ class ReelReviewTests(unittest.TestCase):
         self.assertEqual(route["stock_queries"], ["sea waves", "sea foam beach", "sea horizon"])
         self.assertEqual(route["visual_title"], "Тишина")
 
+    def test_missing_or_uncertain_compliance_is_never_enough(self):
+        for value in ("unclear", "conflict"):
+            self.answers["brief"]["choice"] = value
+            self.review()
+            self.assertFalse(self.reviews[-1]["eligible"])
+            self.assertTrue(self.reviews[-1]["rejected"])
+        self.reviews.clear()
+        del self.answers["brief"]
+        with self.assertRaises(ReviewUnavailable):
+            self.review()
+
+    def test_alternative_must_pass_its_own_brief_check(self):
+        self.answers.update(alt_brief={"type": "choice", "choice": "conflict"},
+                            alt_shot={"type": "score", "score": 3.0},
+                            alt_story={"type": "score", "score": 3.0})
+        self.answers["story"]["score"] = 0.8
+        def compare():
+            return review_sequence(self.router, "Море", self.shots, ["a", "b", "c"], self.reviews,
+                                   self.strips, alternative=(1, "extra", self.strips[1]))
+        self.assertEqual(compare()["ordered_sha256"], ["a", "b", "c"])
+        self.answers["alt_brief"]["choice"] = "match"
+        self.answers["alt_story"]["score"] = 1.1
+        result = compare()
+        self.assertEqual(result["ordered_sha256"], ["a", "extra", "c"])
+        self.assertTrue(result["eligible"])
+        self.assertTrue(result["rejected"])
+
     @patch.dict(os.environ, GITHUB_ACTIONS="true", GITHUB_REF_NAME="main")
-    def test_second_rejection_stops_before_encoding_or_saving(self):
-        self.answers["shot_2"]["score"] = 0.1
+    def _preview(self, *, missing=False, broken=False, fail_first_export=False):
 
         def clip(role, name):
             return StockCandidate("coverr", "video", "Sea", name, name, "Free", "Author",
@@ -100,38 +126,124 @@ class ReelReviewTests(unittest.TestCase):
                                   scene_role=role, local_path=name, sha256=name)
 
         first = [clip(role, role) for role in ROLES]
-        acquire = Mock(side_effect=[(first, []), ([clip("bridging", "replacement")], [])])
+        replacement = [] if missing else [clip("bridging", "replacement")]
+        acquire = Mock(side_effect=[(first, []), *[(replacement, [])] * 3])
         sources = Mock()
         sources.probe.return_value = {"width": 1080, "height": 1920, "duration": 8}
         sources.clips.side_effect = lambda paths: [(Path(p), 8) for p in paths]
-        sources.timeline.side_effect = lambda *args: [{"start": 0, "duration": 4} for _ in self.shots]
+        sources.timeline.side_effect = lambda clips, *_: [
+            {"start": int(p.name == "replacement"), "duration": 4} for p, _ in clips]
         sources.sample.return_value = self.strips[0], 120
-        build = Mock()
+        def export(paths, path, *args, **kwargs):
+            if fail_first_export and self.build.call_count == 1:
+                raise OSError("Ошибка кодирования")
+            path.write_bytes(b"mp4")
+            return {"clips_used": 3, "continuity": {"black_intervals": []}, "cut_times": [4, 8]}
+        build = Mock(side_effect=export)
+        self.build, self.acquire = build, acquire
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             catalog = root / "catalog.json"
             catalog.write_text('{"entries":[]}', encoding="utf-8")
-            git = Mock()
+            self.git = Mock()
             legacy_sheet = Mock()
-            with patch.multiple(preview, REPORTS=root, CAT=catalog, git_run=git, run_cli=Mock(),
+            tech = Mock(passed=not broken, issues=["invalid file"] if broken else [], checks={})
+            with patch("subprocess.check_output", return_value=b""), patch.multiple(
+                                preview, REPORTS=root, CAT=catalog, git_run=self.git, run_cli=Mock(),
+                                probe_video=Mock(return_value={"width": 1080, "height": 1920, "codec": "h264", "duration": 12}),
+                                audit_video=Mock(return_value=tech), _art_signals=Mock(return_value={}),
                                 checkpoint=Mock(), source_view=legacy_sheet, acquire_verified=acquire,
-                                exact_hash=str, build_video_reel=build, ReelSourceCache=Mock(return_value=sources),
+                                exact_hash=lambda p: str(p) if isinstance(p, str) else tech.artifact_sha256,
+                                build_video_reel=build, ReelSourceCache=Mock(return_value=sources),
                                 text_gate_passed=Mock(return_value=True),
                                 resolve_video_typography=Mock(return_value=("", "", {"required": False}))):
-                with self.assertRaisesRegex(RuntimeError, "связный видеоряд"):
-                    preview.prepare_manual_preview(Mock(router=self.router), 1, "draft", "Море",
-                                                   {"kind": "video", "scenes": self.shots}, "", Mock(), root)
-            git.assert_not_called()
-            legacy_sheet.assert_not_called()
-            self.assertEqual(sources.probe.call_count, 4)
-        build.assert_not_called()
-        self.assertEqual([call.args[0] for call in sources.clips.call_args_list],
-                         [list(ROLES), ["opening", "replacement", "ending"]])
-        self.assertFalse(acquire.call_args_list[0].kwargs["compare"])
-        self.assertTrue(acquire.call_args.kwargs["compare"])
-        self.assertEqual(acquire.call_args.args[1], ["ocean foam"])
+                tech.artifact_sha256 = "sha"
+                try:
+                    result = preview.prepare_manual_preview(Mock(router=self.router), 1, "draft", "Море",
+                                                            {"kind": "video", "scenes": self.shots}, "", Mock(), root)
+                    return json.loads(result[4].read_text(encoding="utf-8"))
+                finally:
+                    legacy_sheet.assert_not_called()
+                    self.assertEqual(sources.probe.call_count, 3 if missing else 4)
+
+    def test_second_hard_rejection_stops_before_encoding_or_saving(self):
+        self.answers["shot_2"]["score"] = 0.1
+        with self.assertRaisesRegex(RuntimeError, "связный видеоряд"):
+            self._preview()
+        self.git.assert_not_called()
+        self.build.assert_not_called()
+        self.assertFalse(self.acquire.call_args_list[0].kwargs["compare"])
+        self.assertTrue(self.acquire.call_args.kwargs["compare"])
+        self.assertEqual(self.acquire.call_args.args[1], ["ocean foam"])
         self.assertEqual(self.router.session.post.call_count, 2)
+
+    def _story_results(self, *values):
+        self.answers["outlier"]["choice"] = "shot_2"
+        self.response.json.side_effect = [
+            {**self.payload, "answers": dict(self.answers, story={"type": "score", "score": value})}
+            for value in values
+        ]
+
+    def test_best_draft_preserves_exact_cut_and_pending_status(self):
+        for second, selected, fallback in ((0.5, 1, True), (1.0, 1, True), (1.2, 2, True), (2.5, 2, False)):
+            with self.subTest(second=second):
+                self._story_results(1.0, second)
+                receipt = self._preview()
+                meta = receipt["render_meta"]
+                self.assertEqual(meta["selected_review"], selected)
+                self.assertEqual(meta["manual_fallback"], fallback)
+                self.assertEqual(receipt["status"], "pending_owner_review")
+                self.assertFalse(receipt["publication_authorized"])
+                hashes = ["opening", "bridging" if selected == 1 else "replacement", "ending"]
+                self.assertEqual([c["sha256"] for c in receipt["sources"]], hashes)
+                self.assertEqual(meta["scene_reviews"][selected - 1]["ordered_sha256"], hashes)
+                self.build.assert_called_once()
+                self.assertEqual(self.build.call_args.args[0], hashes)
+                self.assertEqual(self.build.call_args.kwargs["locked_timeline"][1]["start"], selected - 1)
+
+    def test_high_scores_cannot_override_a_mandatory_requirement(self):
+        self.answers["brief"]["choice"] = "conflict"
+        self.answers["outlier"]["choice"] = "shot_2"
+        with self.assertRaisesRegex(RuntimeError, "связный видеоряд"):
+            self._preview()
+        self.build.assert_not_called()
+        self.git.assert_not_called()
+
+    def test_blocked_replacement_cannot_displace_an_eligible_draft(self):
+        self.answers["outlier"]["choice"] = "shot_2"
+        self.response.json.side_effect = [
+            {**self.payload, "answers": dict(self.answers, story={"type": "score", "score": 1.0})},
+            {**self.payload, "answers": dict(self.answers, brief={"type": "choice", "choice": "conflict"})},
+        ]
+        meta = self._preview()["render_meta"]
+        self.assertEqual(meta["selected_review"], 1)
+        self.assertTrue(meta["manual_fallback"])
+        self.assertFalse(meta["scene_reviews"][1]["eligible"])
+
+    def test_no_replacement_uses_the_only_checked_draft(self):
+        self._story_results(0.8)
+        meta = self._preview(missing=True)["render_meta"]
+        self.assertTrue(meta["manual_fallback"])
+        self.assertEqual(meta["selected_review"], 1)
+        self.router.session.post.assert_called_once()
+
+    def test_failed_export_uses_the_next_reviewed_cut_without_new_search(self):
+        self._story_results(0.8, 1.2)
+        meta = self._preview(fail_first_export=True)["render_meta"]
+        self.assertEqual(meta["selected_review"], 1)
+        self.assertEqual(self.build.call_count, 2)
+        self.assertEqual(self.acquire.call_count, 2)
+        self.assertEqual(self.router.session.post.call_count, 2)
+        self.assertEqual(self.build.call_args.args[0], list(ROLES))
+        self.assertEqual(self.build.call_args.kwargs["locked_timeline"][1]["start"], 0)
+
+    def test_technical_defect_still_blocks_a_fallback(self):
+        self._story_results(1.0, 0.5)
+        with self.assertRaisesRegex(RuntimeError, "обработать видео"):
+            self._preview(broken=True)
+        self.git.assert_not_called()
+        self.assertEqual(self.build.call_count, 2)
 
     @patch.dict(os.environ, GITHUB_ACTIONS="true", GITHUB_REF_NAME="main")
     def test_old_draft_reuses_cuts_and_reports_export_failure(self):
@@ -159,7 +271,8 @@ class ReelReviewTests(unittest.TestCase):
         self.router.session.post.assert_not_called()
 
     def test_compare_once_and_lock_the_exact_winning_cut(self):
-        self.answers.update(alt_shot={"type": "score", "score": 2.8},
+        self.answers.update(alt_brief={"type": "choice", "choice": "match"},
+                            alt_shot={"type": "score", "score": 2.8},
                             alt_story={"type": "score", "score": 2.6})
         self.answers["shot_2"]["score"] = .2
         sources = Mock()
@@ -169,25 +282,25 @@ class ReelReviewTests(unittest.TestCase):
         sources.replacement.return_value = {"start": 1.2, "duration": 4}
         choice = [Mock(local_path=r, sha256=r, scene_role=r) for r in ROLES]
         reserve = Mock(local_path="extra", sha256="extra", scene_role="bridging")
-        chosen, cuts = preview._review_cut(self.router, "Море", self.shots, 12, choice, reserve,
+        cut = preview._review_cut(self.router, "Море", self.shots, 12, choice, reserve,
                                            sources, self.reviews)
-        self.assertIs(chosen[1], reserve)
-        self.assertEqual(cuts[1]["start"], 1.2)
+        self.assertIs(cut.clips[1], reserve)
+        self.assertEqual(cut.timeline[1]["start"], 1.2)
         self.assertEqual(self.reviews[-1]["ordered_sha256"], ["opening", "extra", "ending"])
         self.router.session.post.assert_called_once()
         self.assertEqual(sum(isinstance(v, dict) for v in self.router.session.post.call_args.kwargs["json"]["state"]), 4)
 
     def test_bad_alternative_cannot_replace_good_cut_or_bypass_story_check(self):
-        self.answers.update(alt_shot={"type": "score", "score": 0.2},
+        self.answers.update(alt_brief={"type": "choice", "choice": "match"},
+                            alt_shot={"type": "score", "score": 0.2},
                             alt_story={"type": "score", "score": 3.0})
         def compare():
             return review_sequence(self.router, "Море", self.shots, ["a", "b", "c"], self.reviews,
                                    self.strips, alternative=(1, "extra", self.strips[1]))
-        self.assertFalse(compare())
+        self.assertFalse(compare()["comparison"]["selected"])
         self.assertEqual(self.reviews[-1]["ordered_sha256"], ["a", "b", "c"])
         self.answers["story"]["score"] = .1
-        with self.assertRaises(ChangeShots):
-            compare()
+        self.assertFalse(compare()["comparison"]["selected"])
 
     def test_refusal_missing_or_invalid_score_cannot_pass(self):
         for invalid in (None, {"type": "refusal"}, {"type": "score", "score": True},
