@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import subprocess
+from functools import cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -22,6 +23,7 @@ try:
     REEL_STYLE = json.loads(REEL_STYLE_PATH.read_text(encoding="utf-8"))
 except (OSError, ValueError):
     REEL_STYLE = {}
+REEL_MAX_BYTES = 19_000_000
 REEL_W = 1080
 REEL_H = 1920
 REEL_CROP = (f"scale={REEL_W}:{REEL_H}:force_original_aspect_ratio=increase:force_divisible_by=2,"
@@ -566,7 +568,7 @@ def sharpness_metrics_from_frames(paths: Sequence[Path | str]) -> Dict[str, Any]
     }
 
 
-def black_intervals(path, *, source=False, duration=None, look=None):
+def black_intervals(path, *, source=False, duration=None, look=None, start=0.0):
     """Decode real frames, flag near-black full screens, never interpret lighting as a story.
 
     98% of the image below the normalized 5% luminance threshold; minimum
@@ -580,7 +582,8 @@ def black_intervals(path, *, source=False, duration=None, look=None):
     vf=("fps=30,scale=90:160:force_original_aspect_ratio=increase:force_divisible_by=2,"
         "crop=90:160,"+eq
         if source else "scale=90:160,")+ "blackdetect=d=0:pix_th=0.05:pic_th=0.98"
-    p=subprocess.run(["ffmpeg","-nostdin","-v","info","-xerror","-i",str(path),"-t",f"{limit:.6f}",
+    seek = ["-ss", f"{start:.6f}"] if start else []
+    p=subprocess.run(["ffmpeg","-nostdin","-v","info","-xerror",*seek,"-i",str(path),"-t",f"{limit:.6f}",
                       "-map","0:v:0","-an","-vf",vf,"-f","null","-"],capture_output=True,text=True,timeout=100)
     if p.returncode:raise VideoContinuityError("Не удалось полностью декодировать видео для контроля непрерывности")
     results=[]
@@ -641,6 +644,116 @@ def reel_timeline(clips, seconds, plan=None):
     return rows
 
 
+def sample_reel_shot(path: Path, start: float, duration: float, frames: int = 3) -> tuple[Image.Image, float]:
+    """Один проход по отрезку монтажа даёт и кадры 9:16, и среднюю яркость."""
+    width, height = 180, 320
+    filters = (f"setpts=PTS-STARTPTS,fps={frames / duration:.8f},"
+               f"scale={width}:{height}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+               f"crop={width}:{height},format=rgb24")
+    raw = subprocess.check_output([
+        "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-ss", str(start), "-t", str(duration),
+        "-i", str(path), "-an", "-vf", filters, "-frames:v", str(frames), "-f", "rawvideo", "-"
+    ], timeout=45)
+    size = width * height * 3
+    if len(raw) != size * frames:
+        raise VideoContinuityError("Не удалось получить все кадры монтажного отрезка.")
+    strip = Image.new("RGB", (width * frames, height))
+    for i in range(frames):
+        image = Image.frombytes("RGB", (width, height), raw[i * size:(i + 1) * size])
+        strip.paste(image, (i * width, 0))
+    return strip, ImageStat.Stat(strip.convert("L")).mean[0]
+
+
+class ReelSourceCache:
+    """Временные исходники неизменны в пределах одного задания, включая замену сцен."""
+
+    def __init__(self) -> None:
+        self.probe = cache(probe_video)
+        self.scan = cache(black_intervals)
+        self.sample = cache(sample_reel_shot)
+
+    def clips(self, paths: Sequence[Path | str]) -> list[tuple[Path, float]]:
+        clips = []
+        for source in paths:
+            path = Path(source)
+            if not path.is_file():
+                raise RuntimeError("Утрачен один из проверенных исходников")
+            meta = self.probe(path)
+            if meta["duration"] < 1.5 or min(meta["width"], meta["height"]) < 240:
+                raise RuntimeError("Клип не подходит для монтажа")
+            clips.append((path, meta["duration"]))
+        return clips
+
+    def replacement(self, path: Path, row: dict[str, Any], fraction: float) -> dict[str, Any] | None:
+        """Резерв не должен сдвигать утверждённые отрезки остальных планов."""
+        length = self.clips([path])[0][1]
+        # Сканируем только начало резерва. Длинный исходник не нужен целиком.
+        span = min(length, row["duration"] + 3)
+        scan = self.scan(path, source=True, duration=span, look=None)
+        start, end = longest_clean_window(scan)
+        if end - start < row["duration"] + .12:
+            return None
+        offset = (end - start - row["duration"] - .1) * fraction
+        return {"role": row["role"], "frames": row["frames"], "duration": row["duration"],
+                "start": round(start + offset, 3), "source_clean_window": [round(start, 3), round(end, 3)],
+                "source_black_intervals": scan["black_intervals"]}
+
+    def timeline(self, valid_clips: Sequence[tuple[Path, float]], total_seconds: float,
+                 edit_plan: list[dict[str, float]] | None, color_look: str | None = None,
+                 edit_revision: int = 0) -> list[dict[str, Any]]:
+        """Фиксируем точки монтажа до проверки, чтобы не менять уже оценённые кадры."""
+        if edit_revision and edit_plan:
+            edit_plan=[{**r,"start_fraction":1-float(r["start_fraction"])} for r in edit_plan]
+        clips = [(path, min(length, 60.0)) for path, length in valid_clips]
+        timeline = reel_timeline(clips, total_seconds, edit_plan)
+        # Декодируем только выбранные отрезки с полями для сдвига первого плана.
+        windows = []
+        for i, ((path, length), row) in enumerate(zip(clips, timeline)):
+            margin = 1.25 if i == 0 else .15
+            left = max(0., row["start"] - margin)
+            right = min(length, row["start"] + row["duration"] + margin)
+            scan = self.scan(path, source=True, start=left, duration=right-left, look=color_look)
+            if scan["black_intervals"]:
+                break
+            windows.append((left, right))
+        if len(windows) < len(clips):
+            # При затемнении пересчитываем монтаж по полным чистым окнам, как и раньше.
+            scans = [self.scan(p, source=True, duration=d, look=color_look) for p, d in clips]
+            windows = [longest_clean_window(scan) for scan in scans]
+            clean = [(p, b-a) for (p, _), (a, b) in zip(clips, windows)]
+            timeline = reel_timeline(clean, total_seconds, edit_plan)
+            for row, (left, _), scan in zip(timeline, windows, scans):
+                row["start"] = round(row["start"] + left, 3)
+                row["source_black_intervals"] = scan["black_intervals"]
+        for row, (left, right) in zip(timeline, windows):
+            row["source_clean_window"] = [round(left, 3), round(right, 3)]
+            row.setdefault("source_black_intervals", [])
+        # Уточняем начало первого плана по движению.
+        from reel_control import best_opening
+        opening=timeline[0]
+        start,end=windows[0]
+        left=max(start,opening["start"]-1.25)
+        span=min(end-left,opening["duration"]+2.5)
+        raw=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-ss",str(left),
+            "-i",str(valid_clips[0][0]),"-t",str(span),"-an","-vf",
+            "fps=4,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
+            "-f","rawvideo","-"],timeout=45)
+        samples=[raw[i:i+2304] for i in range(0,len(raw)-2303,2304)]
+        proposed=opening["start"]
+        offset=left+best_opening(samples,opening["duration"],proposed-left)
+        if abs(offset-proposed)<=1 and offset+opening["duration"]+.1<=end:
+            opening["start"]=offset
+        opening["motion_adjustment_seconds"]=round(opening["start"]-proposed,3)
+        opening["start"] = round(opening["start"], 3)
+        return timeline
+
+
+def _reel_rate(seconds: float, segments: int) -> list[str]:
+    """Резерв на контейнер и полсекунды буфера на каждую независимую кодировку."""
+    kbps = min(12_000, int(REEL_MAX_BYTES * 8 * 0.94 / (seconds + segments * 0.5) / 1000))
+    return ["-maxrate", f"{kbps}k", "-bufsize", f"{kbps // 2}k"]
+
+
 def build_video_reel(
     clip_paths: Sequence[Path | str],
     output_path: Path | str,
@@ -652,6 +765,7 @@ def build_video_reel(
     total_seconds: float = 10.0,
     edit_plan=None,
     locked_timeline=None,
+    source_cache: ReelSourceCache | None = None,
     size_factor=1.0,
     exposure=0.0,
     edit_revision=0,
@@ -673,18 +787,8 @@ def build_video_reel(
     if cache:
         cache.mkdir(parents=True, exist_ok=True)
 
-    valid_clips: List[Tuple[Path, float]] = []
-    for raw_p in clip_paths:
-        p = Path(raw_p)
-        if not p.is_file():
-            continue
-        meta = probe_video(p)
-        if meta["duration"] >= 1.5 and meta["width"] >= 240 and meta["height"] >= 240:
-            valid_clips.append((p, meta["duration"]))
-    if not valid_clips:
-        raise RuntimeError("Ни один из клипов не прошёл базовую проверку ffprobe")
-
-    if len(valid_clips)!=len(clip_paths):raise RuntimeError("Утрачен один из проверенных исходников")
+    sources = source_cache or ReelSourceCache()
+    valid_clips = sources.clips(clip_paths)
     grade,look_name=_reel_look(color_look)
     if locked_timeline is not None:
         timeline=[dict(row) for row in locked_timeline]
@@ -694,32 +798,9 @@ def build_video_reel(
             if row["start"]<0 or row["start"]+row["duration"]>length+.05 or abs(row["duration"]*30-row["frames"])>.05:
                 raise RuntimeError("Исходная точка монтажа недоступна")
     else:
-        scans=[black_intervals(p,source=True,duration=duration,look=color_look) for p,duration in valid_clips]
-        windows=[longest_clean_window(scan) for scan in scans]
-        clean_clips=[(p,b-a) for (p,_),(a,b) in zip(valid_clips,windows)]
-        if edit_revision and edit_plan:
-            edit_plan=[{**r,"start_fraction":1-float(r["start_fraction"])} for r in edit_plan]
-        timeline=reel_timeline(clean_clips,total_seconds,edit_plan)
-        # Probe only the opening around the approved in-point, without audio or synthesis.
-        from reel_control import best_opening
-        opening=timeline[0]
-        start,end=windows[0]
-        left=max(0,opening["start"]-1.25)
-        span=min(end-start-left,opening["duration"]+2.5)
-        raw=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-ss",str(start+left),
-            "-i",str(valid_clips[0][0]),"-t",str(span),"-an","-vf",
-            "fps=4,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
-            "-f","rawvideo","-"],timeout=45)
-        samples=[raw[i:i+2304] for i in range(0,len(raw)-2303,2304)]
-        proposed=opening["start"]
-        offset=left+best_opening(samples,opening["duration"],proposed-left)
-        if abs(offset-proposed)<=1 and offset+opening["duration"]+.1<=end-start:
-            opening["start"]=offset
-        opening["motion_adjustment_seconds"]=round(opening["start"]-proposed,3)
-        for row,(a,b),scan in zip(timeline,windows,scans):
-            row["start"]=round(row["start"]+a,3)
-            row["source_clean_window"]=[round(a,3),round(b,3)]
-            row["source_black_intervals"]=scan["black_intervals"]
+        timeline = sources.timeline(valid_clips, total_seconds, edit_plan, color_look, edit_revision)
+    with_title = any(text and text.strip() for text in (title, subtitle, brand_line))
+    rate = [] if with_title else _reel_rate(total_seconds, len(valid_clips))
     segments: List[Path] = []
     boundaries: List[float] = []
     cache_hits = 0
@@ -728,11 +809,14 @@ def build_video_reel(
     for idx, (clip_path, clip_dur) in enumerate(valid_clips):
         seg_len = timeline[idx]["duration"]
         # Match nearby exposures gently, preserving deliberate night/day differences.
-        raw_luma=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-ss",str(timeline[idx]["start"]),
-            "-t",str(seg_len),"-i",str(clip_path),"-an","-vf","fps=2,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
-            "-f","rawvideo","-"],timeout=45)
-        if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
-        light=sum(raw_luma)/len(raw_luma)
+        if locked_timeline is not None and "mean_luma" in timeline[idx]:
+            light = timeline[idx]["mean_luma"]
+        else:
+            raw_luma=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-ss",str(timeline[idx]["start"]),
+                "-t",str(seg_len),"-i",str(clip_path),"-an","-vf","fps=2,scale=36:64:force_original_aspect_ratio=increase,crop=36:64,format=gray",
+                "-f","rawvideo","-"],timeout=45)
+            if not raw_luma:raise RuntimeError("Нет данных освещённости плана")
+            light=sum(raw_luma)/len(raw_luma)
         if not idx:anchor_light=light
         shift=brightness+max(-.035,min(.035,(anchor_light-light)/1020)) if grade is not None else 0.0
         shift+=exposure
@@ -745,12 +829,13 @@ def build_video_reel(
             "frames": int(timeline[idx]["frames"]),
             "duration": round(seg_len, 6),
             "width": REEL_W, "height": REEL_H, "fps": 30,
+            "start_pts": 0, "rate": rate, "preset": "veryfast",
             "grade": list(grade) if grade is not None else None,
             "look": look_name, "brightness": round(shift, 4),
         }, sort_keys=True).encode()).hexdigest()
         seg_path = (cache / f"seg-{seg_key}.mp4") if cache else (work / f"seg_{idx}.mp4")
         vf = (
-            REEL_CROP + ",fps=30,"
+            REEL_CROP + ",setpts=PTS-STARTPTS,fps=30,"
             + (f"eq=contrast={contrast}:saturation={saturation}:brightness={shift:.4f}," if grade is not None or exposure else "")
             + "format=yuv420p"
         )
@@ -763,7 +848,7 @@ def build_video_reel(
                     "-ss",
                     f"{timeline[idx]['start']:.3f}",
                     "-t",
-                    f"{seg_len:.6f}",
+                    f"{seg_len + .1:.6f}",
                     "-i",
                     str(clip_path),
                     "-map",
@@ -774,7 +859,9 @@ def build_video_reel(
                     "-c:v",
                     "libx264",
                     "-preset",
-                    "fast",
+                    "veryfast",
+                    *rate,
+                    "-profile:v", "high",
                     "-crf",
                     "19",
                     "-pix_fmt",
@@ -788,39 +875,31 @@ def build_video_reel(
             if cache:
                 render_path.replace(seg_path)
         segments.append(seg_path)
-        boundaries.append(round(sum(probe_video(seg)["duration"] for seg in segments),6))
+        boundaries.append(round(sum(row["frames"] for row in timeline[:idx+1]) / 30, 6))
 
+    # Длительность MP4 округлена до миллисекунд. Для склейки берём точное число кадров.
     merged = work / "merged.mp4"
-    merged_hit = False
     if cache:
         merged_key = hashlib.sha256(
-            "\n".join(file_sha256(seg) for seg in segments).encode()
+            "\n".join(f'{file_sha256(seg)}:{row["frames"]}' for seg, row in zip(segments, timeline)).encode()
         ).hexdigest()
-        cached_merged = cache / f"merged-{merged_key}.mp4"
-        if cached_merged.is_file():
-            merged = cached_merged
-            merged_hit = True
-        else:
-            concat_list = work / "concat.txt"
-            concat_list.write_text(
-                "\n".join(f"file '{seg.resolve().as_posix()}'" for seg in segments),
-                encoding="utf-8",
-            )
-            merged_part = cached_merged.with_name(cached_merged.stem + ".part.mp4")
-            _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(merged_part)])
-            merged_part.replace(cached_merged)
-            merged = cached_merged
-    else:
+        merged = cache / f"merged-{merged_key}.mp4"
+    merged_hit = bool(cache and merged.is_file())
+    if not merged_hit:
         concat_list = work / "concat.txt"
         concat_list.write_text(
-            "\n".join(f"file '{seg.resolve().as_posix()}'" for seg in segments),
+            "".join(f"file '{seg.resolve().as_posix()}'\nduration {row['frames'] / 30:.9f}\n"
+                    for seg, row in zip(segments, timeline)),
             encoding="utf-8",
         )
-        _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(merged)])
+        target = merged.with_suffix(".part.mp4") if cache else merged
+        _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(target)])
+        if cache:
+            target.replace(merged)
     merged_dur = probe_video(merged)["duration"]
 
     title_bbox=None
-    if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip():
+    if with_title:
         # Test several positions across the merged footage before setting one stable axis.
         raw=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-i",str(merged),
             "-vf","fps=2,scale=90:160,format=gray","-f","rawvideo","-"],timeout=90)
@@ -859,7 +938,8 @@ def build_video_reel(
                 "-level",
                 "4.1",
                 "-preset",
-                "medium",
+                "veryfast",
+                *_reel_rate(total_seconds, 1),
                 "-crf",
                 "19",
                 "-pix_fmt",
@@ -874,35 +954,9 @@ def build_video_reel(
             ]
         )
     else:
-        _run_ffmpeg(
-            [
-                "-i",
-                str(merged),
-                "-map",
-                "0:v:0",
-                "-an",
-                "-shortest",
-                "-t",
-                f"{merged_dur:.2f}",
-                "-c:v",
-                "libx264",
-                "-profile:v",
-                "high",
-                "-preset",
-                "medium",
-                "-crf",
-                "19",
-                "-pix_fmt",
-                "yuv420p",
-                "-r",
-                "30",
-                "-movflags",
-                "+faststart",
-                "-map_metadata",
-                "-1",
-                str(out),
-            ]
-        )
+        # Все отрезки уже закодированы в H.264 с ограничением размера.
+        _run_ffmpeg(["-i", str(merged), "-map", "0:v:0", "-c:v", "copy",
+                     "-movflags", "+faststart", "-map_metadata", "-1", str(out)])
 
     final_meta = probe_video(out)
     continuity=verify_video_continuity(out)
@@ -920,7 +974,7 @@ def build_video_reel(
         "continuity":continuity,
         "title_bbox_pct": title_bbox,
         "cut_times": boundaries[:-1],
-        "title_start": t_start if (title or "").strip() or (subtitle or "").strip() or (brand_line or "").strip() else None,
+        "title_start": t_start if with_title else None,
         "render_cache": {"segment_hits": cache_hits, "merged_hit": merged_hit},
         "style_recipe": {"look": look_name, "grade": list(grade) if grade is not None else None,
                          "title_profile": profile["name"] if profile else None,

@@ -100,7 +100,7 @@ def _expanded(plot: str, title: str, caption: str) -> str:
     )
 
 
-def parse_short_reel_brief(text: str) -> Optional[ShortReelBrief]:
+def parse_short_reel_brief(text: str, *, generate_copy: bool = False) -> Optional[ShortReelBrief]:
     """Return an expanded brief only for the ``Reels:``/``Рилс:`` short form."""
     raw = str(text or "")
     prefix = _PREFIX.match(raw)
@@ -109,11 +109,14 @@ def parse_short_reel_brief(text: str) -> Optional[ShortReelBrief]:
     body = raw[prefix.end():].strip()
     body, template_id = _take_template_hint(body)
     fields = _fields(body)
-    plot = _plot(fields.get("сюжет") or fields.get("_plot_before") or "") or DEFAULT_PLOT
-    title = _title(fields.get("титр") or "") or DEFAULT_TITLE
-    caption = _unquote(fields.get("подпись") or "") or DEFAULT_CAPTION
+    plot = _plot(fields.get("сюжет") or fields.get("_plot_before") or "")
+    title = _title(fields.get("титр") or "") or ("" if generate_copy else DEFAULT_TITLE)
+    caption = _unquote(fields.get("подпись") or "") or ("" if generate_copy else DEFAULT_CAPTION)
+    plot = plot or ("" if generate_copy else DEFAULT_PLOT)
+    prompt = (f"Рекламный Reels: {body}\nБез публикации, призыва к действию и ссылок в подписи."
+              if generate_copy else _expanded(plot, title, caption))
     return ShortReelBrief(
-        prompt=_expanded(plot, title, caption),
+        prompt=prompt,
         plot=plot,
         title=title,
         caption=caption,

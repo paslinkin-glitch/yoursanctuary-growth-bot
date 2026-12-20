@@ -87,6 +87,9 @@ class StockCandidate:
     origin_verified: bool = False
     orientation: str = ""
     ai_generated: bool = False
+    scene_role: str = ""
+    description: str = ""
+    series_id: str = ""
 
 
 @dataclass
@@ -280,7 +283,7 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
             continue
         download_url = max(high_res, key=lambda url: _url_quality(url, "mixkit"))
         card = cards.get(item_id, {})
-        title = str(video.get("name") or card.get("title") or query)
+        title = str(video.get("name") or card.get("title") or "")
         page_url = str(card.get("page_url") or page_url)
         quality = _url_quality(download_url, "mixkit")
         width, height = _quality_dimensions(quality, card.get("width", 0), card.get("height", 0))
@@ -290,6 +293,7 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
                 provider="mixkit",
                 kind="video",
                 title=title,
+                description=str(video.get("description") or ""),
                 page_url=page_url,
                 download_url=download_url,
                 license_name=license_name,
@@ -297,7 +301,6 @@ def _mixkit_candidates_from_html(html_text: str, query: str, license_name: str) 
                 width=width,
                 height=height,
                 duration=duration,
-                tags=str(query),
                 origin_verified=True,
                 orientation=video_orientation(width, height),
                 ai_generated=False,
@@ -357,7 +360,9 @@ def _coverr_candidates_from_html(html_text: str, query: str, license_name: str) 
             StockCandidate(
                 provider="coverr",
                 kind="video",
-                title=str(hit.get("title") or query),
+                title=str(hit.get("title") or slug.replace("-", " ")),
+                description=str(hit.get("description") or ""),
+                series_id=str(hit.get("scene") or ""),
                 page_url=page_url,
                 download_url=download_url,
                 license_name=license_name,
@@ -371,7 +376,7 @@ def _coverr_candidates_from_html(html_text: str, query: str, license_name: str) 
                 ai_generated=False,
             )
         )
-        if len(out) >= 8:
+        if len(out) >= 36:
             break
     return out
 
@@ -610,7 +615,11 @@ class StockAggregator:
             else:
                 if hit.get("type")!="film":continue
                 videos = hit.get("videos") or {}
-                stream = videos.get("medium") or videos.get("large") or {}
+                # Берём больший файл, только если обрезка среднего потеряет нужную детализацию.
+                stream = next((v for key in ("medium", "large")
+                               if isinstance(v := videos.get(key), dict) and v.get("url")
+                               and reel_pixels(int(v.get("width") or 0), int(v.get("height") or 0))
+                               >= MIN_VIDEO_SHORT_SIDE), {})
                 dl = str(stream.get("url") or "")
                 w, h = int(stream.get("width") or 0), int(stream.get("height") or 0)
                 dur = float(hit.get("duration") or 0)
@@ -627,7 +636,7 @@ class StockAggregator:
                 StockCandidate(
                     provider="pixabay",
                     kind=kind,
-                    title=str(hit.get("tags") or query),
+                    title=str(hit.get("tags") or (query if kind == "photo" else "")),
                     page_url=page_url,
                     download_url=dl,
                     license_name="Pixabay Content License",
@@ -704,7 +713,7 @@ class StockAggregator:
                     StockCandidate(
                         provider="pexels",
                         kind="video",
-                        title=query,
+                        title=urlsplit(page_url).path.rstrip("/").split("/")[-1].replace("-", " "),
                         page_url=page_url or dl,
                         download_url=dl,
                         license_name="Pexels License",

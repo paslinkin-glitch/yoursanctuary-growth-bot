@@ -436,6 +436,7 @@ class ModelRouter:
         max_tokens: int,
         timeout: int,
         response_json: bool = False,
+        response_schema: Optional[Dict[str, Any]] = None,
     ) -> AIResult:
         self.tracker.ensure_available(min_reserve=min(200, max(50, max_tokens // 4)))
         payload: Dict[str, Any] = {
@@ -446,7 +447,12 @@ class ModelRouter:
         }
         if not any(tag in model.lower() for tag in ("reasoner", "o1", "o3", "o4")):
             payload["temperature"] = temperature
-        if response_json and provider == "openai":
+        if response_schema is not None and provider == "openai":
+            payload["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": role, "strict": True, "schema": response_schema},
+            }
+        elif response_json and provider == "openai":
             payload["response_format"] = {"type": "json_object"}
 
         headers = {
@@ -557,11 +563,17 @@ class ModelRouter:
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
         response_json: bool = False,
+        response_schema: Optional[Dict[str, Any]] = None,
         timeout: int = 90,
     ) -> AIResult:
         provider, model, default_max = self.resolve_route(role)
         tok_limit = int(max_tokens or default_max)
         temp = 0.2 if role in {"route", "stock_tags", "qa_text"} and temperature is None else (0.7 if temperature is None else temperature)
+
+        if response_schema is not None and provider != "openai":
+            # Для остальных провайдеров формат проверяет вызывающий код.
+            response_json = True
+            system_prompt += "\nВерни только JSON по схеме " + json.dumps(response_schema, ensure_ascii=False)
 
         if provider == "gemini":
             return self._call_gemini(
@@ -593,6 +605,7 @@ class ModelRouter:
                 max_tokens=tok_limit,
                 timeout=timeout,
                 response_json=response_json,
+                response_schema=response_schema,
             )
         except DeepSeekError:
             # Если strong-модель DeepSeek (deepseek-reasoner) недоступна на аккаунте — fallback на light-модель.
