@@ -1,0 +1,409 @@
+{
+  "update_id": 318525896,
+  "draft_id": "d318525896_3e3c3a77",
+  "prompt": "Сделай рилс на 10 секунд, 3 плана. Сначала кофейные зёрна, затем кофе наливают в чашку, в конце чашка с паром. Без титров",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "concept": "A short visual story showing the transformation from raw coffee beans to a freshly brewed cup, highlighting the sensory anticipation and warmth.",
+    "visual_title": "Кофе в каждом зерне",
+    "visual_subtitle": "От зерна до чашки — момент тепла",
+    "brand_connection": "Связь с продуктом через показ процесса приготовления кофе, подчеркивая качество и атмосферу.",
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Крупный план кофейных зерен, медленное движение рук, берущих зерна.",
+        "query": "coffee beans indoor",
+        "fallback_query": "coffee beans",
+        "seconds_hint": 3,
+        "subjects": [
+          "coffee",
+          "beans"
+        ],
+        "context": [
+          "indoor",
+          "kitchen"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "bridging",
+        "cue": "Наливание свежесваренного кофе в чашку, вид сверху или сбоку, капли и пар.",
+        "query": "coffee pouring cup steam",
+        "fallback_query": "coffee pouring",
+        "seconds_hint": 4,
+        "subjects": [
+          "coffee",
+          "liquid"
+        ],
+        "context": [
+          "indoor",
+          "kitchen"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      },
+      {
+        "role": "ending",
+        "cue": "Чашка с паром на столе, легкое колебание пара, теплый свет.",
+        "query": "coffee cup steam warm light",
+        "fallback_query": "coffee cup",
+        "seconds_hint": 3,
+        "subjects": [
+          "cup",
+          "mug"
+        ],
+        "context": [
+          "indoor",
+          "kitchen"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      }
+    ],
+    "stock_queries": [
+      "coffee beans indoor",
+      "coffee pouring cup steam",
+      "coffee cup steam warm light"
+    ],
+    "kind": "video",
+    "aspect": "9:16",
+    "complex": false,
+    "needs_text_caption": true,
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T21:32:55.340410+00:00"
+    }
+  },
+  "tokens_used": 14820,
+  "run_tokens_used": 14820,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 5535,
+    "draft": 1704,
+    "qa_text": 1698,
+    "reel_review": 5883
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 5203,
+      "completion_tokens": 332,
+      "total_tokens": 5535,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1679,
+      "completion_tokens": 25,
+      "total_tokens": 1704,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1654,
+      "completion_tokens": 44,
+      "total_tokens": 1698,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 2527,
+      "completion_tokens": 0,
+      "total_tokens": 2527,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 1
+    },
+    {
+      "prompt_tokens": 3356,
+      "completion_tokens": 0,
+      "total_tokens": 3356,
+      "model": "google/gemini-decision-2",
+      "provider": "openrouter",
+      "role": "reel_review",
+      "estimated": false,
+      "stage": "reel_review",
+      "attempt": 2
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 83
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1698,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 4908083
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 10.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 10.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 4908083,
+          "faststart": true,
+          "nb_frames": 300
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-t4l46zhi/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          30,
+          103,
+          208
+        ],
+        "edge_energy": 4.64,
+        "bytes": 213484
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "d1c7f6f29d7aa86f2d578c934c3b0e21f1ba09ec15b079e00a6101a3d57822c5",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-207999/",
+      "license": "Pixabay Content License",
+      "author": "NGUYENTHONG7997",
+      "sha256": "1f213aee35358bddff82434bf151f6bd71602af67c7a66330d5b42b374b17bff"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-38802/",
+      "license": "Pixabay Content License",
+      "author": "Roser_Hernandez",
+      "sha256": "772ac93808dd8b362604ce5f122a1674c63f695a53a495c361b7cdf5541f0fcf"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-251/",
+      "license": "Pixabay Content License",
+      "author": "Life-Of-Vids",
+      "sha256": "c77d2674ca5d9357d0c373779e0b74d6479a188ce8bd1929416bd2a46616e4f4"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "coffee beans hands picking",
+      "search_url": "https://pixabay.com/videos/search/?q=coffee+beans+hands+picking",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-209420/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "8c183aec4dd1c9d4126b584b2d6c5246889ebf98e37e73d685b4da647c30886d"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 5
+    },
+    {
+      "provider": "pixabay",
+      "query": "coffee pouring cup steam",
+      "search_url": "https://pixabay.com/videos/search/?q=coffee+pouring+cup+steam",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-38802/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "772ac93808dd8b362604ce5f122a1674c63f695a53a495c361b7cdf5541f0fcf"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 6
+    },
+    {
+      "provider": "coverr",
+      "query": "coffee cup steam warm light",
+      "search_url": "https://coverr.co/s?q=coffee+cup+steam+warm+light",
+      "completed": true,
+      "observation": "Official API returned 22 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "coffee cup steam warm light",
+      "search_url": "https://pixabay.com/videos/search/?q=coffee+cup+steam+warm+light",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-251/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "c77d2674ca5d9357d0c373779e0b74d6479a188ce8bd1929416bd2a46616e4f4"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 4
+    },
+    {
+      "provider": "pixabay",
+      "query": "coffee beans indoor",
+      "search_url": "https://pixabay.com/videos/search/?q=coffee+beans+indoor",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=True. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-209420/",
+          "disposition": "rejected",
+          "reason": "URL уже использован или ранее отклонён."
+        },
+        {
+          "url": "https://pixabay.com/videos/id-207999/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "1f213aee35358bddff82434bf151f6bd71602af67c7a66330d5b42b374b17bff"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-209424/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "c59892f2e9ea58a4797ba77d26eda23fe33ea51f57c53866dc0ddd09e54a8da7"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 5
+    }
+  ],
+  "telegram_message_id": 539
+}
