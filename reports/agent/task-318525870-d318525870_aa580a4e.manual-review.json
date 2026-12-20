@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -501,5 +501,11 @@
       "author": "mixkit",
       "sha256": "12baee2879478dd17f27a7fc418b5990b2f5361ec7741f5f1caf6b9c47dca818"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 472,
+    "sha256": "9f0a5af49f009baaadf6f769ee6f3bfd43c79cb6277601d7e78defb01bb4e808",
+    "verified_bytes": 9356373,
+    "private_chat_verified": true
+  }
 }
