@@ -1,7 +1,7 @@
 {
   "mode": "manual_visual_review",
   "status": "pending_owner_review",
-  "delivery_status": "prepared",
+  "delivery_status": "verified",
   "technical_passed": true,
   "visual_review": "not_performed",
   "publication_authorized": false,
@@ -322,5 +322,11 @@
       "author": "videophotoart",
       "sha256": "1ed6be1164440afe3c8c996c1765c936d332d9522cc944f0ff582992ba83ea54"
     }
-  ]
+  ],
+  "delivery_proof": {
+    "message_id": 460,
+    "sha256": "77511b14649a0e4da757f47a2aad318ae5ba7f4646c563ecf365e75f801d566a",
+    "verified_bytes": 1763616,
+    "private_chat_verified": true
+  }
 }
