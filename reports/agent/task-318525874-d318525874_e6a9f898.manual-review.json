@@ -1,0 +1,504 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "c9479b954668dd78842d0eb8a4311e4e44df25ccd412f81ee3526cbd3f6f6aef",
+  "update_id": 318525874,
+  "draft_id": "d318525874_e6a9f898",
+  "kind": "video",
+  "caption": "В зернах пробуждается аромат, в чашке — тепло, что остаётся с тобой. Каждое движение — часть ритуала, который возвращает в пространство простых удовольствий.",
+  "technical_checks": {
+    "technical": {
+      "ok": true,
+      "failures": [],
+      "checks": [
+        {
+          "code": "FILE_PRESENT",
+          "ok": true,
+          "value": null
+        },
+        {
+          "code": "SIZE_UNDER_50MB",
+          "ok": true,
+          "value": 14015995
+        },
+        {
+          "code": "DURATION_IN_RANGE",
+          "ok": true,
+          "value": 10.0
+        },
+        {
+          "code": "WIDTH_1080",
+          "ok": true,
+          "value": 1080
+        },
+        {
+          "code": "HEIGHT_1920",
+          "ok": true,
+          "value": 1920
+        },
+        {
+          "code": "FPS_30",
+          "ok": true,
+          "value": 30.0
+        },
+        {
+          "code": "CODEC_H264",
+          "ok": true,
+          "value": "h264"
+        },
+        {
+          "code": "PIX_FMT_YUV420P",
+          "ok": true,
+          "value": "yuv420p"
+        },
+        {
+          "code": "AUDIO_MODE_SILENT",
+          "ok": true,
+          "value": "silent"
+        },
+        {
+          "code": "FASTSTART",
+          "ok": true,
+          "value": true
+        },
+        {
+          "code": "DECODE_CLEAN",
+          "ok": true,
+          "value": 0
+        },
+        {
+          "code": "NO_BLACK_FRAMES",
+          "ok": true,
+          "value": []
+        },
+        {
+          "code": "NO_FROZEN_FRAMES",
+          "ok": true,
+          "value": []
+        }
+      ],
+      "metadata": {
+        "duration": 10.0,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30.0,
+        "video_codec": "h264",
+        "pix_fmt": "yuv420p",
+        "profile": "High",
+        "audio_codec": null,
+        "audio_sample_rate": 0,
+        "audio_channels": 0,
+        "bytes": 14015995,
+        "faststart": true,
+        "nb_frames": 300
+      }
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    },
+    "contact_sheet": {
+      "path": "/tmp/ys-manual-preview-584p1g57/edit-1/qa_contact_sheet.jpg",
+      "width": 1080,
+      "height": 1920,
+      "luma_p10_p50_p90": [
+        92,
+        160,
+        208
+      ],
+      "edge_energy": 12.73,
+      "bytes": 417575
+    }
+  },
+  "editorial_direction": "",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525874_e6a9f898.mp4",
+    "width": 1080,
+    "height": 1920,
+    "duration": 10.0,
+    "bytes": 14015995,
+    "sha256": "c9479b954668dd78842d0eb8a4311e4e44df25ccd412f81ee3526cbd3f6f6aef",
+    "clips_used": 3,
+    "editorial_timeline": [
+      {
+        "start": 4.146,
+        "frames": 120,
+        "duration": 4.0,
+        "role": "hook",
+        "motion_adjustment_seconds": 0.0,
+        "source_clean_window": [
+          0.0,
+          31.74
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 173.8,
+        "brightness": -0.006
+      },
+      {
+        "start": 3.989,
+        "frames": 60,
+        "duration": 2.0,
+        "role": "transition",
+        "source_clean_window": [
+          0.0,
+          28.695
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 166.8,
+        "brightness": 0.0009
+      },
+      {
+        "start": 5.781,
+        "frames": 120,
+        "duration": 4.0,
+        "role": "resolution",
+        "source_clean_window": [
+          0.0,
+          42.64
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 132.4,
+        "brightness": 0.029
+      }
+    ],
+    "continuity": {
+      "scan_seconds": 10.0,
+      "black_intervals": [],
+      "threshold_pct": 98,
+      "normalized_pixel_threshold": 0.05
+    },
+    "title_bbox_pct": null,
+    "cut_times": [
+      4.0,
+      6.0
+    ],
+    "title_start": null,
+    "render_cache": {
+      "segment_hits": 0,
+      "merged_hit": false
+    },
+    "style_recipe": {
+      "look": "sun",
+      "grade": [
+        1.0,
+        0.96,
+        -0.006
+      ],
+      "title_profile": "quiet",
+      "font": "Inter-Regular.ttf",
+      "text_position": 37,
+      "text_ink": "dark"
+    },
+    "template_preferences": {},
+    "selection": {
+      "method": "template_and_sample_luma",
+      "score": 42.64,
+      "candidate_count": 4,
+      "template": "R06",
+      "title": "",
+      "subtitle": "",
+      "brand": "",
+      "size_factor": 1,
+      "exposure": 0,
+      "ordered_sha256": [
+        "35e4fdafec85ca5edb5b9805ab3d0675b7e9c2df64104ed23ec1bbc6defd0c25",
+        "9342573d29416c62fc4e6c5513824998b8e8db140b3cb4d66e00c1f944317028",
+        "6d8cd03567a29d1d02905be986c9b6d5d8cd24c245839dd9bb37f0d57d09b423"
+      ]
+    },
+    "art_signals": {
+      "measured": true,
+      "flags": [],
+      "max_cut_luma_delta": 29.86,
+      "end_dark_fraction": 0.0,
+      "end_motion": 4.378
+    },
+    "history_weights": {
+      "light_jump": 1,
+      "dark_end": 0,
+      "still_end": 0,
+      "portrait_overlap": 0
+    }
+  },
+  "searches": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "wave incoming shore"
+    },
+    {
+      "provider": "mixkit",
+      "query": "wave incoming shore",
+      "search_url": "https://mixkit.co/free-stock-video/wave/",
+      "completed": true,
+      "observation": "Official API returned 1 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/turquoise-ocean-background-with-foaming-waves-2091/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "35e4fdafec85ca5edb5b9805ab3d0675b7e9c2df64104ed23ec1bbc6defd0c25"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "wave incoming shore",
+      "search_url": "https://pixabay.com/videos/search/?q=wave+incoming+shore",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "wave incoming shore",
+      "search_url": "https://coverr.co/s?q=wave+incoming+shore",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "wave incoming shore",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=wave+incoming+shore",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "wave incoming shore",
+      "search_url": "https://dareful.com/?s=wave+incoming+shore",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "wave incoming shore"
+    },
+    {
+      "provider": "beachfront",
+      "query": "wave incoming shore",
+      "search_url": "https://www.beachfrontbroll.com/search?q=wave+incoming+shore",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "wave incoming shore",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "sea foam detail",
+      "search_url": "https://coverr.co/s?q=sea+foam+detail",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/foamy-waves-8m9vg5rnrv",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "9342573d29416c62fc4e6c5513824998b8e8db140b3cb4d66e00c1f944317028"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "sea foam detail",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=sea+foam+detail",
+      "completed": true,
+      "observation": "Official API returned 1 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "sea foam detail",
+      "search_url": "https://dareful.com/?s=sea+foam+detail",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sea foam detail"
+    },
+    {
+      "provider": "beachfront",
+      "query": "sea foam detail",
+      "search_url": "https://www.beachfrontbroll.com/search?q=sea+foam+detail",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "sea foam detail",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sea foam detail"
+    },
+    {
+      "provider": "mixkit",
+      "query": "sea foam detail",
+      "search_url": "https://mixkit.co/free-stock-video/sea/",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "sea foam detail",
+      "search_url": "https://pixabay.com/videos/search/?q=sea+foam+detail",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "receding tide sand"
+    },
+    {
+      "provider": "beachfront",
+      "query": "receding tide sand",
+      "search_url": "https://www.beachfrontbroll.com/search?q=receding+tide+sand",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "receding tide sand",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "897337bfc9c595c03ad13b88aae48e9663afdd2748f040c330d2798ee9cc0ae5"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "receding tide sand"
+    },
+    {
+      "provider": "mixkit",
+      "query": "receding tide sand",
+      "search_url": "https://mixkit.co/free-stock-video/receding/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "receding tide sand",
+      "search_url": "https://pixabay.com/videos/search/?q=receding+tide+sand",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-32495/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "6d8cd03567a29d1d02905be986c9b6d5d8cd24c245839dd9bb37f0d57d09b423"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "receding tide sand",
+      "search_url": "https://coverr.co/s?q=receding+tide+sand",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/panoramic-view-of-serene-beach-landscape-on-a-sunny-day",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "3b02815bdb653a2a92ec998da70b44ac6bb69c5ba2831ec1355683cc0faa6ad4"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "receding tide sand",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=receding+tide+sand",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "receding tide sand",
+      "search_url": "https://dareful.com/?s=receding+tide+sand",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/turquoise-ocean-background-with-foaming-waves-2091/",
+      "download_url": "https://assets.mixkit.co/videos/2091/2091-1080.mp4",
+      "license_url": "https://mixkit.co/license/#videoFree",
+      "license_name": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "35e4fdafec85ca5edb5b9805ab3d0675b7e9c2df64104ed23ec1bbc6defd0c25"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/foamy-waves-8m9vg5rnrv",
+      "download_url": "https://cdn.coverr.co/videos/coverr-foamy-waves-4873/1080p.mp4?download=true",
+      "license_url": "https://coverr.co/license",
+      "license_name": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "9342573d29416c62fc4e6c5513824998b8e8db140b3cb4d66e00c1f944317028"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-32495/",
+      "download_url": "https://cdn.pixabay.com/video/2020/02/17/32495-392186811_medium.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "Engin_Akyurt",
+      "sha256": "6d8cd03567a29d1d02905be986c9b6d5d8cd24c245839dd9bb37f0d57d09b423"
+    }
+  ]
+}
