@@ -1,0 +1,398 @@
+{
+  "update_id": 318525867,
+  "draft_id": "d318525867_32795fc0",
+  "prompt": "Сделай атмосферный рилс",
+  "kind": "video",
+  "status": "delivered",
+  "route": {
+    "kind": "video",
+    "complex": false,
+    "aspect": "9:16",
+    "stock_queries": [
+      "hand pulling out small object",
+      "close-up of forgotten item",
+      "frost branches"
+    ],
+    "visual_title": "«Вот она, забыла...»",
+    "visual_subtitle": "утренний момент открытия",
+    "needs_text_caption": true,
+    "concept": "От тесной рамки к открытому виду эмоция неожиданного открытия и тихого удивления в бытовом моменте",
+    "brand_connection": "создаёт атмосферу личного пространства и внимания к мелочам в повседневной жизни",
+    "reel_signals": {
+      "status": "insufficient_sample",
+      "external_market_trends": "unverified",
+      "observations": [
+        {
+          "id": "instagram:DhHxVIiIInD",
+          "published_at": "2026-12-19T07:18:10.000Z",
+          "observed_at": "2026-12-20T11:41:47.313Z",
+          "age_hours": 28.4,
+          "skip_rate_pct": 56.3,
+          "reference": "https://www.instagram.com/reel/DhHxVIiIInD/",
+          "evidence": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+        }
+      ],
+      "instruction": "Сравнивай только удержание через 24 часа; не делай вывод о причинности. Проверяемая гипотеза Reels: выразительное действие в начале, переход состояния и самостоятельный финал. Внешние рыночные тренды не подтверждены; не обещай тренд или охваты.",
+      "observed_as_of": "2026-12-20T15:07:24.889579+00:00"
+    },
+    "template_id": "R01"
+  },
+  "tokens_used": 5929,
+  "run_tokens_used": 5929,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2488,
+    "draft": 1758,
+    "qa_text": 1683
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 2327,
+      "completion_tokens": 161,
+      "total_tokens": 2488,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1725,
+      "completion_tokens": 33,
+      "total_tokens": 1758,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1629,
+      "completion_tokens": 54,
+      "total_tokens": 1683,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "de94dcc093961103662783fbad378d559ca21bab686a0ccf48d7db7da09f7519",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 114
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 8,
+        "issues": [],
+        "tokens": 1683,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "ok": true,
+        "failures": [],
+        "checks": [
+          {
+            "code": "FILE_PRESENT",
+            "ok": true,
+            "value": null
+          },
+          {
+            "code": "SIZE_UNDER_50MB",
+            "ok": true,
+            "value": 9019459
+          },
+          {
+            "code": "DURATION_IN_RANGE",
+            "ok": true,
+            "value": 12.0
+          },
+          {
+            "code": "WIDTH_1080",
+            "ok": true,
+            "value": 1080
+          },
+          {
+            "code": "HEIGHT_1920",
+            "ok": true,
+            "value": 1920
+          },
+          {
+            "code": "FPS_30",
+            "ok": true,
+            "value": 30.0
+          },
+          {
+            "code": "CODEC_H264",
+            "ok": true,
+            "value": "h264"
+          },
+          {
+            "code": "PIX_FMT_YUV420P",
+            "ok": true,
+            "value": "yuv420p"
+          },
+          {
+            "code": "AUDIO_MODE_SILENT",
+            "ok": true,
+            "value": "silent"
+          },
+          {
+            "code": "FASTSTART",
+            "ok": true,
+            "value": true
+          },
+          {
+            "code": "DECODE_CLEAN",
+            "ok": true,
+            "value": 0
+          },
+          {
+            "code": "NO_BLACK_FRAMES",
+            "ok": true,
+            "value": []
+          },
+          {
+            "code": "NO_FROZEN_FRAMES",
+            "ok": true,
+            "value": []
+          }
+        ],
+        "metadata": {
+          "duration": 12.0,
+          "width": 1080,
+          "height": 1920,
+          "fps": 30.0,
+          "video_codec": "h264",
+          "pix_fmt": "yuv420p",
+          "profile": "High",
+          "audio_codec": null,
+          "audio_sample_rate": 0,
+          "audio_channels": 0,
+          "bytes": 9019459,
+          "faststart": true,
+          "nb_frames": 360
+        }
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      },
+      "contact_sheet": {
+        "path": "/tmp/ys-manual-preview-7_qsv6l9/edit-1/qa_contact_sheet.jpg",
+        "width": 1080,
+        "height": 1920,
+        "luma_p10_p50_p90": [
+          48,
+          182,
+          215
+        ],
+        "edge_energy": 11.46,
+        "bytes": 364362
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "e16052e33ae458db46a98b4238d6d6ea4764e102a55fbaedaa0ddd6d1719915c",
+  "stock_sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/silhouette-of-a-womans-hands-moving-them-gently-40938/",
+      "license": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "f9f3e09ab435de2b8369bc19518a8437d20239cfdb578fb71f4a11946d9582ec"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/close-up-of-young-woman-with-suitcase-walking-outdoors",
+      "license": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "b7690a6470432b9f17e19e8d55cbc7b1e958f48fb880d0ba2306a9d535fc0b60"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-190667/",
+      "license": "Pixabay Content License",
+      "author": "SkyScapeDrone",
+      "sha256": "cfd236660344b7a5701cafd6534b8011ebb0200b24e277056f271b25dd26f083"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand pulling out small object"
+    },
+    {
+      "provider": "mixkit",
+      "query": "hand pulling out small object",
+      "search_url": "https://mixkit.co/free-stock-video/hand/",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/silhouette-of-a-womans-hands-moving-them-gently-40938/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "f9f3e09ab435de2b8369bc19518a8437d20239cfdb578fb71f4a11946d9582ec"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "hand pulling out small object",
+      "search_url": "https://pixabay.com/videos/search/?q=hand+pulling+out+small+object",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "hand pulling out small object",
+      "search_url": "https://coverr.co/s?q=hand+pulling+out+small+object",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "hand pulling out small object",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=hand+pulling+out+small+object",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "hand pulling out small object",
+      "search_url": "https://dareful.com/?s=hand+pulling+out+small+object",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand pulling out small object"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "hand pulling out small object"
+    },
+    {
+      "provider": "nps",
+      "query": "hand pulling out small object",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "close-up of forgotten item",
+      "search_url": "https://coverr.co/s?q=close-up+of+forgotten+item",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/close-up-of-young-woman-with-suitcase-walking-outdoors",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b7690a6470432b9f17e19e8d55cbc7b1e958f48fb880d0ba2306a9d535fc0b60"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "close-up of forgotten item",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=close-up+of+forgotten+item",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "close-up of forgotten item"
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "close-up of forgotten item"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "close-up of forgotten item"
+    },
+    {
+      "provider": "nps",
+      "query": "close-up of forgotten item",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "close-up of forgotten item"
+    },
+    {
+      "provider": "mixkit",
+      "query": "close-up of forgotten item",
+      "search_url": "https://mixkit.co/free-stock-video/close/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "close-up of forgotten item",
+      "search_url": "https://pixabay.com/videos/search/?q=close-up+of+forgotten+item",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "frost branches"
+    },
+    {
+      "provider": "beachfront",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "frost branches"
+    }
+  ],
+  "telegram_message_id": 463
+}

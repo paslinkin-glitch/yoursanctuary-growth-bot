@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedOn": "2026-12-19",
+  "updatedOn": "2026-12-20",
   "posts": [
     {
       "id": "instagram:Dg9q57goJiB",
@@ -241,6 +241,26 @@
             "clicks": null,
             "firstSwipes": null
           }
+        },
+        {
+          "observedAt": "2026-12-19T21:42:47.345Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "views": 180,
+            "impressions": 180,
+            "reach": 158,
+            "likes": 3,
+            "reactions": null,
+            "comments": 1,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
         }
       ],
       "reelObservations": [
@@ -294,6 +314,19 @@
             "skipRate": 39,
             "avgWatchTimeMs": 7323,
             "totalWatchTimeMs": 1267048
+          }
+        },
+        {
+          "observedAt": "2026-12-19T21:42:47.345Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "skipRate": 39,
+            "avgWatchTimeMs": 7284,
+            "totalWatchTimeMs": 1274812
           }
         }
       ]
@@ -1309,6 +1342,26 @@
             "clicks": null,
             "firstSwipes": null
           }
+        },
+        {
+          "observedAt": "2026-12-20T11:41:48.182Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "views": 32,
+            "impressions": 32,
+            "reach": 31,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
         }
       ],
       "reelObservations": [
@@ -1362,6 +1415,19 @@
             "skipRate": 56.7,
             "avgWatchTimeMs": 3907,
             "totalWatchTimeMs": 132864
+          }
+        },
+        {
+          "observedAt": "2026-12-20T11:41:48.182Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "skipRate": 54.8,
+            "avgWatchTimeMs": 3880,
+            "totalWatchTimeMs": 143589
           }
         }
       ]
@@ -1687,6 +1753,26 @@
             "clicks": null,
             "firstSwipes": null
           }
+        },
+        {
+          "observedAt": "2026-12-20T11:41:48.182Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "views": 4,
+            "impressions": 4,
+            "reach": 5,
+            "likes": 1,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
         }
       ],
       "reelObservations": [
@@ -1740,6 +1826,19 @@
             "skipRate": 50,
             "avgWatchTimeMs": 3155,
             "totalWatchTimeMs": 15778
+          }
+        },
+        {
+          "observedAt": "2026-12-20T11:41:48.182Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "skipRate": 25,
+            "avgWatchTimeMs": 4796,
+            "totalWatchTimeMs": 33573
           }
         }
       ]
@@ -2593,6 +2692,26 @@
             "clicks": null,
             "firstSwipes": null
           }
+        },
+        {
+          "observedAt": "2026-12-20T11:41:47.313Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "views": 156,
+            "impressions": 156,
+            "reach": 129,
+            "likes": 6,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
         }
       ],
       "reelObservations": [
@@ -2607,6 +2726,68 @@
             "skipRate": 0,
             "avgWatchTimeMs": 34074,
             "totalWatchTimeMs": 34074
+          }
+        },
+        {
+          "observedAt": "2026-12-20T11:41:47.313Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "skipRate": 56.3,
+            "avgWatchTimeMs": 7769,
+            "totalWatchTimeMs": 1118877
+          }
+        }
+      ]
+    },
+    {
+      "id": "instagram:DhKE0s9ow3O",
+      "platform": "instagram",
+      "format": "reel",
+      "publicUrl": "https://www.instagram.com/reel/DhKE0s9ow3O/",
+      "publishedAt": "2026-12-20T04:45:46.000Z",
+      "topic": null,
+      "publicationSource": {
+        "kind": "postzen_verified_provider_timestamp",
+        "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+      },
+      "observations": [
+        {
+          "observedAt": "2026-12-20T11:52:24.915Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "reactions": null,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "clicks": null,
+            "firstSwipes": null
+          }
+        }
+      ],
+      "reelObservations": [
+        {
+          "observedAt": "2026-12-20T11:52:24.915Z",
+          "retrievedAt": "2026-12-20T15:07:23.394Z",
+          "source": {
+            "kind": "postzen_verified_provider_timestamp",
+            "url": "https://github.com/paslinkin-glitch/yoursanctuary-growth-bot/actions/runs/50641581676"
+          },
+          "metrics": {
+            "skipRate": 0,
+            "avgWatchTimeMs": 0,
+            "totalWatchTimeMs": 0
           }
         }
       ]
@@ -2817,5 +2998,5 @@
     "newObservations": 0,
     "newReelObservations": 0
   },
-  "lastPostzenRefreshAt": "2026-12-19T12:53:07.655Z"
+  "lastPostzenRefreshAt": "2026-12-20T15:07:23.394Z"
 }
