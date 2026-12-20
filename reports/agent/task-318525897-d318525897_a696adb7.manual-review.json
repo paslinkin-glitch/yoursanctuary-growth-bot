@@ -1,0 +1,505 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "aac119b66a487a475d6ff2697acbd7e967d5133a63abdca836ef34128da86d22",
+  "update_id": 318525897,
+  "draft_id": "d318525897_a696adb7",
+  "kind": "video",
+  "caption": "Пальцы касаются опавшего листа, и кажется, что мгновение растягивается. Отпускаешь — и он уносится, оставляя в воздухе легкость, которую не всегда замечаешь.",
+  "technical_checks": {
+    "technical": {
+      "ok": true,
+      "failures": [],
+      "checks": [
+        {
+          "code": "FILE_PRESENT",
+          "ok": true,
+          "value": null
+        },
+        {
+          "code": "SIZE_UNDER_50MB",
+          "ok": true,
+          "value": 7258698
+        },
+        {
+          "code": "DURATION_IN_RANGE",
+          "ok": true,
+          "value": 12.0
+        },
+        {
+          "code": "WIDTH_1080",
+          "ok": true,
+          "value": 1080
+        },
+        {
+          "code": "HEIGHT_1920",
+          "ok": true,
+          "value": 1920
+        },
+        {
+          "code": "FPS_30",
+          "ok": true,
+          "value": 30.0
+        },
+        {
+          "code": "CODEC_H264",
+          "ok": true,
+          "value": "h264"
+        },
+        {
+          "code": "PIX_FMT_YUV420P",
+          "ok": true,
+          "value": "yuv420p"
+        },
+        {
+          "code": "AUDIO_MODE_SILENT",
+          "ok": true,
+          "value": "silent"
+        },
+        {
+          "code": "FASTSTART",
+          "ok": true,
+          "value": true
+        },
+        {
+          "code": "DECODE_CLEAN",
+          "ok": true,
+          "value": 0
+        },
+        {
+          "code": "NO_BLACK_FRAMES",
+          "ok": true,
+          "value": []
+        },
+        {
+          "code": "NO_FROZEN_FRAMES",
+          "ok": true,
+          "value": []
+        }
+      ],
+      "metadata": {
+        "duration": 12.0,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30.0,
+        "video_codec": "h264",
+        "pix_fmt": "yuv420p",
+        "profile": "High",
+        "audio_codec": null,
+        "audio_sample_rate": 0,
+        "audio_channels": 0,
+        "bytes": 7258698,
+        "faststart": true,
+        "nb_frames": 360
+      }
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    },
+    "contact_sheet": {
+      "path": "/tmp/ys-manual-preview-mayy8800/edit-1/qa_contact_sheet.jpg",
+      "width": 1080,
+      "height": 1920,
+      "luma_p10_p50_p90": [
+        14,
+        64,
+        153
+      ],
+      "edge_energy": 22.31,
+      "bytes": 595908
+    }
+  },
+  "editorial_direction": "",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525897_a696adb7.mp4",
+    "width": 1080,
+    "height": 1920,
+    "duration": 12.0,
+    "bytes": 7258698,
+    "sha256": "aac119b66a487a475d6ff2697acbd7e967d5133a63abdca836ef34128da86d22",
+    "clips_used": 3,
+    "editorial_timeline": [
+      {
+        "start": 1.515,
+        "frames": 120,
+        "duration": 4.0,
+        "role": "hook",
+        "source_clean_window": [
+          0.265,
+          6.765
+        ],
+        "source_black_intervals": [],
+        "motion_adjustment_seconds": 0.0,
+        "mean_luma": 73.3,
+        "brightness": -0.02
+      },
+      {
+        "start": 1.276,
+        "frames": 120,
+        "duration": 4.0,
+        "role": "transition",
+        "source_clean_window": [
+          1.126,
+          5.426
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 94.5,
+        "brightness": -0.0407
+      },
+      {
+        "start": 1.356,
+        "frames": 120,
+        "duration": 4.0,
+        "role": "resolution",
+        "source_clean_window": [
+          1.206,
+          5.506
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 89.1,
+        "brightness": -0.0355
+      }
+    ],
+    "continuity": {
+      "scan_seconds": 12.0,
+      "black_intervals": [],
+      "threshold_pct": 98,
+      "normalized_pixel_threshold": 0.05
+    },
+    "title_bbox_pct": null,
+    "cut_times": [
+      4.0,
+      8.0
+    ],
+    "title_start": null,
+    "render_cache": {
+      "segment_hits": 0,
+      "merged_hit": false
+    },
+    "style_recipe": {
+      "look": "mds",
+      "grade": [
+        1.04,
+        0.92,
+        -0.02
+      ],
+      "title_profile": "literary",
+      "font": "CormorantGaramond-Regular.ttf",
+      "text_position": 62,
+      "text_ink": null
+    },
+    "scenes": [
+      {
+        "role": "opening",
+        "cue": "Человек поднимает яркий осенний лист с земли, крупный план рук и листа, теплый свет",
+        "query": "hands autumn",
+        "fallback_query": "hands autumn",
+        "seconds_hint": 4,
+        "subjects": [
+          "hands",
+          "fingers"
+        ],
+        "context": [
+          "park",
+          "autumn"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "bridging",
+        "cue": "Лист в руках человека, смена масштаба на лицо, взгляд сосредоточенный и спокойный",
+        "query": "person holding leaf face park autumn",
+        "fallback_query": "face leaf",
+        "seconds_hint": 4,
+        "subjects": [
+          "person",
+          "individual"
+        ],
+        "context": [
+          "park",
+          "autumn"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": true
+      },
+      {
+        "role": "ending",
+        "cue": "Человек отпускает лист, он медленно падает на землю, съемка снизу вверх на падающий лист и небо",
+        "query": "falling autumn leaf sky park",
+        "fallback_query": "falling leaf",
+        "seconds_hint": 4,
+        "subjects": [
+          "leaf",
+          "autumnalleaf"
+        ],
+        "context": [
+          "park",
+          "autumn"
+        ],
+        "setting": [],
+        "exclude": [],
+        "people": false
+      }
+    ],
+    "scene_reviews": [
+      {
+        "scores": {
+          "plan": 0.7890920129520481,
+          "story": 0.10217126067813058,
+          "query_1": 0.572538438400352,
+          "shot_1": 0.6120591221302797,
+          "query_2": 0.6109013998212599,
+          "shot_2": 0.35641725461253543,
+          "query_3": 0.7266122126721152,
+          "shot_3": 0.24477520973083386
+        },
+        "brief": "match",
+        "weakest_shot": 0.24477520973083386,
+        "outlier": 3,
+        "rejected": [
+          3
+        ],
+        "replan": false,
+        "model": "google/gemini-decision-2",
+        "attempt": 1,
+        "input_tokens": 2499,
+        "comparison": {},
+        "cost_usd": 0.0002499,
+        "seconds": 1.211,
+        "ordered_sha256": [
+          "b049ad853f83f2c7ac22365fda4bc6ce1c015c15437c6849ad48702d78c5a77b",
+          "e2d461e31f0f8f9309cad19e68d5c45b9704997419d5f00340ea35648ffd7945",
+          "dac624a5f26c80b25643c702c78962003f2b754847e86b523e06d6ae2d59711a"
+        ],
+        "queries": [
+          "hands autumn",
+          "person holding leaf face park autumn",
+          "falling autumn leaf sky park"
+        ]
+      },
+      {
+        "scores": {
+          "plan": 0.842305774367798,
+          "story": 0.12933990143472365,
+          "query_1": 0.46364668380745827,
+          "shot_1": 0.6489323726507593,
+          "query_2": 0.6281377261216191,
+          "shot_2": 0.348447082904586,
+          "query_3": 0.35623193809174003,
+          "shot_3": 0.33719838256636675,
+          "alt_shot": 0.2501836111156372,
+          "alt_story": 0.1632762282266549
+        },
+        "brief": "match",
+        "weakest_shot": 0.33719838256636675,
+        "outlier": 2,
+        "rejected": [
+          2,
+          3
+        ],
+        "replan": false,
+        "model": "google/gemini-decision-2",
+        "attempt": 2,
+        "input_tokens": 3326,
+        "comparison": {
+          "shot": 3,
+          "selected": false,
+          "primary_story": 0.12933990143472365,
+          "primary_shot": 0.33719838256636675,
+          "primary_brief": "match",
+          "alternate_brief": "match",
+          "primary_sha256": "af8cf4a03ace011c94d4acc36cdb77ed5bd3dae175ec0f489210191c20cd24b5",
+          "alternate_sha256": "ca7f92a7f65f572a1e7403b69236074a46c743eb7b9804af064a983cdbd8ec9d"
+        },
+        "cost_usd": 0.0003326,
+        "seconds": 0.705,
+        "ordered_sha256": [
+          "b049ad853f83f2c7ac22365fda4bc6ce1c015c15437c6849ad48702d78c5a77b",
+          "e2d461e31f0f8f9309cad19e68d5c45b9704997419d5f00340ea35648ffd7945",
+          "af8cf4a03ace011c94d4acc36cdb77ed5bd3dae175ec0f489210191c20cd24b5"
+        ],
+        "queries": [
+          "hands autumn",
+          "person holding leaf face park autumn",
+          "leaf park"
+        ]
+      }
+    ],
+    "selected_review": 1,
+    "manual_fallback": true,
+    "selection": {
+      "method": "scene_queries",
+      "score": null,
+      "candidate_count": 4,
+      "template": null,
+      "title": "",
+      "subtitle": "",
+      "brand": "",
+      "size_factor": 1,
+      "exposure": 0,
+      "ordered_sha256": [
+        "b049ad853f83f2c7ac22365fda4bc6ce1c015c15437c6849ad48702d78c5a77b",
+        "e2d461e31f0f8f9309cad19e68d5c45b9704997419d5f00340ea35648ffd7945",
+        "dac624a5f26c80b25643c702c78962003f2b754847e86b523e06d6ae2d59711a"
+      ]
+    },
+    "art_signals": {
+      "measured": true,
+      "flags": [],
+      "max_cut_luma_delta": 18.86,
+      "end_dark_fraction": 0.084,
+      "end_motion": 2.071
+    },
+    "history_weights": {
+      "light_jump": 1,
+      "dark_end": 0,
+      "still_end": 0,
+      "portrait_overlap": 0
+    }
+  },
+  "searches": [
+    {
+      "provider": "pixabay",
+      "query": "hands picking autumn leaf park",
+      "search_url": "https://pixabay.com/videos/search/?q=hands+picking+autumn+leaf+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "coverr",
+      "query": "hands picking autumn leaf park",
+      "search_url": "https://coverr.co/s?q=hands+picking+autumn+leaf+park",
+      "completed": true,
+      "observation": "Official API returned 29 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "opening",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "person holding leaf face park autumn",
+      "search_url": "https://pixabay.com/videos/search/?q=person+holding+leaf+face+park+autumn",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-135048/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "e2d461e31f0f8f9309cad19e68d5c45b9704997419d5f00340ea35648ffd7945"
+        }
+      ],
+      "scene": "bridging",
+      "matching_descriptions": 1
+    },
+    {
+      "provider": "coverr",
+      "query": "falling autumn leaf sky park",
+      "search_url": "https://coverr.co/s?q=falling+autumn+leaf+sky+park",
+      "completed": true,
+      "observation": "Official API returned 25 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/black-dog-playing-in-a-garden-dcrz6rur0i",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "dac624a5f26c80b25643c702c78962003f2b754847e86b523e06d6ae2d59711a"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 1
+    },
+    {
+      "provider": "pixabay",
+      "query": "hands autumn",
+      "search_url": "https://pixabay.com/videos/search/?q=hands+autumn",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-231759/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "b049ad853f83f2c7ac22365fda4bc6ce1c015c15437c6849ad48702d78c5a77b"
+        }
+      ],
+      "scene": "opening",
+      "matching_descriptions": 18
+    },
+    {
+      "provider": "coverr",
+      "query": "leaf park",
+      "search_url": "https://coverr.co/s?q=leaf+park",
+      "completed": true,
+      "observation": "Official API returned 26 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [],
+      "scene": "ending",
+      "matching_descriptions": 0
+    },
+    {
+      "provider": "pixabay",
+      "query": "leaf park",
+      "search_url": "https://pixabay.com/videos/search/?q=leaf+park",
+      "completed": true,
+      "observation": "Official API returned 20 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-137702/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "af8cf4a03ace011c94d4acc36cdb77ed5bd3dae175ec0f489210191c20cd24b5"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-13847/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ca7f92a7f65f572a1e7403b69236074a46c743eb7b9804af064a983cdbd8ec9d"
+        }
+      ],
+      "scene": "ending",
+      "matching_descriptions": 14
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-231759/",
+      "download_url": "https://cdn.pixabay.com/video/2024/09/16/231759_medium.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "xBriantcx",
+      "sha256": "b049ad853f83f2c7ac22365fda4bc6ce1c015c15437c6849ad48702d78c5a77b"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-135048/",
+      "download_url": "https://cdn.pixabay.com/video/2022/10/15/135048-760686196_large.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "MabelAmber",
+      "sha256": "e2d461e31f0f8f9309cad19e68d5c45b9704997419d5f00340ea35648ffd7945"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/black-dog-playing-in-a-garden-dcrz6rur0i",
+      "download_url": "https://cdn.coverr.co/videos/coverr-black-dog-playing-in-a-garden-9674/1080p.mp4?download=true",
+      "license_url": "https://coverr.co/license",
+      "license_name": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "dac624a5f26c80b25643c702c78962003f2b754847e86b523e06d6ae2d59711a"
+    }
+  ]
+}
