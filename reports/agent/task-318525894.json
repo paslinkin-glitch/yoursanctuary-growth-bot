@@ -1,0 +1,276 @@
+{
+  "update_id": 318525894,
+  "draft_id": "d318525894_04225ac3",
+  "prompt": "Фото: осенняя лесная дорога после дождя, естественный пасмурный свет. Без текста.",
+  "kind": "photo",
+  "status": "delivered",
+  "route": {
+    "kind": "photo",
+    "complex": false,
+    "aspect": "4:5",
+    "stock_queries": [
+      "forest road after rain",
+      "autumn woodland path",
+      "moody overcast forest atmosphere"
+    ],
+    "visual_title": "",
+    "visual_subtitle": "",
+    "needs_text_caption": true,
+    "concept": "тихое осеннее настроение, переход и природа",
+    "brand_connection": "естественная атмосфера для «Твое пространство»"
+  },
+  "tokens_used": 5362,
+  "run_tokens_used": 5362,
+  "token_budget": 80000,
+  "stage_totals": {
+    "route": 2041,
+    "draft": 1629,
+    "qa_text": 1692
+  },
+  "token_breakdown": [
+    {
+      "prompt_tokens": 1928,
+      "completion_tokens": 113,
+      "total_tokens": 2041,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "route",
+      "estimated": false,
+      "stage": "route",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1578,
+      "completion_tokens": 51,
+      "total_tokens": 1629,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "draft",
+      "estimated": false,
+      "stage": "draft",
+      "attempt": 0
+    },
+    {
+      "prompt_tokens": 1669,
+      "completion_tokens": 23,
+      "total_tokens": 1692,
+      "model": "gpt-4.1-mini",
+      "provider": "openai",
+      "role": "qa_text",
+      "estimated": false,
+      "stage": "qa_text",
+      "attempt": 0
+    }
+  ],
+  "operator_manifest_sha256": "f59ca72108d64f14753a337ddc422931d2ebc56c7c578629ab38142b3c37e364",
+  "qa_passed": false,
+  "qa_checks": {
+    "caption": {
+      "deterministic": {
+        "passed": true,
+        "issues": [],
+        "chars": 195
+      },
+      "ai_qa": {
+        "status": "pass",
+        "model": "gpt-4.1-mini",
+        "provider": "openai",
+        "score": 9,
+        "issues": [],
+        "tokens": 1692,
+        "review_scope": "media_caption"
+      }
+    },
+    "technical": {
+      "technical": {
+        "width": 1080,
+        "height": 1350,
+        "luma_p10_p50_p90": [
+          89,
+          177,
+          207
+        ],
+        "edge_energy": 22.63,
+        "bytes": 1965473
+      },
+      "caption": {
+        "passed": true,
+        "issues": []
+      }
+    },
+    "visual_independent": {
+      "status": "skipped_owner_override",
+      "reason": "Независимая визуальная проверка Cloudflare временно отключена владельцем."
+    },
+    "publication": {
+      "status": "not_authorized",
+      "reason": "Нужна ручная художественная оценка"
+    }
+  },
+  "artifact_sha256": "0361cbda82a5531d95dea6292f52e62ed4a78d608af8ac75b35a55b549fd42c4",
+  "stock_sources": [
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/photos/autumn-puddles-reflections-2646313/",
+      "license": "Pixabay Content License",
+      "author": "Natalia_Kollegova",
+      "sha256": "22886184d4107963ba6bfed41d4a45063e1cc24808ca1e7f0db8aa1c642fe0a7"
+    }
+  ],
+  "stock_search_summary": [
+    {
+      "provider": "pixabay",
+      "query": "forest road after rain",
+      "search_url": "https://pixabay.com/images/search/?q=forest+road+after+rain",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/autumn-puddles-reflections-2646313/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "22886184d4107963ba6bfed41d4a45063e1cc24808ca1e7f0db8aa1c642fe0a7"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "forest road after rain"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "forest road after rain"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "forest road after rain"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "forest road after rain"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "forest road after rain",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=forest+road+after+rain",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "forest road after rain"
+    },
+    {
+      "provider": "pixabay",
+      "query": "autumn woodland path",
+      "search_url": "https://pixabay.com/images/search/?q=autumn+woodland+path",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/forest-darkness-autumn-pathway-sun-10458298/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "6f4457474709d8b6347d3c79a0a5b813950dffc1242817fd8a6cf7c87e1c62f8"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "autumn woodland path"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "autumn woodland path"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "autumn woodland path"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "autumn woodland path"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "autumn woodland path",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=autumn+woodland+path",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "stocksnap",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "autumn woodland path"
+    },
+    {
+      "provider": "pixabay",
+      "query": "moody overcast forest atmosphere",
+      "search_url": "https://pixabay.com/images/search/?q=moody+overcast+forest+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 40 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/photos/nature-the-dark-green-love-4964740/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "4e7abc7a15604e9a77a73bdffbf8b504b1560f3429b6da20f6eff3c5427420e8"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "moody overcast forest atmosphere"
+    },
+    {
+      "provider": "unsplash",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "moody overcast forest atmosphere"
+    },
+    {
+      "provider": "wordpress",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "moody overcast forest atmosphere"
+    },
+    {
+      "provider": "flickr",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "moody overcast forest atmosphere"
+    },
+    {
+      "provider": "wikimedia",
+      "query": "moody overcast forest atmosphere",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=moody+overcast+forest+atmosphere",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "telegram_message_id": 533
+}
