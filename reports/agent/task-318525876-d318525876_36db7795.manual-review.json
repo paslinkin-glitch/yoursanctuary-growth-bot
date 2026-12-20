@@ -1,0 +1,521 @@
+{
+  "mode": "manual_visual_review",
+  "status": "pending_owner_review",
+  "delivery_status": "prepared",
+  "technical_passed": true,
+  "visual_review": "not_performed",
+  "publication_authorized": false,
+  "artifact_sha256": "f3476d5b78892dd6de8ca1d169ed03c0af7b184db93a0192b538fe0afdccff15",
+  "update_id": 318525876,
+  "draft_id": "d318525876_36db7795",
+  "kind": "video",
+  "caption": "CAPTION_BEGIN  \nПока мир ещё задерживает дыхание, внутри появляется лёгкое движение — как будто пространство начинает дышать вместе с вами. В этом тихом переходе рождается новое ощущение, которое не требует слов.  \nCAPTION_END",
+  "technical_checks": {
+    "technical": {
+      "ok": true,
+      "failures": [],
+      "checks": [
+        {
+          "code": "FILE_PRESENT",
+          "ok": true,
+          "value": null
+        },
+        {
+          "code": "SIZE_UNDER_50MB",
+          "ok": true,
+          "value": 13314228
+        },
+        {
+          "code": "DURATION_IN_RANGE",
+          "ok": true,
+          "value": 10.0
+        },
+        {
+          "code": "WIDTH_1080",
+          "ok": true,
+          "value": 1080
+        },
+        {
+          "code": "HEIGHT_1920",
+          "ok": true,
+          "value": 1920
+        },
+        {
+          "code": "FPS_30",
+          "ok": true,
+          "value": 30.0
+        },
+        {
+          "code": "CODEC_H264",
+          "ok": true,
+          "value": "h264"
+        },
+        {
+          "code": "PIX_FMT_YUV420P",
+          "ok": true,
+          "value": "yuv420p"
+        },
+        {
+          "code": "AUDIO_MODE_SILENT",
+          "ok": true,
+          "value": "silent"
+        },
+        {
+          "code": "FASTSTART",
+          "ok": true,
+          "value": true
+        },
+        {
+          "code": "DECODE_CLEAN",
+          "ok": true,
+          "value": 0
+        },
+        {
+          "code": "NO_BLACK_FRAMES",
+          "ok": true,
+          "value": []
+        },
+        {
+          "code": "NO_FROZEN_FRAMES",
+          "ok": true,
+          "value": []
+        }
+      ],
+      "metadata": {
+        "duration": 10.0,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30.0,
+        "video_codec": "h264",
+        "pix_fmt": "yuv420p",
+        "profile": "High",
+        "audio_codec": null,
+        "audio_sample_rate": 0,
+        "audio_channels": 0,
+        "bytes": 13314228,
+        "faststart": true,
+        "nb_frames": 300
+      }
+    },
+    "caption": {
+      "passed": true,
+      "issues": []
+    },
+    "contact_sheet": {
+      "path": "/tmp/ys-manual-preview-1vd4scyk/edit-1/qa_contact_sheet.jpg",
+      "width": 1080,
+      "height": 1920,
+      "luma_p10_p50_p90": [
+        51,
+        141,
+        202
+      ],
+      "edge_energy": 17.91,
+      "bytes": 471089
+    }
+  },
+  "editorial_direction": "",
+  "render_meta": {
+    "design_version": "3.0",
+    "path": "/home/runner/work/yoursanctuary-growth-bot/yoursanctuary-growth-bot/state/media/instant/d318525876_36db7795.mp4",
+    "width": 1080,
+    "height": 1920,
+    "duration": 10.0,
+    "bytes": 13314228,
+    "sha256": "f3476d5b78892dd6de8ca1d169ed03c0af7b184db93a0192b538fe0afdccff15",
+    "clips_used": 3,
+    "editorial_timeline": [
+      {
+        "start": 0.88,
+        "frames": 109,
+        "duration": 3.6333333333333333,
+        "role": "hook",
+        "motion_adjustment_seconds": 0.0,
+        "source_clean_window": [
+          0.0,
+          9.6
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 181.7,
+        "brightness": -0.006
+      },
+      {
+        "start": 1.208,
+        "frames": 82,
+        "duration": 2.7333333333333334,
+        "role": "transition",
+        "source_clean_window": [
+          0.0,
+          10.886
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 94.9,
+        "brightness": 0.029
+      },
+      {
+        "start": 1.164,
+        "frames": 109,
+        "duration": 3.6333333333333333,
+        "role": "resolution",
+        "source_clean_window": [
+          0.0,
+          11.495
+        ],
+        "source_black_intervals": [],
+        "mean_luma": 128.5,
+        "brightness": 0.029
+      }
+    ],
+    "continuity": {
+      "scan_seconds": 10.0,
+      "black_intervals": [],
+      "threshold_pct": 98,
+      "normalized_pixel_threshold": 0.05
+    },
+    "title_bbox_pct": [
+      24.9074,
+      58.3333,
+      50.463,
+      7.3958
+    ],
+    "cut_times": [
+      3.633333,
+      6.366666
+    ],
+    "title_start": 0.0,
+    "render_cache": {
+      "segment_hits": 0,
+      "merged_hit": false
+    },
+    "style_recipe": {
+      "look": "sun",
+      "grade": [
+        1.0,
+        0.96,
+        -0.006
+      ],
+      "title_profile": "literary",
+      "font": "CormorantGaramond-Regular.ttf",
+      "text_position": 62,
+      "text_ink": "dark"
+    },
+    "template_preferences": {},
+    "selection": {
+      "method": "template_and_sample_luma",
+      "score": 32.66,
+      "candidate_count": 4,
+      "template": "R07",
+      "title": "Тихий переход",
+      "subtitle": "мгновение перемен",
+      "brand": "",
+      "size_factor": 1,
+      "exposure": 0,
+      "ordered_sha256": [
+        "42bce114729c08e20a182ba4a1fcd7d1b445573966542293eae7c89c0015ce18",
+        "a0090427ee9999a250f3272ba56b7491f5e0c416d4d7c92cf1d8089799d3ee01",
+        "3f12ea1ffb4e7122235fc1df7d2457aa4c8a18b11c6df57ae851a6aa59aa4555"
+      ]
+    },
+    "art_signals": {
+      "measured": true,
+      "flags": [
+        "light_jump"
+      ],
+      "max_cut_luma_delta": 76.29,
+      "end_dark_fraction": 0.0,
+      "end_motion": 1.081
+    },
+    "history_weights": {
+      "light_jump": 1,
+      "dark_end": 0,
+      "still_end": 0,
+      "portrait_overlap": 0
+    }
+  },
+  "searches": [
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "morning table sunlight"
+    },
+    {
+      "provider": "mixkit",
+      "query": "morning table sunlight",
+      "search_url": "https://mixkit.co/free-stock-video/morning/",
+      "completed": true,
+      "observation": "Official API returned 3 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://mixkit.co/free-stock-video/sun-flares-seen-under-two-trees-51110/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "42bce114729c08e20a182ba4a1fcd7d1b445573966542293eae7c89c0015ce18"
+        }
+      ]
+    },
+    {
+      "provider": "pixabay",
+      "query": "morning table sunlight",
+      "search_url": "https://pixabay.com/videos/search/?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "morning table sunlight",
+      "search_url": "https://coverr.co/s?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 8 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "wikimedia",
+      "query": "morning table sunlight",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "morning table sunlight",
+      "search_url": "https://dareful.com/?s=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "morning table sunlight"
+    },
+    {
+      "provider": "beachfront",
+      "query": "morning table sunlight",
+      "search_url": "https://www.beachfrontbroll.com/search?q=morning+table+sunlight",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "morning table sunlight",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "coverr",
+      "query": "leaf shadows fabric",
+      "search_url": "https://coverr.co/s?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/dried-leaf-urqodulopv",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "a0090427ee9999a250f3272ba56b7491f5e0c416d4d7c92cf1d8089799d3ee01"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "leaf shadows fabric",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "leaf shadows fabric",
+      "search_url": "https://dareful.com/?s=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "leaf shadows fabric"
+    },
+    {
+      "provider": "beachfront",
+      "query": "leaf shadows fabric",
+      "search_url": "https://www.beachfrontbroll.com/search?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "leaf shadows fabric",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "leaf shadows fabric"
+    },
+    {
+      "provider": "mixkit",
+      "query": "leaf shadows fabric",
+      "search_url": "https://mixkit.co/free-stock-video/leaf/",
+      "completed": true,
+      "observation": "Official API returned 2 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "leaf shadows fabric",
+      "search_url": "https://pixabay.com/videos/search/?q=leaf+shadows+fabric",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "vidsplay",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sunlit branches breeze"
+    },
+    {
+      "provider": "beachfront",
+      "query": "sunlit branches breeze",
+      "search_url": "https://www.beachfrontbroll.com/search?q=sunlit+branches+breeze",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "nps",
+      "query": "sunlit branches breeze",
+      "search_url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+      "completed": true,
+      "observation": "Official API returned 5 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+          "disposition": "rejected",
+          "reason": "Проверка прав, страницы или загрузки не пройдена: RuntimeError."
+        },
+        {
+          "url": "https://www.nps.gov/yose/learn/photosmultimedia/videos.htm",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "897337bfc9c595c03ad13b88aae48e9663afdd2748f040c330d2798ee9cc0ae5"
+        }
+      ]
+    },
+    {
+      "provider": "pexels",
+      "completed": false,
+      "reason": "RuntimeError",
+      "query": "sunlit branches breeze"
+    },
+    {
+      "provider": "mixkit",
+      "query": "sunlit branches breeze",
+      "search_url": "https://mixkit.co/free-stock-video/sunlit/",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "pixabay",
+      "query": "sunlit branches breeze",
+      "search_url": "https://pixabay.com/videos/search/?q=sunlit+branches+breeze",
+      "completed": true,
+      "observation": "Official API returned 19 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://pixabay.com/videos/id-134398/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-26528/",
+          "disposition": "rejected",
+          "reason": "Отбраковано до загрузки: Недостаточная ширина после кадрирования 9:16"
+        },
+        {
+          "url": "https://pixabay.com/videos/id-346395/",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "3f12ea1ffb4e7122235fc1df7d2457aa4c8a18b11c6df57ae851a6aa59aa4555"
+        }
+      ]
+    },
+    {
+      "provider": "coverr",
+      "query": "sunlit branches breeze",
+      "search_url": "https://coverr.co/s?q=sunlit+branches+breeze",
+      "completed": true,
+      "observation": "Official API returned 7 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": [
+        {
+          "url": "https://coverr.co/videos/palm-trees-blowing-in-the-wind-cy42haidv4",
+          "disposition": "rejected",
+          "reason": "Downloaded; independent source inspection still pending.",
+          "downloaded_sha256": "ac45275d0586c1979ed35288ff489a7c1145cb2436bfb29fbcd86bfd8481ee10"
+        }
+      ]
+    },
+    {
+      "provider": "wikimedia",
+      "query": "sunlit branches breeze",
+      "search_url": "https://commons.wikimedia.org/w/index.php?q=sunlit+branches+breeze",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    },
+    {
+      "provider": "dareful",
+      "query": "sunlit branches breeze",
+      "search_url": "https://dareful.com/?s=sunlit+branches+breeze",
+      "completed": true,
+      "observation": "Official API returned 0 candidates after basic filters; cache_24h=False. Only downloaded and visually inspected files may be eligible.",
+      "candidates": []
+    }
+  ],
+  "attempts": 1,
+  "sources": [
+    {
+      "provider": "mixkit",
+      "page_url": "https://mixkit.co/free-stock-video/sun-flares-seen-under-two-trees-51110/",
+      "download_url": "https://assets.mixkit.co/videos/51110/51110-1080.mp4",
+      "license_url": "https://mixkit.co/license/#videoFree",
+      "license_name": "Mixkit Stock Video Free License",
+      "author": "mixkit",
+      "sha256": "42bce114729c08e20a182ba4a1fcd7d1b445573966542293eae7c89c0015ce18"
+    },
+    {
+      "provider": "coverr",
+      "page_url": "https://coverr.co/videos/dried-leaf-urqodulopv",
+      "download_url": "https://cdn.coverr.co/videos/coverr-dried-leaf-2618/1080p.mp4?download=true",
+      "license_url": "https://coverr.co/license",
+      "license_name": "Coverr Free License",
+      "author": "Coverr",
+      "sha256": "a0090427ee9999a250f3272ba56b7491f5e0c416d4d7c92cf1d8089799d3ee01"
+    },
+    {
+      "provider": "pixabay",
+      "page_url": "https://pixabay.com/videos/id-346395/",
+      "download_url": "https://cdn.pixabay.com/video/2026/04/14/346395_medium.mp4",
+      "license_url": "https://pixabay.com/service/license-summary/",
+      "license_name": "Pixabay Content License",
+      "author": "JoshuaWoroniecki",
+      "sha256": "3f12ea1ffb4e7122235fc1df7d2457aa4c8a18b11c6df57ae851a6aa59aa4555"
+    }
+  ]
+}
