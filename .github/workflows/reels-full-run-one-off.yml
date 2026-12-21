@@ -1,4 +1,4 @@
-name: Reels reference calibration one-off
+name: Reels reference calibration one-off · corrected authoring
 on:
   push:
     branches: [calibration/full-reels-run-20261221]

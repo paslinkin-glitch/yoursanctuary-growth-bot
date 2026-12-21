@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import json
 import importlib.util
 import requests
+from shutil import copyfile
 
 # Reuse the same authoring adapter used for the local stage, without its judge.
 spec = importlib.util.spec_from_file_location("writer_adapter", Path(__file__).with_name("live.py"))
@@ -41,4 +42,7 @@ if __name__ == "__main__":
         raise SystemExit(1) from None
     finally:
         (output / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
+        trace = writer_adapter.ROOT / "model-results.jsonl"
+        if trace.is_file():
+            copyfile(trace, output / trace.name)
         print("Stage:", report["stage"], "Outcome:", report.get("outcome", "not_delivered"))

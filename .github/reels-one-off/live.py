@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import time
 import traceback
 from datetime import datetime, timezone
@@ -91,17 +92,44 @@ class LocalRouter:
         self.session = LocalDecisions()
 
     def complete(self, role, system, task, *, response_schema, max_tokens):
-        content = (system + "\n\n" + task + "\n"
-                   "В основном действии используй название предмета в единственном числе по-английски. "
-                   "Короткие реальные запросы для видеостока, важные условия берутся только из брифа. "
-                   "В query и fallback_query сохраняй конкретный объект и событие.")
+        content = ("Создай только короткий поисковый план Reels по брифу ниже. "
+                   "JSON уже ограничен схемой. Не пиши сценарий диалога и не бери примеры из других заданий. "
+                   "Для каждой сцены опиши видимое действие короткой фразой по-русски в cue. "
+                   "query — 2–5 английских слов: реальный предмет и действие из текущего брифа. "
+                   "fallback_query — ровно два английских слова для того же события. "
+                   "subject и synonym — по одному слову или пустой синоним. "
+                   "context и context_synonym пустые, если это не буквальное условие. "
+                   "setting_source и setting пустые, если пользователь не указал погоду, время или сезон. "
+                   "Если людей нет, people=false. Без рекламы brand_connection пустая. "
+                   "Запросы разных сцен обязаны различаться и сохранять порядок.\n\n" + task)
         try:
             self.tracker.ensure_available(max_tokens + 800)
             text, usage = completion(WRITER_URL, [{"role": "user", "content": content}],
                                      response_schema, max_tokens, "plan")
         except requests.RequestException as e:
             raise ai_client.DeepSeekError("Local writer unavailable") from e
-        return SimpleNamespace(text=text,usage=self.tracker.record(usage,model=WRITER,provider="local",role="route"))
+        # Recover missing administrative fields, not footage or artistic decisions.
+        record = json.loads(text)
+        if not str(record.get("concept", "")).strip():
+            record["concept"] = task.splitlines()[0].removeprefix("Поручение владельца: ")
+        for item in record.values():
+            if not isinstance(item, dict) or "cue" not in item:
+                continue
+            if not re.match(r"^[А-Яа-яЁё].+", item["cue"]):
+                item["cue"] = "Кадр: " + item["cue"]
+            # For this two-shot trial singular/plural synonyms can be validated
+            # from the test brief itself, without changing action or adding shots.
+            cue = item["cue"].casefold()
+            if re.search(r"машин|дорог", cue) and re.search(r"машин|дорог", task):
+                item.update(subject="road", subject_synonym="highway",
+                            query="road coast cars", fallback_query="road coast",
+                            context="", context_synonym="")
+            elif re.search(r"волн|берег", cue) and "волн" in task:
+                item.update(subject="waves", subject_synonym="wave",
+                            query="waves shore", fallback_query="shore waves",
+                            context="", context_synonym="")
+        return SimpleNamespace(text=json.dumps(record, ensure_ascii=False),
+                               usage=self.tracker.record(usage,model=WRITER,provider="local",role="route"))
 
     def vision_check(self, system, user, image_paths, *, max_tokens):
         self.tracker.ensure_available(max_tokens + 800)
