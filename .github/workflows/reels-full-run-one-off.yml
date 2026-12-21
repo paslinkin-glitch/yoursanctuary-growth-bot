@@ -1,4 +1,4 @@
-name: Reels reference calibration one-off · autonomous draft · bounded stock terms
+name: Reels reference calibration one-off · autonomous draft · preserve required visual cause
 on:
   push:
     branches: [calibration/autonomy-live-20261221]

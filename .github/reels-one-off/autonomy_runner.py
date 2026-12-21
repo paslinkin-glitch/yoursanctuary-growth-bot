@@ -39,6 +39,32 @@ def infer(messages,schema,tokens,label,temperature):
     return out,data["usage"]
 
 
+def required_visible_terms(brief, roles):
+    """Preserve explicitly ordered visual atoms on every retry, not selected assets."""
+    parts = re.split(r"(?i)\b(?:сначала|затем|потом)\b", brief, maxsplit=len(roles))
+    if len(parts) != len(roles) + 1:
+        return {}
+    rules = (
+        (r"дожд", ("rain","raindrops")),
+        (r"снег", ("snow","snowfall")),
+        (r"ветр", ("wind","breeze")),
+    )
+    objects = (
+        (r"стекл|окн", ("glass","window")),
+        (r"\bвод[аеуы]", ("water","ripples")),
+        (r"рельс", ("tracks","rails")),
+    )
+    out = {}
+    for role, fragment in zip(roles, parts[1:]):
+        # Later story instructions do not turn into mandatory visual objects.
+        note = fragment.split(".",1)[0]
+        cause = next((values for pattern,values in rules if re.search(pattern,note,re.I)),None)
+        obj = next((values for pattern,values in objects if re.search(pattern,note,re.I)),None)
+        if cause and obj:
+            out[role] = (cause,obj)
+    return out
+
+
 class Router:
     self_edit_enabled = True
 
@@ -58,6 +84,7 @@ class Router:
             "people":{"type":"boolean"},
         }) for role in roles})
         brief=task.splitlines()[0].removeprefix("Поручение владельца: ")
+        required = required_visible_terms(brief, roles)
         guide=("Turn ordered visual events into basic English stock search terms. "
                "Give three independent short English words (main physical object, action, setting). "
                "Use common words, not glued terms; no words such as nopeople, visibility, text, "
@@ -87,6 +114,13 @@ class Router:
                       subject=subject,subject_synonym="",context="",context_synonym="",
                       seconds_hint=max(3,12//len(roles)),people=item["people"] and not bool(re.search(r"без людей",brief,re.I)),
                       exclude=[])
+                    if role_name in required:
+                        cause,obj=required[role_name]
+                        payload[role_name].update(
+                            query=" ".join(dict.fromkeys((cause[0],obj[0],*terms)))[:80],
+                            fallback_query=f"{cause[0]} {obj[1]}",
+                            subject=obj[0],subject_synonym=obj[1],
+                            context=cause[0],context_synonym=cause[1])
                 return type("Response",(),{"text":json.dumps(payload,ensure_ascii=False)})()
             except (requests.RequestException,LookupError,ValueError,TypeError) as exc:
                 error="\nFirst attempt invalid: output complete JSON using three short words per role."
