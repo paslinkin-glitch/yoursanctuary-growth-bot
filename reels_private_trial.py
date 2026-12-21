@@ -82,25 +82,40 @@ def shared_settings(prompt):
     return groups
 
 
+# Stock tags describe visible things. Keep the original brief intact for the judge.
+STYLE = set("""diffuse diffused soft harsh muted moody cinematic atmospheric aesthetic beautiful
+dreamy dramatic ethereal nostalgic melancholy melancholic lonely peaceful gentle cozy emotional
+lighting light backlit backlighting bokeh glowy glow softly shallow focus depth contrast palette
+film grain feeling mood atmosphere warm cool delicate subtle poetic magical dreamy tranquil
+closeup cinematic wide macro shot footage through in on under with the at from a an and of""".split())
+SEARCHABLE = {w for _, group in CONDITIONS for w in group.split()} | set(
+    "overcast cloudy clouds sunny storm stormy lightning windy sunlight moonlight twilight daylight".split())
+
+
+def stock_scene(scene):
+    # Metadata checks must not require a stock author to describe an artistic effect.
+    return dict(scene, setting=[w for w in scene["setting"] if w in SEARCHABLE],
+                context=[w for w in scene["context"] if w not in STYLE])
+
+
 def protect_query(query, scene, groups):
-    terms = query.split()
+    scene = stock_scene(scene)
+    terms = list(dict.fromkeys(w for w in query.split() if w not in STYLE))
     required = list(groups)
-    setting = scene["setting"]
-    if setting and not any(set(setting).intersection(g) for g in groups):
-        required.append(setting)
-    if not required:
-        return query
-    keys = list(dict.fromkeys(next((w for w in group if w in terms), group[0]) for group in required))
-    keep = set(scene["subjects"] + scene["context"])
-    words = [w for w in terms if w not in keys]
-    while len(words)+len(keys) > 8:
-        # Drop filler and trailing optional hints before the subject and action.
-        optional = [i for i,w in enumerate(words) if w in ("in","the","at","on","of","a","with")]
-        optional = optional or [i for i,w in enumerate(words) if w not in keep and not preserve_action(w,"")]
-        if not optional:
-            raise ValueError("Too many mandatory search terms")
-        words.pop(optional[-1])
-    return " ".join(words + keys)
+    if scene["setting"] and not any(set(scene["setting"]).intersection(g) for g in groups):
+        required.append(scene["setting"])
+    keys = [next((w for w in g if w in terms),g[0]) for g in required]
+    subjects = [w for w in scene["subjects"] if w not in STYLE]
+    subject = next((w for w in terms if w in subjects),None)
+    if not subject and subjects and not terms:
+        subject = subjects[0]
+        terms.append(subject)
+    actions = [w for w in terms if preserve_action(w,"") or w.endswith("ing")]
+    context = [w for w in terms if w in scene["context"]]
+    priority = ([subject] if subject else []) + actions[:1] + context[:1] + keys + terms
+    chosen = list(dict.fromkeys(priority))[:5]
+    ordered = [w for w in terms if w not in keys] + list(dict.fromkeys(keys))
+    return " ".join(w for w in ordered if w in chosen)
 
 
 def run(work, out, report):
@@ -126,7 +141,7 @@ def run(work, out, report):
     if collection:
         planning = prompt if shot_count(prompt) or seconds < 13 else prompt + " 4 плана."
         route = plan_reel(planning, router, {}, hint=(
-            "Обязательные свет, время суток, погоду и сезон повторяй в query и при расширении поиска. "
+            "Для стока выбери выполнимое сочетание из 2–4 английских слов: конкретный объект, действие, простое условие (sunset, fog, winter). Сложное освещение, эмоции и стиль оставь для оценки. Не записывай их в setting, context или query. "
             "Отличай условия съёмки от реплик и отрицаний. "
             "Не добавляй руки, людей или реквизит без указания в брифе. "
             "Для предметного плана ищи сам предмет. В обеих поисковых фразах "
@@ -165,7 +180,7 @@ def run(work, out, report):
                     queries = [" ".join((queries[0].split() + hints[:2])[:8])]
                     mapping = {queries[0]: scene}
             queries = [protect_query(queries[0], scene, groups)]
-            mapping = {queries[0]: scene}
+            mapping = {queries[0]: stock_scene(scene)}
             if retry and queries == [scene["query"]]:
                 return [], scene
             if collection and queries[0] in searched and len(found) >= 2:
