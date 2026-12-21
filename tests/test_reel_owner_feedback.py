@@ -21,3 +21,14 @@ class OwnerCalibrationMemoryTest(unittest.TestCase):
                 self.assertEqual(trial.manual_feedback("Совсем другой бриф."),[])
                 bank.write_text('{"entries":[]}')
                 self.assertEqual(trial.manual_feedback(key),[])
+
+    def test_shared_conditions_are_literal_for_both_roles(self):
+        bank=[{"search_shared_conditions":[["overcast","cloudy","cinematic"],["overcast","cloudy"],["unreal word"]]}]
+        groups=trial.feedback_search_conditions(bank)
+        self.assertEqual(groups,[["overcast","cloudy"]])
+        for query,subjects in [("wind dry leaves path",["leaves"]),("wind bare branches",["branches"])]:
+            scene={"setting":[],"context":["wind"],"subjects":subjects}
+            words=trial.protect_query(query,scene,groups).split()
+            self.assertIn("overcast",words)
+            self.assertIn(subjects[0],words)
+            self.assertNotIn("cinematic",words)

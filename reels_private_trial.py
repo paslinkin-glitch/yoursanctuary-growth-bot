@@ -161,6 +161,20 @@ def manual_feedback(prompt):
 
 
 
+def feedback_search_conditions(rows):
+    """Only literal shared stock conditions from recorded owner review."""
+    groups=[]
+    for row in rows:
+        for terms in row.get("search_shared_conditions", []):
+            if not isinstance(terms,list):
+                continue
+            group=list(dict.fromkeys(x for x in terms if isinstance(x,str) and x in SEARCHABLE))
+            if group and not any(set(group)==set(previous) for previous in groups):
+                groups.append(group)
+    return groups
+
+
+
 def run(work, out, report):
     if not os.getenv("OPENROUTER_API_KEY"):
         raise RuntimeError("Missing judge credentials")
@@ -204,6 +218,9 @@ def run(work, out, report):
     report["visual_plan"] = route["concept"]
     shots = route["scenes"]
     groups = shared_settings(planning)
+    for group in feedback_search_conditions(feedback):
+        if not any(set(group) & set(existing) for existing in groups):
+            groups.append(group)
     report["shared_conditions"] = [g[0] for g in groups]
     report["scene_settings"] = [s["setting"] for s in shots]
     if not 2 <= len(shots) <= 8:
