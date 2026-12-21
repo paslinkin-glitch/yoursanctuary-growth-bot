@@ -10,6 +10,7 @@ from reel_calibration import prompt_block
 from reel_self_edit import self_edit
 
 FONTS = ("Manrope_400Regular.ttf", "CormorantGaramond_400Regular_Italic.ttf")
+TITLE_SIZES = (72, 82)
 EDITOR = """Ты режиссёр миниатюр YOURSANCTUARY. Перед тобой выбранные планы в порядке монтажа.
 Напиши очень короткую естественную историю по-русски, которую хочется переслать близкому.
 Первая реплика цепляет сразу. Через бытовую мелочь в финале меняется смысл начала.
@@ -89,7 +90,7 @@ def layout(strip, lines, previous=None, *, large=False):
     """Compare sampled pixels directly behind the letter shapes on all three frames."""
     specs = []
     for j, (value, font) in enumerate(zip(lines, FONTS)):
-        fs = (72, 82)[j] if large else (54, 78)[j]
+        fs = TITLE_SIZES[j] if large else (54, 78)[j]
         fs = int(fs * min(1, 800 / ImageFont.truetype(font, fs).getlength(value)))
         scaled = ImageFont.truetype(font, max(1, round(fs / 6)))
         left, top, right, bottom = scaled.getbbox(value)

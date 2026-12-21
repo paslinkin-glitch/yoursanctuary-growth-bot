@@ -1,0 +1,67 @@
+name: Reels reference calibration one-off · overnight · five sequential Reels
+on:
+  push:
+    branches: [calibration/overnight-five-20261221]
+    paths:
+      - .github/workflows/reels-full-run-one-off.yml
+permissions:
+  contents: read
+concurrency:
+  group: overnight-five-reels-20261221
+  cancel-in-progress: false
+jobs:
+  private-test:
+    if: github.repository == 'paslinkin-glitch/yoursanctuary-growth-bot' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare CPU-only local writer and verified fonts
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          python -m pip install -q 'requests>=2.31,<3' 'python-dotenv>=1,<2' 'Pillow>=10,<13'
+          mkdir -p /tmp/ys-reels-llama /tmp/ys-reels-weights
+          curl -fsSL --retry 2 'https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz' -o /tmp/ys-reels-llama.tar.gz
+          tar -xzf /tmp/ys-reels-llama.tar.gz -C /tmp/ys-reels-llama
+          b='https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/main'
+          curl -fsSL --retry 2 "$b/Qwen3.5-4B-Q4_K_M.gguf" -o /tmp/ys-reels-weights/model.gguf
+          curl -fsSL --retry 2 "$b/mmproj-Qwen3.5-4B-BF16.gguf" -o /tmp/ys-reels-weights/vision.gguf
+          curl -fsSL --retry 2 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/manrope/400Regular/Manrope_400Regular.ttf' -o Manrope_400Regular.ttf
+          curl -fsSL --retry 2 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/cormorant-garamond/400Regular_Italic/CormorantGaramond_400Regular_Italic.ttf' -o CormorantGaramond_400Regular_Italic.ttf
+          echo '64af109bd58506885c366991e35904180112c7e3359bd9ad9945202bfeb949d3  CormorantGaramond_400Regular_Italic.ttf' | sha256sum -c -
+          echo 'b5e3105945aac85a820133ec66b516a4514e6fb242b31f2696b15adf43683d46  Manrope_400Regular.ttf' | sha256sum -c -
+          /tmp/ys-reels-llama/llama-b13368/llama-server -m /tmp/ys-reels-weights/model.gguf --mmproj /tmp/ys-reels-weights/vision.gguf --host 127.0.0.1 --port 9331 -ngl 0 -t 4 -np 1 -c 8192 --no-warmup > /tmp/ys-reels-llama.log 2>&1 </dev/null &
+          for _ in $(seq 1 90); do
+            curl --noproxy 127.0.0.1 -fsS --max-time 1 http://127.0.0.1:9331/health 2>/dev/null && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Run the calibrated preview with the approved judge
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: PYTHONPATH="$PWD" python -u .github/reels-one-off/overnight_reels.py
+      - name: Seal the result for private delivery
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d private-result ]]; then
+            tar -czf /tmp/ys-reels-result.tar.gz -C private-result .
+            openssl cms -encrypt -binary -aes-256-gcm -in /tmp/ys-reels-result.tar.gz -outform DER -out sealed-result.cms .github/reels-one-off/delivery.crt
+            test -s sealed-result.cms
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sealed-private-reel
+          path: sealed-result.cms
+          retention-days: 1
+          if-no-files-found: warn
