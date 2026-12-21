@@ -84,7 +84,7 @@ def run(work, out, report, *, reference_gate=False):
     used_pages = set()
     if reference_gate:
         report["stock_attempts"] = []
-    pools, queries_by_hash = [], {}
+    pools, queries_by_hash, needs_frames = [], {}, set()
     chosen, reserve, used = [], None, set(OWNER_REJECTED_SHA256)
 
     linked = related_plans(shots)
@@ -98,7 +98,8 @@ def run(work, out, report, *, reference_gate=False):
         split_pools = reference_gate and getattr(router, "self_edit_enabled", False) is True
         seen_hashes = (set(OWNER_REJECTED_SHA256) | {c.sha256 for c in active}) if split_pools else used
         seen_pages = ({normalize_source(c.page_url) for c in active}) if split_pools else used_pages
-        for attempt in ([1] if retry else range(3)):
+        attempts = ([1, 2] if reference_gate else [1]) if retry else range(3)
+        for attempt in attempts:
             queries, mapping = scene_search([scene], attempt, [], searched)
             if collection:
                 original = next(s for s in shots if s["role"] == scene["role"])
@@ -112,8 +113,8 @@ def run(work, out, report, *, reference_gate=False):
                 if hints:
                     queries = [" ".join((queries[0].split() + hints[:2])[:8])]
                     mapping = {queries[0]: scene}
-            if retry and queries == [scene["query"]]:
-                return [], scene
+            if retry and queries == [scene["query"]] and (not reference_gate or attempt < 2):
+                continue
             if collection and not queries[0]:
                 continue
             searched.update(queries)
@@ -121,7 +122,8 @@ def run(work, out, report, *, reference_gate=False):
             options = {}
             if reference_gate:
                 options = dict(provider_priority=("mixkit", "coverr", "pexels", "dareful", "pixabay"),
-                               excluded_refs=sorted(seen_pages))
+                               excluded_refs=sorted(seen_pages),
+                               allow_incomplete_metadata=attempt >= 2)
             try:
                 fresh, trace = acquire_verified(
                     stock, queries, "video", work / f"{i}-{attempt}-{retry}",
@@ -131,8 +133,13 @@ def run(work, out, report, *, reference_gate=False):
             except SourceExhausted as exc:
                 fresh, trace = exc.candidates, exc.searches
             if reference_gate:
-                report["stock_attempts"].extend({k: row[k] for k in ("provider", "query", "completed", "matching_descriptions", "reason") if k in row}
-                                                 for row in trace)
+                report["stock_attempts"].extend(
+                    {k: row[k] for k in ("provider", "query", "completed", "matching_descriptions",
+                                         "pending_frame_review", "reason") if k in row}
+                    for row in trace)
+                needs_frames.update((scene["role"], entry["downloaded_sha256"])
+                                    for row in trace for entry in row.get("candidates", [])
+                                    if entry.get("selection_basis") == "frames_required" and entry.get("downloaded_sha256"))
             for c in fresh:
                 if reference_gate and normalize_source(c.page_url) in seen_pages:
                     continue
@@ -150,7 +157,8 @@ def run(work, out, report, *, reference_gate=False):
                 found.append(c)
                 if collection and len(found) == 4:
                     break
-            if found and (not collection or retry or len(found) >= 4):
+            if found and (not collection or (retry and (not reference_gate or len(found) >= 2))
+                          or len(found) >= 4):
                 break
         return (found, dict(scene, query=queries_by_hash[(scene["role"], found[0].sha256)])) if found else ([], scene)
 
@@ -176,50 +184,61 @@ def run(work, out, report, *, reference_gate=False):
         chosen, spares = shortlist(pools, selected, linked, seconds, cache, report)
         selected = [dict(s, query=queries_by_hash[(s["role"], c.sha256)]) for s,c in zip(selected,chosen)]
         order = sorted(range(len(chosen)), key=lambda i: (i in linked, i), reverse=True)
-        reserve = next((spares[i].pop(0) for i in order if spares[i]), None)
+        reserve = next((spares[i][0] for i in order if spares[i]), None)
     report["stage"] = "judge"
     reviews = report["reviews"] = []
     cut = _review_cut(router, prompt, selected, seconds, chosen, reserve, cache, reviews)
     repaired = False
-    # Keep the old cut intact until a viable replacement timeline is available.
+    # Keep accepted shots and their exact timing. One broken reserve must not
+    # roll back an independent, valid replacement in another slot.
     if cut.review and cut.review["rejected"] and (collection or len(cut.review["rejected"]) == 1):
-        revised, clips = selected.copy(), list(cut.clips)
+        revised, clips, timeline = selected.copy(), list(cut.clips), list(cut.timeline)
         changed = []
-        for number in cut.review["rejected"]:
+        for number in sorted(set(cut.review["rejected"])):
             idx = number - 1
             anchor = clips[idx-1] if idx and (idx in linked or cut.review.get("continuity") == f"shot_{number}") else None
+            active_hashes = {clip.sha256 for clip in clips}
+            tried = set()
             try:
-                if collection and any(c.sha256 not in {active.sha256 for active in clips} for c in spares[idx]):
-                    fresh = [next(c for c in spares[idx] if c.sha256 not in {active.sha256 for active in clips})]
-                    matched = dict(selected[idx], query=queries_by_hash[(selected[idx]["role"], fresh[0].sha256)])
-                else:
-                    fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor, active=clips)
-                if fresh:
-                    revised[idx], clips[idx] = matched, fresh[0]
-                    changed.append(number)
+                candidates = spares[idx] if collection else []
+                for discovery in range(2):
+                    replaced = False
+                    for candidate in candidates:
+                        if candidate.sha256 in active_hashes or candidate.sha256 in tried:
+                            continue
+                        tried.add(candidate.sha256)
+                        if reference_gate:
+                            try:
+                                row = cache.replacement(Path(candidate.local_path), timeline[idx], .15)
+                            except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+                                report["replacement_error"] = type(exc).__name__
+                                continue
+                            if row is None:
+                                continue
+                            timeline[idx] = row
+                        query = queries_by_hash[(selected[idx]["role"], candidate.sha256)]
+                        revised[idx], clips[idx] = dict(selected[idx], query=query), candidate
+                        changed.append(number)
+                        replaced = True
+                        break
+                    if replaced or discovery:
+                        break
+                    candidates, _ = find(idx, selected[idx], retry=True, anchor=anchor, active=clips)
             except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
                 report["replacement_error"] = type(exc).__name__
         if changed:
             report["replacement_rows"] = changed
-            try:
-                if reference_gate:
-                    # Reserve the second Decision call for the actual completed
-                    # video. Never treat the first verdict as proof of this cut.
-                    timeline = list(cut.timeline)
-                    for number in changed:
-                        idx = number - 1
-                        row = cache.replacement(Path(clips[idx].local_path), timeline[idx], .15)
-                        if row is None:
-                            raise RuntimeError("Replacement cannot preserve the locked timing")
-                        timeline[idx] = row
-                    cut = ReelCut(clips, timeline, revised, cut.review)
-                    repaired = True
-                else:
+            if reference_gate:
+                # Reserve the second Decision call for the actual completed video.
+                cut = ReelCut(clips, timeline, revised, cut.review)
+                repaired = True
+            else:
+                try:
                     other = _review_cut(router, prompt, revised, seconds, clips, None, cache, reviews)
                     if other.review and continuity_rank(other.review) > continuity_rank(cut.review):
                         cut = other
-            except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
-                report["replacement_error"] = type(exc).__name__
+                except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+                    report["replacement_error"] = type(exc).__name__
     report["review"] = cut.review
     if reference_gate:
         report["review_is_pre_replacement"] = repaired
@@ -261,9 +280,13 @@ def run(work, out, report, *, reference_gate=False):
             final = review_export(path, work / "final-proof", router, prompt)
             report["reference_review"] = final
             verdict = final.get("criteria", {}).get("brief")
-            if verdict == "mismatch" or (brief == "conflict" and verdict != "match"):
-                raise RuntimeError("Export did not resolve the brief conflict")
-            manual = final["status"] != "match" or final["sha256"] != qa.artifact_sha256
+            pending_roles = [clip.scene_role for clip in cut.clips if (clip.scene_role, clip.sha256) in needs_frames]
+            if pending_roles:
+                report["metadata_fallback_roles"] = pending_roles
+            brief_unconfirmed = verdict == "mismatch" or ((brief == "conflict" or pending_roles) and verdict != "match")
+            if brief_unconfirmed:
+                report["warning"] = "Черновик: соответствие кадров брифу не подтверждено."
+            manual = brief_unconfirmed or final["status"] != "match" or final["sha256"] != qa.artifact_sha256
         else:
             report["reference_review"] = {"status": "not_verified", "reason": "preliminary_review_unresolved"}
         manual = manual or bool(report.get("weak_layout"))

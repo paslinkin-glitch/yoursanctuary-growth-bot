@@ -181,7 +181,7 @@ class TrialTests(unittest.TestCase):
         self.assertEqual([i+1 for i in range(3) if a[i]!=b[i]],[1,2])
         self.assertEqual(self.report["replacement_rows"],[1,2])
 
-    def run_gate(self, gate_result="match", *reviews):
+    def run_gate(self, gate_result="match", *reviews, provisional=False, criteria=None, shortlist=None):
         self.verdicts = list(reviews or (self.verdict(),))
         for scene in self.scenes:
             scene.update(subjects=["snow"], context=[], setting=[])
@@ -191,15 +191,18 @@ class TrialTests(unittest.TestCase):
             clips, trace = factory(*a, **kw)
             for clip in clips:
                 clip.page_url = "https://example.org/" + clip.page_url
+            if provisional:
+                trace = [{"candidates": [{"downloaded_sha256": clip.sha256,
+                                           "selection_basis": "frames_required"} for clip in clips]}]
             return clips, trace
 
         self.acquire_verified.side_effect = acquire
 
         def judge_final(path, *_):
-            return {"status": gate_result, "sha256": trial.file_sha256(path)}
+            return {"status": gate_result, "sha256": trial.file_sha256(path), "criteria": criteria or {}}
 
-        with patch("reel_collection.shortlist", side_effect=lambda pools, *_:
-                   ([g[0] for g in pools], [g[1:] for g in pools])), \
+        with patch("reel_collection.shortlist", side_effect=shortlist or (lambda pools, *_:
+                   ([g[0] for g in pools], [g[1:] for g in pools]))), \
              patch.object(trial, "review_export", side_effect=judge_final) as final:
             trial.run(self.work, self.out, self.report, reference_gate=True)
         return final
@@ -223,3 +226,57 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(self._review_cut.call_count, 1)
         self.assertTrue(self.report["review_is_pre_replacement"])
         self.assertTrue((self.out / "manual-review.mp4").exists())
+
+    def test_provisional_footage_requires_explicit_brief_confirmation(self):
+        self.run_gate(provisional=True).assert_called_once()
+        self.assertEqual(self.report["outcome"], "draft")
+        self.assertFalse(self.report["autonomy_verified"])
+        self.assertFalse((self.out / "reel.mp4").exists())
+        self.assertTrue((self.out / "manual-review.mp4").exists())
+
+    def test_final_brief_rejection_keeps_the_private_draft(self):
+        self.run_gate("draft", criteria={"brief": "mismatch"}).assert_called_once()
+        self.assertEqual(self.report["outcome"], "draft")
+        self.assertFalse(self.report["autonomy_verified"])
+        self.assertFalse(self.report["publication_authorized"])
+        self.assertTrue((self.out / "manual-review.mp4").exists())
+
+    def test_replacement_tries_next_reserve_if_first_cannot_fit(self):
+        def pools_for_cut(pools, *_):
+            self.assertGreaterEqual(len(pools[1]), 3)
+            return [g[0] for g in pools], [[], pools[1][1:], []]
+        cache = self.ReelSourceCache.return_value
+        cache.replacement.side_effect = [None, {"start": 2, "frames": 120}]
+        self.run_gate("draft", self.verdict([2]), shortlist=pools_for_cut).assert_called_once()
+        first_cut = self._review_cut.call_args.args[4]
+        final_paths = self.build_video_reel.call_args.args[0]
+        self.assertEqual([final_paths[0],final_paths[2]], [first_cut[0].local_path,first_cut[2].local_path])
+        self.assertNotEqual(final_paths[1], first_cut[1].local_path)
+        self.assertEqual(cache.replacement.call_count, 2)
+        self.assertEqual(self.report["replacement_rows"], [2])
+
+    def test_provisional_footage_can_pass_with_explicit_brief_confirmation(self):
+        self.run_gate(provisional=True, criteria={"brief":"match"}).assert_called_once()
+        self.assertEqual(self.report["metadata_fallback_roles"], ["opening","bridging","ending"])
+        self.assertEqual(self.report["outcome"], "reference_match")
+        self.assertTrue((self.out / "reel.mp4").exists())
+
+    def test_one_unrepairable_plan_does_not_undo_other_replacement(self):
+        cache = self.ReelSourceCache.return_value
+        cache.replacement.side_effect = [None, None, {"start": 2, "frames": 120}]
+        def pools_for_cut(pools, *_):
+            return [g[0] for g in pools], [pools[0][1:3], pools[1][1:2], []]
+        # The first shot exhausts two stored candidates and a targeted stock lookup.
+        # Its original is retained; the second shot is an independent success.
+        real_lookup = self.acquire_verified.side_effect
+        def match(*args, **kwargs):
+            if args[3].name.endswith("True"):
+                return [], []
+            return real_lookup(*args, **kwargs)
+        self.acquire_verified.side_effect = match
+        self.run_gate("draft", self.verdict([1,2]), shortlist=pools_for_cut)
+        self.assertEqual(self.report["replacement_rows"], [2])
+        a = self._review_cut.call_args.args[4]
+        b = self.build_video_reel.call_args.args[0]
+        self.assertEqual((b[0], b[2]), (a[0].local_path,a[2].local_path))
+        self.assertNotEqual(b[1], a[1].local_path)
