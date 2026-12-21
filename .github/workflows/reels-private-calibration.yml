@@ -2,6 +2,10 @@ name: Reels private calibration
 on:
   workflow_dispatch:
     inputs:
+      triple:
+        description: 'Три независимые проверки вместо одной'
+        type: boolean
+        default: false
       brief:
         description: 'Тема теста, 8–18 секунд. Укажите «3 плана», если нужны строго три.'
         required: true
@@ -15,12 +19,16 @@ concurrency:
 jobs:
   preview:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: ${{ fromJSON(inputs.triple && '[1,2,3]' || '[1]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: adb4e28fd04435dd8b2a1fa9344d474d7d16e9e4
+          ref: 5624133f49e1ff9a0a28c581953e3798bb4f0f10
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -31,8 +39,10 @@ jobs:
           python -m unittest discover -s tests -p 'test_reel_review.py'
           python -m unittest discover -s tests -p 'test_private_trial.py'
           python -m unittest discover -s tests -p 'test_reel_continuity.py'
+          python -m unittest discover -s tests -p 'test_reel_collection.py'
       - name: Private trial
         env:
+          REELS_COLLECTION: '1'
           REELS_BRIEF: ${{ inputs.brief }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -42,7 +52,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: private-reels-preview
+          name: private-reels-preview-${{ matrix.trial }}
           path: private-trial/
           retention-days: 3
           if-no-files-found: warn
