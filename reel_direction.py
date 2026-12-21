@@ -56,11 +56,11 @@ def _luminance(value):
 LUMA = tuple(_luminance(x) for x in range(256))
 
 
-def layout(strip, lines, previous=None):
+def layout(strip, lines, previous=None, *, large=False):
     """Compare sampled pixels directly behind the letter shapes on all three frames."""
     specs = []
     for j, (value, font) in enumerate(zip(lines, FONTS)):
-        fs = (54, 78)[j]
+        fs = (72, 82)[j] if large else (54, 78)[j]
         fs = int(fs * min(1, 800 / ImageFont.truetype(font, fs).getlength(value)))
         scaled = ImageFont.truetype(font, max(1, round(fs / 6)))
         left, top, right, bottom = scaled.getbbox(value)
@@ -81,7 +81,7 @@ def layout(strip, lines, previous=None):
                 yy = y + j * 16
                 if x < 15 or x + width > 152 or yy + height > 228:
                     break
-                for i in range(3):
+                for i in range(strip.width // 180):
                     values = sorted(gray.getpixel((i * 180 + x + xx, yy + dy)) for xx, dy in mask)
                     samples.append((values[len(values) // 10], values[len(values) * 9 // 10]))
             else:
@@ -98,6 +98,31 @@ def layout(strip, lines, previous=None):
         raise ValueError("Title cannot fit the safe area")
     _, y, align, dark, ratio = best
     return y, align, dark, ratio, [fs for fs, _, _ in specs]
+
+
+def timed_layout(source_cache, source, source_start, seconds, lines, previous, *, opening=False):
+    """Use dense samples from the time the viewer actually sees the caption."""
+    frames = max(3, round(2 * seconds))
+    strip, _ = source_cache.sample(Path(source), source_start, seconds, frames)
+    step = seconds / frames
+    best = None
+    for length in {max(3, round(2.7 / step)), max(3, round(3.6 / step)), frames}:
+        length = min(length, frames)
+        for index in range(frames - length + 1):
+            window = strip.crop((180 * index, 0, 180 * (index + length), 320))
+            placement = layout(window, lines, previous, large=True)
+            ratio = placement[3]
+            start = index * step + .10
+            end = min(seconds - .06, (index + length) * step - .06)
+            if end <= start:
+                continue
+            score = min(ratio, 6) + .24 * (end - start) - (.45 if opening else .06) * start
+            if best is None or score > best[0]:
+                best = score, placement, start, end
+    if best is None:
+        raise ValueError("Cannot place title within the window")
+    _, placement, start, end = best
+    return *placement, start, end
 
 
 def build_video_reel(clips,path,work,*,router,prompt,report,total_seconds,
@@ -123,21 +148,24 @@ def build_video_reel(clips,path,work,*,router,prompt,report,total_seconds,
              f"force_divisible_by=2,crop=1080:1920,setsar=1,format=yuv420p,"
              f"eq=saturation={max(.62,min(.96,1.04-sat/300)):.3f}:brightness={max(-.045,min(.025,(104-light)/950)):.3f}")
         if lines and lines[i]:
-            previous, align, dark, ratio, sizes = layout(strip, lines[i], previous)
+            previous, align, dark, ratio, sizes, caption_start, caption_end = timed_layout(
+                source_cache, c, r["start"], n / 30, lines[i], previous, opening=i == 0)
             color = "0x1E1E21" if dark else "0xF7F3EA"
             report["layout"].append({"scene": i + 1, "y": previous * 6, "ink": color,
-                                     "align": align, "sample_contrast": round(ratio, 2)})
-            if ratio < 3:
+                                     "align": align, "sample_contrast": round(ratio, 2),
+                                     "visible_from": round(caption_start, 2),
+                                     "visible_to": round(caption_end, 2), "font_sizes": sizes})
+            if ratio < 4.5 or caption_end - caption_start < 2.2:
                 report["weak_layout"] = True
             x = {"center": "92+(818-tw)/2", "left": "92", "right": "910-tw"}[align]
             for j, (font, value, fs) in enumerate(zip(FONTS, lines[i], sizes)):
                 p = work/f"line{i}_{j}.txt"
                 p.write_text(value,encoding="utf8")
-                start = min(.95,size/90) if j else (.38 if i else -.4)
-                end = size/30-(.05 if i==len(rows)-1 else .24)
+                start = caption_start + (min(.65, (caption_end - caption_start) / 3) if j else 0)
+                end = caption_end
                 q += (f",drawtext=fontfile={font}:textfile={p}:expansion=none:fontsize={fs}:"
                       f"fontcolor={color}:x={x}:y={previous*6+j*96}:"
-                      f"alpha='clip(min((t-{start})*3.4,({end}-t)*4),0,1)'")
+                      f"alpha='clip(min((t-{start})*6,({end}-t)*6),0,1)'")
         graph.append(q+f"[v{i}]")
     # No blanket dissolution: it ghosts the gesture and changes the reviewed scene timing.
     # The collection already ranks adjacent shot endpoints and the final gate judges the cut.
