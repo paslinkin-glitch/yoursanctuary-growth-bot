@@ -59,6 +59,8 @@ def run(work, out, report):
         raise ValueError("Expected three scenes")
     report["stage"] = "stock"
     report["search"] = []
+    collection = os.getenv("REELS_COLLECTION") == "1"
+    pools, queries_by_hash = [], {}
     chosen, reserve, used = [], None, set(OWNER_REJECTED_SHA256)
 
     linked = related_plans(shots)
@@ -79,13 +81,15 @@ def run(work, out, report):
                     mapping = {queries[0]: scene}
             if retry and queries == [scene["query"]]:
                 return [], scene
+            if collection and queries[0] in searched:
+                continue
             searched.update(queries)
             report["search"].append(queries)
             try:
                 fresh, _ = acquire_verified(
                     stock, queries, "video", work / f"{i}-{attempt}-{retry}",
                     lambda: router.tracker.ensure_available(600), used,
-                    search_round=attempt, video_limit=2, scenes=mapping, compare=not retry and i == reserve_at,
+                    search_round=attempt, video_limit=2, scenes=mapping, compare=not retry and (collection or i == reserve_at),
                     anchor=anchor)
             except SourceExhausted as exc:
                 fresh = exc.candidates
@@ -98,10 +102,13 @@ def run(work, out, report):
                 except (RuntimeError, subprocess.SubprocessError, OSError):
                     continue
                 used.add(c.sha256)
+                queries_by_hash[c.sha256] = queries[0]
                 found.append(c)
-            if found:
-                return found, dict(scene, query=queries[0])
-        return [], scene
+                if collection and len(found) == 4:
+                    break
+            if found and (not collection or retry or len(found) >= 4):
+                break
+        return (found, dict(scene, query=queries_by_hash[found[0].sha256])) if found else ([], scene)
 
     selected = []
     for i, scene in enumerate(shots):
@@ -113,10 +120,19 @@ def run(work, out, report):
                 continue
             raise RuntimeError(f"No verified source for scene {i+1}")
         selected.append(matched)
+        pools.append(found)
         chosen.append(found[0])
         if len(found) > 1 and reserve is None:
             reserve = found[1]
 
+    if collection:
+        from reel_collection import shortlist
+        report["stage"] = "collection"
+        linked = related_plans(selected)
+        chosen, spares = shortlist(pools, selected, linked, seconds, cache, report)
+        selected = [dict(s, query=queries_by_hash[c.sha256]) for s,c in zip(selected,chosen)]
+        order = sorted(range(len(chosen)), key=lambda i: (i in linked, i), reverse=True)
+        reserve = next((spares[i].pop(0) for i in order if spares[i]), None)
     report["stage"] = "judge"
     reviews = report["reviews"] = []
     cut = _review_cut(router, prompt, selected, seconds, chosen, reserve, cache, reviews)
@@ -125,7 +141,11 @@ def run(work, out, report):
         idx = cut.review["rejected"][0] - 1
         try:
             anchor = cut.clips[idx-1] if idx and (idx in linked or cut.review.get("continuity") == f"shot_{idx+1}") else None
-            fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor)
+            if collection and spares[idx]:
+                fresh = [spares[idx][0]]
+                matched = dict(selected[idx], query=queries_by_hash[fresh[0].sha256])
+            else:
+                fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor)
             if fresh:
                 revised, clips = selected.copy(), list(cut.clips)
                 revised[idx], clips[idx] = matched, fresh[0]
