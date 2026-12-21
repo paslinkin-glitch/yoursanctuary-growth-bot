@@ -47,27 +47,50 @@ class Router:
         self.session=requests.Session()
 
     def complete(self,role,system,task,*,response_schema,max_tokens):
-        guide=("Спланируй поиск реальных видеокадров, не сочиняй реплики на этом этапе. "
-               "cue описывает только видимое событие по-русски; concept не пустой. query и fallback_query "
-               "на английском, с конкретным объектом и действием, минимум два слова; не ставь камеру, "
-               "пресет или эмоции в запрос. Разные запросы для разных сцен, не меняй порядок брифа. "
-               "context — только отдельное буквальное условие, если оно есть. Учитывай историю как "
-               "предупреждения, не копируй старые сюжеты. Текущий бриф выше истории.\n")
-        try:
-            self.tracker.ensure_available(max_tokens+700)
-            text,usage=infer([{"role":"system","content":guide},{"role":"user","content":task}],
-                             response_schema,max_tokens,"stock_plan",.12)
-            payload=json.loads(text)
-            if isinstance(payload,dict) and not str(payload.get("concept","")).strip():
-                payload["concept"]=task.splitlines()[0]
-            for item in payload.values():
-                if isinstance(item,dict) and isinstance(item.get("cue"),str) and not re.match(r"^[А-Яа-яЁё].+",item["cue"]):
-                    item["cue"]="Кадр: "+item["cue"]
-            text=json.dumps(payload,ensure_ascii=False)
-        except (requests.RequestException,LookupError,ValueError) as exc:
-            raise DeepSeekError("Local planning failed") from exc
-        self.tracker.record(usage,model=NAME,provider="local",role=role)
-        return type("Response",(),{"text":text})()
+        # Let the local model choose short, bounded search tokens. The adapter
+        # owns only the legacy field format; it does not hand-pick any footage.
+        roles=[k for k,v in response_schema["properties"].items() if "$ref" in v]
+        word={"type":"string","minLength":2,"maxLength":18,"pattern":"^[a-z]{2,18}$"}
+        local_schema=object_schema({role: object_schema({
+            "cue":{"type":"string","minLength":8,"maxLength":90},
+            "words":{"type":"array","items":word,"minItems":3,"maxItems":3},
+            "subject":word,
+            "people":{"type":"boolean"},
+        }) for role in roles})
+        brief=task.splitlines()[0].removeprefix("Поручение владельца: ")
+        guide=("Turn ordered visual events into basic English stock search terms. "
+               "Give three independent short English words (main physical object, action, setting). "
+               "Use common words, not glued terms; no words such as nopeople, visibility, text, "
+               "realfootage, logo or watermarks. Subject must occur among your words. Start each cue in Russian. "
+               "Search for the physical action, not the emotional idea. In the past a train clip was "
+               "mistaken for a passenger trip: describe only what can be independently checked in the video. "
+               "Do not confuse the object in one scene with the next one.")
+        error=""
+        for attempt in range(2):
+            try:
+                self.tracker.ensure_available(1200)
+                text,usage=infer([{"role":"system","content":guide},
+                                 {"role":"user","content":brief+"\nOrder: "+", ".join(roles)+error}],
+                                 local_schema,400,"stock_plan",.17)
+                self.tracker.record(usage,model=NAME,provider="local",role=role)
+                raw=json.loads(text)
+                payload=dict(setting_source="",setting=[],concept=brief,visual_title="",visual_subtitle="",brand_connection="")
+                for role_name in roles:
+                    item=raw[role_name]
+                    subject=item["subject"]
+                    terms=list(dict.fromkeys(item["words"]+[subject]))
+                    if len(terms)<2 or any(not re.fullmatch(r"[a-z]{2,18}",x) for x in terms):
+                        raise ValueError("stock words must be distinct simple English terms")
+                    cue=item["cue"]
+                    payload[role_name]=dict(cue=cue if re.match("^[А-Яа-яЁё].+",cue) else "Кадр: "+cue,
+                      query=" ".join(terms[:4]),fallback_query=" ".join(reversed(terms[:2])),
+                      subject=subject,subject_synonym="",context="",context_synonym="",
+                      seconds_hint=max(3,12//len(roles)),people=item["people"] and not bool(re.search(r"без людей",brief,re.I)),
+                      exclude=[])
+                return type("Response",(),{"text":json.dumps(payload,ensure_ascii=False)})()
+            except (requests.RequestException,LookupError,ValueError,TypeError) as exc:
+                error="\nFirst attempt invalid: output complete JSON using three short words per role."
+        raise DeepSeekError("Local planning failed after two bounded attempts")
 
     def vision_check(self,system,user,image_paths,*,max_tokens):
         count_match=re.search(r"Планов (\d+)\.",user)
