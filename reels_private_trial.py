@@ -1,6 +1,7 @@
 """Standalone, read-only manual calibration. No queue, delivery or publication."""
 import json
 import os
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,6 +32,12 @@ def run(work, out, report):
     prompt = os.environ["REELS_BRIEF"].strip()
     if not 1 <= len(prompt) <= 500:
         raise ValueError("Brief outside bounds")
+    duration = re.search(r"\b(\d+)\s*(?:секунд[ауы]?|сек|с)\b", prompt, re.I)
+    seconds = int(duration[1]) if duration else 12
+    if not 8 <= seconds <= 18:
+        raise ValueError("Expected 8–18 seconds")
+    no_titles = bool(re.search(r"\bбез\s+(?:титров|текста|надписей)\b", prompt, re.I))
+    report.update(seconds=seconds, no_titles=no_titles)
     report["stage"] = "scenario"
     route = plan_reel(prompt, router, {})
     shots = route["scenes"]
@@ -84,7 +91,7 @@ def run(work, out, report):
 
     report["stage"] = "judge"
     reviews = report["reviews"] = []
-    cut = _review_cut(router, prompt, selected, 12, chosen, reserve, cache, reviews)
+    cut = _review_cut(router, prompt, selected, seconds, chosen, reserve, cache, reviews)
     # Keep the first timeline intact until the replacement wins the existing ranking.
     if cut.review and len(cut.review["rejected"]) == 1:
         idx = cut.review["rejected"][0] - 1
@@ -93,7 +100,7 @@ def run(work, out, report):
             if fresh:
                 revised, clips = selected.copy(), list(cut.clips)
                 revised[idx], clips[idx] = matched, fresh[0]
-                other = _review_cut(router, prompt, revised, 12, clips, None, cache, reviews)
+                other = _review_cut(router, prompt, revised, seconds, clips, None, cache, reviews)
                 if other.review and review_rank(other.review) > review_rank(cut.review):
                     cut = other
         except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
@@ -107,12 +114,14 @@ def run(work, out, report):
     report["judge_unavailable"] = cut.review is None
     report["sources"] = [dict(url=c.page_url, author=c.author, license=c.license_url) for c in cut.clips]
     report["stage"] = "render"
-    title = route["visual_title"]
+    title = "" if no_titles else route["visual_title"]
     path = work / "preview.mp4"
     meta = build_video_reel([c.local_path for c in cut.clips], path, work / "edit",
-                            title=title, subtitle=route["visual_subtitle"], brand_line="",
+                            title=title, subtitle="" if no_titles else route["visual_subtitle"], brand_line="",
                             title_profile="literary" if len(title) <= 20 else "diary",
-                            total_seconds=12, locked_timeline=cut.timeline, source_cache=cache)
+                            total_seconds=seconds, locked_timeline=cut.timeline, source_cache=cache)
+    if abs(meta["duration"] - seconds) > 0.04 or (no_titles and meta.get("title_bbox_pct")):
+        raise RuntimeError("Preview does not match requested timing or title policy")
     report["stage"] = "audit"
     qa = audit_video(path, prompt, "", None, workdir=work / "edit")
     if (not qa.passed or qa.artifact_sha256 != file_sha256(path)
