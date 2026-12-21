@@ -214,6 +214,47 @@ def _continuity_questions(payload, count, alternative):
             "instructions": f"Замени ряд {alternative[0]+1} на Б и оцени эту последовательность. " + check}
 
 
+def _season_questions(payload, count, alternative):
+    choices = {"coherent": "Видимые признаки сезона совместимы.",
+               "not_visible": "Сезон по кадрам не определить; явного противоречия нет.",
+               "intentional": "Перемена сезона прямо заказана в визуальном брифе."}
+    choices.update({f"shot_{i}": f"Ряд {i} не сочетается по сезону с остальными и брифом."
+                    for i in range(1, count+1)})
+    check = ("Сравни сезон между соседними рядами, даже когда предметы различаются. "
+             "Ищи явные признаки: густая зелёная листва, опавшая листва, снег или лёд, "
+             "сочетание голых веток с другими признаками. Голые ветки сами по себе не доказывают зиму; "
+             "разный свет, температура цвета и тени не доказывают смену сезона. "
+             "Если виден необоснованный переход между сезонами, укажи конкретный ряд: "
+             "предпочти ряд, который противоречит сезону или сезонным признакам, заданным в брифе. "
+             "При отсутствии подходящего ориентира укажи более поздний ряд разрыва. "
+             "Не выводи сезон из названий стоковых клипов. Не отклоняй из-за одного неопределимого кадра. "
+             "Допускай намеренную смену, только если она явно предусмотрена визуальным заданием.")
+    questions=payload["questions"]
+    questions["season_continuity"]=dict(type="choice",instructions="Только основные ряды. "+check,
+                                       criteria=choices)
+    if alternative is not None:
+        questions["alt_season_continuity"]=dict(type="choice",
+            instructions=f"Замени ряд {alternative[0]+1} на Б и проверь с ним сезон всех планов. "+check,
+            criteria=choices)
+
+
+def _season(review, answers, questions, key):
+    if key not in questions:
+        return
+    answer=answers.get(key)
+    value=answer.get("choice") if isinstance(answer,dict) and answer.get("type")=="choice" else None
+    if not isinstance(value,str) or value not in questions[key]["criteria"]:
+        review["season_continuity"]="not_verified"
+        if review.get("continuity")=="consistent":
+            review["continuity"]="unclear"
+        return
+    review["season_continuity"]=value
+    if value.startswith("shot_"):
+        review["rejected"]=sorted(set(review["rejected"]) | {int(value[5:])})
+        if not review.get("continuity","").startswith("shot_"):
+            review["continuity"]=value
+
+
 def _continuity(review, answers, questions, key):
     if key not in questions:
         return
@@ -241,6 +282,7 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
     required = payload["questions"].copy()
     if getattr(router, "check_object_continuity", False) is True:
         _continuity_questions(payload, len(shots), alternative)
+        _season_questions(payload, len(shots), alternative)
     router.tracker.ensure_available(min_reserve=1000 + 400 * (len(shots) + int(alternative is not None)))
     try:
         response = router.session.post(
@@ -266,6 +308,7 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
     primary = _assess(scores, len(shots), choices["brief"],
                       None if outlier == "none" else int(outlier.removeprefix("shot_")) - 1)
     _continuity(primary, data["answers"], payload["questions"], "continuity")
+    _season(primary, data["answers"], payload["questions"], "season_continuity")
     winner = primary
     comparison = {}
     if alternative is not None:
@@ -274,6 +317,7 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
         revised = {**scores, "story": scores["alt_story"], key: scores["alt_shot"]}
         other = _assess(revised, len(shots), choices["alt_brief"], None)
         _continuity(other, data["answers"], payload["questions"], "alt_continuity")
+        _season(other, data["answers"], payload["questions"], "alt_season_continuity")
         primary_rank, other_rank = continuity_rank(primary), continuity_rank(other)
         # Равный минимум по ролику может скрывать разницу в качестве самой сцены.
         palette_decided = (not primary["rejected"] and primary_rank == other_rank
@@ -286,6 +330,9 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
                       "primary_brief": choices["brief"], "alternate_brief": choices["alt_brief"]}
         if "continuity" in primary:
             comparison.update(primary_continuity=primary["continuity"], alternate_continuity=other["continuity"])
+        if "season_continuity" in primary:
+            comparison.update(primary_season_continuity=primary["season_continuity"],
+                              alternate_season_continuity=other["season_continuity"])
     cost = usage.get("cost")
     return {**winner, "model": MODEL, "attempt": attempt, "input_tokens": tokens, "comparison": comparison,
             "cost_usd": cost if type(cost) in (int, float) and math.isfinite(cost) and cost >= 0 else None,

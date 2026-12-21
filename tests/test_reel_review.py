@@ -97,6 +97,47 @@ class ReelReviewTests(unittest.TestCase):
         self.assertTrue(result["replan"])
         self.assertEqual(result["rejected"], [1, 2, 3])
 
+    def test_season_break_rejects_first_shot_despite_good_individual_scores(self):
+        self.router.check_object_continuity = True
+        self.answers["continuity"] = {"type":"choice", "choice":"consistent"}
+        self.answers["season_continuity"] = {"type":"choice", "choice":"shot_1"}
+        self.review()
+        self.assertEqual(self.reviews[0]["season_continuity"],"shot_1")
+        self.assertEqual(self.reviews[0]["rejected"],[1])
+        self.assertEqual(self.reviews[0]["continuity"],"shot_1")
+        q = self.router.session.post.call_args.kwargs["json"]["questions"]["season_continuity"]
+        self.assertIn("голые ветки",q["instructions"].casefold())
+        self.router.session.post.assert_called_once()
+
+    def test_bad_season_alternative_cannot_win_a_palette_tie(self):
+        self.router.check_object_continuity = True
+        self.answers["continuity"] = {"type":"choice", "choice":"consistent"}
+        self.answers["alt_continuity"] = {"type":"choice", "choice":"consistent"}
+        self.answers["season_continuity"] = {"type":"choice","choice":"coherent"}
+        self.answers["alt_season_continuity"] = {"type":"choice","choice":"shot_2"}
+        r = self.compare_palette({"type":"choice","choice":"alternate"})
+        self.assertFalse(r["comparison"]["selected"])
+        self.assertEqual(r["comparison"]["alternate_season_continuity"],"shot_2")
+
+    def test_season_can_be_unobservable_or_intentionally_changed(self):
+        self.router.check_object_continuity = True
+        self.answers["continuity"] = {"type":"choice", "choice":"consistent"}
+        for response in ("not_visible","intentional"):
+            with self.subTest(response=response):
+                self.reviews = []
+                self.answers["season_continuity"] = {"type":"choice","choice":response}
+                self.review()
+                self.assertEqual(self.reviews[0]["season_continuity"],response)
+                self.assertEqual(self.reviews[0]["rejected"],[])
+                self.assertEqual(self.reviews[0]["continuity"],"consistent")
+
+    def test_missing_season_answer_is_not_reported_as_confirmed(self):
+        self.router.check_object_continuity = True
+        self.answers["continuity"] = {"type":"choice","choice":"consistent"}
+        self.review()
+        self.assertEqual(self.reviews[0]["season_continuity"],"not_verified")
+        self.assertEqual(self.reviews[0]["continuity"],"unclear")
+
     def test_single_request_checks_plan_queries_shots_and_story(self):
         self.review()
         post = self.router.session.post
