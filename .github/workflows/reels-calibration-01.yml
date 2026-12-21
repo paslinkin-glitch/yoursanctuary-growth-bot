@@ -1,0 +1,51 @@
+name: Reels calibration 01 - brief, stock and source judge
+on:
+  push:
+    branches: [calibration/reels-visual-eb8f722]
+    paths:
+      - '.github/workflows/reels-calibration-01.yml'
+permissions:
+  contents: read
+concurrency:
+  group: reels-calibration-01-once
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'paslinkin-glitch/yoursanctuary-growth-bot' && github.run_attempt == 1 && github.event.created == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare stock and frame tools
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg)
+          python -m pip install -q -r requirements.txt
+      - name: Run the actual planner, stock search and judge only
+        env:
+          REELS_COLLECTION: '1'
+          REELS_BRIEF: 'Собрать рилс на 12 секунд, 2 плана. Видеоряд: сначала капли дождя падают на асфальт, затем дождь стекает по оконному стеклу. Без людей и телефонов в кадре. В титрах: человек набрал сообщение, но так и не отправил его.'
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: PYTHONPATH="$PWD" python -u .github/reels-calibration/manual-01.py
+      - name: Seal diagnostic for the private chat
+        if: always()
+        run: |
+          set -e
+          if test -s private-calibration-result/report.json; then
+            openssl cms -encrypt -binary -aes-256-gcm -in private-calibration-result/report.json \
+              -outform DER -out sealed-calibration.cms .github/reels-calibration/manual-01.crt
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sealed-reels-manual-01
+          path: sealed-calibration.cms
+          retention-days: 1
+          if-no-files-found: error
