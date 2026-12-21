@@ -56,7 +56,7 @@ class TrialTests(unittest.TestCase):
 
     def render(self, clips, path, *a, **kw):
         path.write_bytes(b"test")
-        return {"continuity": {"black_intervals":[]}}
+        return {"duration": kw["total_seconds"], "continuity": {"black_intervals":[]}}
 
     def run_trial(self, *reviews):
         self.verdicts = list(reviews)
@@ -141,3 +141,12 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(self.report["sources"][1]["url"], "src2")
         self.assertTrue(self.report["manual_fallback"])
         self.assertEqual(self._review_cut.call_count, 2)
+
+    def test_ten_seconds_no_titles_even_on_retry(self):
+        with patch.dict(os.environ, REELS_BRIEF="Сделай рилс на 10 секунд, 3 плана. Сначала кофейные зёрна, затем кофе наливают в чашку, в конце чашка с паром. Без титров"):
+            self.run_trial(self.verdict([2]), self.verdict())
+        self.assertEqual([c.args[3] for c in self._review_cut.call_args_list], [10, 10])
+        args = self.build_video_reel.call_args.kwargs
+        self.assertEqual(args["total_seconds"], 10)
+        self.assertEqual([args[k] for k in ("title", "subtitle", "brand_line")], ["", "", ""])
+        self.assertEqual(len(self.report["sources"]), 3)
