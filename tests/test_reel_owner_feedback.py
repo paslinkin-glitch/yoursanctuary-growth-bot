@@ -32,3 +32,22 @@ class OwnerCalibrationMemoryTest(unittest.TestCase):
             self.assertIn("overcast",words)
             self.assertIn(subjects[0],words)
             self.assertNotIn("cinematic",words)
+
+    def test_wind_search_fallback_keeps_action_and_shared_concrete_conditions(self):
+        groups=trial.feedback_search_conditions([{"search_shared_conditions":[["overcast","cloudy"],["autumn","fall"]]}])
+        for original, fallback, subjects, context, action in [
+            ("leaves blowing path","leaves path",["leaves"],["path"],"blowing"),
+            ("bare branches swaying","branches wind",["branches"],["wind"],"swaying")
+        ]:
+            scene={"setting":[],"context":context,"subjects":subjects}
+            query=trial.protect_query(trial.preserve_action(original,fallback),scene,groups).split()
+            self.assertEqual(set(query),{subjects[0], context[0], action, "overcast", "autumn"})
+
+    def test_season_prompt_compares_leaf_canopy_not_just_leaves_on_ground(self):
+        from reel_review import _season_questions
+        payload={"questions":{}}
+        _season_questions(payload,2,(0,None))
+        for key in ("season_continuity","alt_season_continuity"):
+            instr=payload["questions"][key]["instructions"]
+            self.assertIn("сухие листья на земле не отменяют зелёную крону",instr.lower())
+            self.assertIn("зелёный полог и голый полог",instr.lower())

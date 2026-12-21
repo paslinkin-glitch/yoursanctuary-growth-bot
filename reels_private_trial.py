@@ -38,7 +38,7 @@ def related_plans(shots):
 
 def preserve_action(original, query):
     """Fallback keywords may simplify framing, never drop the visible event."""
-    action = re.compile(r"^(?:pour|steam|flow|drip|open|clos|close|walk|run|runn|fall|break|cut|cutt|fill|pick|turn|driv|drive|stir|stirr|mix|melt|roll|fly|jump|wash|write|writ|rain|snow)(?:s|ed|ing)?$")
+    action = re.compile(r"^(?:pour|steam|flow|drip|open|clos|close|walk|run|runn|fall|break|cut|cutt|fill|pick|turn|driv|drive|stir|stirr|mix|melt|roll|fly|jump|blow|sway|wash|write|writ|rain|snow)(?:s|ed|ing)?$")
     verbs = [w for w in original.split() if action.fullmatch(w)]
     stem = lambda word: re.sub(r"(?:ing|ed|s)$", "", word)
     present = {stem(w) for w in query.split()}
