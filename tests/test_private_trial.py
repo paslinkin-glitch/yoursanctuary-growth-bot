@@ -218,3 +218,13 @@ class TrialTests(unittest.TestCase):
         self.assertTrue(self.report["manual_fallback"])
         self.assertTrue((self.out/"manual-review.mp4").exists())
         self.assertFalse((self.out/"preview.mp4").exists())
+
+    def test_explicit_caller_without_changing_final_quote(self):
+        from reel_direction import address_dialogue
+        with patch("reel_direction.fit_caption",side_effect=lambda s:[s]):
+            for name,word in [("маме","Мам"),("папе","Пап"),("сыну","Сынок")]:
+                rows=address_dialogue("В титрах видеозвонок "+name,[["Смотри,","какое море!"],["Финал"]])
+                self.assertEqual(rows[0],[f"— {word}, смотри, какое море!"])
+                self.assertEqual(rows[1],["Финал"])
+            original=[["Смотри,","какое море!"],["Финал"]]
+            self.assertEqual(address_dialogue("В титрах звонок другу",original.copy()),original)
