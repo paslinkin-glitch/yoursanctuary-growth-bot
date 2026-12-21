@@ -26,7 +26,13 @@ def expand_mixkit(self, query, kind):
             response = self.session.get(page, timeout=(5, 10))
             response.raise_for_status()
             extra = _mixkit_candidates_from_html(response.text, query, "Mixkit Stock Video Free License")
-            pool = [c for c in extra if c.page_url.rstrip("/") == page.rstrip("/")] + pool
+            candidate = next((c for c in extra if c.page_url.rstrip("/") == page.rstrip("/")), None)
+            if candidate is not None and "/free-stock-video/download/2869/?context=sidebar&amp;type=1080p" in response.text:
+                candidate.download_url = "https://assets.mixkit.co/videos/2869/2869-1080.mp4"
+                candidate.width, candidate.height = 1920, 1080
+                candidate.duration = 15.5
+                candidate.orientation = "landscape"
+                pool = [candidate] + pool
         except requests.RequestException:
             pass
     return pool
@@ -45,6 +51,7 @@ def rights_filtered_sources(*args, **kwargs):
     for row in kwargs.get("scenes", {}).values():
         if row["role"] == "opening":
             row["context"] = ["passing", "arriving", "moving", "heading", "traveling"]
+            row["exclude"] = list(set(row["exclude"]) | {"subway", "underground"})
         elif row["role"] == "ending":
             row["context"] = ["tracks", "rails"]
             row["exclude"] = list(set(row["exclude"]) | {"arriving", "passing"})

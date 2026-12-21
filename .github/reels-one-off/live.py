@@ -134,20 +134,22 @@ class LocalRouter:
     def vision_check(self, system, user, image_paths, *, max_tokens):
         self.tracker.ensure_available(max_tokens + 800)
         direction = (
-            "Ты автор короткого кинодиалога. На каждом ряду три кадра одного плана. "
-            "Напиши обычную переписку двух близких людей на русском. Не пересказывай транспорт, "
-            "предметы, движения и пейзаж. Пусть финальная реплика неожиданно объяснит, "
-            "почему первая была сказана. На первом плане один вопрос, на последнем короткий ответ. "
-            "Одна строка на план, не больше 5 слов, не задавай вопрос в последнем плане. "
-            "Не добавляй подписи героев и технические слова. Порядок задаёт изображение. "
-            "Верни JSON lines, массив списков: одна реплика на каждый визуальный ряд."
+            "Write a tiny text-message exchange in natural Russian between two close adults. "
+            "The first is worried they are late. The reply reveals staying together was intentional, "
+            "not a mistake. The words must directly answer the question and work in the two shots below. "
+            "Do not describe the visuals, mention unrelated work, or invent a third person. "
+            "Use no speaker labels. One compact line per message, at most five words each. "
+            "The last message is an answer, never a question."
         )
-        content = [{"type": "text", "text": direction + "\n\nБриф и число планов:\n" + user},
+        content = [{"type":"text","text": direction + "\n\nRussian brief:\n" + user},
                    *map(picture, image_paths)]
-        schema = schema_obj({"lines": {"type": "array", "items": {"type": "array",
-            "items":{"type":"string"}, "maxItems": 2}}})
-        text, usage = completion(WRITER_URL,[{"role":"user","content":content}], schema, max_tokens, "typography")
+        fields = ("question", "answer")
+        schema = schema_obj({field: {"type":"string", "minLength": 4, "maxLength": 35} for field in fields})
+        raw, usage = completion(WRITER_URL,[{"role":"user","content":content}], schema, 180, "typography")
+        rows = json.loads(raw)
+        text = json.dumps({"lines": [[rows[field].strip()] for field in fields]}, ensure_ascii=False)
         return SimpleNamespace(text=text,usage=self.tracker.record(usage,model=WRITER,provider="local",role="captions"))
+
 
 
 def log_acquire(original):

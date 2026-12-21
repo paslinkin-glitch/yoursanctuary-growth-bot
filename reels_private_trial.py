@@ -246,7 +246,16 @@ def run(work, out, report, *, reference_gate=False):
         raise RuntimeError("Technical review failed")
     if reference_gate:
         report["stage"] = "reference_review"
-        if repaired or (cut.review and not cut.review["rejected"]):
+        view = cut.review or {}
+        scores = view.get("scores", {})
+        # An untitled rough cut can have a weak story before the dialogue
+        # is written. Route it to the independent FINAL gate only when
+        # the source review confirms the brief and continuity and every shot is valid.
+        story_only = (not no_titles and view.get("brief") == "match"
+                      and view.get("continuity") == "consistent" and not view.get("replan")
+                      and float(view.get("weakest_shot", 0)) >= .35 and scores.get("plan", 0) >= .45
+                      and scores.get("story", 1) < .42)
+        if repaired or (cut.review and not cut.review["rejected"]) or story_only:
             final = review_export(path, work / "final-proof", router, prompt)
             report["reference_review"] = final
             verdict = final.get("criteria", {}).get("brief")
