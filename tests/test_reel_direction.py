@@ -1,15 +1,31 @@
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 from PIL import Image
-from reel_direction import position, story, build_video_reel
+from reel_direction import layout, story, build_video_reel
 
 
 class DirectionTests(unittest.TestCase):
     def test_contrast(self):
-        for color, dark in (("white", True), ("black", False)):
-            self.assertEqual(position(Image.new("RGB",(540,320),color),-100)[1],dark)
+        with patch("reel_direction.FONTS", ("assets/fonts/Inter-Regular.ttf",) * 2):
+            for color, dark in (("white", True), ("black", False)):
+                _, _, ink, contrast, _ = layout(Image.new("RGB",(540,320),color), ["Снег"])
+                self.assertEqual(ink, dark)
+                self.assertGreater(contrast, 4.5)
+
+    def test_moves_text_away_from_unstable_exposure(self):
+        from PIL import ImageDraw
+        strip = Image.new("RGB", (540, 320), "white")
+        draw = ImageDraw.Draw(strip)
+        draw.rectangle((0, 0, 179, 320), fill="black")
+        draw.rectangle((0, 165, 540, 235), fill="#292927")
+        with patch("reel_direction.FONTS", ("assets/fonts/Inter-Regular.ttf",) * 2):
+            y, _, dark, contrast, _ = layout(strip, ["Здесь"])
+        self.assertGreaterEqual(y, 165)
+        self.assertFalse(dark)
+        self.assertGreater(contrast, 7)
 
     def test_incomplete_story_has_bounded_retry(self):
         router = Mock()

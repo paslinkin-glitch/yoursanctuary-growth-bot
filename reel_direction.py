@@ -2,8 +2,9 @@
 import json
 import subprocess
 from pathlib import Path
-from PIL import Image, ImageFont, ImageStat
+from PIL import Image, ImageDraw, ImageFont, ImageStat
 from media_pipeline import verify_video_continuity, probe_video
+from reel_reference_gate import REFERENCE
 
 FONTS = ("Manrope_400Regular.ttf", "CormorantGaramond_400Regular_Italic.ttf")
 EDITOR = """Ты режиссёр миниатюр YOURSANCTUARY. Перед тобой выбранные планы в порядке монтажа.
@@ -11,9 +12,11 @@ EDITOR = """Ты режиссёр миниатюр YOURSANCTUARY. Перед т�
 Первая реплика цепляет сразу. Через бытовую мелочь в финале меняется смысл начала.
 Покажи отношения через поступок или живую речь. Не описывай пейзаж. Без афоризмов,
 назидания, пафоса, штампов, хештегов. Учитывай реальный ритм изображения.
-На каждый план две строки, первая до 26 знаков, вторая до 20. Вторая появляется позже,
-на ней смысловой акцент. До 8 слов суммарно на план. Не разбивай слова.
-Выполняй сюжет и точные реплики из задания. Верни только JSON {"lines":[["строка","строка"],...]}."""
+В каждом плане 0–2 строки, пустой список означает паузу без букв.
+Не разрывай реплику ради второй строки. Если нужен второй смысловой акцент, он появляется позже.
+До 8 слов суммарно на план. Считай только то, что видно: не выдумывай жест или смену предмета.
+Выполняй сюжет и точные реплики из задания. Верни только JSON {"lines":[["строка"],[],["строка","акцент"]]}.
+""" + REFERENCE
 
 def story(router, prompt, strips, work):
     paths = []
@@ -34,29 +37,67 @@ def story(router, prompt, strips, work):
         try:
             rows = json.loads(raw[raw.index("{"):raw.rindex("}")+1])["lines"]
             if (isinstance(rows,list) and len(rows)==len(strips)
-                    and all(isinstance(row,list) and len(row)==2 and
+                    and any(rows)
+                    and all(isinstance(row,list) and len(row)<=2 and
                             all(isinstance(v,str) and v.strip() and v.isprintable() and
                                 ImageFont.truetype(f,40 if j==0 else 55).getlength(v)<900
                                 for j,(v,f) in enumerate(zip(row,FONTS))) for row in rows)):
                 return rows
         except (ValueError,TypeError,KeyError):
             pass
-        request += "\nИсправь число пар и сократи длинные строки. Предыдущий ответ "+raw[:600]
+        request += "\nИсправь число списков и сократи длинные строки. Предыдущий ответ "+raw[:600]
     raise RuntimeError("Invalid captions")
 
-def position(strip, previous):
+def _luminance(value):
+    n = value / 255
+    return n / 12.92 if n <= .04045 else ((n + .055) / 1.055) ** 2.4
+
+
+LUMA = tuple(_luminance(x) for x in range(256))
+
+
+def layout(strip, lines, previous=None):
+    """Compare sampled pixels directly behind the letter shapes on all three frames."""
+    specs = []
+    for j, (value, font) in enumerate(zip(lines, FONTS)):
+        fs = (54, 78)[j]
+        fs = int(fs * min(1, 800 / ImageFont.truetype(font, fs).getlength(value)))
+        scaled = ImageFont.truetype(font, max(1, round(fs / 6)))
+        left, top, right, bottom = scaled.getbbox(value)
+        glyph = Image.new("L", (right - left, bottom - top))
+        ImageDraw.Draw(glyph).text((-left, -top), value, font=scaled, fill=255)
+        mask = [(x, y) for y in range(glyph.height) for x in range(glyph.width)
+                if glyph.getpixel((x, y)) >= 96]
+        if not mask:
+            raise ValueError("No visible glyphs in title")
+        specs.append((fs, glyph.size, mask))
     gray = strip.convert("L")
-    options = []
-    for y in (176,102,210,134,80,195):
-        band = gray.crop((0,y-4,540,y+32))
-        pixels = sorted(band.getdata())
-        low, high = pixels[len(pixels)//10],pixels[9*len(pixels)//10]
-        dark = low > 136
-        contrast = low if dark else 255-high
-        score = contrast-.35*(high-low)-18*(abs(previous-y)<32)
-        options.append((score,y,dark,high))
-    _,y,dark,high = max(options)
-    return y, dark, 0 if dark else round(min(.32,max(0,(high-118)/265)),3)
+    best = None
+    for y in (105, 118, 146, 160, 180, 198, 211):
+        for align in ("center", "left", "right"):
+            samples = []
+            for j, (_, (width, height), mask) in enumerate(specs):
+                x = {"center": (15 + 151 - width) // 2, "left": 15, "right": 151 - width}[align]
+                yy = y + j * 16
+                if x < 15 or x + width > 152 or yy + height > 228:
+                    break
+                for i in range(3):
+                    values = sorted(gray.getpixel((i * 180 + x + xx, yy + dy)) for xx, dy in mask)
+                    samples.append((values[len(values) // 10], values[len(values) * 9 // 10]))
+            else:
+                for dark in (False, True):
+                    if dark:
+                        ratio = min((LUMA[low] + .05) / (LUMA[30] + .05) for low, _ in samples)
+                    else:
+                        ratio = min((LUMA[243] + .05) / (LUMA[high] + .05) for _, high in samples)
+                    score = ratio + (.08 if align == "center" else 0) + (.05 if previous == y else 0)
+                    if best is None or score > best[0]:
+                        best = (score, y, align, dark, ratio)
+    if best is None:
+        raise ValueError("Title cannot fit the safe area")
+    _, y, align, dark, ratio = best
+    return y, align, dark, ratio, [fs for fs, _, _ in specs]
+
 
 def build_video_reel(clips,path,work,*,router,prompt,report,total_seconds,
                      locked_timeline,source_cache,title,subtitle,brand_line):
@@ -70,38 +111,37 @@ def build_video_reel(clips,path,work,*,router,prompt,report,total_seconds,
     report.update(lines=lines,layout=[])
     args = ["ffmpeg","-nostdin","-loglevel","error","-y","-filter_complex_threads","3"]
     graph = []
-    previous = -100
+    previous = None
     for i,(c,r,(strip,light)) in enumerate(zip(clips,rows,samples)):
         n = r["frames"]
-        size = n+6*(i>0)+6*(i<len(rows)-1)
+        size = n
         args += ["-ss",str(r["start"]),"-t",str(n/30),"-threads","2","-i",str(c)]
         sat = ImageStat.Stat(strip.convert("HSV")).mean[1]
         q = (f"[{i}:v]setpts=(PTS-STARTPTS)*{size}/{n},fps=30,tpad=stop_mode=clone:stop_duration=0.3,"
              f"trim=end_frame={size},settb=1/30,setpts=N,fps=30,scale=1080:1920:force_original_aspect_ratio=increase:"
              f"force_divisible_by=2,crop=1080:1920,setsar=1,format=yuv420p,"
              f"eq=saturation={max(.62,min(.96,1.04-sat/300)):.3f}:brightness={max(-.045,min(.025,(104-light)/950)):.3f}")
-        if lines:
-            previous,dark,dim = position(strip,previous)
-            color = "0x22262a" if dark else "0xfff9eb"
-            report["layout"].append([previous*6,color,dim])
-            if dim:
-                q += f",drawbox=w=iw:h=ih:color=black@{dim}:t=fill"
-            for j,(font,value) in enumerate(zip(FONTS,lines[i])):
+        if lines and lines[i]:
+            previous, align, dark, ratio, sizes = layout(strip, lines[i], previous)
+            color = "0x1E1E21" if dark else "0xF7F3EA"
+            report["layout"].append({"scene": i + 1, "y": previous * 6, "ink": color,
+                                     "align": align, "sample_contrast": round(ratio, 2)})
+            if ratio < 3:
+                report["weak_layout"] = True
+            x = {"center": "92+(818-tw)/2", "left": "92", "right": "910-tw"}[align]
+            for j, (font, value, fs) in enumerate(zip(FONTS, lines[i], sizes)):
                 p = work/f"line{i}_{j}.txt"
                 p.write_text(value,encoding="utf8")
-                fs = (54,78)[j]
-                fs = int(fs*min(1,890/ImageFont.truetype(font,fs).getlength(value)))
                 start = min(.95,size/90) if j else (.38 if i else -.4)
                 end = size/30-(.05 if i==len(rows)-1 else .24)
                 q += (f",drawtext=fontfile={font}:textfile={p}:expansion=none:fontsize={fs}:"
-                      f"fontcolor={color}:x=(w-tw)/2:y={previous*6+j*95}:"
+                      f"fontcolor={color}:x={x}:y={previous*6+j*96}:"
                       f"alpha='clip(min((t-{start})*3.4,({end}-t)*4),0,1)'")
         graph.append(q+f"[v{i}]")
-    last = "v0"
-    for i in range(1,len(rows)):
-        offset = (sum(r["frames"] for r in rows[:i])-6)/30
-        graph.append(f"[{last}][v{i}]xfade=duration=0.4:offset={offset},fps=30[x{i}]")
-        last = f"x{i}"
+    # No blanket dissolution: it ghosts the gesture and changes the reviewed scene timing.
+    # The collection already ranks adjacent shot endpoints and the final gate judges the cut.
+    last = "assembled"
+    graph.append("".join(f"[v{i}]" for i in range(len(rows))) + f"concat=n={len(rows)}:v=1:a=0,fps=30[{last}]")
     subprocess.run(args+["-filter_complex",";".join(graph),"-map",f"[{last}]","-an","-t",str(total_seconds),
                    "-pix_fmt","yuv420p","-c:v","libx264","-preset","veryfast","-crf","17","-threads","4",
                    "-maxrate","7500k","-bufsize","12M","-movflags","+faststart",str(path)],check=True,timeout=300)

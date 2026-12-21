@@ -52,7 +52,7 @@ class TrialTests(unittest.TestCase):
             raise verdict
         if verdict is not None:
             reviews.append(verdict)
-        return NS(clips=clips, timeline=[], review=verdict)
+        return NS(clips=clips, timeline=[dict(start=0, frames=120)] * len(clips), review=verdict)
 
     def render(self, clips, path, *a, **kw):
         path.write_bytes(b"test")
@@ -180,3 +180,46 @@ class TrialTests(unittest.TestCase):
         a,b = [c.args[4] for c in self._review_cut.call_args_list]
         self.assertEqual([i+1 for i in range(3) if a[i]!=b[i]],[1,2])
         self.assertEqual(self.report["replacement_rows"],[1,2])
+
+    def run_gate(self, gate_result="match", *reviews):
+        self.verdicts = list(reviews or (self.verdict(),))
+        for scene in self.scenes:
+            scene.update(subjects=["snow"], context=[], setting=[])
+        factory = self.acquire_verified.side_effect
+
+        def acquire(*a, **kw):
+            clips, trace = factory(*a, **kw)
+            for clip in clips:
+                clip.page_url = "https://example.org/" + clip.page_url
+            return clips, trace
+
+        self.acquire_verified.side_effect = acquire
+
+        def judge_final(path, *_):
+            return {"status": gate_result, "sha256": trial.file_sha256(path)}
+
+        with patch("reel_collection.shortlist", side_effect=lambda pools, *_:
+                   ([g[0] for g in pools], [g[1:] for g in pools])), \
+             patch.object(trial, "review_export", side_effect=judge_final) as final:
+            trial.run(self.work, self.out, self.report, reference_gate=True)
+        return final
+
+    def test_reference_gate_is_required_for_a_finished_reel(self):
+        self.run_gate().assert_called_once()
+        self.assertEqual(self.report["reference_review"]["status"], "match")
+        self.assertTrue((self.out / "reel.mp4").exists())
+        self.assertFalse(self.report["manual_fallback"])
+        self.assertEqual(self.acquire_verified.call_args.kwargs["provider_priority"][:4],
+                         ("mixkit", "coverr", "pexels", "dareful"))
+
+    def test_technically_valid_cut_with_weak_story_is_only_a_draft(self):
+        self.run_gate("draft").assert_called_once()
+        self.assertTrue((self.out / "manual-review.mp4").exists())
+        self.assertFalse((self.out / "reel.mp4").exists())
+
+    def test_replacement_reserves_second_review_for_exact_export(self):
+        self.ReelSourceCache.return_value.replacement.return_value = dict(start=1, frames=120)
+        self.run_gate("draft", self.verdict([2])).assert_called_once()
+        self.assertEqual(self._review_cut.call_count, 1)
+        self.assertTrue(self.report["review_is_pre_replacement"])
+        self.assertTrue((self.out / "manual-review.mp4").exists())

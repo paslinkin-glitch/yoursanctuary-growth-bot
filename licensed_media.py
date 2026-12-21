@@ -235,7 +235,8 @@ def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = Fals
 
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5,
-                     scenes: dict[str, Scene] | None = None, series_id: str = "", compare: bool = False, anchor=None):
+                     scenes: dict[str, Scene] | None = None, series_id: str = "", compare: bool = False, anchor=None,
+                     provider_priority: tuple[str, ...] = ()):
     """Для нового ролика ищем по одному исходнику на каждый запрошенный план."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
@@ -260,11 +261,11 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         if scene:
             # Сначала источники с полнотекстовым поиском. NPS всегда выдаёт одну страницу Йосемити.
             target = min(limit, len(candidates) + 1)
-            full_search = ("pexels", "pixabay", "coverr")
+            full_search = provider_priority or ("pexels", "pixabay", "coverr")
             start = (position + search_round) % len(full_search)
             ordered = full_search[start:] + full_search[:start]
             if search_round >= 2:
-                ordered += ("mixkit", "wikimedia")
+                ordered += tuple(p for p in ("mixkit", "wikimedia") if p not in ordered)
         if scene and anchor and anchor.provider in ordered:
             ordered = (anchor.provider,) + tuple(p for p in ordered if p != anchor.provider)
         for provider in ordered:
