@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 
 from ai_client import ModelRouter
 from reel_control import shot_count
-from reel_review import continuity_rank
+from reel_review import continuity_rank, repair_plan, MIN_PLAN, MIN_QUERY
+from reel_brief_review import split_brief, final_review
 from config import db_path
 from db import GrowthDB
 from licensed_media import acquire_verified, SourceExhausted
@@ -164,9 +165,14 @@ def run(work, out, report):
     report.update(seconds=seconds, no_titles=no_titles)
     report["stage"] = "scenario"
     collection = os.getenv("REELS_COLLECTION") == "1"
-    planning = literal_text(prompt) or "Собрать рилс"
+    parts = split_brief(prompt)
+    planning = literal_text(parts["visual"]) or "Собрать рилс"
+    if shot_count(prompt) and not shot_count(planning):
+        planning += f" {shot_count(prompt)} плана."
+    report["brief_parts"] = parts
     if collection and not shot_count(prompt) and seconds >= 13:
         planning += " 4 плана."
+    report["visual_brief"] = planning
     route = literal_plan(plan_reel(planning, router, {}, hint=(
         "Уже в concept и cue перечисляй только то, что видно: конкретный предмет, "
         "действие, простое условие. Например: море на закате, свет из окна, поезд прибывает. "
@@ -176,7 +182,7 @@ def run(work, out, report):
         "Отличай условия съёмки от реплик и отрицаний. Не добавляй людей без указания.")))
     report["visual_plan"] = route["concept"]
     shots = route["scenes"]
-    groups = shared_settings(prompt)
+    groups = shared_settings(planning)
     report["shared_conditions"] = [g[0] for g in groups]
     report["scene_settings"] = [s["setting"] for s in shots]
     if not 2 <= len(shots) <= 8:
@@ -190,12 +196,12 @@ def run(work, out, report):
     reserve_at = max(linked, default=0)
     report["linked_rows"] = [i + 1 for i in sorted(linked)]
 
-    def find(i, scene, retry=False, anchor=None):
+    def find(i, scene, retry=False, anchor=None, rebuilt=False):
         found, searched = [], set()
         for attempt in ([1] if retry else range(3)):
             queries, mapping = scene_search([scene], attempt, [], searched)
             if collection:
-                original = next(s for s in shots if s["role"] == scene["role"])
+                original = scene if rebuilt else next(s for s in shots if s["role"] == scene["role"])
                 queries = [preserve_action(original["query"], queries[0])]
                 mapping = {queries[0]: scene}
             if retry and anchor:
@@ -220,7 +226,7 @@ def run(work, out, report):
             report["search"].append(queries)
             try:
                 fresh, _ = acquire_verified(
-                    stock, queries, "video", work / f"{i}-{attempt}-{retry}",
+                    stock, queries, "video", work / f"{i}-{attempt}-{retry}-{rebuilt}",
                     lambda: router.tracker.ensure_available(600), used,
                     search_round=attempt, video_limit=2, scenes=mapping, compare=not retry and (collection or i == reserve_at),
                     anchor=anchor)
@@ -268,16 +274,31 @@ def run(work, out, report):
         reserve = next((spares[i].pop(0) for i in order if spares[i]), None)
     report["stage"] = "judge"
     reviews = report["reviews"] = []
-    cut = _review_cut(router, prompt, selected, seconds, chosen, reserve, cache, reviews)
+    cut = _review_cut(router, planning, selected, seconds, chosen, reserve, cache, reviews)
     # Keep the first timeline intact until the replacement wins the existing ranking.
     if cut.review and cut.review["rejected"] and (collection or len(cut.review["rejected"]) == 1):
         revised, clips = selected.copy(), list(cut.clips)
         changed = []
+        rebuild = set()
+        if cut.review.get("replan"):
+            scores = cut.review["scores"]
+            rebuild = {n-1 for n in cut.review["rejected"] if scores.get("plan",1)<MIN_PLAN
+                       or scores.get(f"query_{n}",1)<MIN_QUERY}
+            candidate = dict(route, scenes=selected.copy())
+            roles = {selected[i]["role"] for i in rebuild}
+            report["replan_rows"] = sorted(i+1 for i in rebuild)
+            if roles and repair_plan(router,planning,candidate,roles):
+                new_plan = literal_plan(candidate)["scenes"]
+            else:
+                report["replan_unavailable"] = True
+                rebuild.clear()
         for number in cut.review["rejected"]:
             idx = number - 1
             anchor = clips[idx-1] if idx and (idx in linked or cut.review.get("continuity") == f"shot_{number}") else None
             try:
-                if collection and spares[idx]:
+                if idx in rebuild:
+                    fresh, matched = find(idx,new_plan[idx],anchor=anchor,rebuilt=True)
+                elif collection and spares[idx]:
                     fresh = [spares[idx][0]]
                     matched = dict(selected[idx], query=queries_by_hash[fresh[0].sha256])
                 else:
@@ -290,7 +311,7 @@ def run(work, out, report):
         if changed:
             report["replacement_rows"] = changed
             try:
-                other = _review_cut(router, prompt, revised, seconds, clips, None, cache, reviews)
+                other = _review_cut(router, planning, revised, seconds, clips, None, cache, reviews)
                 if other.review and continuity_rank(other.review) > continuity_rank(cut.review):
                     cut = other
             except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
@@ -320,6 +341,11 @@ def run(work, out, report):
     if (not qa.passed or qa.artifact_sha256 != file_sha256(path)
             or path.stat().st_size > REEL_MAX_BYTES or meta["continuity"]["black_intervals"]):
         raise RuntimeError("Technical review failed")
+    report["stage"] = "final_review"
+    result = final_review(router,path,cut.timeline,prompt,report.get("lines",[]),work)
+    report["final_review"] = result
+    manual = manual or result["status"] != "pass"
+    report["manual_fallback"] = manual
     report.update(stage="complete", artifact_sha256=qa.artifact_sha256)
     path.replace(out / ("manual-review.mp4" if manual else "preview.mp4"))
 
