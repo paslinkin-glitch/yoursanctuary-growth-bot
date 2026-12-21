@@ -73,7 +73,7 @@ def layout(strip, lines, previous=None):
         specs.append((fs, glyph.size, mask))
     gray = strip.convert("L")
     best = None
-    for y in (105, 118, 146, 160, 180, 198, 211):
+    for y in (45, 60, 75, 90, 105, 118, 130, 146, 160, 180, 198, 211):
         for align in ("center", "left", "right"):
             samples = []
             for j, (_, (width, height), mask) in enumerate(specs):
@@ -90,7 +90,8 @@ def layout(strip, lines, previous=None):
                         ratio = min((LUMA[low] + .05) / (LUMA[30] + .05) for low, _ in samples)
                     else:
                         ratio = min((LUMA[243] + .05) / (LUMA[high] + .05) for _, high in samples)
-                    score = ratio + (.08 if align == "center" else 0) + (.05 if previous == y else 0)
+                    score = (ratio + (.12 if align == "center" else 0)
+                             + (.2 if y in (118, 160, 198) else 0) + (.1 if previous == y else 0))
                     if best is None or score > best[0]:
                         best = (score, y, align, dark, ratio)
     if best is None:
