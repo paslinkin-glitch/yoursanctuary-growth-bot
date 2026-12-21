@@ -2,15 +2,11 @@ name: Reels private calibration
 on:
   workflow_dispatch:
     inputs:
-      triple:
-        description: 'Три независимые проверки вместо одной'
-        type: boolean
-        default: false
       brief:
-        description: 'Тема теста, 8–18 секунд. Укажите «3 плана», если нужны строго три.'
+        description: 'Собрать рилс. Тема и пожелания'
         required: true
         type: string
-        default: 'Атмосферный рилс, 12 секунд. После дождя город стихает. Капли на окне, мокрая улица, отражение в луже. Короткий русский титр.'
+        default: 'Собрать рилс. Только море и берег на закате, без людей и телефона в кадре. В титрах короткий видеозвонок маме. Я показываю ей море, а она просит повернуть телефон. Финал «— Море я видела. Покажи себя.»'
 permissions:
   contents: read
 concurrency:
@@ -19,16 +15,12 @@ concurrency:
 jobs:
   preview:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
-    strategy:
-      fail-fast: false
-      matrix:
-        trial: ${{ fromJSON(inputs.triple && '[1,2,3]' || '[1]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0ae16b3281857dcb13f1de38ade248ca5f9ce02a
+          ref: d5c24720a0262eb3081315876da5272af4bd3dc0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -36,6 +28,10 @@ jobs:
       - run: |
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
           python -m pip install -q 'requests>=2.31,<3' 'python-dotenv>=1,<2' 'Pillow>=10,<13'
+          curl -fsSL --retry 2 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/manrope/400Regular/Manrope_400Regular.ttf' -o Manrope_400Regular.ttf
+          curl -fsSL --retry 2 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/cormorant-garamond/400Regular_Italic/CormorantGaramond_400Regular_Italic.ttf' -o CormorantGaramond_400Regular_Italic.ttf
+          echo '64af109bd58506885c366991e35904180112c7e3359bd9ad9945202bfeb949d3  CormorantGaramond_400Regular_Italic.ttf' | sha256sum -c -
+          echo 'b5e3105945aac85a820133ec66b516a4514e6fb242b31f2696b15adf43683d46  Manrope_400Regular.ttf' | sha256sum -c -
           python -m unittest discover -s tests -p 'test_reel_review.py'
           python -m unittest discover -s tests -p 'test_private_trial.py'
           python -m unittest discover -s tests -p 'test_reel_continuity.py'
@@ -52,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: private-reels-preview-${{ matrix.trial }}
+          name: private-reels-preview
           path: private-trial/
           retention-days: 3
           if-no-files-found: warn
