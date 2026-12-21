@@ -100,7 +100,7 @@ def stock_scene(scene):
 
 def protect_query(query, scene, groups):
     scene = stock_scene(scene)
-    terms = list(dict.fromkeys(w for w in query.split() if w not in STYLE))
+    terms = list(dict.fromkeys(w for w in query.split() if w not in STYLE or (w == "light" and ("light" in scene["subjects"] or len(set(query.split()) - STYLE) == 1))))
     required = list(groups)
     if scene["setting"] and not any(set(scene["setting"]).intersection(g) for g in groups):
         required.append(scene["setting"])
@@ -116,6 +116,32 @@ def protect_query(query, scene, groups):
     chosen = list(dict.fromkeys(priority))[:5]
     ordered = [w for w in terms if w not in keys] + list(dict.fromkeys(keys))
     return " ".join(w for w in ordered if w in chosen)
+
+
+# Strip stylistic modifiers only in the working copy used to plan footage.
+# Preserve the source brief for captions, exclusions and final review.
+VISUAL_STYLE = re.compile(
+    r"\b(?:атмосферн|кинематографичн|кинематографическ|ностальгическ|поэтичн|"
+    r"меланхоличн|мечтательн|завораживающ|умиротворяющ|драматичн|живописн)\w*\b"
+    r"|\b(?:рассеян{1,2}|мягк|приглуш[её]нн|нежн|волшебн|загадочн)\w*\s+"
+    r"(?=(?:свет|освещени|сияни|подсветк)\w*\b)", re.I)
+
+
+def literal_text(text):
+    clean = VISUAL_STYLE.sub("",text)
+    return re.sub(r"\s+([.,!?])",r"\1"," ".join(clean.split()))
+
+
+def literal_plan(route):
+    scenes = []
+    for row in route["scenes"]:
+        scene = stock_scene(row)
+        scene["cue"] = literal_text(row["cue"]) or row["subjects"][0]
+        for key in ("query","fallback_query"):
+            scene[key] = protect_query(row[key],scene,[])
+        scenes.append(scene)
+    return dict(route,scenes=scenes,concept=" → ".join(s["cue"] for s in scenes),
+                stock_queries=[s["query"] for s in scenes])
 
 
 def run(work, out, report):
@@ -138,16 +164,17 @@ def run(work, out, report):
     report.update(seconds=seconds, no_titles=no_titles)
     report["stage"] = "scenario"
     collection = os.getenv("REELS_COLLECTION") == "1"
-    if collection:
-        planning = prompt if shot_count(prompt) or seconds < 13 else prompt + " 4 плана."
-        route = plan_reel(planning, router, {}, hint=(
-            "Для стока выбери выполнимое сочетание из 2–4 английских слов: конкретный объект, действие, простое условие (sunset, fog, winter). Сложное освещение, эмоции и стиль оставь для оценки. Не записывай их в setting, context или query. "
-            "Отличай условия съёмки от реплик и отрицаний. "
-            "Не добавляй руки, людей или реквизит без указания в брифе. "
-            "Для предметного плана ищи сам предмет. В обеих поисковых фразах "
-            "сохрани действие и объект. Для продолжения действия повтори название предмета."))
-    else:
-        route = plan_reel(prompt, router, {})
+    planning = literal_text(prompt) or "Собрать рилс"
+    if collection and not shot_count(prompt) and seconds >= 13:
+        planning += " 4 плана."
+    route = literal_plan(plan_reel(planning, router, {}, hint=(
+        "Уже в concept и cue перечисляй только то, что видно: конкретный предмет, "
+        "действие, простое условие. Например: море на закате, свет из окна, поезд прибывает. "
+        "Без оценочных эпитетов, описания настроения, качества света и требований к камере. "
+        "Эмоциональную перемену покажи сменой наблюдаемых действий. Не выдумывай реквизит. "
+        "Для стока 2–4 английских слова. В обоих запросах сохрани объект и действие. "
+        "Отличай условия съёмки от реплик и отрицаний. Не добавляй людей без указания.")))
+    report["visual_plan"] = route["concept"]
     shots = route["scenes"]
     groups = shared_settings(prompt)
     report["shared_conditions"] = [g[0] for g in groups]
