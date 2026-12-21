@@ -1,0 +1,53 @@
+name: Reels calibration - 03 - snowfall on spruce
+on:
+  push:
+    branches: [calibration/reels-visual-eb8f722]
+    paths:
+      - '.github/workflows/reels-calibration-03-snow-cut.yml'
+permissions:
+  contents: read
+concurrency:
+  group: reels-calibration-03-snow-cut-once
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'paslinkin-glitch/yoursanctuary-growth-bot' && github.run_attempt == 1 && github.event.created == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare stock and frame tools
+        timeout-minutes: 3
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg)
+          python -m pip install --disable-pip-version-check --timeout 15 --retries 2 -q -r requirements.txt
+      - name: Run the actual agent and keep the source judge cut
+        env:
+          REELS_COLLECTION: '1'
+          REELS_BRIEF: 'Собрать рилс на 12 секунд, 2 плана. Сначала снег падает перед елью, на ветках уже лежит снег. Затем крупно: снежинки падают на еловые иголки. Оба плана сняты днём при пасмурном свете. Без людей. В титрах: впервые за день стало тихо.'
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: PYTHONPATH="$PWD" python -u .github/reels-calibration/manual-wind-cut.py
+      - name: Seal diagnostic for the private chat
+        if: always()
+        run: |
+          set -e
+          if test -s private-calibration-result/report.json; then
+            tar -czf /tmp/calibration-wind-cut.tar.gz -C private-calibration-result .
+            openssl cms -encrypt -binary -aes-256-gcm -in /tmp/calibration-wind-cut.tar.gz \
+              -outform DER -out sealed-calibration.cms .github/reels-calibration/manual-01.crt
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sealed-reels-03-snow-cut
+          path: sealed-calibration.cms
+          retention-days: 1
+          if-no-files-found: error
