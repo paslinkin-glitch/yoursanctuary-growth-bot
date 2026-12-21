@@ -42,6 +42,30 @@ def fit_caption(row):
     return min(options)[1]
 
 
+# Explicit recipients of a call. Only act on named addressees in the story.
+RECIPIENTS = {
+    "маме": ("Мам",r"мам\w*"), "папе": ("Пап",r"пап\w*"),
+    "бабушке": ("Бабушка",r"бабуш\w*"), "дедушке": ("Дедушка",r"дед\w*"),
+    "сыну": ("Сынок",r"сын\w*"), "дочери": ("Дочка",r"доч\w*")
+}
+
+
+def address_dialogue(prompt, rows):
+    from reel_brief_review import split_brief
+    story_text = split_brief(prompt)["story"]
+    found = re.search(r"\b(?:видео)?(?:звонок|звоню|позвонил[аи]?|звони[тм])\s+(\w+)",story_text,re.I)
+    if not found or found[1].lower() not in RECIPIENTS or len(rows)<2:
+        return rows
+    address, pattern = RECIPIENTS[found[1].lower()]
+    text = " ".join(" ".join(row) for row in rows)
+    if re.search(r"\b"+pattern+r"\b",text,re.I):
+        return rows
+    first = " ".join(rows[0]).lstrip("—–- ")
+    if first and first not in story_text and not re.search(r"без обращения|дословно|без изменений",prompt,re.I):
+        rows[0] = fit_caption(f"— {address}, {first[0].lower()}{first[1:]}")
+    return rows
+
+
 def story(router, prompt, strips, work):
     paths = []
     for i in range(0,len(strips),2):
@@ -69,7 +93,7 @@ def story(router, prompt, strips, work):
                 raise ValueError("scene count")
             if ending:
                 rows[-1] = ending[1]
-            return [fit_caption(row) for row in rows]
+            return address_dialogue(prompt,[fit_caption(row) for row in rows])
         except (ValueError,TypeError,KeyError):
             request += "\\nИсправь число планов. На каждый ключ нужна фраза из 3–7 слов. Предыдущий ответ "+raw[:600]
     raise RuntimeError("Invalid captions")
