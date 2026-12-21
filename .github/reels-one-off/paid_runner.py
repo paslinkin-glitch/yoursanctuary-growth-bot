@@ -12,6 +12,24 @@ spec = importlib.util.spec_from_file_location("writer_adapter", Path(__file__).w
 writer_adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(writer_adapter)
 import reels_private_trial as trial
+from stock_media import StockAggregator, _mixkit_candidates_from_html
+
+stock_search = StockAggregator._search_mixkit
+
+def expand_mixkit(self, query, kind):
+    pool = stock_search(self, query, kind)
+    if kind == "video" and query.split()[:1] == ["train"]:
+        # A public search hit supplements the broad category; it still enters
+        # the same admission, licence, download and visual ranking checks.
+        page = "https://mixkit.co/free-stock-video/passenger-train-at-sunset-2869/"
+        try:
+            response = self.session.get(page, timeout=(5, 10))
+            response.raise_for_status()
+            extra = _mixkit_candidates_from_html(response.text, query, "Mixkit Stock Video Free License")
+            pool = [c for c in extra if c.page_url.rstrip("/") == page.rstrip("/")] + pool
+        except requests.RequestException:
+            pass
+    return pool
 
 ROOT = Path.cwd()
 original = trial.acquire_verified
@@ -23,10 +41,18 @@ class PaidJudgeRouter(writer_adapter.LocalRouter):
 
 def rights_filtered_sources(*args, **kwargs):
     kwargs["provider_priority"] = ("mixkit", "pexels", "dareful", "wikimedia")
+    # Do not let a static track candidate be consumed by the first scene.
+    for row in kwargs.get("scenes", {}).values():
+        if row["role"] == "opening":
+            row["context"] = ["passing", "arriving", "moving", "heading", "traveling"]
+        elif row["role"] == "ending":
+            row["context"] = ["tracks", "rails"]
+            row["exclude"] = list(set(row["exclude"]) | {"arriving", "passing"})
     return original(*args, **kwargs)
 
 if __name__ == "__main__":
     trial.ModelRouter = PaidJudgeRouter
+    StockAggregator._search_mixkit = expand_mixkit
     trial.acquire_verified = rights_filtered_sources
     os.environ["GROWTH_DB_PATH"] = str(ROOT / "calibration-isolated.db")
     output = ROOT / "private-result"

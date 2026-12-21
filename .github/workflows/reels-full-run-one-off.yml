@@ -1,4 +1,4 @@
-name: Reels reference calibration one-off · second story · autonomous dialogue
+name: Reels reference calibration one-off · second story · repaired source admission
 on:
   push:
     branches: [calibration/full-reels-run-20261221]
