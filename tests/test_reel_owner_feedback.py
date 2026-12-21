@@ -75,3 +75,23 @@ class OwnerCalibrationMemoryTest(unittest.TestCase):
         self.assertTrue({"tea","pouring","cup","white","ceramic"}.issubset(q.split()))
         self.assertEqual(trial.feedback_role_exclusions(data,"opening"),["espresso","glass cup"])
         self.assertEqual(trial.feedback_role_exclusions(data,"ending"),[])
+
+    def test_required_identity_is_fail_closed_for_primary_and_replacement(self):
+        from reel_review import _continuity_questions, _continuity
+        payload={"questions":{}}
+        _continuity_questions(payload,2,(1,None),required_object="белая керамическая чашка")
+        for key in ("continuity","alt_continuity"):
+            rule=payload["questions"][key]
+            self.assertIn("белая керамическая чашка",rule["instructions"])
+            self.assertNotIn("не требуется",rule["criteria"]["consistent"])
+            self.assertIn("shot_1",rule["criteria"])
+            for answer, expected in [(None,[1,2]),("unclear",[1,2]),("shot_2",[2]),("consistent",[])]:
+                review={"rejected":[]}
+                answers={} if answer is None else {key:{"type":"choice","choice":answer}}
+                _continuity(review,answers,payload["questions"],key,require_match=True,count=2)
+                self.assertEqual(review["rejected"],expected)
+        loose={"questions":{}}
+        _continuity_questions(loose,2,None)
+        review={"rejected":[]}
+        _continuity(review,{},loose["questions"],"continuity")
+        self.assertEqual(review["rejected"],[])

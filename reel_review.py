@@ -195,7 +195,7 @@ def review_rank(review: dict[str, Any]) -> tuple[bool, int, bool, int, float, fl
             review["weakest_shot"], review["scores"]["story"])
 
 
-def _continuity_questions(payload, count, alternative):
+def _continuity_questions(payload, count, alternative, *, required_object=None):
     choices = {"consistent": "Продолжение согласовано или общий предмет не требуется.",
                "unclear": "Общий предмет нужен, но рассмотреть и подтвердить его нельзя."}
     choices.update({f"shot_{i}": f"В ряду {i} подменён предмет или оборвано действие."
@@ -205,6 +205,19 @@ def _continuity_questions(payload, count, alternative):
              "Белая керамическая чашка и чёрная металлическая кружка — разные предметы, "
              "даже если в обеих кофе. Укажи более поздний ряд с подменой. Не путай "
              "смену ракурса с подменой. Для независимых сцен выбери consistent.")
+    if required_object:
+        choices["consistent"] = "Один и тот же указанный предмет различим в каждом ряду; совпадают устойчивые признаки."
+        choices["unclear"] = "Нет видимого подтверждения одного и того же предмета."
+        choices.update({f"shot_{i}": f"В ряду {i} предмет другой, не соответствует описанию или неразличим."
+                        for i in range(1, count + 1)})
+        check = ("Проверка обязательна, даже если планы похожи по свету или теме. "
+                 f"Один и тот же предмет по брифу: {required_object}. "
+                 "Сначала найди его в каждом ряду в показанных границах кадра, затем сравни. "
+                 "Для совпадения нужны минимум два различимых устойчивых признака "
+                 "(силуэт, ручка, край, материал или характерный рисунок); одного цвета недостаточно. "
+                 "Не считай похожий предмет тем же самым и не додумывай детали за пределами кадра. "
+                 "Если предмет другого цвета, материала или формы, либо его не видно, отметь соответствующий ряд. "
+                 "Если нельзя указать ряд или достоверно подтвердить совпадение, выбери unclear.")
     questions = payload["questions"]
     questions["continuity"] = {"type": "choice", "instructions": "Только исходные ряды. " + check,
                                "criteria": choices}
@@ -258,7 +271,7 @@ def _season(review, answers, questions, key):
             review["continuity"]=value
 
 
-def _continuity(review, answers, questions, key):
+def _continuity(review, answers, questions, key, *, require_match=False, count=0):
     if key not in questions:
         return
     answer = answers.get(key)
@@ -268,6 +281,9 @@ def _continuity(review, answers, questions, key):
     review["continuity"] = value
     if value.startswith("shot_"):
         review["rejected"] = sorted(set(review["rejected"]) | {int(value[5:])})
+    elif require_match and value != "consistent":
+        # An unconfirmed identity is not a pass; there is no trusted anchor.
+        review["rejected"] = sorted(set(review["rejected"]) | set(range(1, count + 1)))
 
 
 def continuity_rank(review):
@@ -283,8 +299,10 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
     started = time.perf_counter()
     payload = _request(prompt, shots, strips, alternative)
     required = payload["questions"].copy()
+    required_object = getattr(router, "required_same_object", None)
+    required_object = required_object if isinstance(required_object, str) and required_object else None
     if getattr(router, "check_object_continuity", False) is True:
-        _continuity_questions(payload, len(shots), alternative)
+        _continuity_questions(payload, len(shots), alternative, required_object=required_object)
         _season_questions(payload, len(shots), alternative)
     router.tracker.ensure_available(min_reserve=1000 + 400 * (len(shots) + int(alternative is not None)))
     try:
@@ -310,7 +328,8 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
     outlier = choices["outlier"]
     primary = _assess(scores, len(shots), choices["brief"],
                       None if outlier == "none" else int(outlier.removeprefix("shot_")) - 1)
-    _continuity(primary, data["answers"], payload["questions"], "continuity")
+    _continuity(primary, data["answers"], payload["questions"], "continuity",
+                require_match=bool(required_object), count=len(shots))
     _season(primary, data["answers"], payload["questions"], "season_continuity")
     winner = primary
     comparison = {}
@@ -319,7 +338,8 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
         key = f"shot_{index + 1}"
         revised = {**scores, "story": scores["alt_story"], key: scores["alt_shot"]}
         other = _assess(revised, len(shots), choices["alt_brief"], None)
-        _continuity(other, data["answers"], payload["questions"], "alt_continuity")
+        _continuity(other, data["answers"], payload["questions"], "alt_continuity",
+                    require_match=bool(required_object), count=len(shots))
         _season(other, data["answers"], payload["questions"], "alt_season_continuity")
         primary_rank, other_rank = continuity_rank(primary), continuity_rank(other)
         # Равный минимум по ролику может скрывать разницу в качестве самой сцены.

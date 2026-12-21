@@ -241,6 +241,12 @@ def run(work, out, report):
     parts = split_brief(prompt)
     planning = literal_text(parts["visual"]) or "Собрать рилс"
     feedback = manual_feedback(prompt)
+    required_objects = [row["required_same_object"] for row in feedback
+                        if isinstance(row.get("required_same_object"), str)
+                        and 1 <= len(row["required_same_object"]) <= 100]
+    if required_objects:
+        router.required_same_object = required_objects[-1]
+        report["required_same_object"] = required_objects[-1]
     notes = list(dict.fromkeys(row.get("visual_requirement","") for row in feedback))
     if feedback:
         report["manual_feedback_loaded"] = [row["id"] for row in feedback]
