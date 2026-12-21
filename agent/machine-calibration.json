@@ -98,6 +98,39 @@
           ]
         }
       ]
+    },
+    {
+      "label": "single_free_rain_draft",
+      "commit": "a3feef24a30ec53cb036a011f3367de2460d2ab4",
+      "counts_toward_overnight_five": false,
+      "execution": "local_draft_adapter_same_model_preliminary_review_no_independent_approval",
+      "autonomous_passes": 0,
+      "human_approval": false,
+      "trials": [
+        {
+          "trial": "rain-headlights-window",
+          "stage": "complete",
+          "outcome": "draft",
+          "autonomy": false,
+          "artifact_sha256": "6ba71541c45a53b6b73b0b16fcf5ce56f212f58f102b5323fc5179dbfde1c17d",
+          "replacement_rows": [
+            1,
+            2
+          ],
+          "final_review": "not_verified",
+          "mds3_pass": false,
+          "lessons": [
+            "source_brief",
+            "author",
+            "typography"
+          ],
+          "observations": [
+            "Opening shows dashboard instead of headlights on wet street; the planned action was not visible.",
+            "Incomplete first caption and editorial label in second caption passed the writer's local editor.",
+            "First title 54 px; second title sampled contrast 4.34. No independent or owner approval."
+          ]
+        }
+      ]
     }
   ]
 }
