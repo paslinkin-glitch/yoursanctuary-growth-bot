@@ -54,6 +54,26 @@
       },
       "review_cut_sha256": "c083bbe089f4786ba6b50f2885c7c4880784bff0e86e6daf98e847110fde546f",
       "source_run_id": 50900943547
+    },
+    {
+      "id": "wind-owner-approval-01",
+      "brief": "Собрать рилс на 12 секунд, 2 плана. Видеоряд: сначала ветер гонит сухие листья по дорожке, затем ветер качает голые ветки. Без людей в кадре. В титрах: человек пришёл на встречу раньше и решил не торопить другого.",
+      "status": "approved",
+      "owner_feedback": "Согласовано",
+      "scope": "Черновой монтаж после проверки исходников; не разрешение на финальный рендер или публикацию.",
+      "source_run_id": 50901955075,
+      "review_cut_sha256": "8b959e72ab34fb16141dd29b34ecd1008739fd702d0b2243101103bc48dfc08c",
+      "source_judge": {
+        "brief": "conflict",
+        "rejected": [
+          1
+        ],
+        "season_continuity": "coherent"
+      },
+      "ordered_source_sha256": [
+        "84571118e0f3bfdc3664f87cf3ccb37a12eff51e5accb2e5dc210c77161ca6e8",
+        "e0b356460718d7d6f9f9f1e19dd07fb4cbf02c8ca7bb161a52bf30f312978b06"
+      ]
     }
   ]
 }
