@@ -45,6 +45,64 @@ def preserve_action(original, query):
     return " ".join((missing + query.split())[:8])
 
 
+# Only unambiguous shared conditions may be recovered from the visual brief.
+# Never apply a time change or a quoted line of dialogue to every shot.
+CONDITIONS = (
+    (r"закат\w*|sunset", "sunset dusk sundown"),
+    (r"рассвет\w*|восход\w*|sunrise", "sunrise dawn"),
+    (r"утр(?:о|ом|а|ен\w*)|morning", "morning"),
+    (r"вечер\w*|evening", "evening"),
+    (r"ноч(?:ь|ью|и|н\w*)|night", "night nighttime"),
+    (r"зим(?:а|ой|н\w*)|winter", "winter"),
+    (r"осен\w*|autumn", "autumn fall"),
+    (r"лет(?:о|ом|н\w*)|summer", "summer"),
+    (r"весн\w*|весенн\w*|spring", "spring"),
+    (r"туман\w*|fog", "fog foggy mist misty"),
+    (r"дожд(?:ь|я|ём|ем|лив\w*)|rain", "rain rainy raining"),
+    (r"снег(?:а|ом|у|опад\w*)?|snow", "snow snowy snowfall"),
+)
+
+
+def shared_settings(prompt):
+    visual = re.split(r"\b(?:в титрах|текст титров|реплики)\b", prompt.casefold())[0]
+    visual = re.sub(r'«[^»]*»|"[^"]*"', '', visual)
+    if re.search(r"\b(?:сначала|затем|потом|только в|в конце|в начале|переход от|смена|from|then)\b", visual):
+        return []
+    groups = []
+    for pattern, names in CONDITIONS:
+        match = re.search(r"\b(?:"+pattern+r")\b", visual)
+        if match and not re.search(r"\b(?:без|нет|не|после|до|кроме|no|without|after|before)\b[^,.!?;]{0,28}$",
+                                   visual[:match.start()]):
+            groups.append(names.split())
+    # Opposing times or seasons belong to individual scenes.
+    for category in ({"sunrise","sunset","morning","evening","night"},
+                     {"spring","summer","autumn","winter"}):
+        if sum(g[0] in category for g in groups)>1:
+            groups = [g for g in groups if g[0] not in category]
+    return groups
+
+
+def protect_query(query, scene, groups):
+    terms = query.split()
+    required = list(groups)
+    setting = scene["setting"]
+    if setting and not any(set(setting).intersection(g) for g in groups):
+        required.append(setting)
+    if not required:
+        return query
+    keys = list(dict.fromkeys(next((w for w in group if w in terms), group[0]) for group in required))
+    keep = set(scene["subjects"] + scene["context"])
+    words = [w for w in terms if w not in keys]
+    while len(words)+len(keys) > 8:
+        # Drop filler and trailing optional hints before the subject and action.
+        optional = [i for i,w in enumerate(words) if w in ("in","the","at","on","of","a","with")]
+        optional = optional or [i for i,w in enumerate(words) if w not in keep and not preserve_action(w,"")]
+        if not optional:
+            raise ValueError("Too many mandatory search terms")
+        words.pop(optional[-1])
+    return " ".join(words + keys)
+
+
 def run(work, out, report):
     if not os.getenv("OPENROUTER_API_KEY"):
         raise RuntimeError("Missing judge credentials")
@@ -68,12 +126,17 @@ def run(work, out, report):
     if collection:
         planning = prompt if shot_count(prompt) or seconds < 13 else prompt + " 4 плана."
         route = plan_reel(planning, router, {}, hint=(
+            "Обязательные свет, время суток, погоду и сезон повторяй в query и при расширении поиска. "
+            "Отличай условия съёмки от реплик и отрицаний. "
             "Не добавляй руки, людей или реквизит без указания в брифе. "
             "Для предметного плана ищи сам предмет. В обеих поисковых фразах "
             "сохрани действие и объект. Для продолжения действия повтори название предмета."))
     else:
         route = plan_reel(prompt, router, {})
     shots = route["scenes"]
+    groups = shared_settings(prompt)
+    report["shared_conditions"] = [g[0] for g in groups]
+    report["scene_settings"] = [s["setting"] for s in shots]
     if not 2 <= len(shots) <= 8:
         raise ValueError("Invalid scene count")
     report["stage"] = "stock"
@@ -101,6 +164,8 @@ def run(work, out, report):
                 if hints:
                     queries = [" ".join((queries[0].split() + hints[:2])[:8])]
                     mapping = {queries[0]: scene}
+            queries = [protect_query(queries[0], scene, groups)]
+            mapping = {queries[0]: scene}
             if retry and queries == [scene["query"]]:
                 return [], scene
             if collection and queries[0] in searched and len(found) >= 2:
