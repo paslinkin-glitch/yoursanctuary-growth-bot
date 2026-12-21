@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       brief:
-        description: 'Тема теста, 12 секунд. Укажите «3 плана», если нужны строго три.'
+        description: 'Тема теста, 8–18 секунд. Укажите «3 плана», если нужны строго три.'
         required: true
         type: string
-        default: 'Атмосферный рилс, 12 секунд. После дождя город стихает. Капли на окне, мокрая улица, отражение в луже. Короткий русский титр.'
+        default: 'Сделай рилс на 10 секунд, 3 плана. Сначала кофейные зёрна, затем кофе наливают в чашку, в конце чашка с паром. Без титров'
 permissions:
   contents: read
 concurrency:
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fb3f303f6f0a41603897e7971a7f1657d622c650
+          ref: 3c8ff252a990678ab1729156adc8bbffee5462fd
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
