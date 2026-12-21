@@ -3,7 +3,7 @@ on:
   push:
     branches: [calibration/overnight-five-20261221]
     paths:
-      - .github/workflows/reels-full-run-one-off.yml
+      - .github/workflows/reels-overnight-five.yml
 permissions:
   contents: read
 concurrency:

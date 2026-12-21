@@ -131,10 +131,17 @@ class Router:
         if not count_match: return None
         count=int(count_match[1])
         if system == AUTHOR:
-            rows={"type":"array","minItems":count,"maxItems":count,"items":{
-                  "type":"array","minItems":0,"maxItems":2,"items":{"type":"string","minLength":1,"maxLength":30}}}
-            schema=object_schema({"variants":{"type":"array","minItems":3,"maxItems":3,
-                                  "items":object_schema({"lines":rows})}})
+            # Flat alternatives prevent a small model from copying the same
+            # nested list into both shots or producing three beats for two.
+            fields=[f"v{v}_s{i}" for v in range(1,4) for i in range(1,count+1)]
+            schema=object_schema({field:{"type":"string","minLength":3,"maxLength":28}
+                                  for field in fields})
+            system=("Ты пишешь SMS между двумя близкими взрослыми. Пиши по-русски, в первом лице, "
+                    "без имен говорящих и без пояснений. Не повторяй бриф и не описывай кадры. "
+                    "У каждого варианта в последнем сообщении есть ответ, меняющий смысл первого. "
+                    "Одна законченная короткая реплика на поле, до 5 слов. "
+                    "Не начинай с «иногда», «важно» или общих советов. Три РАЗНЫХ варианта. "
+                    "v1_s1 и v1_s2 — начало и конец первого варианта, затем отдельные пары v2 и v3.")
             label="alternatives"
         elif system == SELECT:
             schema=object_schema({"choice":{"type":"integer","minimum":-1,"maximum":3},
@@ -154,6 +161,13 @@ class Router:
         except (requests.RequestException,LookupError,ValueError):
             return None
         self.tracker.record(usage,model=NAME,provider="local",role=label)
+        if label == "alternatives":
+            try:
+                raw=json.loads(text)
+                text=json.dumps({"variants":[{"lines":[[raw[f"v{v}_s{i}"].strip()]
+                           for i in range(1,count+1)]} for v in range(1,4)]},ensure_ascii=False)
+            except (ValueError,TypeError,KeyError,AttributeError):
+                return None
         return type("Response",(),{"text":text})()
 
 
