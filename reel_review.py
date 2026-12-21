@@ -118,6 +118,20 @@ def _request(prompt: str, shots: Sequence[Scene], strips: Sequence[Image.Image],
             "instructions": f"Замени ряд {number} вариантом Б. Оцени полученную историю без исходного "
                             f"ряда {number}. " + questions["story"]["instructions"],
         }
+        questions["palette"] = {
+            "type": "choice",
+            "instructions": (
+                f"Сравни две последовательности: исходную и с Б вместо ряда {number}. "
+                "Какой вариант гармоничнее с соседними планами по температуре, насыщенности, "
+                "освещению и контрасту? Ориентир YOURSANCTUARY — естественные приглушённые цвета, "
+                "мягкий свет, детали в тенях. Допустимы тёплое море, прохладная зелень и город. "
+                "Сюжетная смена света уместна. При сомнении выбери tie. "
+                "Цвет не учитывай в других ответах, кроме прямых требований брифа."
+            ),
+            "criteria": {"primary": "Исходный ряд лучше согласован с соседними.",
+                         "alternate": "Замена на Б явно улучшает цветовое единство.",
+                         "tie": "Разницы нет или недостаточно данных."},
+        }
     return {"model": MODEL, "state": state, "questions": questions}
 
 
@@ -144,6 +158,11 @@ def _verdict(answers: Any, questions: dict[str, Any]) -> tuple[dict[str, float],
     choices = {}
     for name, spec in questions.items():
         answer = answers.get(name)
+        if name == "palette":
+            # Необязательная рекомендация не блокирует основной вердикт.
+            choice = answer.get("choice") if isinstance(answer, dict) and answer.get("type") == "choice" else None
+            choices[name] = choice if isinstance(choice, str) and choice in spec["criteria"] else "tie"
+            continue
         if not isinstance(answer, dict) or answer.get("type") != spec["type"]:
             raise ReviewUnavailable
         if spec["type"] == "choice":
@@ -213,9 +232,14 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
         key = f"shot_{index + 1}"
         revised = {**scores, "story": scores["alt_story"], key: scores["alt_shot"]}
         other = _assess(revised, len(shots), choices["alt_brief"], None)
-        if review_rank(other) > review_rank(primary):
+        primary_rank, other_rank = review_rank(primary), review_rank(other)
+        # Равный минимум по ролику может скрывать разницу в качестве самой сцены.
+        palette_decided = (not primary["rejected"] and primary_rank == other_rank
+                           and scores[key] == scores["alt_shot"] and choices["palette"] == "alternate")
+        if other_rank > primary_rank or palette_decided:
             winner = other
         comparison = {"shot": index + 1, "selected": winner is other,
+                      "palette": choices["palette"], "palette_decided": palette_decided,
                       "primary_story": scores["story"], "primary_shot": scores[key],
                       "primary_brief": choices["brief"], "alternate_brief": choices["alt_brief"]}
     cost = usage.get("cost")
