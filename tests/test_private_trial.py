@@ -29,6 +29,7 @@ class TrialTests(unittest.TestCase):
         for name in ("ReelSourceCache","GrowthDB","StockAggregator","ModelRouter","validate_video_source",
                      "plan_reel","acquire_verified","_review_cut","build_video_reel","audit_video"):
             setattr(self, name, stack.enter_context(patch.object(trial, name)))
+        self.final_review = stack.enter_context(patch.object(trial,"final_review",return_value={"status":"pass"}))
         self.plan_reel.return_value = dict(scenes=self.scenes,visual_title="Снег",visual_subtitle="")
         self.acquire_verified.side_effect = self.acquire
         self._review_cut.side_effect = self.judge
@@ -180,3 +181,33 @@ class TrialTests(unittest.TestCase):
         a,b = [c.args[4] for c in self._review_cut.call_args_list]
         self.assertEqual([i+1 for i in range(3) if a[i]!=b[i]],[1,2])
         self.assertEqual(self.report["replacement_rows"],[1,2])
+
+    def test_same_visual_assignment_both_reviews(self):
+        brief = "Только море на закате, без людей. В титрах звонок маме. Оформление: белый текст."
+        with patch.dict(os.environ,REELS_BRIEF=brief):
+            self.run_trial(self.verdict([2]),self.verdict())
+        visual = self.plan_reel.call_args.args[0]
+        self.assertIn("без людей",visual)
+        self.assertNotIn("маме",visual)
+        self.assertNotIn("белый",visual)
+        self.assertEqual([c.args[1] for c in self._review_cut.call_args_list],[visual,visual])
+        self.assertEqual(self.final_review.call_args.args[3],brief)
+        self.assertEqual(self.build_video_reel.call_args.kwargs["prompt"],brief)
+
+    def test_bad_query_replanned_before_stock_retry(self):
+        def repair(router,brief,candidate,roles):
+            self.assertEqual(roles,{"bridging"})
+            candidate["scenes"][1] = dict(self.scenes[1],query="train arriving",subjects=["train"])
+            return True
+        bad = dict(self.verdict([2]),replan=True,scores={"query_2":.1,"plan":.6,"story":.5})
+        with patch.object(trial,"repair_plan",side_effect=repair):
+            self.run_trial(bad,self.verdict())
+        self.assertEqual(self.report["replan_rows"],[2])
+        self.assertIn("train",self.report["search"][-1][0])
+        self.assertEqual(self.calls.count("opening"),1)
+
+    def test_failed_final_review_keeps_draft(self):
+        self.final_review.return_value={"status":"unavailable"}
+        self.run_trial(self.verdict())
+        self.assertTrue((self.out/"manual-review.mp4").exists())
+        self.assertFalse((self.out/"preview.mp4").exists())
