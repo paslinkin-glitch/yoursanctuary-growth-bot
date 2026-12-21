@@ -34,6 +34,16 @@ def related_plans(shots):
     return {i for i in range(1, len(shots)) if visible[i] & visible[i-1]}
 
 
+def preserve_action(original, query):
+    """Fallback keywords may simplify framing, never drop the visible event."""
+    action = re.compile(r"^(?:pour|steam|flow|drip|open|clos|close|walk|run|runn|fall|break|cut|cutt|fill|pick|turn|driv|drive|stir|stirr|mix|melt|roll|fly|jump|wash|write|writ|rain|snow)(?:s|ed|ing)?$")
+    verbs = [w for w in original.split() if action.fullmatch(w)]
+    stem = lambda word: re.sub(r"(?:ing|ed|s)$", "", word)
+    present = {stem(w) for w in query.split()}
+    missing = [w for w in verbs if stem(w) not in present]
+    return " ".join((missing + query.split())[:8])
+
+
 def run(work, out, report):
     if not os.getenv("OPENROUTER_API_KEY"):
         raise RuntimeError("Missing judge credentials")
@@ -53,13 +63,19 @@ def run(work, out, report):
     no_titles = bool(re.search(r"\bбез\s+(?:титров|текста|надписей)\b", prompt, re.I))
     report.update(seconds=seconds, no_titles=no_titles)
     report["stage"] = "scenario"
-    route = plan_reel(prompt, router, {})
+    collection = os.getenv("REELS_COLLECTION") == "1"
+    if collection:
+        route = plan_reel(prompt, router, {}, hint=(
+            "Не добавляй руки, людей или реквизит без указания в брифе. "
+            "Для предметного плана ищи сам предмет. В обеих поисковых фразах "
+            "сохрани действие и объект. Для продолжения действия повтори название предмета."))
+    else:
+        route = plan_reel(prompt, router, {})
     shots = route["scenes"]
     if len(shots) != 3:
         raise ValueError("Expected three scenes")
     report["stage"] = "stock"
     report["search"] = []
-    collection = os.getenv("REELS_COLLECTION") == "1"
     pools, queries_by_hash = [], {}
     chosen, reserve, used = [], None, set(OWNER_REJECTED_SHA256)
 
@@ -71,6 +87,10 @@ def run(work, out, report):
         found, searched = [], set()
         for attempt in ([1] if retry else range(3)):
             queries, mapping = scene_search([scene], attempt, [], searched)
+            if collection:
+                original = next(s for s in shots if s["role"] == scene["role"])
+                queries = [preserve_action(original["query"], queries[0])]
+                mapping = {queries[0]: scene}
             if retry and anchor:
                 # Use only attributes actually present in the anchor metadata.
                 words = set(re.findall(r"[a-z]+", (anchor.title + " " + anchor.description).lower()))
@@ -81,7 +101,11 @@ def run(work, out, report):
                     mapping = {queries[0]: scene}
             if retry and queries == [scene["query"]]:
                 return [], scene
-            if collection and queries[0] in searched:
+            if collection and queries[0] in searched and len(found) >= 2:
+                # Exhausted synonyms: keep the action and rotate the stock provider.
+                if attempt == 1:
+                    continue
+            if collection and not queries[0]:
                 continue
             searched.update(queries)
             report["search"].append(queries)
@@ -137,23 +161,31 @@ def run(work, out, report):
     reviews = report["reviews"] = []
     cut = _review_cut(router, prompt, selected, seconds, chosen, reserve, cache, reviews)
     # Keep the first timeline intact until the replacement wins the existing ranking.
-    if cut.review and len(cut.review["rejected"]) == 1:
-        idx = cut.review["rejected"][0] - 1
-        try:
-            anchor = cut.clips[idx-1] if idx and (idx in linked or cut.review.get("continuity") == f"shot_{idx+1}") else None
-            if collection and spares[idx]:
-                fresh = [spares[idx][0]]
-                matched = dict(selected[idx], query=queries_by_hash[fresh[0].sha256])
-            else:
-                fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor)
-            if fresh:
-                revised, clips = selected.copy(), list(cut.clips)
-                revised[idx], clips[idx] = matched, fresh[0]
+    if cut.review and cut.review["rejected"] and (collection or len(cut.review["rejected"]) == 1):
+        revised, clips = selected.copy(), list(cut.clips)
+        changed = []
+        for number in cut.review["rejected"]:
+            idx = number - 1
+            anchor = clips[idx-1] if idx and (idx in linked or cut.review.get("continuity") == f"shot_{number}") else None
+            try:
+                if collection and spares[idx]:
+                    fresh = [spares[idx][0]]
+                    matched = dict(selected[idx], query=queries_by_hash[fresh[0].sha256])
+                else:
+                    fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor)
+                if fresh:
+                    revised[idx], clips[idx] = matched, fresh[0]
+                    changed.append(number)
+            except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+                report["replacement_error"] = type(exc).__name__
+        if changed:
+            report["replacement_rows"] = changed
+            try:
                 other = _review_cut(router, prompt, revised, seconds, clips, None, cache, reviews)
                 if other.review and continuity_rank(other.review) > continuity_rank(cut.review):
                     cut = other
-        except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
-            report["replacement_error"] = type(exc).__name__
+            except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+                report["replacement_error"] = type(exc).__name__
     report["review"] = cut.review
     brief = cut.review["brief"] if cut.review else None
     if brief == "conflict" or (report.get("omitted") and brief != "match"):
