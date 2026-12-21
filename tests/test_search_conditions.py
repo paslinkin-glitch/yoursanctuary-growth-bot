@@ -21,7 +21,7 @@ class Conditions(unittest.TestCase):
         groups = shared_settings("Только море и берег на закате, без людей и телефона в кадре. В титрах утро.")
         for q in ("waves crashing on shore","waves beach","sunlight reflecting on sea","sunlight ocean",
                   "sunlight sea","sand on shore","sand beach shore","sea view","ocean view shore","sea shore"):
-            self.assertEqual(protect_query(q,self.scene,groups),q+" sunset")
+            self.assertEqual(protect_query(q,self.scene,groups)," ".join(w for w in q.split() if w!="on")+" sunset")
 
     def test_synonyms(self):
         self.scene["setting"] = ["dusk","sunset"]
@@ -35,8 +35,8 @@ class Conditions(unittest.TestCase):
     def test_long_replacement(self):
         q = protect_query("waves breaking on the shore white rocky beach", self.scene,
                           shared_settings("зимнее утро в тумане"))
-        self.assertLessEqual(len(q.split()),8)
-        self.assertTrue({"winter","morning","fog","waves","breaking","shore"} <= set(q.split()))
+        self.assertLessEqual(len(q.split()),5)
+        self.assertTrue({"winter","morning","waves","breaking","shore"} <= set(q.split()))
 
     def test_provider_boundary(self):
         import os
@@ -56,3 +56,16 @@ class Conditions(unittest.TestCase):
             query = call.args[1][0]
             self.assertIn("sunset", query.split())
             self.assertIn(query,call.kwargs["scenes"])
+
+    def test_style_is_not_a_stock_requirement(self):
+        from reels_private_trial import stock_scene
+        scene = dict(self.scene,subjects=["glass"],context=["diffused"],setting=["light","soft"])
+        self.assertEqual(protect_query("diffused light through wet glass",scene,[]),"wet glass")
+        self.assertEqual(stock_scene(scene)["setting"],[])
+        self.assertEqual(stock_scene(scene)["context"],[])
+        self.assertEqual(scene["setting"],["light","soft"])
+
+    def test_simple_action_and_time(self):
+        scene = dict(self.scene,subjects=["train"],context=["arriving"])
+        self.assertEqual(protect_query("cinematic train arriving at station",scene,[["sunset"]]),
+                         "train arriving station sunset")
