@@ -173,7 +173,7 @@ def _scene_words(text: str) -> set[str]:
     return {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in tokens}
 
 
-def rank_video_candidates(found,query, *, scene=False, series_id=""):
+def rank_video_candidates(found,query, *, scene=False, series_id="", preferred_author=""):
     """Rank only provider metadata; source license and pixels are still independently checked."""
     ignored={"a","the","of","in","on","and","with","quiet","calm","cinematic","atmospheric","peaceful","beautiful","minimalist","soft","movement","wide"}
     def words(x):
@@ -201,7 +201,9 @@ def rank_video_candidates(found,query, *, scene=False, series_id=""):
         # У Pixabay заголовком служит длинный список тегов, первые лучше отражают основной сюжет.
         title = ",".join(c.title.split(",", 5)[:5]) if scene and c.provider == "pixabay" else c.title
         in_title = len(wanted & words(title)) if scene else 0
-        return same_series,relevant,in_title,adjacent,min(reel_pixels(c.width,c.height),1080),crop
+        same_author = bool(preferred_author and relevant >= 2 and c.author
+                           and c.author.strip().casefold() == preferred_author.strip().casefold())
+        return same_series,relevant,in_title,adjacent,same_author,min(reel_pixels(c.width,c.height),1080),crop
     return sorted(found,key=score,reverse=True)
 
 _PEOPLE = set("person people man men woman women boy girl child children couple family tourist "
@@ -233,7 +235,7 @@ def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = Fals
 
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5,
-                     scenes: dict[str, Scene] | None = None, series_id: str = "", compare: bool = False):
+                     scenes: dict[str, Scene] | None = None, series_id: str = "", compare: bool = False, anchor=None):
     """Для нового ролика ищем по одному исходнику на каждый запрошенный план."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
@@ -263,6 +265,8 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
             ordered = full_search[start:] + full_search[:start]
             if search_round >= 2:
                 ordered += ("mixkit", "wikimedia")
+        if scene and anchor and anchor.provider in ordered:
+            ordered = (anchor.provider,) + tuple(p for p in ordered if p != anchor.provider)
         for provider in ordered:
             if scene and len(candidates) >= target:
                 break
@@ -299,7 +303,10 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
             if kind == "photo":
                 shortlisted = rank_photo_candidates(found, q)
             else:
-                shortlisted = rank_video_candidates(found, q, scene=bool(scene), series_id=series_id)
+                related = anchor if anchor and anchor.provider == provider else None
+                shortlisted = rank_video_candidates(
+                    found, q, scene=bool(scene), series_id=related.series_id if related else series_id,
+                    preferred_author=related.author if related else "")
             # На замену одного плана берём максимум один резерв из той же выдачи.
             spare = bool(compare and scene and len(queries) == 1 and limit >= 2)
             for cand in shortlisted[:16 if kind=="photo" else 12]:
