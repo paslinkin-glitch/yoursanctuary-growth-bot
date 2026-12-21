@@ -1,0 +1,143 @@
+"""Offline boundary tests for the private calibration entry point."""
+import os
+import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace as NS
+from unittest.mock import patch
+
+import reels_private_trial as trial
+
+
+class TrialTests(unittest.TestCase):
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.work = Path(stack.enter_context(TemporaryDirectory()))
+        self.out = self.work / "out"
+        self.out.mkdir()
+        self.report = {"publication_authorized": False}
+        self.missing = set()
+        self.bad = set()
+        self.calls = []
+        self.verdicts = []
+        self.scenes = [dict(role=r, query=q, fallback_query=q+" trees", subjects=["snow"],
+                            context=[], setting=[], seconds_hint=4, cue=q, exclude=[], people=False)
+                       for r, q in zip(("opening","bridging","ending"),("snow forest","snow road","snow town"))]
+        stack.enter_context(patch.dict(os.environ, OPENROUTER_API_KEY="test", REELS_BRIEF="Снег"))
+        for name in ("ReelSourceCache","GrowthDB","StockAggregator","ModelRouter","validate_video_source",
+                     "plan_reel","acquire_verified","_review_cut","build_video_reel","audit_video"):
+            setattr(self, name, stack.enter_context(patch.object(trial, name)))
+        self.plan_reel.return_value = dict(scenes=self.scenes,visual_title="Снег",visual_subtitle="")
+        self.acquire_verified.side_effect = self.acquire
+        self._review_cut.side_effect = self.judge
+        self.build_video_reel.side_effect = self.render
+        self.audit_video.side_effect = lambda path,*a,**k: NS(passed=True,artifact_sha256=trial.file_sha256(path))
+
+    def acquire(self, stock, queries, kind, work, check, used, **kw):
+        role = next(iter(kw["scenes"].values()))["role"]
+        self.calls.append(role)
+        if role in self.missing:
+            return [], []
+        path = self.work / f"src{len(self.calls)}"
+        path.write_text(path.name)
+        return [NS(local_path=str(path), sha256=trial.file_sha256(path), scene_role=role,
+                   license_url="license", author="author", page_url=path.name, ai_generated=False,
+                   origin_verified=role not in self.bad)], []
+
+    def judge(self, router, prompt, shots, seconds, clips, reserve, cache, reviews):
+        verdict = self.verdicts.pop(0)
+        if isinstance(verdict, Exception):
+            raise verdict
+        if verdict is not None:
+            reviews.append(verdict)
+        return NS(clips=clips, timeline=[], review=verdict)
+
+    def render(self, clips, path, *a, **kw):
+        path.write_bytes(b"test")
+        return {"continuity": {"black_intervals":[]}}
+
+    def run_trial(self, *reviews):
+        self.verdicts = list(reviews)
+        trial.run(self.work, self.out, self.report)
+
+    def verdict(self, rejected=(), brief="match"):
+        return dict(rejected=list(rejected), brief=brief, scores={"story":.6},
+                    weakest_shot=.5, replan=False)
+
+    def test_only_weak_scene_replaced(self):
+        self.run_trial(self.verdict([2]), self.verdict())
+        self.assertEqual(self.calls, ["opening","bridging","ending","bridging"])
+        self.assertEqual([s["url"] for s in self.report["sources"]], ["src1","src4","src3"])
+        self.assertTrue((self.out/"preview.mp4").exists())
+
+    def test_soft_rejections_keep_best(self):
+        self.run_trial(self.verdict([2]), self.verdict([1,2]))
+        self.assertEqual(self.report["sources"][1]["url"], "src2")
+        self.assertTrue((self.out/"manual-review.mp4").exists())
+        self.assertEqual(self._review_cut.call_count, 2)
+
+    def test_failed_replacement_keeps_first(self):
+        self.run_trial(self.verdict([2]), RuntimeError("short clip"))
+        self.assertTrue(self.report["manual_fallback"])
+
+    def test_offline(self):
+        self.run_trial(None)
+        self.assertTrue(self.report["judge_unavailable"])
+        self.assertFalse((self.out/"preview.mp4").exists())
+        self.assertTrue((self.out/"manual-review.mp4").exists())
+
+    def test_missing_bridge(self):
+        self.missing.add("bridging")
+        self.run_trial(self.verdict())
+        self.assertEqual(self.calls.count("bridging"), 3)
+        self.assertEqual(len(self.report["sources"]),2)
+        self.assertTrue(self.report["manual_fallback"])
+
+    def test_fixed_count(self):
+        self.missing.add("bridging")
+        with patch.dict(os.environ, REELS_BRIEF="Снег, 3 плана"), self.assertRaises(RuntimeError):
+            self.run_trial()
+        self._review_cut.assert_not_called()
+
+    def test_unconfirmed_short_cut(self):
+        self.missing.add("bridging")
+        with self.assertRaises(RuntimeError):
+            self.run_trial(None)
+        self.build_video_reel.assert_not_called()
+
+    def test_conflict(self):
+        with self.assertRaises(RuntimeError):
+            self.run_trial(self.verdict([1,2], "conflict"))
+        self.build_video_reel.assert_not_called()
+
+    def test_invalid_source(self):
+        self.bad.add("ending")
+        with self.assertRaises(RuntimeError):
+            self.run_trial()
+        self._review_cut.assert_not_called()
+
+    def test_technical_failure(self):
+        self.audit_video.side_effect = lambda *a, **kw: NS(passed=False)
+        with self.assertRaises(RuntimeError):
+            self.run_trial(None)
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_corrupt_first_file_is_replaced_before_judging(self):
+        self.ReelSourceCache.return_value.probe.side_effect = [RuntimeError("bad file"), {}, {}, {}]
+        self.run_trial(self.verdict())
+        self.assertEqual(self.calls, ["opening","opening","bridging","ending"])
+        self.assertEqual(self.report["sources"][0]["url"], "src2")
+
+    def test_missing_opening_never_shortened(self):
+        self.missing.add("opening")
+        with self.assertRaises(RuntimeError):
+            self.run_trial()
+        self._review_cut.assert_not_called()
+
+    def test_unavailable_retry_keeps_reviewed_cut(self):
+        self.run_trial(self.verdict([2]), None)
+        self.assertEqual(self.report["sources"][1]["url"], "src2")
+        self.assertTrue(self.report["manual_fallback"])
+        self.assertEqual(self._review_cut.call_count, 2)
