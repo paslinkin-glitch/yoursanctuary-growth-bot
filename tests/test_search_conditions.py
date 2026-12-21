@@ -69,3 +69,22 @@ class Conditions(unittest.TestCase):
         scene = dict(self.scene,subjects=["train"],context=["arriving"])
         self.assertEqual(protect_query("cinematic train arriving at station",scene,[["sunset"]]),
                          "train arriving station sunset")
+
+    def test_plan_before_search(self):
+        from reels_private_trial import literal_plan
+        raw = dict(self.scene,cue="Атмосферное море на закате",subjects=["sea"],
+                   query="atmospheric sea sunset",fallback_query="sea sunset",context=[])
+        plan = literal_plan(dict(scenes=[raw],concept="Настроение"))
+        self.assertEqual(plan["concept"],"море на закате")
+        self.assertEqual(plan["stock_queries"],["sea sunset"])
+        self.assertEqual(raw["cue"],"Атмосферное море на закате")
+
+    def test_light_and_visible_details(self):
+        from reels_private_trial import literal_text
+        self.assertEqual(literal_text("Рассеянный свет из окна"),"свет из окна")
+        self.assertEqual(literal_text("мокрое стекло, мягкий свет, без людей"),"мокрое стекло, свет, без людей")
+        self.assertEqual(literal_text("мягкий плед, 3 плана, без титров"),"мягкий плед, 3 плана, без титров")
+
+    def test_plain_light_keeps_object(self):
+        scene = dict(self.scene,subjects=["window"],context=[])
+        self.assertEqual(protect_query("diffused window light",scene,[]),"window light")
