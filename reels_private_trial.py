@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from ai_client import ModelRouter
 from reel_control import shot_count
-from reel_review import review_rank
+from reel_review import continuity_rank
 from config import db_path
 from db import GrowthDB
 from licensed_media import acquire_verified, SourceExhausted
@@ -21,10 +21,24 @@ from reel_scenario import plan_reel, scene_search
 from stock_media import StockAggregator
 
 
+def related_plans(shots):
+    """Prioritize a repeated concrete item over background, style or location."""
+    groups = ("cup mug teacup tumbler", "car automobile taxi", "train locomotive",
+              "phone smartphone", "bag suitcase backpack", "glass goblet",
+              "bottle", "book", "umbrella", "shoe sneaker", "bicycle bike", "boat ship")
+    def items(scene):
+        terms = set(re.findall(r"[a-z]+", " ".join([scene["query"], scene["fallback_query"],
+                                                  *scene["subjects"], *scene["context"]]).lower()))
+        return {g for g in groups if any(w in terms or w+"s" in terms for w in g.split())}
+    visible = [items(scene) for scene in shots]
+    return {i for i in range(1, len(shots)) if visible[i] & visible[i-1]}
+
+
 def run(work, out, report):
     if not os.getenv("OPENROUTER_API_KEY"):
         raise RuntimeError("Missing judge credentials")
     router = ModelRouter()
+    router.check_object_continuity = True
     db = GrowthDB(db_path())
     db.init()
     router.tracker.daily_used_start = db.get_daily_tokens(datetime.now(timezone.utc).date().isoformat())
@@ -47,10 +61,22 @@ def run(work, out, report):
     report["search"] = []
     chosen, reserve, used = [], None, set(OWNER_REJECTED_SHA256)
 
-    def find(i, scene, retry=False):
+    linked = related_plans(shots)
+    reserve_at = max(linked, default=0)
+    report["linked_rows"] = [i + 1 for i in sorted(linked)]
+
+    def find(i, scene, retry=False, anchor=None):
         found, searched = [], set()
         for attempt in ([1] if retry else range(3)):
             queries, mapping = scene_search([scene], attempt, [], searched)
+            if retry and anchor:
+                # Use only attributes actually present in the anchor metadata.
+                words = set(re.findall(r"[a-z]+", (anchor.title + " " + anchor.description).lower()))
+                hints = [w for w in ("ceramic", "porcelain", "metal", "wooden", "white", "black",
+                                     "red", "blue", "green") if w in words and w not in queries[0].split()]
+                if hints:
+                    queries = [" ".join((queries[0].split() + hints[:2])[:8])]
+                    mapping = {queries[0]: scene}
             if retry and queries == [scene["query"]]:
                 return [], scene
             searched.update(queries)
@@ -59,7 +85,8 @@ def run(work, out, report):
                 fresh, _ = acquire_verified(
                     stock, queries, "video", work / f"{i}-{attempt}-{retry}",
                     lambda: router.tracker.ensure_available(600), used,
-                    search_round=attempt, video_limit=2, scenes=mapping, compare=not retry and reserve is None)
+                    search_round=attempt, video_limit=2, scenes=mapping, compare=not retry and i == reserve_at,
+                    anchor=anchor)
             except SourceExhausted as exc:
                 fresh = exc.candidates
             for c in fresh:
@@ -78,7 +105,8 @@ def run(work, out, report):
 
     selected = []
     for i, scene in enumerate(shots):
-        found, matched = find(i, scene)
+        anchor = chosen[-1] if i in linked and chosen and chosen[-1].scene_role == shots[i-1]["role"] else None
+        found, matched = find(i, scene, anchor=anchor)
         if not found:
             if scene["role"] == "bridging" and shot_count(prompt) is None:
                 report["omitted"] = scene["role"]
@@ -96,12 +124,13 @@ def run(work, out, report):
     if cut.review and len(cut.review["rejected"]) == 1:
         idx = cut.review["rejected"][0] - 1
         try:
-            fresh, matched = find(idx, selected[idx], retry=True)
+            anchor = cut.clips[idx-1] if idx and (idx in linked or cut.review.get("continuity") == f"shot_{idx+1}") else None
+            fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor)
             if fresh:
                 revised, clips = selected.copy(), list(cut.clips)
                 revised[idx], clips[idx] = matched, fresh[0]
                 other = _review_cut(router, prompt, revised, seconds, clips, None, cache, reviews)
-                if other.review and review_rank(other.review) > review_rank(cut.review):
+                if other.review and continuity_rank(other.review) > continuity_rank(cut.review):
                     cut = other
         except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
             report["replacement_error"] = type(exc).__name__
@@ -110,6 +139,9 @@ def run(work, out, report):
     if brief == "conflict" or (report.get("omitted") and brief != "match"):
         raise RuntimeError("Brief conflict or unconfirmed shortened sequence")
     manual = bool(not cut.review or cut.review["rejected"] or report.get("omitted"))
+    if cut.review and cut.review.get("continuity", "unclear") != "consistent":
+        manual = True
+        report["warning"] = "Проверьте постоянство предмета: " + cut.review.get("continuity", "unclear")
     report["manual_fallback"] = manual
     report["judge_unavailable"] = cut.review is None
     report["sources"] = [dict(url=c.page_url, author=c.author, license=c.license_url) for c in cut.clips]
