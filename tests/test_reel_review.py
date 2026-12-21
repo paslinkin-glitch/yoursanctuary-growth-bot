@@ -42,6 +42,61 @@ class ReelReviewTests(unittest.TestCase):
     def review(self):
         review_sequence(self.router, "Море", self.shots, ["a", "b", "c"], self.reviews, self.strips)
 
+    def compare_palette(self, answer, **changes):
+        self.answers.update(alt_brief=self.answers["brief"].copy(),
+                            alt_shot=self.answers["shot_2"].copy(),
+                            alt_story=self.answers["story"].copy())
+        self.answers.update(changes)
+        if answer is not None:
+            self.answers["palette"] = answer
+        return review_sequence(self.router, "Море", self.shots, ["a", "b", "c"], [],
+                               self.strips, alternative=(1, "extra", self.strips[1]))
+
+    def test_palette_breaks_only_a_passing_tie_in_one_request(self):
+        result = self.compare_palette({"type": "choice", "choice": "alternate"})
+        self.router.session.post.assert_called_once()
+        body = self.router.session.post.call_args.kwargs["json"]
+        self.assertEqual(set(body["questions"]), set(self.answers))
+        self.assertEqual(result["ordered_sha256"], ["a", "extra", "c"])
+        self.assertTrue(result["comparison"]["palette_decided"])
+        self.assertFalse(result["rejected"])
+        self.assertFalse(result["replan"])
+
+    def test_palette_optional_or_uncertain_keeps_original(self):
+        for value in (None, {}, {"type": "refusal"}, {"type": "choice", "choice": []},
+                      {"type": "choice", "choice": "unknown"},
+                      {"type": "choice", "choice": "primary"},
+                      {"type": "choice", "choice": "tie"}):
+            with self.subTest(value=value):
+                result = self.compare_palette(value)
+                self.assertFalse(result["comparison"]["selected"])
+                self.assertFalse(result["rejected"])
+
+    def test_palette_cannot_override_story_brief_or_scene(self):
+        for changes in (dict(alt_story={"type": "score", "score": 2}),
+                        dict(alt_brief={"type": "choice", "choice": "conflict"}),
+                        dict(alt_shot={"type": "score", "score": 1}),
+                        dict(alt_shot={"type": "score", "score": 2.2})):
+            result = self.compare_palette({"type": "choice", "choice": "alternate"}, **changes)
+            self.assertFalse(result["comparison"]["selected"])
+        result = self.compare_palette({"type": "choice", "choice": "primary"},
+                                      alt_story={"type": "score", "score": 3})
+        self.assertTrue(result["comparison"]["selected"])
+        self.assertFalse(result["comparison"]["palette_decided"])
+
+    def test_palette_respects_scene_score_even_when_weakest_is_unchanged(self):
+        self.answers["shot_1"]["score"] = 1.8
+        result = self.compare_palette({"type": "choice", "choice": "alternate"},
+                                      alt_shot={"type": "score", "score": 2.2})
+        self.assertFalse(result["comparison"]["selected"])
+
+    def test_palette_never_rescues_rejected_tie(self):
+        self.answers["plan"]["score"] = 0
+        result = self.compare_palette({"type": "choice", "choice": "alternate"})
+        self.assertFalse(result["comparison"]["selected"])
+        self.assertTrue(result["replan"])
+        self.assertEqual(result["rejected"], [1, 2, 3])
+
     def test_single_request_checks_plan_queries_shots_and_story(self):
         self.review()
         post = self.router.session.post
