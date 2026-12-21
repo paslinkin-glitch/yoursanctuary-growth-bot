@@ -52,6 +52,13 @@ class ReelScenarioTests(unittest.TestCase):
         timeline = reel_timeline([("clip", 7)] * 3, 10, edit_plan(shots))
         self.assertEqual([row["frames"] for row in timeline], [90, 60, 150])
 
+    def test_new_scenario_receives_persistent_owner_feedback(self):
+        classify_prompt("Собери рилс про реку. Без титров.", self.router)
+        task = self.router.complete.call_args.args[2]
+        self.assertIn("Без титров.", task)
+        self.assertIn("visual_grounding", task)
+        self.assertIn("не заменяя текущий бриф", task)
+
     def test_api_receives_strict_schema_only_for_scenario(self):
         client = ModelRouter(openai_key="test", deepseek_key="", gemini_key="", session=Mock())
         client.session.post.return_value.status_code = 200

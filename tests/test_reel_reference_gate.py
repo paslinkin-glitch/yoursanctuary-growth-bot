@@ -37,6 +37,9 @@ class ExportGateTests(unittest.TestCase):
         self.assertEqual(result["sha256"], hashlib.sha256(self.video.read_bytes()).hexdigest())
         self.assertEqual(result["frames"], 17)
         self.router.session.post.assert_called_once()
+        first = self.router.session.post.call_args.kwargs["json"]["state"][0]
+        self.assertIn("Ты мог успеть", first)
+        self.assertIn("Без титров.", first)
         self.router.tracker.record.assert_called_once()
 
     def test_bad_dramaturgy_blocks_release_even_if_everything_else_matches(self):

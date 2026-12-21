@@ -6,6 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageStat
 from media_pipeline import verify_video_continuity, probe_video
 from reel_reference_gate import REFERENCE
+from reel_calibration import prompt_block
 
 FONTS = ("Manrope_400Regular.ttf", "CormorantGaramond_400Regular_Italic.ttf")
 EDITOR = """Ты режиссёр миниатюр YOURSANCTUARY. Перед тобой выбранные планы в порядке монтажа.
@@ -45,6 +46,9 @@ def story(router, prompt, strips, work):
         sheet.save(p,quality=93)
         paths.append(p)
     request = f"{prompt}\nПланов {len(strips)}. Один горизонтальный ряд из трёх кадров = один план."
+    feedback = prompt_block("video")
+    if feedback:
+        request += "\n" + feedback
     for _ in range(2):
         result = router.vision_check(EDITOR,request,paths,max_tokens=520)
         if not result:

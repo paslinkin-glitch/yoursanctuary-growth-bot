@@ -57,6 +57,7 @@ class DirectionTests(unittest.TestCase):
         with TemporaryDirectory() as d, self.assertRaises(RuntimeError):
             story(router,"Тест",[Image.new("RGB",(540,320))],Path(d))
         self.assertEqual(router.vision_check.call_count,2)
+        self.assertIn("согласовал с замечаниями", router.vision_check.call_args.args[1])
 
     def test_mismatched_timing_rejected_before_generation(self):
         router = Mock()

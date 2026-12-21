@@ -8,6 +8,7 @@ from typing import Any, TypedDict
 from ai_client import DeepSeekError, ModelRouter, TokenBudgetExceeded
 from operator_contract import load_contract
 from reel_control import shot_count
+from reel_calibration import prompt_block
 
 
 class Scene(TypedDict):
@@ -204,6 +205,9 @@ def plan_reel(prompt: str, router: ModelRouter, signals: dict[str, Any], hint: s
     directions = "\n".join(f"{role} — {ROLES[role.split('_')[0]]}" for role in roles)
     system = load_contract().prompt(f"{SYSTEM}\n{directions}\n{hint}", "3")
     task = "Поручение владельца: " + prompt
+    feedback = prompt_block("video")
+    if feedback:
+        task += "\n" + feedback
     if revision:
         task += "\n" + revision
     if signals:
