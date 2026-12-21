@@ -1,0 +1,75 @@
+name: Retrieve exact calibration 01 sources
+on:
+  push:
+    branches: [calibration/reels-visual-eb8f722]
+    paths:
+      - '.github/workflows/reels-calibration-01-sources.yml'
+permissions:
+  contents: read
+jobs:
+  files:
+    if: github.repository == 'paslinkin-glitch/yoursanctuary-growth-bot' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read only the two selected assets via the existing Pixabay API
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from urllib.parse import urlencode,urlsplit
+          from urllib.request import urlopen
+          key=os.environ.get("PIXABAY_API_KEY")
+          if not key:
+              raise SystemExit("No authorized Pixabay API connection")
+          out=Path("selected-only")
+          out.mkdir()
+          ids={
+             "01":(217710,"1898d962d0b7cd662423a2358843540664dab87c9a15873b376d82222d5c3be5"),
+             "02":(11722,"c6a7f243babb8f21a530fda2176e7fa60c7973dbdbf9b5aa1172900919c4d6a1"),
+          }
+          for name,(asset,digest) in ids.items():
+              try:
+                  with urlopen("https://pixabay.com/api/videos/?"+urlencode({"key":key,"id":asset}),timeout=20) as f:
+                      payload=json.load(f)
+              except Exception as err:
+                  raise SystemExit("Pixabay API could not fetch asset "+str(asset)+": "+type(err).__name__)
+              hit=next((x for x in payload.get("hits",[]) if x.get("id")==asset),None)
+              if not hit:
+                  raise SystemExit("Pixabay did not return asset "+str(asset))
+              seen=set()
+              for tier in ("medium","large","small","tiny"):
+                  url=(hit.get("videos",{}).get(tier) or {}).get("url")
+                  if not url or url in seen:
+                      continue
+                  loc=urlsplit(url)
+                  if loc.scheme!="https" or loc.hostname!="cdn.pixabay.com":
+                      continue
+                  seen.add(url)
+                  try:
+                      with urlopen(url,timeout=45) as stream:
+                          data=stream.read(160_000_001)
+                  except Exception:
+                      continue
+                  if len(data)<=160_000_000 and hashlib.sha256(data).hexdigest()==digest:
+                      (out/(name+".mp4")).write_bytes(data)
+                      print("Exact source verified",asset,tier,flush=True)
+                      break
+              else:
+                  raise SystemExit("No file matched original content for asset "+str(asset))
+          PY
+          tar -czf /tmp/selected-calibration-01.tar.gz -C selected-only 01.mp4 02.mp4
+          openssl cms -encrypt -binary -aes-256-gcm -in /tmp/selected-calibration-01.tar.gz             -outform DER -out sealed-sources.cms .github/reels-calibration/manual-01.crt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-calibration-01-sources
+          path: sealed-sources.cms
+          retention-days: 1
+          if-no-files-found: error
