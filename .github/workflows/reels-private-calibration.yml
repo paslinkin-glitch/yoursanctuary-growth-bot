@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       brief:
-        description: 'Тема теста, три плана, 12 секунд'
+        description: 'Тема теста, 12 секунд. Укажите «3 плана», если нужны строго три.'
         required: true
         type: string
-        default: 'Атмосферный рилс, 3 плана, 12 секунд. После дождя город стихает. Капли на окне, мокрая улица, отражение в луже. Короткий русский титр.'
+        default: 'Атмосферный рилс, 12 секунд. После дождя город стихает. Капли на окне, мокрая улица, отражение в луже. Короткий русский титр.'
 permissions:
   contents: read
 concurrency:
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 23ef690475e361efc89a75189d3fab3a29a06b4f
+          ref: fb3f303f6f0a41603897e7971a7f1657d622c650
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -29,6 +29,7 @@ jobs:
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
           python -m pip install -q 'requests>=2.31,<3' 'python-dotenv>=1,<2' 'Pillow>=10,<13'
           python -m unittest discover -s tests -p 'test_reel_review.py'
+          python -m unittest discover -s tests -p 'test_private_trial.py'
       - name: Private trial
         env:
           REELS_BRIEF: ${{ inputs.brief }}
