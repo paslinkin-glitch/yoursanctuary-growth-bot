@@ -99,11 +99,11 @@ def stock_scene(scene):
                 context=[w for w in scene["context"] if w not in STYLE])
 
 
-def protect_query(query, scene, groups):
+def protect_query(query, scene, groups, *, role_groups=()):
     scene = stock_scene(scene)
     terms = list(dict.fromkeys(w for w in query.split() if w not in STYLE or (w == "light" and ("light" in scene["subjects"] or len(set(query.split()) - STYLE) == 1))))
-    required = list(groups)
-    if scene["setting"] and not any(set(scene["setting"]).intersection(g) for g in groups):
+    required = list(groups) + list(role_groups)
+    if scene["setting"] and not any(set(scene["setting"]).intersection(g) for g in required):
         required.append(scene["setting"])
     keys = [next((w for w in g if w in terms),g[0]) for g in required]
     subjects = [w for w in scene["subjects"] if w not in STYLE]
@@ -114,7 +114,13 @@ def protect_query(query, scene, groups):
     actions = [w for w in terms if preserve_action(w,"") or w.endswith("ing")]
     context = [w for w in terms if w in scene["context"]]
     priority = ([subject] if subject else []) + actions[:1] + context[:1] + keys + terms
-    chosen = list(dict.fromkeys(priority))[:5]
+    if role_groups:
+        essential = list(dict.fromkeys(([subject] if subject else []) + actions[:1] + keys))
+        priority = essential + context + terms
+        limit = max(5, len(essential))
+    else:
+        limit = 5
+    chosen = list(dict.fromkeys(priority))[:limit]
     ordered = [w for w in terms if w not in keys] + list(dict.fromkeys(keys))
     return " ".join(w for w in ordered if w in chosen)
 
@@ -173,6 +179,24 @@ def feedback_search_conditions(rows):
                 groups.append(group)
     return groups
 
+
+
+def feedback_role_conditions(rows, role):
+    """Literal stock anchors scoped to an owner-reviewed role in the same brief."""
+    groups = []
+    for row in rows:
+        by_role = row.get("search_role_conditions", {})
+        terms = by_role.get(role, ()) if isinstance(by_role, dict) else ()
+        if not isinstance(terms, list):
+            continue
+        for values in terms:
+            if not isinstance(values, list):
+                continue
+            group = list(dict.fromkeys(w for w in values if isinstance(w,str)
+                                      and re.fullmatch(r"[a-z]{2,22}",w) and w not in STYLE))
+            if group and not any(set(group) & set(previous) for previous in groups):
+                groups.append(group)
+    return groups[:3]
 
 
 def run(work, out, report):
@@ -252,7 +276,8 @@ def run(work, out, report):
                 if hints:
                     queries = [" ".join((queries[0].split() + hints[:2])[:8])]
                     mapping = {queries[0]: scene}
-            queries = [protect_query(queries[0], scene, groups)]
+            role_groups = feedback_role_conditions(feedback, scene["role"])
+            queries = [protect_query(queries[0], scene, groups, role_groups=role_groups)]
             mapping = {queries[0]: stock_scene(scene)}
             if retry and queries == [scene["query"]] and attempt < 2:
                 continue

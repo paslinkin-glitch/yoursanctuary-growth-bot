@@ -51,3 +51,16 @@ class OwnerCalibrationMemoryTest(unittest.TestCase):
             instr=payload["questions"][key]["instructions"]
             self.assertIn("сухие листья на земле не отменяют зелёную крону",instr.lower())
             self.assertIn("зелёный полог и голый полог",instr.lower())
+
+    def test_role_requirements_survive_fallback_truncation(self):
+        data=[{"search_role_conditions":{"opening":[["wet"],["pavement","asphalt"]],"ending":[["reflection"]]}}]
+        shared=[["night","nighttime"]]
+        for role,query,subjects,context,expected in [
+            ("opening","lamp shining sidewalk bokeh",["lamp"],["sidewalk"],{"lamp","shining","night","wet","pavement"}),
+            ("ending","falling raindrops puddle",["raindrops"],["puddle"],{"raindrops","falling","night","reflection","puddle"})
+        ]:
+            groups=trial.feedback_role_conditions(data,role)
+            scene={"setting":[],"context":context,"subjects":subjects}
+            result=trial.protect_query(query,scene,shared,role_groups=groups)
+            self.assertEqual(set(result.split()),expected)
+        self.assertEqual(trial.feedback_role_conditions(data,"unrelated"),[])
