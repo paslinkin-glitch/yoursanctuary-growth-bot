@@ -74,6 +74,26 @@
         "84571118e0f3bfdc3664f87cf3ccb37a12eff51e5accb2e5dc210c77161ca6e8",
         "e0b356460718d7d6f9f9f1e19dd07fb4cbf02c8ca7bb161a52bf30f312978b06"
       ]
+    },
+    {
+      "id": "shore-owner-approval-02",
+      "brief": "Собрать рилс на 12 секунд, 2 плана. Сначала морская волна накатывает на мокрый песок. Затем вода отступает и оставляет пену на песке. Один песчаный берег, оба плана пасмурные. Без людей. В титрах: человек по привычке торопился, но на этот раз остановился.",
+      "status": "approved",
+      "owner_feedback": "Согласовано",
+      "scope": "Черновик после проверки исходников; без финального рендера и публикации.",
+      "source_run_id": 50902663838,
+      "review_cut_sha256": "00364b3f47e4f65799bd749eddeb4f6cb5268228a930568b695a660e44a6a7e5",
+      "source_judge": {
+        "brief": "match",
+        "rejected": [
+          2
+        ],
+        "season_continuity": "not_visible"
+      },
+      "ordered_source_sha256": [
+        "9be56f769ee7fefb85117dc26f932b1d7782ea1b64dc9b969db1f821f7449053",
+        "4d91cb44bfd7021eed919e11e3cf6551bf455b7859a8be61dcf247d3bb7014f3"
+      ]
     }
   ]
 }
