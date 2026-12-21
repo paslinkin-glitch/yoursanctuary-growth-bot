@@ -91,8 +91,13 @@ def run(work, out, report, *, reference_gate=False):
     reserve_at = max(linked, default=0)
     report["linked_rows"] = [i + 1 for i in sorted(linked)]
 
-    def find(i, scene, retry=False, anchor=None):
+    def find(i, scene, retry=False, anchor=None, active=()):
         found, searched = [], set()
+        # A plausible alternative in one pool must not consume the only usable
+        # clip for the next role. Uniqueness is enforced on the selected cut.
+        split_pools = reference_gate and getattr(router, "self_edit_enabled", False) is True
+        seen_hashes = (set(OWNER_REJECTED_SHA256) | {c.sha256 for c in active}) if split_pools else used
+        seen_pages = ({normalize_source(c.page_url) for c in active}) if split_pools else used_pages
         for attempt in ([1] if retry else range(3)):
             queries, mapping = scene_search([scene], attempt, [], searched)
             if collection:
@@ -116,11 +121,11 @@ def run(work, out, report, *, reference_gate=False):
             options = {}
             if reference_gate:
                 options = dict(provider_priority=("mixkit", "coverr", "pexels", "dareful", "pixabay"),
-                               excluded_refs=sorted(used_pages))
+                               excluded_refs=sorted(seen_pages))
             try:
                 fresh, trace = acquire_verified(
                     stock, queries, "video", work / f"{i}-{attempt}-{retry}",
-                    lambda: router.tracker.ensure_available(600), used,
+                    lambda: router.tracker.ensure_available(600), seen_hashes,
                     search_round=attempt, video_limit=2, scenes=mapping, compare=not retry and (collection or i == reserve_at),
                     anchor=anchor, **options)
             except SourceExhausted as exc:
@@ -129,25 +134,25 @@ def run(work, out, report, *, reference_gate=False):
                 report["stock_attempts"].extend({k: row[k] for k in ("provider", "query", "completed", "matching_descriptions", "reason") if k in row}
                                                  for row in trace)
             for c in fresh:
-                if reference_gate and normalize_source(c.page_url) in used_pages:
+                if reference_gate and normalize_source(c.page_url) in seen_pages:
                     continue
                 if (not c.license_url or not c.author or c.ai_generated or not c.origin_verified
-                        or c.sha256 in used or file_sha256(Path(c.local_path)) != c.sha256):
+                        or c.sha256 in seen_hashes or file_sha256(Path(c.local_path)) != c.sha256):
                     continue
                 try:
                     validate_video_source(c, cache.probe(Path(c.local_path)))
                 except (RuntimeError, subprocess.SubprocessError, OSError):
                     continue
-                used.add(c.sha256)
+                seen_hashes.add(c.sha256)
                 if reference_gate:
-                    used_pages.add(normalize_source(c.page_url))
-                queries_by_hash[c.sha256] = queries[0]
+                    seen_pages.add(normalize_source(c.page_url))
+                queries_by_hash[(scene["role"], c.sha256)] = queries[0]
                 found.append(c)
                 if collection and len(found) == 4:
                     break
             if found and (not collection or retry or len(found) >= 4):
                 break
-        return (found, dict(scene, query=queries_by_hash[found[0].sha256])) if found else ([], scene)
+        return (found, dict(scene, query=queries_by_hash[(scene["role"], found[0].sha256)])) if found else ([], scene)
 
     selected = []
     for i, scene in enumerate(shots):
@@ -169,7 +174,7 @@ def run(work, out, report, *, reference_gate=False):
         report["stage"] = "collection"
         linked = related_plans(selected)
         chosen, spares = shortlist(pools, selected, linked, seconds, cache, report)
-        selected = [dict(s, query=queries_by_hash[c.sha256]) for s,c in zip(selected,chosen)]
+        selected = [dict(s, query=queries_by_hash[(s["role"], c.sha256)]) for s,c in zip(selected,chosen)]
         order = sorted(range(len(chosen)), key=lambda i: (i in linked, i), reverse=True)
         reserve = next((spares[i].pop(0) for i in order if spares[i]), None)
     report["stage"] = "judge"
@@ -186,9 +191,9 @@ def run(work, out, report, *, reference_gate=False):
             try:
                 if collection and any(c.sha256 not in {active.sha256 for active in clips} for c in spares[idx]):
                     fresh = [next(c for c in spares[idx] if c.sha256 not in {active.sha256 for active in clips})]
-                    matched = dict(selected[idx], query=queries_by_hash[fresh[0].sha256])
+                    matched = dict(selected[idx], query=queries_by_hash[(selected[idx]["role"], fresh[0].sha256)])
                 else:
-                    fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor)
+                    fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor, active=clips)
                 if fresh:
                     revised[idx], clips[idx] = matched, fresh[0]
                     changed.append(number)
@@ -246,7 +251,13 @@ def run(work, out, report, *, reference_gate=False):
         raise RuntimeError("Technical review failed")
     if reference_gate:
         report["stage"] = "reference_review"
-        if repaired or (cut.review and not cut.review["rejected"]):
+        view = cut.review or {}
+        scores = view.get("scores", {})
+        story_in_caption = (report.get("caption_origin") == "agent_self_edited"
+                            and view.get("brief") == "match" and view.get("continuity") == "consistent"
+                            and not view.get("replan") and view.get("weakest_shot",0) >= .35
+                            and scores.get("plan",0) >= .45 and scores.get("story",1) < .42)
+        if repaired or (cut.review and not cut.review["rejected"]) or story_in_caption:
             final = review_export(path, work / "final-proof", router, prompt)
             report["reference_review"] = final
             verdict = final.get("criteria", {}).get("brief")
@@ -258,7 +269,9 @@ def run(work, out, report, *, reference_gate=False):
         manual = manual or bool(report.get("weak_layout"))
         report["manual_fallback"] = manual
     report.update(stage="complete", artifact_sha256=qa.artifact_sha256,
-                  outcome="draft" if manual else ("reference_match" if reference_gate else "preview"))
+                  outcome="draft" if manual else ("reference_match" if reference_gate else "preview"),
+                  autonomy_verified=bool(reference_gate and not manual and (
+                      no_titles or report.get("caption_origin") == "agent_self_edited")))
     accepted_name = "reel.mp4" if reference_gate else "preview.mp4"
     path.replace(out / ("manual-review.mp4" if manual else accepted_name))
 

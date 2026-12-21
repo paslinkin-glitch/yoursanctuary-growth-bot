@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageStat
 from media_pipeline import verify_video_continuity, probe_video
 from reel_reference_gate import REFERENCE
 from reel_calibration import prompt_block
+from reel_self_edit import self_edit
 
 FONTS = ("Manrope_400Regular.ttf", "CormorantGaramond_400Regular_Italic.ttf")
 EDITOR = """Ты режиссёр миниатюр YOURSANCTUARY. Перед тобой выбранные планы в порядке монтажа.
@@ -32,9 +33,11 @@ def exact_lines(prompt, count):
     return None
 
 
-def story(router, prompt, strips, work):
+def story(router, prompt, strips, work, *, report=None):
     mandated = exact_lines(prompt, len(strips))
     if mandated:
+        if report is not None:
+            report["caption_origin"] = "owner_exact_text"
         return mandated
     paths = []
     for i in range(0,len(strips),2):
@@ -49,6 +52,12 @@ def story(router, prompt, strips, work):
     feedback = prompt_block("video")
     if feedback:
         request += "\n" + feedback
+    if getattr(router, "self_edit_enabled", False) is True:
+        rows, proof = self_edit(router, request, len(strips), paths)
+        if report is not None:
+            report["caption_origin"] = "agent_self_edited"
+            report["caption_selection"] = proof
+        return rows
     for _ in range(2):
         result = router.vision_check(EDITOR,request,paths,max_tokens=520)
         if not result:
@@ -93,13 +102,13 @@ def layout(strip, lines, previous=None, *, large=False):
         specs.append((fs, glyph.size, mask))
     gray = strip.convert("L")
     best = None
-    for y in (45, 60, 75, 90, 105, 118, 130, 146, 160, 180, 198, 211):
+    for y in (45, 60, 75, 90, 105, 118, 130, 146, 160, 180, 198, 211, 226, 238):
         for align in ("center", "left", "right"):
             samples = []
             for j, (_, (width, height), mask) in enumerate(specs):
                 x = {"center": (15 + 151 - width) // 2, "left": 15, "right": 151 - width}[align]
                 yy = y + j * 16
-                if x < 15 or x + width > 152 or yy + height > 228:
+                if x < 15 or x + width > 152 or yy + height > (253 if len(lines) == 1 else 228):
                     break
                 for i in range(strip.width // 180):
                     values = sorted(gray.getpixel((i * 180 + x + xx, yy + dy)) for xx, dy in mask)
@@ -153,7 +162,7 @@ def build_video_reel(clips,path,work,*,router,prompt,report,total_seconds,
         raise ValueError("Invalid locked cut")
     samples = [source_cache.sample(Path(c),r["start"],r["frames"]/30) for c,r in zip(clips,rows)]
     strips = [s for s,_ in samples]
-    lines = [] if report["no_titles"] else story(router,prompt,strips,work)
+    lines = [] if report["no_titles"] else story(router,prompt,strips,work,report=report)
     report.update(lines=lines,layout=[])
     args = ["ffmpeg","-nostdin","-loglevel","error","-y","-filter_complex_threads","3"]
     graph = []

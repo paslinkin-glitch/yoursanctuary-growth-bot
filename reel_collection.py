@@ -1,6 +1,7 @@
 """Local visual shortlist before the existing two-decision review."""
 from itertools import product
 from pathlib import Path
+from urllib.parse import urlsplit
 from statistics import mean
 import re
 import subprocess
@@ -64,7 +65,12 @@ def shortlist(pools, scenes, linked, seconds, cache, report):
         return (sum(transition(seq[i-1], seq[i], features, i in linked)
                     for i in range(1,len(seq)))
                 + sum(.06*groups[i].index(c) for i,c in enumerate(seq)))
+    def distinct_pages(seq):
+        origins = [urlsplit(getattr(c, "page_url", "") or "") for c in seq]
+        keys = [(o.hostname.removeprefix("www."), o.path.rstrip("/")) for o in origins if o.hostname]
+        return len(keys) == len(set(keys))
     viable = [seq for seq in product(*groups) if len({c.sha256 for c in seq}) == len(seq)
+              and distinct_pages(seq)
               and sum(int((c.duration-.12)*30) for c in seq)>=seconds*30]
     if not viable:
         raise RuntimeError("Insufficient verified footage")
