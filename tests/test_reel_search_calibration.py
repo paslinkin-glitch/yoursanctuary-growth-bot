@@ -49,3 +49,14 @@ class SearchCalibrationTests(unittest.TestCase):
         strict = source("strict", "Empty train tracks")
         clips, _, downloads = self.lookup([loose, strict], True)
         self.assertEqual((clips[0].page_url, downloads), (strict.page_url, 1))
+
+    def test_owner_phrase_blocks_strict_and_provisional_matches_only_in_scope(self):
+        clip = source("glass", "Tea by a window in a glass-cup")
+        base = dict(role="opening", subjects=["tea"], context=[], setting=[], exclude=[], people=False)
+        scoped = dict(base, owner_exclusions=["glass cup", "espresso"])
+        self.assertTrue(media.matches_scene(clip, base))
+        self.assertFalse(media.matches_scene(clip, scoped))
+        self.assertFalse(media.warrants_frame_review(clip, scoped))
+        vertical_or_horizontal = source("ceramic", "Tea in a ceramic cup by a glass window")
+        self.assertTrue(media.matches_scene(vertical_or_horizontal, scoped))
+        self.assertTrue(media.warrants_frame_review(vertical_or_horizontal, scoped))

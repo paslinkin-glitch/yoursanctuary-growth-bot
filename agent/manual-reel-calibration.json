@@ -241,6 +241,60 @@
       },
       "review_cut_sha256": "24194941b81febe0ac400cd6f15ca2ead7d36fa2adc3b1fed413bc2c87eea4d1",
       "source_run_id": 50910123211
+    },
+    {
+      "id": "tea-owner-rejection-04-02",
+      "brief": "Собрать рилс на 12 секунд, 2 плана. Сначала из чайника льётся чай в белую керамическую чашку. Затем над этой же чашкой на столе поднимается пар. В обоих планах дневной свет из окна. Без лиц и надписей в кадре. В титрах: чашка чая осталась единственным делом, которое сегодня никуда не спешит.",
+      "status": "rejected",
+      "owner_feedback": "Не согласовано.",
+      "visual_requirement": "В повторной пробе оба плана повторяют подмену: белый поднос не заменяет белую чашку, горячий пар от трубки кофемашины не заменяет пар над чаем. Сверь одну и ту же чашку в вертикальной области кадра.",
+      "search_role_conditions": {
+        "opening": [
+          [
+            "ceramic",
+            "porcelain"
+          ]
+        ],
+        "ending": [
+          [
+            "ceramic",
+            "porcelain"
+          ]
+        ]
+      },
+      "search_role_exclusions": {
+        "opening": [
+          "espresso",
+          "cappuccino",
+          "coffee machine",
+          "steam wand",
+          "glass cup",
+          "glass mug",
+          "plastic cup",
+          "paper cup"
+        ],
+        "ending": [
+          "espresso",
+          "cappuccino",
+          "coffee machine",
+          "steam wand",
+          "glass cup",
+          "glass mug",
+          "plastic cup",
+          "paper cup"
+        ]
+      },
+      "exclude": {
+        "opening": [
+          "ef65c48bd28455c3bc891bf95acfa6e05eaafd49abcfa3bb0f3176775f6a7c67"
+        ],
+        "ending": [
+          "c77d2674ca5d9357d0c373779e0b74d6479a188ce8bd1929416bd2a46616e4f4",
+          "84cb9bd33f4dabf97b7e01fb2fbd46da318d8c7f76b2f7e49a6adf8df6a28141"
+        ]
+      },
+      "source_run_id": 50911585146,
+      "review_cut_sha256": "54dfd7993e0a29f5282d4702c3484e765807708f533464bca5ed4060b56b7553"
     }
   ]
 }

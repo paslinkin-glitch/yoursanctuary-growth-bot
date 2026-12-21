@@ -215,15 +215,20 @@ def _scene_actions(tokens: set[str]) -> set[str]:
     return {"move" if token in {"move", "moving", "moved"} else re.sub(r"^([a-z]{3,})(?:ing|ed)$", r"\1", token) for token in tokens}
 
 
-def _description_excluded(description, scene):
+def _description_excluded(description, scene, raw=""):
+    # Match whole words/phrases, not substrings or unrelated background glass.
+    normalized = " " + " ".join(re.findall(r"[a-z]+", raw.casefold())) + " "
+    if any(f" {phrase} " in normalized for phrase in scene.get("owner_exclusions", ())):
+        return True
     return bool(_scene_actions(description) & _scene_actions(_scene_words(" ".join(scene["exclude"])))
                 or (not scene["people"] and description & _PEOPLE))
 
 
 def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = False) -> bool:
     """Confirm all specified metadata signals when possible."""
-    description = _scene_words(f"{candidate.title} {candidate.description}")
-    if _description_excluded(description, scene):
+    raw = f"{candidate.title} {candidate.description}"
+    description = _scene_words(raw)
+    if _description_excluded(description, scene, raw):
         return False
     setting = _scene_words(" ".join(scene["setting"]))
     if setting and not setting & description:
@@ -241,8 +246,9 @@ def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = Fals
 
 def warrants_frame_review(candidate: StockCandidate, scene: Scene) -> bool:
     """Missing context is unknown, not false; an explicit exclusion still rejects."""
-    description = _scene_words(f"{candidate.title} {candidate.description}")
-    return (not _description_excluded(description, scene)
+    raw = f"{candidate.title} {candidate.description}"
+    description = _scene_words(raw)
+    return (not _description_excluded(description, scene, raw)
             and bool(_scene_words(" ".join(scene["subjects"])) & description))
 
 

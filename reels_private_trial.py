@@ -196,7 +196,15 @@ def feedback_role_conditions(rows, role):
                                       and re.fullmatch(r"[a-z]{2,22}",w) and w not in STYLE))
             if group and not any(set(group) & set(previous) for previous in groups):
                 groups.append(group)
-    return groups[:3]
+    return groups[:4]
+
+
+def feedback_role_exclusions(rows, role):
+    """Apply literal rejected substitutions only to this brief and role."""
+    return list(dict.fromkeys(
+        term for row in rows for term in row.get("search_role_exclusions", {}).get(role, [])
+        if isinstance(term, str) and re.fullmatch(r"[a-z]{2,22}(?: [a-z]{2,22})?", term)
+    ))[:12]
 
 
 def run(work, out, report):
@@ -278,7 +286,9 @@ def run(work, out, report):
                     mapping = {queries[0]: scene}
             role_groups = feedback_role_conditions(feedback, scene["role"])
             queries = [protect_query(queries[0], scene, groups, role_groups=role_groups)]
-            mapping = {queries[0]: stock_scene(scene)}
+            stock_input = stock_scene(scene)
+            stock_input["owner_exclusions"] = feedback_role_exclusions(feedback, scene["role"])
+            mapping = {queries[0]: stock_input}
             if retry and queries == [scene["query"]] and attempt < 2:
                 continue
             if collection and queries[0] in searched and len(found) >= 2:

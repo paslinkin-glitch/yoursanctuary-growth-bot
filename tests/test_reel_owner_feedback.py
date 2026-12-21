@@ -64,3 +64,14 @@ class OwnerCalibrationMemoryTest(unittest.TestCase):
             result=trial.protect_query(query,scene,shared,role_groups=groups)
             self.assertEqual(set(result.split()),expected)
         self.assertEqual(trial.feedback_role_conditions(data,"unrelated"),[])
+
+    def test_fourth_role_condition_retains_material_on_fallback(self):
+        data=[{"search_role_conditions":{"opening":[["tea"],["white"],["cup","mug"]]}},
+              {"search_role_conditions":{"opening":[["ceramic","porcelain"]]},
+               "search_role_exclusions":{"opening":["espresso","glass cup","invalid !"]}}]
+        scene={"setting":[],"context":["teapot"],"subjects":["tea","cup"]}
+        groups=trial.feedback_role_conditions(data,"opening")
+        q=trial.protect_query("tea pouring cup teapot",scene,[],role_groups=groups)
+        self.assertTrue({"tea","pouring","cup","white","ceramic"}.issubset(q.split()))
+        self.assertEqual(trial.feedback_role_exclusions(data,"opening"),["espresso","glass cup"])
+        self.assertEqual(trial.feedback_role_exclusions(data,"ending"),[])
