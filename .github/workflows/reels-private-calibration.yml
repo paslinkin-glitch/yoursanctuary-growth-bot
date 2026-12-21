@@ -1,0 +1,46 @@
+name: Reels private calibration
+on:
+  workflow_dispatch:
+    inputs:
+      brief:
+        description: 'Тема теста, три плана, 12 секунд'
+        required: true
+        type: string
+        default: 'Атмосферный рилс, 3 плана, 12 секунд. После дождя город стихает. Капли на окне, мокрая улица, отражение в луже. Короткий русский титр.'
+permissions:
+  contents: read
+concurrency:
+  group: reels-private-calibration
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 23ef690475e361efc89a75189d3fab3a29a06b4f
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          python -m pip install -q 'requests>=2.31,<3' 'python-dotenv>=1,<2' 'Pillow>=10,<13'
+          python -m unittest discover -s tests -p 'test_reel_review.py'
+      - name: Private trial
+        env:
+          REELS_BRIEF: ${{ inputs.brief }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python reels_private_trial.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: private-reels-preview
+          path: private-trial/
+          retention-days: 3
+          if-no-files-found: warn
