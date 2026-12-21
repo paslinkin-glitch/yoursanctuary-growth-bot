@@ -211,3 +211,10 @@ class TrialTests(unittest.TestCase):
         self.run_trial(self.verdict())
         self.assertTrue((self.out/"manual-review.mp4").exists())
         self.assertFalse((self.out/"preview.mp4").exists())
+
+    def test_story_failure_cannot_be_auto_approved(self):
+        self.final_review.return_value={"status":"review","checks":{"story":"fail"}}
+        self.run_trial(self.verdict())
+        self.assertTrue(self.report["manual_fallback"])
+        self.assertTrue((self.out/"manual-review.mp4").exists())
+        self.assertFalse((self.out/"preview.mp4").exists())
