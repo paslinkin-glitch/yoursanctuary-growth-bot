@@ -224,11 +224,20 @@ def _description_excluded(description, scene, raw=""):
                 or (not scene["people"] and description & _PEOPLE))
 
 
+def _required_object_evidence(description, candidate, scene):
+    groups = scene.get("required_object_metadata", ())
+    if not groups:
+        return True
+    words = description | _scene_words(candidate.tags or "")
+    return all(words.intersection(group) for group in groups)
+
+
 def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = False) -> bool:
     """Confirm all specified metadata signals when possible."""
     raw = f"{candidate.title} {candidate.description}"
     description = _scene_words(raw)
-    if _description_excluded(description, scene, raw):
+    if (_description_excluded(description, scene, raw)
+            or not _required_object_evidence(description, candidate, scene)):
         return False
     setting = _scene_words(" ".join(scene["setting"]))
     if setting and not setting & description:
@@ -249,7 +258,9 @@ def warrants_frame_review(candidate: StockCandidate, scene: Scene) -> bool:
     raw = f"{candidate.title} {candidate.description}"
     description = _scene_words(raw)
     return (not _description_excluded(description, scene, raw)
-            and bool(_scene_words(" ".join(scene["subjects"])) & description))
+            and _required_object_evidence(description, candidate, scene)
+            and (bool(scene.get("required_object_metadata"))
+                 or bool(_scene_words(" ".join(scene["subjects"])) & description)))
 
 
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5,

@@ -60,3 +60,16 @@ class SearchCalibrationTests(unittest.TestCase):
         vertical_or_horizontal = source("ceramic", "Tea in a ceramic cup by a glass window")
         self.assertTrue(media.matches_scene(vertical_or_horizontal, scoped))
         self.assertTrue(media.warrants_frame_review(vertical_or_horizontal, scoped))
+
+    def test_require_key_object_before_action_even_for_provisional_match(self):
+        steam = source("plant", "Steam leaving an industrial plant")
+        tea = source("cup", "Steam rises from a cup of tea")
+        cup = source("provisional", "Tea in a ceramic teacup")
+        scene = dict(role="ending", subjects=["steam"], context=["steam"], setting=[],
+                     exclude=[], people=False,
+                     required_object_metadata=[["tea", "teacup"], ["cup", "teacup"]])
+        self.assertFalse(media.matches_scene(steam, scene))
+        self.assertFalse(media.warrants_frame_review(steam, scene))
+        self.assertTrue(media.matches_scene(tea, scene))
+        self.assertFalse(media.matches_scene(cup, scene))
+        self.assertTrue(media.warrants_frame_review(cup, scene))

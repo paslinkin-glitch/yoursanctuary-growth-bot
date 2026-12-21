@@ -207,6 +207,17 @@ def feedback_role_exclusions(rows, role):
     ))[:12]
 
 
+def feedback_required_metadata(rows, role):
+    """All scoped groups must have some positive evidence before visual review."""
+    groups = []
+    for row in rows:
+        for aliases in row.get("required_object_metadata", {}).get(role, []):
+            group = [w for w in aliases if isinstance(w, str) and re.fullmatch(r"[a-z]{2,22}", w)]
+            if group and group not in groups:
+                groups.append(group)
+    return groups[:4]
+
+
 def run(work, out, report):
     if not os.getenv("OPENROUTER_API_KEY"):
         raise RuntimeError("Missing judge credentials")
@@ -288,6 +299,7 @@ def run(work, out, report):
             queries = [protect_query(queries[0], scene, groups, role_groups=role_groups)]
             stock_input = stock_scene(scene)
             stock_input["owner_exclusions"] = feedback_role_exclusions(feedback, scene["role"])
+            stock_input["required_object_metadata"] = feedback_required_metadata(feedback, scene["role"])
             mapping = {queries[0]: stock_input}
             if retry and queries == [scene["query"]] and attempt < 2:
                 continue
