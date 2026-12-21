@@ -14,7 +14,8 @@ from config import db_path
 from db import GrowthDB
 from licensed_media import acquire_verified, SourceExhausted
 from manual_media_preview import _review_cut
-from media_pipeline import build_video_reel, ReelSourceCache, file_sha256, REEL_MAX_BYTES
+from reel_direction import build_video_reel
+from media_pipeline import ReelSourceCache, file_sha256, REEL_MAX_BYTES
 from media_production import validate_video_source
 from qa_gate import audit_video, OWNER_REJECTED_SHA256
 from reel_scenario import plan_reel, scene_search
@@ -57,7 +58,7 @@ def run(work, out, report):
     if not 1 <= len(prompt) <= 500:
         raise ValueError("Brief outside bounds")
     duration = re.search(r"\b(\d+)\s*(?:секунд[ауы]?|сек|с)\b", prompt, re.I)
-    seconds = int(duration[1]) if duration else 12
+    seconds = int(duration[1]) if duration else 16
     if not 8 <= seconds <= 18:
         raise ValueError("Expected 8–18 seconds")
     no_titles = bool(re.search(r"\bбез\s+(?:титров|текста|надписей)\b", prompt, re.I))
@@ -65,15 +66,16 @@ def run(work, out, report):
     report["stage"] = "scenario"
     collection = os.getenv("REELS_COLLECTION") == "1"
     if collection:
-        route = plan_reel(prompt, router, {}, hint=(
+        planning = prompt if shot_count(prompt) or seconds < 13 else prompt + " 4 плана."
+        route = plan_reel(planning, router, {}, hint=(
             "Не добавляй руки, людей или реквизит без указания в брифе. "
             "Для предметного плана ищи сам предмет. В обеих поисковых фразах "
             "сохрани действие и объект. Для продолжения действия повтори название предмета."))
     else:
         route = plan_reel(prompt, router, {})
     shots = route["scenes"]
-    if len(shots) != 3:
-        raise ValueError("Expected three scenes")
+    if not 2 <= len(shots) <= 8:
+        raise ValueError("Invalid scene count")
     report["stage"] = "stock"
     report["search"] = []
     pools, queries_by_hash = [], {}
@@ -202,7 +204,7 @@ def run(work, out, report):
     path = work / "preview.mp4"
     meta = build_video_reel([c.local_path for c in cut.clips], path, work / "edit",
                             title=title, subtitle="" if no_titles else route["visual_subtitle"], brand_line="",
-                            title_profile="literary" if len(title) <= 20 else "diary",
+                            router=router, prompt=prompt, report=report,
                             total_seconds=seconds, locked_timeline=cut.timeline, source_cache=cache)
     if abs(meta["duration"] - seconds) > 0.04 or (no_titles and meta.get("title_bbox_pct")):
         raise RuntimeError("Preview does not match requested timing or title policy")
