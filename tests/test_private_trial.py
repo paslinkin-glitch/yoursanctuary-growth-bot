@@ -170,3 +170,13 @@ class TrialTests(unittest.TestCase):
     def test_uncertain_continuity_is_manual(self):
         self.run_trial(dict(self.verdict(), continuity="unclear"))
         self.assertTrue(self.report["manual_fallback"])
+
+    def test_collection_replaces_two_failed_rows_in_one_call(self):
+        def choose(pools, *args):
+            return [g[0] for g in pools], [g[1:] for g in pools]
+        with patch.dict(os.environ, REELS_COLLECTION="1"), patch("reel_collection.shortlist",side_effect=choose):
+            self.run_trial(self.verdict([1,2],"conflict"),self.verdict())
+        self.assertEqual(self._review_cut.call_count,2)
+        a,b = [c.args[4] for c in self._review_cut.call_args_list]
+        self.assertEqual([i+1 for i in range(3) if a[i]!=b[i]],[1,2])
+        self.assertEqual(self.report["replacement_rows"],[1,2])
