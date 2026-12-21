@@ -1,4 +1,4 @@
-name: Reels reference calibration one-off · corrected authoring
+name: Reels reference calibration one-off · exact dialogue control
 on:
   push:
     branches: [calibration/full-reels-run-20261221]
@@ -47,7 +47,7 @@ jobs:
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          REELS_BRIEF: 'Собрать рилс на 10 секунд, 2 плана. Сначала машины едут по дороге вдоль берега, потом волны разбиваются у берега. Без людей в кадре и без звука. История: от героя ждут, что он вернётся, а он решил остаться у моря. Короткая живая типографика, в финале меняется смысл первой фразы. Без логотипа.'
+          REELS_BRIEF: 'Собрать рилс на 10 секунд, 2 плана. Сначала движение по дороге; затем морские волны. Без людей, звука и логотипа. Точная реплика первого плана: «Ты уже дома?» Точная реплика второго плана: «Да. У моря.» Смысл: морем заменяет привычное понимание дома.'
         run: PYTHONPATH="$PWD" python -u .github/reels-one-off/paid_runner.py
       - name: Seal the result for private delivery
         if: always()

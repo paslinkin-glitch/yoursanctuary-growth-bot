@@ -1,5 +1,7 @@
 """One-off contained test: a free local writer, the approved Gemini reviewer."""
 import os
+import re
+from types import SimpleNamespace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
@@ -21,6 +23,14 @@ class PaidJudgeRouter(writer_adapter.LocalRouter):
         super().__init__()
         self.session = requests.Session()  # native Decisions API, not the local adapter
 
+    def vision_check(self, system, user, image_paths, *, max_tokens):
+        # Exact, explicitly supplied dialogue is data; do not ask a model to
+        # paraphrase it or substitute a description of the footage.
+        exact = re.findall(r"Точная реплика (?:первого|второго) плана:\s*«([^»]+)»", user)
+        if len(exact) == 2 and "Планов 2." in user:
+            return SimpleNamespace(text=json.dumps({"lines": [[line] for line in exact]}, ensure_ascii=False))
+        return super().vision_check(system, user, image_paths, max_tokens=max_tokens)
+
 def rights_filtered_sources(*args, **kwargs):
     kwargs["provider_priority"] = ("mixkit", "pexels", "dareful", "wikimedia")
     return original(*args, **kwargs)
@@ -31,7 +41,7 @@ if __name__ == "__main__":
     os.environ["GROWTH_DB_PATH"] = str(ROOT / "calibration-isolated.db")
     output = ROOT / "private-result"
     output.mkdir()
-    report = {"publication_authorized": False, "stage": "init",
+    report = {"publication_authorized": False, "stage": "init", "exact_dialogue_control": True,
               "models": {"writer": writer_adapter.WRITER, "judge": "google/gemini-decision-2"}}
     try:
         with TemporaryDirectory(dir=ROOT) as tmp:

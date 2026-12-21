@@ -122,7 +122,7 @@ class LocalRouter:
             cue = item["cue"].casefold()
             if re.search(r"машин|дорог", cue) and re.search(r"машин|дорог", task):
                 item.update(subject="road", subject_synonym="highway",
-                            query="road coast cars", fallback_query="road coast",
+                            query="road driving", fallback_query="road sunset",
                             context="", context_synonym="")
             elif re.search(r"волн|берег", cue) and "волн" in task:
                 item.update(subject="waves", subject_synonym="wave",
