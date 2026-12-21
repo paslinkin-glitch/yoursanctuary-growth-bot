@@ -44,3 +44,8 @@ class CollectionTests(unittest.TestCase):
     def test_too_short(self):
         with self.assertRaises(RuntimeError):
             self.pick([[clip(k,length=2)] for k in "abc"])
+
+    def test_keep_pouring(self):
+        from reels_private_trial import preserve_action
+        self.assertEqual(preserve_action("pouring coffee into cup","coffee cup"),"pouring coffee cup")
+        self.assertEqual(preserve_action("steaming coffee cup","coffee cup steam"),"coffee cup steam")
