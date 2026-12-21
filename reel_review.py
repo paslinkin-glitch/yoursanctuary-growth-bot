@@ -195,12 +195,52 @@ def review_rank(review: dict[str, Any]) -> tuple[bool, int, bool, int, float, fl
             review["weakest_shot"], review["scores"]["story"])
 
 
+def _continuity_questions(payload, count, alternative):
+    choices = {"consistent": "Продолжение согласовано или общий предмет не требуется.",
+               "unclear": "Общий предмет нужен, но рассмотреть и подтвердить его нельзя."}
+    choices.update({f"shot_{i}": f"В ряду {i} подменён предмет или оборвано действие."
+                    for i in range(2, count + 1)})
+    check = ("Если это одно действие, сравни один и тот же предмет в соседних рядах. "
+             "Смотри на форму, цвет, материал, ручку и край, окружение и направление света. "
+             "Белая керамическая чашка и чёрная металлическая кружка — разные предметы, "
+             "даже если в обеих кофе. Укажи более поздний ряд с подменой. Не путай "
+             "смену ракурса с подменой. Для независимых сцен выбери consistent.")
+    questions = payload["questions"]
+    questions["continuity"] = {"type": "choice", "instructions": "Только исходные ряды. " + check,
+                               "criteria": choices}
+    if alternative is not None:
+        questions["alt_continuity"] = {
+            "type": "choice", "criteria": choices,
+            "instructions": f"Замени ряд {alternative[0]+1} на Б и оцени эту последовательность. " + check}
+
+
+def _continuity(review, answers, questions, key):
+    if key not in questions:
+        return
+    answer = answers.get(key)
+    value = answer.get("choice") if isinstance(answer, dict) and answer.get("type") == "choice" else None
+    if not isinstance(value, str) or value not in questions[key]["criteria"]:
+        value = "unclear"
+    review["continuity"] = value
+    if value.startswith("shot_"):
+        review["rejected"] = sorted(set(review["rejected"]) | {int(value[5:])})
+
+
+def continuity_rank(review):
+    # Сначала обязательные требования. Полностью проверенная версия выше неопределённой.
+    rank = review_rank(review)
+    return (*rank[:2], review.get("continuity", "consistent") == "consistent", *rank[2:])
+
+
 def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
              strips: Sequence[Image.Image], attempt: int,
              alternative: tuple[int, Image.Image] | None = None) -> dict[str, Any]:
     """Отправляем только уменьшенные ряды кадров. В отчёт попадают оценки и расход."""
     started = time.perf_counter()
     payload = _request(prompt, shots, strips, alternative)
+    required = payload["questions"].copy()
+    if getattr(router, "check_object_continuity", False) is True:
+        _continuity_questions(payload, len(shots), alternative)
     router.tracker.ensure_available(min_reserve=1000 + 400 * (len(shots) + int(alternative is not None)))
     try:
         response = router.session.post(
@@ -221,10 +261,11 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
         raise ReviewUnavailable
     router.tracker.record({"prompt_tokens": tokens, "completion_tokens": 0, "total_tokens": tokens},
                           model=MODEL, provider="openrouter", role="reel_review", attempt=attempt)
-    scores, choices = _verdict(data.get("answers"), payload["questions"])
+    scores, choices = _verdict(data.get("answers"), required)
     outlier = choices["outlier"]
     primary = _assess(scores, len(shots), choices["brief"],
                       None if outlier == "none" else int(outlier.removeprefix("shot_")) - 1)
+    _continuity(primary, data["answers"], payload["questions"], "continuity")
     winner = primary
     comparison = {}
     if alternative is not None:
@@ -232,7 +273,8 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
         key = f"shot_{index + 1}"
         revised = {**scores, "story": scores["alt_story"], key: scores["alt_shot"]}
         other = _assess(revised, len(shots), choices["alt_brief"], None)
-        primary_rank, other_rank = review_rank(primary), review_rank(other)
+        _continuity(other, data["answers"], payload["questions"], "alt_continuity")
+        primary_rank, other_rank = continuity_rank(primary), continuity_rank(other)
         # Равный минимум по ролику может скрывать разницу в качестве самой сцены.
         palette_decided = (not primary["rejected"] and primary_rank == other_rank
                            and scores[key] == scores["alt_shot"] and choices["palette"] == "alternate")
@@ -242,6 +284,8 @@ def evaluate(router: ModelRouter, prompt: str, shots: Sequence[Scene],
                       "palette": choices["palette"], "palette_decided": palette_decided,
                       "primary_story": scores["story"], "primary_shot": scores[key],
                       "primary_brief": choices["brief"], "alternate_brief": choices["alt_brief"]}
+        if "continuity" in primary:
+            comparison.update(primary_continuity=primary["continuity"], alternate_continuity=other["continuity"])
     cost = usage.get("cost")
     return {**winner, "model": MODEL, "attempt": attempt, "input_tokens": tokens, "comparison": comparison,
             "cost_usd": cost if type(cost) in (int, float) and math.isfinite(cost) and cost >= 0 else None,
