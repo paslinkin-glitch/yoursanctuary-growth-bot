@@ -5,9 +5,98 @@
       "label": "autonomy_preflight",
       "counts_toward_overnight_five": false,
       "trials": [
-        {"trial": "format-preflight", "run_id": 50824832727, "stage": "scenario", "outcome": "stopped", "autonomy": false, "lessons": ["scenario"]},
-        {"trial": "visual-cause-preflight", "run_id": 50825500792, "stage": "judge", "outcome": "stopped", "autonomy": false, "lessons": ["source_brief"]},
-        {"trial": "dialogue-preflight", "run_id": 50825980180, "stage": "render", "outcome": "stopped", "autonomy": false, "lessons": ["author", "dramaturgy"]}
+        {
+          "trial": "format-preflight",
+          "run_id": 50824832727,
+          "stage": "scenario",
+          "outcome": "stopped",
+          "autonomy": false,
+          "lessons": [
+            "scenario"
+          ]
+        },
+        {
+          "trial": "visual-cause-preflight",
+          "run_id": 50825500792,
+          "stage": "judge",
+          "outcome": "stopped",
+          "autonomy": false,
+          "lessons": [
+            "source_brief"
+          ]
+        },
+        {
+          "trial": "dialogue-preflight",
+          "run_id": 50825980180,
+          "stage": "render",
+          "outcome": "stopped",
+          "autonomy": false,
+          "lessons": [
+            "author",
+            "dramaturgy"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "overnight_five_20261221",
+      "run_id": 50827442423,
+      "commit": "06d87ced5a35c31425036bd4d20ee8b674fb1dba",
+      "counts_toward_overnight_five": true,
+      "evidence": "workflow_log_and_artifact_zip_integrity",
+      "archive_reports_verified": false,
+      "autonomous_passes": 0,
+      "mds3_individual_results_verified": false,
+      "human_approval": false,
+      "trials": [
+        {
+          "trial": "01-wind",
+          "stage": "reference_review",
+          "outcome": "stopped",
+          "autonomy": false,
+          "lessons": [
+            "source_brief",
+            "dramaturgy",
+            "continuity",
+            "typography"
+          ]
+        },
+        {
+          "trial": "02-city",
+          "stage": "render",
+          "outcome": "stopped",
+          "autonomy": false,
+          "lessons": [
+            "author"
+          ]
+        },
+        {
+          "trial": "03-rail",
+          "stage": "stock",
+          "outcome": "stopped",
+          "autonomy": false,
+          "lessons": [
+            "stock"
+          ]
+        },
+        {
+          "trial": "04-snow",
+          "stage": "judge",
+          "outcome": "stopped",
+          "autonomy": false,
+          "lessons": [
+            "source_brief"
+          ]
+        },
+        {
+          "trial": "05-window",
+          "stage": "stock",
+          "outcome": "stopped",
+          "autonomy": false,
+          "lessons": [
+            "stock"
+          ]
+        }
       ]
     }
   ]
