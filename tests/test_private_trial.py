@@ -43,7 +43,7 @@ class TrialTests(unittest.TestCase):
         path = self.work / f"src{len(self.calls)}"
         path.write_text(path.name)
         return [NS(local_path=str(path), sha256=trial.file_sha256(path), scene_role=role,
-                   license_url="license", author="author", page_url=path.name, ai_generated=False,
+                   license_url="license", author="author", title="white ceramic cup", description="", page_url=path.name, ai_generated=False,
                    origin_verified=role not in self.bad)], []
 
     def judge(self, router, prompt, shots, seconds, clips, reserve, cache, reviews):
@@ -63,7 +63,7 @@ class TrialTests(unittest.TestCase):
         trial.run(self.work, self.out, self.report)
 
     def verdict(self, rejected=(), brief="match"):
-        return dict(rejected=list(rejected), brief=brief, scores={"story":.6},
+        return dict(continuity="consistent", rejected=list(rejected), brief=brief, scores={"story":.6},
                     weakest_shot=.5, replan=False)
 
     def test_only_weak_scene_replaced(self):
@@ -150,3 +150,23 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(args["total_seconds"], 10)
         self.assertEqual([args[k] for k in ("title", "subtitle", "brand_line")], ["", "", ""])
         self.assertEqual(len(self.report["sources"]), 3)
+
+    def test_linked_cups_reserve_and_targeted_retry(self):
+        for scene, q in zip(self.scenes, ["coffee beans", "pour coffee into cup", "steaming coffee mug"]):
+            scene.update(query=q, subjects=q.split(), fallback_query=q+" closeup")
+        self.run_trial(dict(self.verdict([3]), continuity="shot_3"), self.verdict())
+        calls = self.acquire_verified.call_args_list
+        self.assertEqual([c.kwargs["compare"] for c in calls], [False, False, True, False])
+        self.assertEqual(calls[2].kwargs["anchor"].page_url, "src2")
+        self.assertIn("ceramic", calls[3].args[1][0])
+        self.assertEqual([s["url"] for s in self.report["sources"]], ["src1","src2","src4"])
+
+    def test_unresolved_object_change_is_manual_only(self):
+        self.run_trial(*[dict(self.verdict([3]), continuity="shot_3") for _ in range(2)])
+        self.assertIn("shot_3", self.report["warning"])
+        self.assertTrue((self.out/"manual-review.mp4").exists())
+        self.assertFalse((self.out/"preview.mp4").exists())
+
+    def test_uncertain_continuity_is_manual(self):
+        self.run_trial(dict(self.verdict(), continuity="unclear"))
+        self.assertTrue(self.report["manual_fallback"])
