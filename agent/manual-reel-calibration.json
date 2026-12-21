@@ -176,6 +176,27 @@
       },
       "review_cut_sha256": "b2265c95b2dd2d08ebccdc383167027a0bf07a3e8edd8d8a3d539d810afe2a0d",
       "source_run_id": 50907890793
+    },
+    {
+      "id": "snow-owner-approval-03",
+      "brief": "Собрать рилс на 12 секунд, 2 плана. Сначала снег падает перед елью, на ветках уже лежит снег. Затем крупно: снежинки падают на еловые иголки. Оба плана сняты днём при пасмурном свете. Без людей. В титрах: впервые за день стало тихо.",
+      "status": "approved",
+      "owner_feedback": "Согласовано",
+      "scope": "Черновик после судьи, без финального рендера или публикации.",
+      "source_run_id": 50908873792,
+      "review_cut_sha256": "1e51536766575ad9a9c48f743bed7786090d9890f316d748a6ba70150105dbd9",
+      "source_judge": {
+        "brief": "conflict",
+        "rejected": [
+          2
+        ],
+        "continuity": "consistent",
+        "season_continuity": "coherent"
+      },
+      "ordered_source_sha256": [
+        "8f0bb0fbcd44e2fd3b5f0adaca210b674c432384acf65c7e62923098fd08d65e",
+        "20665fbc72418456ea3fce61b758b05828b96c67fcdcdb0551513839ca445590"
+      ]
     }
   ]
 }
