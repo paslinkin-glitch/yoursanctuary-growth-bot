@@ -145,6 +145,22 @@ def literal_plan(route):
                 stock_queries=[s["query"] for s in scenes])
 
 
+MANUAL_FEEDBACK_PATH = Path(__file__).resolve().parent / "agent" / "manual-reel-calibration.json"
+
+
+def manual_feedback(prompt):
+    """Read owner-reviewed cases afresh; never turn a rejection into a global style example."""
+    try:
+        bank = json.loads(MANUAL_FEEDBACK_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    canonical = lambda text: " ".join(text.casefold().split())
+    rows = bank.get("entries", [])
+    return [row for row in rows if row.get("status") == "rejected"
+            and isinstance(row.get("brief"),str) and canonical(row["brief"]) == canonical(prompt)]
+
+
+
 def run(work, out, report):
     if not os.getenv("OPENROUTER_API_KEY"):
         raise RuntimeError("Missing judge credentials")
@@ -167,6 +183,11 @@ def run(work, out, report):
     collection = os.getenv("REELS_COLLECTION") == "1"
     parts = split_brief(prompt)
     planning = literal_text(parts["visual"]) or "Собрать рилс"
+    feedback = manual_feedback(prompt)
+    notes = list(dict.fromkeys(row.get("visual_requirement","") for row in feedback))
+    if feedback:
+        report["manual_feedback_loaded"] = [row["id"] for row in feedback]
+        planning += " " + " ".join(note for note in notes[-3:] if note)
     if shot_count(prompt) and not shot_count(planning):
         planning += f" {shot_count(prompt)} плана."
     report["brief_parts"] = parts
@@ -198,6 +219,8 @@ def run(work, out, report):
 
     def find(i, scene, retry=False, anchor=None, rebuilt=False):
         found, searched = [], set()
+        excluded_by_owner = {sha for row in feedback for sha in row.get("exclude", {}).get(scene["role"], [])
+                             if isinstance(sha,str) and re.fullmatch(r"[a-f0-9]{64}",sha)}
         for attempt in ([1, 2] if retry and collection else [1] if retry else range(3)):
             queries, mapping = scene_search([scene], attempt, [], searched)
             if collection:
@@ -227,7 +250,7 @@ def run(work, out, report):
             try:
                 fresh, trace = acquire_verified(
                     stock, queries, "video", work / f"{i}-{attempt}-{retry}-{rebuilt}",
-                    lambda: router.tracker.ensure_available(600), used,
+                    lambda: router.tracker.ensure_available(600), used | excluded_by_owner,
                     search_round=attempt, video_limit=2, scenes=mapping, compare=not retry and (collection or i == reserve_at),
                     anchor=anchor, allow_incomplete_metadata=collection and attempt >= 2)
             except SourceExhausted as exc:
@@ -237,7 +260,8 @@ def run(work, out, report):
                                       if c.get("selection_basis") == "frames_required" and c.get("downloaded_sha256"))
             for c in fresh:
                 if (not c.license_url or not c.author or c.ai_generated or not c.origin_verified
-                        or c.sha256 in used or file_sha256(Path(c.local_path)) != c.sha256):
+                        or c.sha256 in used or c.sha256 in excluded_by_owner
+                        or file_sha256(Path(c.local_path)) != c.sha256):
                     continue
                 try:
                     validate_video_source(c, cache.probe(Path(c.local_path)))
