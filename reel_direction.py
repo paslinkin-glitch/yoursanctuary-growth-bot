@@ -1,5 +1,6 @@
 """Private Reels edit. All imagery comes from the judge's locked time ranges."""
 import json
+import re
 import subprocess
 from pathlib import Path
 from PIL import Image, ImageFont, ImageStat
@@ -11,9 +12,32 @@ EDITOR = """Ты режиссёр миниатюр YOURSANCTUARY. Перед т�
 Первая реплика цепляет сразу. Через бытовую мелочь в финале меняется смысл начала.
 Покажи отношения через поступок или живую речь. Не описывай пейзаж. Без афоризмов,
 назидания, пафоса, штампов, хештегов. Учитывай реальный ритм изображения.
-На каждый план две строки, первая до 26 знаков, вторая до 20. Вторая появляется позже,
+На каждый план одна фраза до 36 знаков. Вторая часть появляется позже,
 на ней смысловой акцент. До 8 слов суммарно на план. Не разбивай слова.
-Выполняй сюжет и точные реплики из задания. Верни только JSON {"lines":[["строка","строка"],...]}."""
+Выполняй сюжет и точные реплики из задания."""
+
+def fit_caption(row):
+    """Wrap only at word boundaries. Never silently truncate a requested quote."""
+    if isinstance(row,str):
+        row = [row]
+    if not isinstance(row,list) or not all(isinstance(v,str) for v in row):
+        raise ValueError("caption type")
+    row = [" ".join(v.split()) for v in row]
+    words = " ".join(row).split()
+    fonts = [ImageFont.truetype(f,size) for f,size in zip(FONTS,(41,56))]
+    options = []
+    for i in range(1,len(words)):
+        pair = [" ".join(words[:i])," ".join(words[i:])]
+        if any(v in ("—","-","–") or not v.isprintable() for v in pair):
+            continue
+        widths = [f.getlength(v) for f,v in zip(fonts,pair)]
+        if max(widths)<890:
+            cost = abs(widths[0]-widths[1]) - 500*pair[0].endswith((".","?","!","…"))
+            options.append((cost,pair))
+    if not options:
+        raise ValueError("caption width")
+    return min(options)[1]
+
 
 def story(router, prompt, strips, work):
     paths = []
@@ -26,22 +50,25 @@ def story(router, prompt, strips, work):
         sheet.save(p,quality=93)
         paths.append(p)
     request = f"{prompt}\nПланов {len(strips)}. Один горизонтальный ряд из трёх кадров = один план."
+    keys = [f"shot_{i+1}" for i in range(len(strips))]
+    schema = {k:"короткая реплика из 3–7 слов" for k in keys}
+    ending = re.search(r"финал(?:ьная реплика)?[ :–—]*«([^»]+)»",prompt,re.I)
+    system = EDITOR + " " + "Верни только JSON по этим ключам. На план одна строка, перенос выполнит монтаж: " + json.dumps(schema,ensure_ascii=False)
     for _ in range(2):
-        result = router.vision_check(EDITOR,request,paths,max_tokens=520)
+        result = router.vision_check(system,request,paths,max_tokens=520)
         if not result:
             break
         raw = result.text
         try:
-            rows = json.loads(raw[raw.index("{"):raw.rindex("}")+1])["lines"]
-            if (isinstance(rows,list) and len(rows)==len(strips)
-                    and all(isinstance(row,list) and len(row)==2 and
-                            all(isinstance(v,str) and v.strip() and v.isprintable() and
-                                ImageFont.truetype(f,40 if j==0 else 55).getlength(v)<900
-                                for j,(v,f) in enumerate(zip(row,FONTS))) for row in rows)):
-                return rows
+            data = json.loads(raw[raw.index("{"):raw.rindex("}")+1])
+            rows = data["lines"] if "lines" in data else [data[k] for k in keys]
+            if not isinstance(rows,list) or len(rows)!=len(keys):
+                raise ValueError("scene count")
+            if ending:
+                rows[-1] = ending[1]
+            return [fit_caption(row) for row in rows]
         except (ValueError,TypeError,KeyError):
-            pass
-        request += "\nИсправь число пар и сократи длинные строки. Предыдущий ответ "+raw[:600]
+            request += "\\nИсправь число планов. На каждый ключ нужна фраза из 3–7 слов. Предыдущий ответ "+raw[:600]
     raise RuntimeError("Invalid captions")
 
 def position(strip, previous):
@@ -66,8 +93,9 @@ def build_video_reel(clips,path,work,*,router,prompt,report,total_seconds,
         raise ValueError("Invalid locked cut")
     samples = [source_cache.sample(Path(c),r["start"],r["frames"]/30) for c,r in zip(clips,rows)]
     strips = [s for s,_ in samples]
+    report["stage"] = "captions"
     lines = [] if report["no_titles"] else story(router,prompt,strips,work)
-    report.update(lines=lines,layout=[])
+    report.update(stage="encode",lines=lines,layout=[])
     args = ["ffmpeg","-nostdin","-loglevel","error","-y","-filter_complex_threads","3"]
     graph = []
     previous = -100
