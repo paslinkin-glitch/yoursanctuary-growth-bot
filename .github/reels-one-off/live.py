@@ -117,23 +117,33 @@ class LocalRouter:
                 continue
             if not re.match(r"^[А-Яа-яЁё].+", item["cue"]):
                 item["cue"] = "Кадр: " + item["cue"]
-            # For this two-shot trial singular/plural synonyms can be validated
-            # from the test brief itself, without changing action or adding shots.
+            # Normalize only the broad English search seed corresponding to each
+            # scene, not the concept, visible action, candidate, or dialogue.
             cue = item["cue"].casefold()
-            if re.search(r"машин|дорог", cue) and re.search(r"машин|дорог", task):
-                item.update(subject="road", subject_synonym="highway",
-                            query="road driving", fallback_query="road sunset",
+            if re.search(r"рельс|пут[ьи]", cue) and not re.search(r"поезд.{0,18}(ид[её]т|проезжает|уезжает)", cue):
+                item.update(subject="railway", subject_synonym="tracks",
+                            query="railway tracks", fallback_query="train tracks",
                             context="", context_synonym="")
-            elif re.search(r"волн|берег", cue) and "волн" in task:
-                item.update(subject="waves", subject_synonym="wave",
-                            query="waves shore", fallback_query="shore waves",
+            elif re.search(r"поезд|электричк|метро", cue):
+                item.update(subject="train", subject_synonym="railway",
+                            query="train passing", fallback_query="train moving",
                             context="", context_synonym="")
         return SimpleNamespace(text=json.dumps(record, ensure_ascii=False),
                                usage=self.tracker.record(usage,model=WRITER,provider="local",role="route"))
 
     def vision_check(self, system, user, image_paths, *, max_tokens):
         self.tracker.ensure_available(max_tokens + 800)
-        content = [{"type": "text", "text": system + "\n\n" + user}, *map(picture, image_paths)]
+        direction = (
+            "Ты автор короткого кинодиалога. На каждом ряду три кадра одного плана. "
+            "Напиши обычную переписку двух близких людей на русском. Не пересказывай транспорт, "
+            "предметы, движения и пейзаж. Пусть финальная реплика неожиданно объяснит, "
+            "почему первая была сказана. На первом плане один вопрос, на последнем короткий ответ. "
+            "Одна строка на план, не больше 5 слов, не задавай вопрос в последнем плане. "
+            "Не добавляй подписи героев и технические слова. Порядок задаёт изображение. "
+            "Верни JSON lines, массив списков: одна реплика на каждый визуальный ряд."
+        )
+        content = [{"type": "text", "text": direction + "\n\nБриф и число планов:\n" + user},
+                   *map(picture, image_paths)]
         schema = schema_obj({"lines": {"type": "array", "items": {"type": "array",
             "items":{"type":"string"}, "maxItems": 2}}})
         text, usage = completion(WRITER_URL,[{"role":"user","content":content}], schema, max_tokens, "typography")
