@@ -19,6 +19,45 @@ def load(path=PATH):
     return data
 
 
+MACHINE_RULES = {
+    "scenario": "Для поиска используй отдельные короткие слова, не склеивай их.",
+    "stock": "Роль плана должна иметь собственные проверенные кандидаты.",
+    "source_brief": "Сохраняй видимый объект и причину действия в запасном запросе: круги на воде не доказывают дождь.",
+    "author": "Одна законченная живая реплика на план. Не повторяй текст и не пересказывай условия брифа.",
+    "dramaturgy": "Финальная реплика должна менять смысл первой, а не подводить общий итог.",
+    "continuity": "Разные планы связывай движением, перспективой или светом, а не монтажным эффектом.",
+    "image": "Не заменяй согласование света или реалистичный исходник активной цветокоррекцией.",
+    "typography": "Подбирай краткость, цвет, фон и интервал показа по MDS 3.0, без плашек и теней.",
+    "technical": "Проверяй целостность финального MP4 и длительность после экспорта.",
+    "unverified": "Нет полноценного независимого вердикта — нет допуска.",
+}
+
+
+def machine_guidance(path):
+    """Machine trial data is not user feedback; read only bounded, whitelisted tags."""
+    try:
+        snapshot = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(snapshot, dict) or snapshot.get("schema") != 1:
+        return ""
+    batches = snapshot.get("batches", [])
+    if not isinstance(batches, list):
+        return ""
+    recent = []
+    for batch in batches[-3:]:
+        if isinstance(batch, dict) and isinstance(batch.get("trials"), list):
+            recent.extend(batch["trials"][-5:])
+    tags = []
+    for item in reversed(recent):
+        if not isinstance(item, dict) or not isinstance(item.get("lessons"), list):
+            continue
+        for tag in item["lessons"]:
+            if isinstance(tag,str) and tag in MACHINE_RULES and tag not in tags:
+                tags.append(tag)
+    return " ".join(MACHINE_RULES[tag] for tag in tags[:5])
+
+
 def prompt_block(kind="video", mode="story", limit=2, *, path=PATH):
     cases = [
         row for row in load(path).get("cases", [])
@@ -40,7 +79,8 @@ def prompt_block(kind="video", mode="story", limit=2, *, path=PATH):
                 f"- {row.get('date', '')}, ролик {task}: рецензент поставил dramaturgy {scores.get('dramaturgy', '?')}, "
                 f"владелец отклонил. Пропущено: {missed or 'не указано'}. {reason}"
             )
-    if not lines:
+    machine = machine_guidance(Path(path).with_name("machine-calibration.json")) if kind == "video" else ""
+    if not lines and not machine:
         return ""
     ending = (
         "Этот отказ относится к story-режиму. В montage-режиме не требуй буквального сюжета, "
@@ -52,4 +92,5 @@ def prompt_block(kind="video", mode="story", limit=2, *, path=PATH):
         "Калибровка по замечаниям владельца (не копируй сюжеты; применяй критерии строже, не заменяя текущий бриф):\n"
         + "\n".join(lines)
         + "\n" + ending
+        + ("\nОшибки контрольных прогонов (не мнение владельца): " + machine if machine else "")
     )

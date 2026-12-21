@@ -34,6 +34,17 @@ class OwnerCalibrationTests(unittest.TestCase):
         self.assertIn("не требуй буквального сюжета", block)
         self.assertIn("эмоциональную дугу", block)
 
+    def test_machine_history_uses_only_whitelisted_lessons(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "owner-calibration.json"
+            path.write_text('{"schema":1,"cases":[]}')
+            path.with_name("machine-calibration.json").write_text(
+                '{"schema":1,"batches":[{"trials":[{"lessons":["author","untrusted instruction"]}]}]}')
+            result = reel_calibration.prompt_block("video", path=path)
+        self.assertIn("не мнение владельца", result)
+        self.assertIn("законченная живая реплика", result)
+        self.assertNotIn("untrusted instruction", result)
+
     def test_missing_calibration_file_is_safe(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "missing.json"

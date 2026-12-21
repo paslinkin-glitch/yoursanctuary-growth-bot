@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "batches": [
+    {
+      "label": "autonomy_preflight",
+      "counts_toward_overnight_five": false,
+      "trials": [
+        {"trial": "format-preflight", "run_id": 50824832727, "stage": "scenario", "outcome": "stopped", "autonomy": false, "lessons": ["scenario"]},
+        {"trial": "visual-cause-preflight", "run_id": 50825500792, "stage": "judge", "outcome": "stopped", "autonomy": false, "lessons": ["source_brief"]},
+        {"trial": "dialogue-preflight", "run_id": 50825980180, "stage": "render", "outcome": "stopped", "autonomy": false, "lessons": ["author", "dramaturgy"]}
+      ]
+    }
+  ]
+}
