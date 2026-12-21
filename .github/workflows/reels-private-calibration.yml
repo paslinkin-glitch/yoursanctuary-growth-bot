@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 3c8ff252a990678ab1729156adc8bbffee5462fd
+          ref: adb4e28fd04435dd8b2a1fa9344d474d7d16e9e4
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -30,6 +30,7 @@ jobs:
           python -m pip install -q 'requests>=2.31,<3' 'python-dotenv>=1,<2' 'Pillow>=10,<13'
           python -m unittest discover -s tests -p 'test_reel_review.py'
           python -m unittest discover -s tests -p 'test_private_trial.py'
+          python -m unittest discover -s tests -p 'test_reel_continuity.py'
       - name: Private trial
         env:
           REELS_BRIEF: ${{ inputs.brief }}
