@@ -9,6 +9,7 @@ from ai_client import DeepSeekError, ModelRouter, TokenBudgetExceeded
 from operator_contract import load_contract
 from reel_control import shot_count
 from reel_calibration import prompt_block
+from reel_visual_requirements import preserve_ordered_requirements
 
 
 class Scene(TypedDict):
@@ -223,7 +224,7 @@ def plan_reel(prompt: str, router: ModelRouter, signals: dict[str, Any], hint: s
         except DeepSeekError:
             raise RuntimeError("Не удалось получить сценарий. Попробуйте ещё раз позже.") from None
         try:
-            return {**_parse_plan(response.text, prompt, roles), "reel_signals": signals}
+            return {**preserve_ordered_requirements(prompt, _parse_plan(response.text, prompt, roles)), "reel_signals": signals}
         except json.JSONDecodeError:
             correction = "\nВерни только корректный JSON по схеме."
         except ValueError as error:
