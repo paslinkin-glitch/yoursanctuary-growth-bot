@@ -194,13 +194,18 @@ def preview_notice(meta: dict[str, Any]) -> str:
 
 def _review_cut(router: ModelRouter, prompt: str, shots: list[Scene], seconds: float,
                 choice: Sequence[StockCandidate], reserve: StockCandidate | None,
-                sources: ReelSourceCache, reviews: list[dict[str, Any]],
+                sources: ReelSourceCache, reviews: list[dict[str, Any]], *, locked_timeline=None,
                 ) -> ReelCut:
     """Отбираем замену до кодирования. Проверяем и монтируем одни и те же отрезки."""
     chosen = list(choice)
     plan = edit_plan(shots)
     clips = sources.clips([c.local_path for c in chosen])
-    timeline = sources.timeline(clips, seconds, plan)
+    if locked_timeline is None:
+        timeline = sources.timeline(clips, seconds, plan)
+    else:
+        if len(locked_timeline) != len(clips) or sum(row["frames"] for row in locked_timeline) != seconds*30:
+            raise RuntimeError("Invalid replacement timeline")
+        timeline = [dict(row) for row in locked_timeline]
     strips = []
     for (path, _), row in zip(clips, timeline):
         strip, row["mean_luma"] = sources.sample(path, row["start"], row["duration"])

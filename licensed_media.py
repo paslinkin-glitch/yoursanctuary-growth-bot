@@ -210,22 +210,26 @@ _PEOPLE = set("person people man men woman women boy girl child children couple 
               "surfer photographer model selfie portrait swimmer friend fisherman guy".split())
 
 
-def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = False) -> bool:
-    """Условия съёмки всегда подтверждаем по заголовку и описанию самого клипа."""
-    def actions(tokens: set[str]) -> set[str]:
-        # Формы глагола в описании стока могут различаться, например poured и pouring.
-        return {re.sub(r"^([a-z]{3,})(?:ing|ed)$", r"\1", token) for token in tokens}
+def _scene_actions(tokens: set[str]) -> set[str]:
+    # Forms that lose a silent e otherwise produce different stems (move/moving).
+    return {"move" if token in {"move", "moving", "moved"} else re.sub(r"^([a-z]{3,})(?:ing|ed)$", r"\1", token) for token in tokens}
 
+
+def _description_excluded(description, scene):
+    return bool(_scene_actions(description) & _scene_actions(_scene_words(" ".join(scene["exclude"])))
+                or (not scene["people"] and description & _PEOPLE))
+
+
+def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = False) -> bool:
+    """Confirm all specified metadata signals when possible."""
     description = _scene_words(f"{candidate.title} {candidate.description}")
-    if scene["exclude"] and actions(description) & actions(_scene_words(" ".join(scene["exclude"]))):
-        return False
-    if not scene["people"] and description & _PEOPLE:
+    if _description_excluded(description, scene):
         return False
     setting = _scene_words(" ".join(scene["setting"]))
     if setting and not setting & description:
         return False
     context = _scene_words(" ".join(scene["context"]))
-    if context and not actions(context) & actions(description):
+    if context and not _scene_actions(context) & _scene_actions(description):
         return False
     subjects = _scene_words(" ".join(scene["subjects"]))
     if subjects & description:
@@ -234,8 +238,17 @@ def matches_scene(candidate: StockCandidate, scene: Scene, *, retry: bool = Fals
     return retry and not context and bool(setting) and len(subjects & _scene_words(candidate.tags)) >= 2
 
 
+
+def warrants_frame_review(candidate: StockCandidate, scene: Scene) -> bool:
+    """Missing context is unknown, not false; an explicit exclusion still rejects."""
+    description = _scene_words(f"{candidate.title} {candidate.description}")
+    return (not _description_excluded(description, scene)
+            and bool(_scene_words(" ".join(scene["subjects"])) & description))
+
+
 def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),excluded_refs=(),*,search_round=0,video_limit=5,
-                     scenes: dict[str, Scene] | None = None, series_id: str = "", compare: bool = False, anchor=None):
+                     scenes: dict[str, Scene] | None = None, series_id: str = "", compare: bool = False, anchor=None,
+                     provider_priority: tuple[str, ...] = (), allow_incomplete_metadata: bool = False):
     """Для нового ролика ищем по одному исходнику на каждый запрошенный план."""
     excluded_h=set(excluded_hashes)|stock.used_hashes
     excluded_u={normalize_source(u) for u in excluded_refs if u.startswith("https://")}
@@ -260,11 +273,11 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
         if scene:
             # Сначала источники с полнотекстовым поиском. NPS всегда выдаёт одну страницу Йосемити.
             target = min(limit, len(candidates) + 1)
-            full_search = ("pexels", "pixabay", "coverr")
+            full_search = provider_priority or ("pexels", "pixabay", "coverr")
             start = (position + search_round) % len(full_search)
             ordered = full_search[start:] + full_search[:start]
             if search_round >= 2:
-                ordered += ("mixkit", "wikimedia")
+                ordered += tuple(p for p in ("mixkit", "wikimedia") if p not in ordered)
         if scene and anchor and anchor.provider in ordered:
             ordered = (anchor.provider,) + tuple(p for p in ordered if p != anchor.provider)
         for provider in ordered:
@@ -291,10 +304,17 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                 search_url=base+"?q="+quote_plus(q)
             rec={"provider":provider,"query":q,"search_url":search_url,
                  "completed":True,"observation":f"Official API returned {len(found)} candidates after basic filters; cache_24h={cached}. Only downloaded and visually inspected files may be eligible.","candidates":[]}
+            needs_frames = False
             if scene:
                 rec["scene"] = scene["role"]
-                found = [c for c in found if matches_scene(c, scene, retry=search_round > 0)]
-                rec["matching_descriptions"] = len(found)
+                strict = [c for c in found if matches_scene(c, scene, retry=search_round > 0)]
+                rec["matching_descriptions"] = len(strict)
+                if not strict and allow_incomplete_metadata and kind == "video":
+                    found = [c for c in found if warrants_frame_review(c, scene)]
+                    needs_frames = bool(found)
+                    rec["pending_frame_review"] = len(found)
+                else:
+                    found = strict
             searches.append(rec)
             if kind=="photo":
                 import logging
@@ -308,7 +328,7 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                     found, q, scene=bool(scene), series_id=related.series_id if related else series_id,
                     preferred_author=related.author if related else "")
             # На замену одного плана берём максимум один резерв из той же выдачи.
-            spare = bool(compare and scene and len(queries) == 1 and limit >= 2)
+            spare = bool(not needs_frames and compare and scene and len(queries) == 1 and limit >= 2)
             for cand in shortlisted[:16 if kind=="photo" else 12]:
                 if len(candidates) >= target and not spare:
                     break
@@ -353,7 +373,9 @@ def acquire_verified(stock,queries,kind,workdir,checkpoint,excluded_hashes=(),ex
                         series_id = series_id or cand.series_id
                     cand.local_path=str(path);cand.sha256=sha;cand.bytes_size=size;cand.license_url=lic
                     refs.add(key);downloaded_hashes.add(sha);candidates.append(cand)
-                    reason_row.update(reason="Downloaded; independent source inspection still pending.",downloaded_sha256=sha)
+                    reason_row.update(reason="Downloaded; independent source inspection still pending.",
+                                      downloaded_sha256=sha,
+                                      selection_basis="frames_required" if needs_frames else "description")
                     if not spare:
                         break
                 except Exception as e:

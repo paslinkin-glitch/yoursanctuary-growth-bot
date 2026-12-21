@@ -29,10 +29,11 @@ class TrialTests(unittest.TestCase):
         for name in ("ReelSourceCache","GrowthDB","StockAggregator","ModelRouter","validate_video_source",
                      "plan_reel","acquire_verified","_review_cut","build_video_reel","audit_video"):
             setattr(self, name, stack.enter_context(patch.object(trial, name)))
-        self.final_review = stack.enter_context(patch.object(trial,"final_review",return_value={"status":"pass"}))
+        self.final_review = stack.enter_context(patch.object(trial,"final_review",side_effect=lambda router,path,*args: {"status":"pass","artifact_sha256":trial.file_sha256(path)}))
         self.plan_reel.return_value = dict(scenes=self.scenes,visual_title="Снег",visual_subtitle="")
         self.acquire_verified.side_effect = self.acquire
         self._review_cut.side_effect = self.judge
+        self.ReelSourceCache.return_value.replacement.side_effect = lambda _p,row,_f: dict(row)
         self.build_video_reel.side_effect = self.render
         self.audit_video.side_effect = lambda path,*a,**k: NS(passed=True,artifact_sha256=trial.file_sha256(path))
 
@@ -47,13 +48,16 @@ class TrialTests(unittest.TestCase):
                    license_url="license", author="author", title="white ceramic cup", description="", page_url=path.name, ai_generated=False,
                    origin_verified=role not in self.bad)], []
 
-    def judge(self, router, prompt, shots, seconds, clips, reserve, cache, reviews):
+    def judge(self, router, prompt, shots, seconds, clips, reserve, cache, reviews, **kwargs):
         verdict = self.verdicts.pop(0)
         if isinstance(verdict, Exception):
             raise verdict
         if verdict is not None:
             reviews.append(verdict)
-        return NS(clips=clips, timeline=[], review=verdict)
+        timeline = kwargs.get("locked_timeline") or [
+            dict(role=c.scene_role,start=float(i),frames=seconds*30//len(clips),duration=seconds/len(clips))
+            for i,c in enumerate(clips)]
+        return NS(clips=clips, timeline=timeline, review=verdict)
 
     def render(self, clips, path, *a, **kw):
         path.write_bytes(b"test")
@@ -207,12 +211,14 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(self.calls.count("opening"),1)
 
     def test_failed_final_review_keeps_draft(self):
+        self.final_review.side_effect = None
         self.final_review.return_value={"status":"unavailable"}
         self.run_trial(self.verdict())
         self.assertTrue((self.out/"manual-review.mp4").exists())
         self.assertFalse((self.out/"preview.mp4").exists())
 
     def test_story_failure_cannot_be_auto_approved(self):
+        self.final_review.side_effect = None
         self.final_review.return_value={"status":"review","checks":{"story":"fail"}}
         self.run_trial(self.verdict())
         self.assertTrue(self.report["manual_fallback"])
@@ -228,3 +234,26 @@ class TrialTests(unittest.TestCase):
                 self.assertEqual(rows[1],["Финал"])
             original=[["Смотри,","какое море!"],["Финал"]]
             self.assertEqual(address_dialogue("В титрах звонок другу",original.copy()),original)
+
+    def test_final_verdict_for_different_export_is_draft(self):
+        self.final_review.side_effect = None
+        self.final_review.return_value = {"status":"pass","artifact_sha256":"another-digest"}
+        self.run_trial(self.verdict())
+        self.assertTrue((self.out/"manual-review.mp4").exists())
+        self.assertFalse((self.out/"preview.mp4").exists())
+
+    def test_small_contrast_never_passes_release_gate(self):
+        def render(*args, **kwargs):
+            kwargs["report"]["weak_layout"] = True
+            return self.render(*args, **kwargs)
+        self.build_video_reel.side_effect = render
+        self.run_trial(self.verdict())
+        self.assertTrue((self.out/"manual-review.mp4").exists())
+        self.assertFalse((self.out/"preview.mp4").exists())
+
+    def test_replacement_keeps_the_same_frame_slots_and_untouched_starts(self):
+        self.ReelSourceCache.return_value.replacement.side_effect = lambda _p,row,_f: dict(row,start=2.5)
+        self.run_trial(self.verdict([2]),self.verdict())
+        timeline = self._review_cut.call_args.kwargs["locked_timeline"]
+        self.assertEqual([row["start"] for row in timeline],[0.0,2.5,2.0])
+        self.assertEqual([row["frames"] for row in timeline],[160,160,160])

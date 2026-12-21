@@ -189,7 +189,7 @@ def run(work, out, report):
         raise ValueError("Invalid scene count")
     report["stage"] = "stock"
     report["search"] = []
-    pools, queries_by_hash = [], {}
+    pools, queries_by_hash, conditional_hashes = [], {}, set()
     chosen, reserve, used = [], None, set(OWNER_REJECTED_SHA256)
 
     linked = related_plans(shots)
@@ -198,7 +198,7 @@ def run(work, out, report):
 
     def find(i, scene, retry=False, anchor=None, rebuilt=False):
         found, searched = [], set()
-        for attempt in ([1] if retry else range(3)):
+        for attempt in ([1, 2] if retry and collection else [1] if retry else range(3)):
             queries, mapping = scene_search([scene], attempt, [], searched)
             if collection:
                 original = scene if rebuilt else next(s for s in shots if s["role"] == scene["role"])
@@ -214,8 +214,8 @@ def run(work, out, report):
                     mapping = {queries[0]: scene}
             queries = [protect_query(queries[0], scene, groups)]
             mapping = {queries[0]: stock_scene(scene)}
-            if retry and queries == [scene["query"]]:
-                return [], scene
+            if retry and queries == [scene["query"]] and attempt < 2:
+                continue
             if collection and queries[0] in searched and len(found) >= 2:
                 # Exhausted synonyms: keep the action and rotate the stock provider.
                 if attempt == 1:
@@ -225,13 +225,16 @@ def run(work, out, report):
             searched.update(queries)
             report["search"].append(queries)
             try:
-                fresh, _ = acquire_verified(
+                fresh, trace = acquire_verified(
                     stock, queries, "video", work / f"{i}-{attempt}-{retry}-{rebuilt}",
                     lambda: router.tracker.ensure_available(600), used,
                     search_round=attempt, video_limit=2, scenes=mapping, compare=not retry and (collection or i == reserve_at),
-                    anchor=anchor)
+                    anchor=anchor, allow_incomplete_metadata=collection and attempt >= 2)
             except SourceExhausted as exc:
-                fresh = exc.candidates
+                fresh, trace = exc.candidates, exc.searches
+            conditional_hashes.update(c["downloaded_sha256"] for row in trace
+                                      for c in row.get("candidates", [])
+                                      if c.get("selection_basis") == "frames_required" and c.get("downloaded_sha256"))
             for c in fresh:
                 if (not c.license_url or not c.author or c.ai_generated or not c.origin_verified
                         or c.sha256 in used or file_sha256(Path(c.local_path)) != c.sha256):
@@ -271,13 +274,14 @@ def run(work, out, report):
         chosen, spares = shortlist(pools, selected, linked, seconds, cache, report)
         selected = [dict(s, query=queries_by_hash[c.sha256]) for s,c in zip(selected,chosen)]
         order = sorted(range(len(chosen)), key=lambda i: (i in linked, i), reverse=True)
-        reserve = next((spares[i].pop(0) for i in order if spares[i]), None)
+        reserve = next((spares[i][0] for i in order if spares[i]), None)
     report["stage"] = "judge"
     reviews = report["reviews"] = []
     cut = _review_cut(router, planning, selected, seconds, chosen, reserve, cache, reviews)
     # Keep the first timeline intact until the replacement wins the existing ranking.
     if cut.review and cut.review["rejected"] and (collection or len(cut.review["rejected"]) == 1):
         revised, clips = selected.copy(), list(cut.clips)
+        timeline = [dict(row) for row in cut.timeline]
         changed = []
         rebuild = set()
         if cut.review.get("replan"):
@@ -296,27 +300,45 @@ def run(work, out, report):
             idx = number - 1
             anchor = clips[idx-1] if idx and (idx in linked or cut.review.get("continuity") == f"shot_{number}") else None
             try:
-                if idx in rebuild:
-                    fresh, matched = find(idx,new_plan[idx],anchor=anchor,rebuilt=True)
-                elif collection and spares[idx]:
-                    fresh = [spares[idx][0]]
-                    matched = dict(selected[idx], query=queries_by_hash[fresh[0].sha256])
-                else:
-                    fresh, matched = find(idx, selected[idx], retry=True, anchor=anchor)
-                if fresh:
-                    revised[idx], clips[idx] = matched, fresh[0]
-                    changed.append(number)
+                active = {c.sha256 for c in clips}
+                attempted = set()
+                source_scene = new_plan[idx] if idx in rebuild else selected[idx]
+                candidates = spares[idx] if collection and idx not in rebuild else []
+                for use_live_search in (False, True):
+                    if use_live_search:
+                        candidates, _ = find(idx,source_scene,retry=idx not in rebuild,
+                                             anchor=anchor,rebuilt=idx in rebuild)
+                    chosen_slot = None
+                    for candidate in candidates:
+                        if candidate.sha256 in active or candidate.sha256 in attempted:
+                            continue
+                        attempted.add(candidate.sha256)
+                        try:
+                            window = cache.replacement(Path(candidate.local_path), timeline[idx], .15)
+                        except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+                            report["replacement_error"] = type(exc).__name__
+                            continue
+                        if window:
+                            chosen_slot = candidate
+                            timeline[idx] = window
+                            q = queries_by_hash[candidate.sha256]
+                            revised[idx], clips[idx] = dict(source_scene, query=q), candidate
+                            changed.append(number)
+                            break
+                    if chosen_slot:
+                        break
             except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
                 report["replacement_error"] = type(exc).__name__
         if changed:
             report["replacement_rows"] = changed
             try:
-                other = _review_cut(router, planning, revised, seconds, clips, None, cache, reviews)
+                other = _review_cut(router, planning, revised, seconds, clips, None, cache, reviews, locked_timeline=timeline)
                 if other.review and continuity_rank(other.review) > continuity_rank(cut.review):
                     cut = other
             except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
                 report["replacement_error"] = type(exc).__name__
     report["review"] = cut.review
+    report["visually_required_slots"] = [i+1 for i,c in enumerate(cut.clips) if c.sha256 in conditional_hashes]
     brief = cut.review["brief"] if cut.review else None
     if brief == "conflict" or (report.get("omitted") and brief != "match"):
         raise RuntimeError("Brief conflict or unconfirmed shortened sequence")
@@ -344,7 +366,8 @@ def run(work, out, report):
     report["stage"] = "final_review"
     result = final_review(router,path,cut.timeline,prompt,report.get("lines",[]),work)
     report["final_review"] = result
-    manual = manual or result["status"] != "pass"
+    manual = (manual or result["status"] != "pass" or bool(report.get("weak_layout"))
+              or result.get("artifact_sha256") != qa.artifact_sha256)
     report["manual_fallback"] = manual
     report.update(stage="complete", artifact_sha256=qa.artifact_sha256)
     path.replace(out / ("manual-review.mp4" if manual else "preview.mp4"))
