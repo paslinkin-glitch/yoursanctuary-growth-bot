@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d5c24720a0262eb3081315876da5272af4bd3dc0
+          ref: 060e5a212814ceb81ecf9c81d84709b9b9fbd466
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -32,6 +32,7 @@ jobs:
           curl -fsSL --retry 2 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/cormorant-garamond/400Regular_Italic/CormorantGaramond_400Regular_Italic.ttf' -o CormorantGaramond_400Regular_Italic.ttf
           echo '64af109bd58506885c366991e35904180112c7e3359bd9ad9945202bfeb949d3  CormorantGaramond_400Regular_Italic.ttf' | sha256sum -c -
           echo 'b5e3105945aac85a820133ec66b516a4514e6fb242b31f2696b15adf43683d46  Manrope_400Regular.ttf' | sha256sum -c -
+          python -m unittest discover -s tests -p 'test_search_conditions.py'
           python -m unittest discover -s tests -p 'test_reel_review.py'
           python -m unittest discover -s tests -p 'test_private_trial.py'
           python -m unittest discover -s tests -p 'test_reel_continuity.py'
