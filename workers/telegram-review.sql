@@ -52,3 +52,30 @@ CREATE TABLE IF NOT EXISTS agent_publications (
   requested_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- User-submitted moments. Pending objects stay under a private prefix; only
+-- approved moments are copied to moments/public/. No raw IP or device value
+-- is stored, only their SHA-256 hashes.
+CREATE TABLE IF NOT EXISTS moments (
+  id TEXT PRIMARY KEY,
+  manage_token TEXT NOT NULL UNIQUE,
+  object_key_pending TEXT,
+  object_key_public TEXT,
+  caption TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','deleted')),
+  ip_hash TEXT NOT NULL,
+  device_hash TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  delete_after TEXT
+);
+CREATE INDEX IF NOT EXISTS moments_status_created
+  ON moments(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS moments_created
+  ON moments(created_at);
+CREATE INDEX IF NOT EXISTS moments_delete_after
+  ON moments(status, delete_after);
+CREATE INDEX IF NOT EXISTS moments_ip_hash_created
+  ON moments(ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS moments_device_hash_created
+  ON moments(device_hash, created_at);

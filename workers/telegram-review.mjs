@@ -279,6 +279,12 @@ async function telegram(request, db, env = {}) {
     return answer(callback, "Действие доступно администратору в личном чате.");
   }
   const [kind, choice, item, extra] = String(callback.data || "").split(":");
+  if (kind === "moment") {
+    if (extra !== undefined || !["yes", "no"].includes(choice) || !validMomentId(item) || !Number.isSafeInteger(update.update_id)) {
+      return answer(callback, "Действие недоступно.");
+    }
+    return await handleMomentDecision(callback, choice, item, db, env, config.admin);
+  }
   if (kind === "publish" && choice === "go" && extra === undefined && validDraftId(item) && Number.isSafeInteger(update.update_id)) {
     if (await isAgentPaused(db)) {
       return answer(callback, "Агент на паузе. Сначала отправьте /resume.");
@@ -520,10 +526,704 @@ async function visualReview(request, env) {
   }
 }
 
+/* ------------------------------------------------------------------------- */
+/* User moments: private S3 intake, Telegram moderation and public API.      */
+/* ------------------------------------------------------------------------- */
+
+const momentsAllowedOrigins = new Set([
+  "https://yoursanctuary.ru",
+  "https://www.yoursanctuary.ru",
+  "https://digital-sanctuary.website.twcstorage.ru"
+]);
+const momentsMaxBytes = 20 * 1024 * 1024;
+const momentsMaxCaption = 120;
+const momentsDailyLimit = 3;
+const momentsIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
+const momentsTokenPattern = /^[A-Za-z0-9_-]{32,128}$/;
+
+function validMomentId(value) {
+  return typeof value === "string" && momentsIdPattern.test(value);
+}
+
+function momentIso(value) {
+  if (typeof value !== "string" || !value) return null;
+  const normalized = value.includes("T") ? value : value.replace(" ", "T");
+  return normalized.endsWith("Z") ? normalized : normalized + "Z";
+}
+
+function momentJson(value, status = 200) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+
+function momentError(error, message, status = 400) {
+  return momentJson({ ok: false, error, message }, status);
+}
+
+function momentCors(request, responseValue) {
+  const origin = request.headers.get("Origin") || "";
+  if (!momentsAllowedOrigins.has(origin)) return responseValue;
+  responseValue.headers.set("Access-Control-Allow-Origin", origin);
+  responseValue.headers.set("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+  responseValue.headers.set("Access-Control-Allow-Headers", "Content-Type, X-Moment-Token");
+  responseValue.headers.set("Access-Control-Max-Age", "86400");
+  responseValue.headers.set("Vary", "Origin");
+  return responseValue;
+}
+
+function bytesToHex(value) {
+  return Array.from(new Uint8Array(value), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256Hex(value) {
+  const bytes = typeof value === "string" ? encoder.encode(value) : value;
+  return bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
+}
+
+async function hmacSha256(key, value) {
+  const keyBytes = typeof key === "string" ? encoder.encode(key) : key;
+  const imported = await crypto.subtle.importKey(
+    "raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const bytes = typeof value === "string" ? encoder.encode(value) : value;
+  return new Uint8Array(await crypto.subtle.sign("HMAC", imported, bytes));
+}
+
+async function randomMomentToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function momentEncryptionKey(env) {
+  const secret = typeof env?.S3_SECRET_KEY === "string" ? env.S3_SECRET_KEY.trim() : "";
+  if (!secret) return null;
+  const digest = await crypto.subtle.digest(
+    "SHA-256", encoder.encode(`yoursanctuary-moments-pending-v1:${secret}`)
+  );
+  return new Uint8Array(digest);
+}
+
+async function encryptMomentBytes(env, bytes) {
+  const keyBytes = await momentEncryptionKey(env);
+  if (!keyBytes) return null;
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes));
+  const output = new Uint8Array(16 + ciphertext.length);
+  output.set([0x59, 0x53, 0x4d, 0x31], 0);
+  output.set(iv, 4);
+  output.set(ciphertext, 16);
+  return output;
+}
+
+async function decryptMomentBytes(env, payload) {
+  if (!(payload instanceof Uint8Array) || payload.length < 32) return null;
+  if (payload[0] !== 0x59 || payload[1] !== 0x53 || payload[2] !== 0x4d || payload[3] !== 0x31) return null;
+  const keyBytes = await momentEncryptionKey(env);
+  if (!keyBytes) return null;
+  try {
+    const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+    const iv = payload.slice(4, 16);
+    const ciphertext = payload.slice(16);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext));
+  } catch {
+    return null;
+  }
+}
+
+async function ensureMomentsSchema(db) {
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS moments (" +
+    "id TEXT PRIMARY KEY, " +
+    "manage_token TEXT NOT NULL UNIQUE, " +
+    "object_key_pending TEXT, " +
+    "object_key_public TEXT, " +
+    "caption TEXT NOT NULL DEFAULT '', " +
+    "status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','deleted')), " +
+    "ip_hash TEXT NOT NULL, " +
+    "device_hash TEXT, " +
+    "created_at TEXT NOT NULL DEFAULT (datetime('now')), " +
+    "updated_at TEXT NOT NULL DEFAULT (datetime('now')), " +
+    "delete_after TEXT" +
+    ")"
+  ).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS moments_status_created ON moments(status, created_at DESC)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS moments_created ON moments(created_at)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS moments_delete_after ON moments(status, delete_after)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS moments_ip_hash_created ON moments(ip_hash, created_at)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS moments_device_hash_created ON moments(device_hash, created_at)").run();
+}
+
+function s3PublicBase(env) {
+  const rawEndpoint = typeof env?.S3_ENDPOINT === "string" && env.S3_ENDPOINT.trim()
+    ? env.S3_ENDPOINT.trim() : "https://s3.twcstorage.ru";
+  const bucket = typeof env?.S3_BUCKET === "string" && env.S3_BUCKET.trim()
+    ? env.S3_BUCKET.trim() : "digital-sanctuary";
+  try {
+    return `${new URL(rawEndpoint).origin}/${encodeURIComponent(bucket)}`;
+  } catch {
+    return "https://s3.twcstorage.ru/digital-sanctuary";
+  }
+}
+
+function encodeS3Key(key) {
+  return String(key).split("/").map((part) => encodeURIComponent(part)).join("/");
+}
+
+function publicVideoUrl(env, key) {
+  return `${s3PublicBase(env)}/${encodeS3Key(key)}`;
+}
+
+function momentsSiteOrigin(env) {
+  const raw = typeof env?.SITE_ORIGIN === "string" && env.SITE_ORIGIN.trim()
+    ? env.SITE_ORIGIN.trim() : "https://yoursanctuary.ru";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "https://yoursanctuary.ru";
+  }
+}
+
+function s3Settings(env) {
+  const endpoint = typeof env?.S3_ENDPOINT === "string" && env.S3_ENDPOINT.trim()
+    ? env.S3_ENDPOINT.trim().replace(/\/+$/, "") : "https://s3.twcstorage.ru";
+  const bucket = typeof env?.S3_BUCKET === "string" && env.S3_BUCKET.trim()
+    ? env.S3_BUCKET.trim() : "digital-sanctuary";
+  const accessKey = typeof env?.S3_ACCESS_KEY === "string" ? env.S3_ACCESS_KEY.trim() : "";
+  const secretKey = typeof env?.S3_SECRET_KEY === "string" ? env.S3_SECRET_KEY.trim() : "";
+  const region = typeof env?.S3_REGION === "string" && env.S3_REGION.trim()
+    ? env.S3_REGION.trim() : "ru-1";
+  if (!accessKey || !secretKey) return null;
+  try { new URL(endpoint); } catch { return null; }
+  return { endpoint, bucket, accessKey, secretKey, region };
+}
+
+async function s3Fetch(config, method, options = {}) {
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const dateStamp = amzDate.slice(0, 8);
+  const body = options.body === undefined || options.body === null ? new Uint8Array(0) : options.body;
+  const payloadHash = await sha256Hex(body);
+  const host = new URL(config.endpoint).host;
+  const canonicalUri = `/${encodeURIComponent(config.bucket)}/${encodeS3Key(options.key)}`;
+  const headers = {
+    host,
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate
+  };
+  if (options.contentType) headers["content-type"] = options.contentType;
+  if (options.cacheControl) headers["cache-control"] = options.cacheControl;
+  if (options.acl) headers["x-amz-acl"] = options.acl;
+  if (options.copySource) headers["x-amz-copy-source"] = options.copySource;
+  if (options.metadataDirective) headers["x-amz-metadata-directive"] = options.metadataDirective;
+  const names = Object.keys(headers).sort();
+  const canonicalHeaders = names.map((name) => `${name}:${String(headers[name]).trim()}\n`).join("");
+  const signedHeaders = names.join(";");
+  const canonicalRequest = [method, canonicalUri, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  const scope = `${dateStamp}/${config.region}/s3/aws4_request`;
+  const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256Hex(canonicalRequest)].join("\n");
+  const kDate = await hmacSha256(`AWS4${config.secretKey}`, dateStamp);
+  const kRegion = await hmacSha256(kDate, config.region);
+  const kService = await hmacSha256(kRegion, "s3");
+  const kSigning = await hmacSha256(kService, "aws4_request");
+  const signature = bytesToHex(await hmacSha256(kSigning, stringToSign));
+  const authorization = `AWS4-HMAC-SHA256 Credential=${config.accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+  delete headers.host;
+  const requestHeaders = new Headers();
+  for (const [name, value] of Object.entries(headers)) requestHeaders.set(name, value);
+  requestHeaders.set("Authorization", authorization);
+  const response = await fetch(`${new URL(config.endpoint).origin}${canonicalUri}`, {
+    method,
+    headers: requestHeaders,
+    body: method === "PUT" ? body : undefined,
+    redirect: "error",
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!response.ok) {
+    let detail = "";
+    try { detail = (await response.text()).slice(0, 180); } catch { /* ignore */ }
+    console.error("S3", method, response.status, detail);
+  }
+  return response;
+}
+
+async function s3PutObject(env, key, body, contentType, cacheControl, acl) {
+  const config = s3Settings(env);
+  if (!config) return false;
+  try {
+    const response = await s3Fetch(config, "PUT", { key, body, contentType, cacheControl, acl });
+    return response.ok;
+  } catch { return false; }
+}
+
+async function s3DeleteObject(env, key) {
+  const config = s3Settings(env);
+  if (!config) return false;
+  try {
+    const response = await s3Fetch(config, "DELETE", { key });
+    return response.ok || response.status === 404;
+  } catch { return false; }
+}
+
+async function s3GetObject(env, key) {
+  const config = s3Settings(env);
+  if (!config) return null;
+  try {
+    const response = await s3Fetch(config, "GET", { key });
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+  } catch { return null; }
+}
+
+function clientIp(request) {
+  const direct = request.headers.get("CF-Connecting-IP");
+  if (direct && direct.trim()) return direct.trim();
+  const forwarded = request.headers.get("X-Forwarded-For");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return "unknown";
+}
+
+async function countRecentMoments(db, ipHash, deviceHash) {
+  const row = await db.prepare(
+    "SELECT COUNT(*) AS n FROM moments WHERE created_at >= datetime('now','-1 day') " +
+    "AND (ip_hash = ? OR (device_hash IS NOT NULL AND device_hash = ?))"
+  ).bind(ipHash, deviceHash || "").first();
+  return Number(row?.n || 0);
+}
+
+async function cleanupExpiredMoments(db, env) {
+  if (!db) return 0;
+  const due = await db.prepare(
+    "SELECT id, object_key_pending, object_key_public FROM moments " +
+    "WHERE status IN ('rejected','deleted') AND delete_after IS NOT NULL " +
+    "AND delete_after <= datetime('now') ORDER BY delete_after LIMIT 50"
+  ).all();
+  let removed = 0;
+  for (const item of due.results || []) {
+    let ok = true;
+    for (const key of [item.object_key_pending, item.object_key_public]) {
+      if (!key) continue;
+      if (!(await s3DeleteObject(env, key))) { ok = false; break; }
+    }
+    if (!ok) continue;
+    await db.prepare(
+      "UPDATE moments SET status='deleted', object_key_pending=NULL, object_key_public=NULL, " +
+      "caption='', delete_after=NULL, updated_at=datetime('now') WHERE id=?"
+    ).bind(item.id).run();
+    removed += 1;
+  }
+  return removed;
+}
+
+function detectMomentVideo(bytes) {
+  if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+    return { extension: "webm", mime: "video/webm" };
+  }
+  const limit = Math.min(bytes.length - 4, 64);
+  for (let index = 0; index <= limit; index += 1) {
+    if (bytes[index] === 0x66 && bytes[index + 1] === 0x74 &&
+        bytes[index + 2] === 0x79 && bytes[index + 3] === 0x70) {
+      return { extension: "mp4", mime: "video/mp4" };
+    }
+  }
+  return null;
+}
+
+function optionalMomentNumber(value) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : NaN;
+}
+
+function validMomentDimensions(width, height) {
+  if (!Number.isInteger(width) || !Number.isInteger(height)) return false;
+  if (width <= 0 || height <= 0 || width > 720 || height > 1280 || height <= width) return false;
+  return Math.abs(width / height - 9 / 16) <= 0.03;
+}
+
+function momentExtensionFromKey(key) {
+  const match = /\.([A-Za-z0-9]+)$/.exec(String(key || ""));
+  return match ? match[1].toLowerCase() : "";
+}
+
+function telegramSettings(env) {
+  const token = typeof env?.TG_BOT_TOKEN === "string" ? env.TG_BOT_TOKEN.trim() : "";
+  const base = typeof env?.TG_API_BASE_URL === "string" && env.TG_API_BASE_URL.trim()
+    ? env.TG_API_BASE_URL.trim().replace(/\/+$/, "") : "https://api.telegram.org";
+  return { token, base };
+}
+
+async function telegramCall(env, method, payload, timeoutMs = 30000) {
+  const { token, base } = telegramSettings(env);
+  if (!token) return { ok: false, reason: "missing_token" };
+  try {
+    const isForm = typeof FormData !== "undefined" && payload instanceof FormData;
+    const response = await fetch(`${base}/bot${token}/${method}`, {
+      method: "POST",
+      headers: isForm ? undefined : { "Content-Type": "application/json" },
+      body: isForm ? payload : JSON.stringify(payload),
+      redirect: "error",
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    let data = null;
+    try { data = await response.json(); } catch { /* keep null */ }
+    if (!response.ok || !data?.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        description: typeof data?.description === "string" ? data.description : null
+      };
+    }
+    return { ok: true, result: data.result };
+  } catch {
+    return { ok: false, reason: "network" };
+  }
+}
+
+async function momentsAdmin(db, env) {
+  const config = await db.prepare("SELECT admin FROM webhook_config WHERE id=1").first();
+  const configured = config && typeof config.admin === "string" ? config.admin.trim() : "";
+  const fallback = typeof env?.TG_ADMIN_CHAT_ID === "string" ? env.TG_ADMIN_CHAT_ID.trim() : "";
+  return configured || fallback;
+}
+
+async function sendMomentCard(env, admin, moment, bytes, mime, extension) {
+  const caption = `Новый момент · ${moment.id}\n\n${moment.caption || "Без подписи"}\n\nПрава на видео и музыку подтверждены.`;
+  const replyMarkup = JSON.stringify({
+    inline_keyboard: [[
+      { text: "✅ Опубликовать", callback_data: `moment:yes:${moment.id}` },
+      { text: "❌ Отклонить", callback_data: `moment:no:${moment.id}` }
+    ]]
+  });
+  const videoForm = new FormData();
+  videoForm.append("chat_id", String(admin));
+  videoForm.append("caption", caption);
+  videoForm.append("supports_streaming", "true");
+  videoForm.append("reply_markup", replyMarkup);
+  videoForm.append("video", new Blob([bytes], { type: mime }), `${moment.id}.${extension}`);
+  let sent = await telegramCall(env, "sendVideo", videoForm, 90000);
+  if (sent.ok) return sent;
+  const documentForm = new FormData();
+  documentForm.append("chat_id", String(admin));
+  documentForm.append("caption", caption);
+  documentForm.append("reply_markup", replyMarkup);
+  documentForm.append("document", new Blob([bytes], { type: mime }), `${moment.id}.${extension}`);
+  sent = await telegramCall(env, "sendDocument", documentForm, 90000);
+  return sent;
+}
+
+function publicMoment(row, env) {
+  return {
+    id: row.id,
+    video_url: publicVideoUrl(env, row.object_key_public),
+    caption: row.caption || "",
+    created_at: momentIso(row.created_at),
+    share_url: `${momentsSiteOrigin(env)}/#moment=${encodeURIComponent(row.id)}`
+  };
+}
+
+function managedMoment(row, env) {
+  const approved = row.status === "approved" && row.object_key_public;
+  return {
+    id: row.id,
+    status: row.status,
+    caption: row.caption || "",
+    created_at: momentIso(row.created_at),
+    updated_at: momentIso(row.updated_at),
+    delete_after: row.delete_after ? momentIso(row.delete_after) : null,
+    video_url: approved ? publicVideoUrl(env, row.object_key_public) : null,
+    share_url: approved ? `${momentsSiteOrigin(env)}/#moment=${encodeURIComponent(row.id)}` : null
+  };
+}
+
+async function uploadMoment(request, env, db) {
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > momentsMaxBytes + 1024 * 1024) {
+    return momentError("file_too_large", "Видео больше 20 МБ. Выберите файл до 20 МБ.", 413);
+  }
+  let form;
+  try { form = await request.formData(); } catch {
+    return momentError("invalid_form", "Не удалось прочитать форму. Попробуйте ещё раз.", 400);
+  }
+  const file = form.get("file");
+  if (!file || typeof file === "string" || typeof file.size !== "number") {
+    return momentError("file_required", "Выберите видео.", 400);
+  }
+  if (file.size <= 0) return momentError("file_required", "Выберите видео.", 400);
+  if (file.size > momentsMaxBytes) {
+    return momentError("file_too_large", "Видео больше 20 МБ. Выберите файл до 20 МБ.", 413);
+  }
+  const rights = String(form.get("rights_confirmed") || "").trim().toLowerCase();
+  if (!["true", "1", "on", "yes"].includes(rights)) {
+    return momentError("rights_required", "Нужно подтвердить права на видео и музыку.", 400);
+  }
+  const rawCaption = form.get("caption");
+  const caption = typeof rawCaption === "string" ? rawCaption.trim() : "";
+  if (caption.length > momentsMaxCaption) {
+    return momentError("caption_too_long", "Подпись не длиннее 120 символов.", 400);
+  }
+  const duration = optionalMomentNumber(form.get("duration"));
+  if (duration !== null && (!Number.isFinite(duration) || duration < 4.9 || duration > 30.5)) {
+    return momentError("invalid_duration", "Видео должно длиться от 5 до 30 секунд.", 400);
+  }
+  const width = optionalMomentNumber(form.get("width"));
+  const height = optionalMomentNumber(form.get("height"));
+  if (width !== null || height !== null) {
+    if (!Number.isFinite(width) || !Number.isFinite(height) || !validMomentDimensions(width, height)) {
+      return momentError("invalid_dimensions", "Видео должно быть вертикальным 9:16, не больше 720p.", 400);
+    }
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const detected = detectMomentVideo(bytes);
+  if (!detected) {
+    return momentError("unsupported_format", "Поддерживаются только MP4 и WebM.", 415);
+  }
+  const deviceId = String(form.get("device_id") || form.get("ip_hash") || "").trim().slice(0, 128);
+  const ipHash = await sha256Hex(`ip:${clientIp(request)}`);
+  const deviceHash = deviceId ? await sha256Hex(`device:${deviceId}`) : null;
+  if (await countRecentMoments(db, ipHash, deviceHash) >= momentsDailyLimit) {
+    return momentError("rate_limited", "Можно отправить не более 3 видео в сутки.", 429);
+  }
+  const admin = await momentsAdmin(db, env);
+  if (!telegramSettings(env).token || !admin) {
+    return momentError("moderation_not_configured", "Модерация временно недоступна. Попробуйте позже.", 503);
+  }
+  if (!s3Settings(env)) {
+    return momentError("storage_not_configured", "Хранилище временно недоступно. Попробуйте позже.", 503);
+  }
+  const id = crypto.randomUUID();
+  const manageToken = await randomMomentToken();
+  const pendingKey = `moments/pending/${id}.${detected.extension}`;
+  const encrypted = await encryptMomentBytes(env, bytes);
+  if (!encrypted || !(await s3PutObject(env, pendingKey, encrypted, "application/octet-stream", "private, no-store", "private"))) {
+    return momentError("storage_failed", "Не удалось сохранить видео. Попробуйте ещё раз.", 503);
+  }
+  let inserted;
+  try {
+    inserted = await db.prepare(
+      "INSERT INTO moments(id, manage_token, object_key_pending, caption, status, ip_hash, device_hash) " +
+      "SELECT ?, ?, ?, ?, 'pending', ?, ? " +
+      "WHERE (SELECT COUNT(*) FROM moments WHERE created_at >= datetime('now','-1 day') " +
+      "AND (ip_hash = ? OR (device_hash IS NOT NULL AND device_hash = ?))) < ? " +
+      "RETURNING id, created_at"
+    ).bind(id, manageToken, pendingKey, caption, ipHash, deviceHash, ipHash, deviceHash, momentsDailyLimit).first();
+  } catch {
+    await s3DeleteObject(env, pendingKey);
+    return momentError("server_error", "Внутренняя ошибка. Попробуйте ещё раз.", 500);
+  }
+  if (!inserted) {
+    await s3DeleteObject(env, pendingKey);
+    return momentError("rate_limited", "Можно отправить не более 3 видео в сутки.", 429);
+  }
+  let sent;
+  try {
+    sent = await sendMomentCard(env, admin, { id, caption }, bytes, detected.mime, detected.extension);
+  } catch {
+    sent = { ok: false };
+  }
+  if (!sent.ok) {
+    await s3DeleteObject(env, pendingKey);
+    await db.prepare("DELETE FROM moments WHERE id=?").bind(id).run().catch(() => {});
+    return momentError("moderation_unavailable", "Не удалось отправить видео на проверку. Попробуйте ещё раз.", 502);
+  }
+  return momentJson({
+    ok: true,
+    moment: {
+      id,
+      status: "pending",
+      caption,
+      created_at: momentIso(inserted.created_at) || new Date().toISOString()
+    },
+    manage_token: manageToken,
+    manage_url: `${momentsSiteOrigin(env)}/#manage=${encodeURIComponent(manageToken)}`,
+    message: "Видео отправлено на модерацию."
+  }, 201);
+}
+
+async function approveMoment(db, env, id) {
+  const row = await db.prepare("SELECT * FROM moments WHERE id=?").bind(id).first();
+  if (!row) return { ok: false, reason: "not_found" };
+  if (row.status !== "pending") return { ok: false, reason: "already", status: row.status };
+  if (!row.object_key_pending) return { ok: false, reason: "storage_error" };
+  const ciphertext = await s3GetObject(env, row.object_key_pending);
+  if (!ciphertext) return { ok: false, reason: "storage_error" };
+  const plaintext = await decryptMomentBytes(env, ciphertext);
+  if (!plaintext) return { ok: false, reason: "storage_error" };
+  const detected = detectMomentVideo(plaintext);
+  if (!detected) return { ok: false, reason: "storage_error" };
+  const publicKey = `moments/public/${id}.${detected.extension}`;
+  if (!(await s3PutObject(env, publicKey, plaintext, detected.mime, "public, max-age=31536000, immutable", "public-read"))) {
+    return { ok: false, reason: "storage_error" };
+  }
+  const updated = await db.prepare(
+    "UPDATE moments SET status='approved', object_key_public=?, updated_at=datetime('now') " +
+    "WHERE id=? AND status='pending' RETURNING id"
+  ).bind(publicKey, id).first();
+  if (!updated) {
+    const current = await db.prepare("SELECT status FROM moments WHERE id=?").bind(id).first();
+    if (!current || current.status !== "approved") await s3DeleteObject(env, publicKey);
+    return { ok: false, reason: "already", status: current?.status || "deleted" };
+  }
+  await s3DeleteObject(env, row.object_key_pending);
+  return { ok: true, public_key: publicKey };
+}
+
+async function rejectMoment(db, env, id) {
+  const updated = await db.prepare(
+    "UPDATE moments SET status='rejected', delete_after=datetime('now','+48 hours'), " +
+    "updated_at=datetime('now') WHERE id=? AND status='pending' " +
+    "RETURNING id, object_key_pending"
+  ).bind(id).first();
+  if (!updated) {
+    const current = await db.prepare("SELECT status FROM moments WHERE id=?").bind(id).first();
+    return { ok: false, reason: current ? "already" : "not_found", status: current?.status };
+  }
+  const extension = momentExtensionFromKey(updated.object_key_pending) || "mp4";
+  await s3DeleteObject(env, `moments/public/${id}.${extension}`);
+  return { ok: true };
+}
+
+async function handleMomentDecision(callback, choice, id, db, env, admin) {
+  let result;
+  try {
+    await ensureMomentsSchema(db);
+    result = choice === "yes" ? await approveMoment(db, env, id) : await rejectMoment(db, env, id);
+  } catch {
+    result = { ok: false, reason: "error" };
+  }
+  let answerText;
+  if (result.ok) {
+    answerText = choice === "yes"
+      ? "Момент опубликован."
+      : "Момент отклонён. Видео будет удалено через 48 часов.";
+  } else if (result.reason === "already") {
+    answerText = result.status === "approved" ? "Момент уже опубликован."
+      : result.status === "rejected" ? "Момент уже отклонён."
+        : result.status === "deleted" ? "Момент уже удалён."
+          : "Решение уже принято.";
+  } else if (result.reason === "not_found") {
+    answerText = "Момент не найден.";
+  } else {
+    answerText = "Не удалось сохранить решение. Попробуйте ещё раз.";
+  }
+  await telegramCall(env, "answerCallbackQuery", {
+    callback_query_id: callback.id,
+    text: answerText,
+    show_alert: true
+  }, 15000);
+  if (result.ok) {
+    const notification = choice === "yes"
+      ? `✅ Момент ${id} опубликован.`
+      : `❌ Момент ${id} отклонён. Видео будет удалено через 48 часов.`;
+    await telegramCall(env, "sendMessage", {
+      chat_id: String(admin),
+      text: notification,
+      disable_web_page_preview: true
+    }, 15000);
+  }
+  return response({ ok: true });
+}
+
+function decodeMomentPath(value) {
+  try { return decodeURIComponent(value); } catch { return ""; }
+}
+
+async function momentsApi(request, env, ctx, pathname) {
+  if (request.method === "OPTIONS") {
+    return momentCors(request, new Response(null, { status: 204 }));
+  }
+  const send = (value) => momentCors(request, value);
+  if (!env?.REVIEWS) {
+    return send(momentError("service_unavailable", "Сервис временно недоступен.", 503));
+  }
+  const db = env.REVIEWS;
+  try {
+    await ensureMomentsSchema(db);
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(cleanupExpiredMoments(db, env).catch(() => {}));
+    }
+    if (pathname === "/api/moments/upload") {
+      if (request.method !== "POST") return send(momentError("method_not_allowed", "Метод не поддерживается.", 405));
+      return send(await uploadMoment(request, env, db));
+    }
+    if (pathname === "/api/moments") {
+      if (request.method !== "GET") return send(momentError("method_not_allowed", "Метод не поддерживается.", 405));
+      const rows = await db.prepare(
+        "SELECT id, object_key_public, caption, created_at FROM moments " +
+        "WHERE status='approved' AND object_key_public IS NOT NULL " +
+        "ORDER BY created_at DESC LIMIT 100"
+      ).all();
+      return send(momentJson({ ok: true, moments: (rows.results || []).map((row) => publicMoment(row, env)) }));
+    }
+    const manageMatch = pathname.match(/^\/api\/moments\/manage\/([^/]+)$/);
+    if (manageMatch) {
+      if (request.method !== "GET") return send(momentError("method_not_allowed", "Метод не поддерживается.", 405));
+      const token = decodeMomentPath(manageMatch[1]);
+      if (!momentsTokenPattern.test(token)) return send(momentError("not_found", "Ссылка не найдена.", 404));
+      const row = await db.prepare("SELECT * FROM moments WHERE manage_token=?").bind(token).first();
+      if (!row) return send(momentError("not_found", "Ссылка не найдена.", 404));
+      return send(momentJson({ ok: true, moment: managedMoment(row, env) }));
+    }
+    const idMatch = pathname.match(/^\/api\/moments\/([^/]+)$/);
+    if (idMatch) {
+      const id = decodeMomentPath(idMatch[1]);
+      if (!validMomentId(id)) return send(momentError("not_found", "Момент не найден.", 404));
+      if (request.method === "GET") {
+        const row = await db.prepare(
+          "SELECT id, object_key_public, caption, created_at FROM moments " +
+          "WHERE id=? AND status='approved' AND object_key_public IS NOT NULL"
+        ).bind(id).first();
+        if (!row) return send(momentError("not_found", "Момент не найден.", 404));
+        return send(momentJson({ ok: true, moment: publicMoment(row, env) }));
+      }
+      if (request.method === "DELETE") {
+        const url = new URL(request.url);
+        let token = request.headers.get("X-Moment-Token") || url.searchParams.get("manage_token") ||
+          url.searchParams.get("token") || "";
+        if (!token && (request.headers.get("content-type") || "").includes("application/json")) {
+          try {
+            const body = await request.json();
+            if (body && typeof body.manage_token === "string") token = body.manage_token;
+          } catch { /* empty or invalid body */ }
+        }
+        if (!momentsTokenPattern.test(token)) {
+          return send(momentError("manage_token_required", "Нужен код управления.", 403));
+        }
+        const row = await db.prepare("SELECT * FROM moments WHERE id=? AND manage_token=?").bind(id, token).first();
+        if (!row) return send(momentError("not_found", "Момент не найден.", 404));
+        if (row.status === "deleted") return send(momentJson({ ok: true, id, status: "deleted" }));
+        for (const key of [row.object_key_pending, row.object_key_public]) {
+          if (!key) continue;
+          if (!(await s3DeleteObject(env, key))) {
+            return send(momentError("storage_failed", "Не удалось удалить видео. Попробуйте ещё раз.", 503));
+          }
+        }
+        await db.prepare(
+          "UPDATE moments SET status='deleted', object_key_pending=NULL, object_key_public=NULL, " +
+          "caption='', delete_after=NULL, updated_at=datetime('now') WHERE id=?"
+        ).bind(id).run();
+        return send(momentJson({ ok: true, id, status: "deleted" }));
+      }
+      return send(momentError("method_not_allowed", "Метод не поддерживается.", 405));
+    }
+    return send(momentError("not_found", "Не найдено.", 404));
+  } catch {
+    return send(momentError("server_error", "Внутренняя ошибка. Попробуйте ещё раз.", 500));
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     try {
+      if (pathname.startsWith("/api/moments")) return await momentsApi(request, env, ctx, pathname);
       if (pathname === "/health" && request.method === "GET") {
         await env.REVIEWS.prepare("SELECT 1 FROM review_items LIMIT 1").first();
         await env.REVIEWS.prepare("SELECT 1 FROM agent_tasks LIMIT 1").first();
@@ -548,5 +1248,16 @@ export default {
     } catch {
       return response({ ok: false }, 503);
     }
+  },
+  async scheduled(event, env) {
+    if (!env?.REVIEWS) return;
+    await cleanupExpiredMoments(env.REVIEWS, env).catch(() => {});
+  },
+  __test: {
+    s3PutObject,
+    s3GetObject,
+    s3DeleteObject,
+    cleanupExpiredMoments,
+    ensureMomentsSchema
   }
 };
