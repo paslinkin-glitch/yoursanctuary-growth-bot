@@ -59,7 +59,7 @@ async function trustedRunner(request, workflow = "sanctuary-bot.yml", diagnose =
         !Number.isInteger(claims.nbf) || claims.nbf > now + 30) { diagnose("scope-or-time"); return false; }
     if (Date.now() >= keysExpire || !jwks.some(key => key.kid === header.kid)) {
       try {
-        const response = await fetch(`${issuer}/.well-known/jwks`, { redirect: "error" });
+        const response = await fetch(`${issuer}/.well-known/jwks`, { redirect: "manual" });
         if (!response.ok) throw new Error("GitHub JWKS unavailable");
         jwks = (await response.json()).keys;
         keysExpire = Date.now() + 300_000;
@@ -741,7 +741,7 @@ async function s3Fetch(config, method, options = {}) {
     method,
     headers: requestHeaders,
     body: method === "PUT" ? body : undefined,
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(60000)
   });
   if (!response.ok) {
@@ -758,7 +758,10 @@ async function s3PutObject(env, key, body, contentType, cacheControl, acl) {
   try {
     const response = await s3Fetch(config, "PUT", { key, body, contentType, cacheControl, acl });
     return response.ok;
-  } catch { return false; }
+  } catch (error) {
+    console.error("S3 put exception", error?.name || "Error", String(error?.message || "").slice(0, 200));
+    return false;
+  }
 }
 
 async function s3DeleteObject(env, key) {
@@ -869,7 +872,7 @@ async function telegramCall(env, method, payload, timeoutMs = 30000) {
       method: "POST",
       headers: isForm ? undefined : { "Content-Type": "application/json" },
       body: isForm ? payload : JSON.stringify(payload),
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs)
     });
     let data = null;
